@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { simulateTake, verifyTake, type Take } from '../src/input/recorder.ts';
 import { params } from '../src/sim/params.ts';
+import { addDem, type DemFile } from '../src/sim/dem.ts';
+import { loadGround } from './load-ground.ts';
 
 /**
  * Milestone 1 gate: a recorded take replays frame-identically, param edits notwithstanding.
  * hill-run.json and park-run.json are real rides; the scripted takes cover inputs a real
  * ride may skip. Both the sim hashes and the render-side spring hashes are checked.
  */
-const names = ['hill-run.json', 'synthetic.json', 'rail.json', 'park.json', 'corner.json', 'park-run.json', 'sochi.json', 'switch.json', 'spin-model1.json', 'grabs-model2.json', 'butter180.json', 'skid-revert.json', 'two-stick.json', 'two-stick-rail.json', 'two-stick-panel.json'];
+const names = ['hill-run.json', 'synthetic.json', 'rail.json', 'park.json', 'corner.json', 'park-run.json', 'sochi.json', 'switch.json', 'spin-model1.json', 'grabs-model2.json', 'butter180.json', 'skid-revert.json', 'two-stick.json', 'two-stick-rail.json', 'two-stick-panel.json', 'laax.json'];
+loadGround(); // laax.json rides real ground, which a take names by checksum instead of carrying
 const takes = names.map((name) => JSON.parse(readFileSync(new URL(`../takes/${name}`, import.meta.url), 'utf8')) as Take);
 
 const failures: string[] = [];
@@ -74,6 +77,30 @@ takes.forEach((take, i) => {
     failures.push(`${names[i]}: ${after.stream} replay diverged at tick ${after.divergedAt} after a live param change`);
   }
 });
+
+// Real ground: a take must refuse ground that isn't exactly what it was recorded on, never
+// quietly replay on something else.
+const onDem = takes.find((t) => t.terrain.field?.dem);
+if (!onDem?.terrain.field?.dem) failures.push('no take rides real ground');
+else {
+  const other: Take = { ...onDem, terrain: { ...onDem.terrain, field: { ...onDem.terrain.field, dem: { ...onDem.terrain.field.dem, checksum: '0000000000000000' } } } };
+  let refused = false;
+  try {
+    simulateTake(other);
+  } catch {
+    refused = true;
+  }
+  if (!refused) failures.push('a take naming ground by the wrong checksum replayed anyway');
+  const file = JSON.parse(readFileSync(new URL(`../parks/ground/${onDem.terrain.field.dem.name}.json`, import.meta.url), 'utf8')) as DemFile;
+  const flipped = file.data[100] === 'A' ? 'B' : 'A';
+  refused = false;
+  try {
+    addDem({ ...file, data: file.data.slice(0, 100) + flipped + file.data.slice(101) });
+  } catch {
+    refused = true;
+  }
+  if (!refused) failures.push('a ground file with changed heights loaded under its old checksum');
+}
 
 if (failures.length > 0) {
   for (const failure of failures) console.error(`FAIL ${failure}`);

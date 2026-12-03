@@ -12,7 +12,9 @@ import { checkLines } from '../src/park/check.ts';
 import { toSlopeConfig, type Layout } from '../src/park/layout.ts';
 import { params } from '../src/sim/params.ts';
 import { createContact, createSlope } from '../src/sim/terrain.ts';
+import { loadGround } from './load-ground.ts';
 
+loadGround();
 const park = process.argv[2] ?? 'ridge';
 const out = process.argv[3] ?? 'bot-take.json';
 const li = Number(process.argv[4] ?? 0);

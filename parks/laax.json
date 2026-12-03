@@ -1,0 +1,780 @@
+{
+ "version": 1,
+ "name": "laax",
+ "ground": {
+  "length": 700,
+  "width": 360,
+  "pitch": 0.25602660395279614,
+  "field": {
+   "pitch": 0.25602660395279614,
+   "width": 360,
+   "length": 700,
+   "cell": 1,
+   "bankWidth": 1,
+   "bankHeight": 0,
+   "noise": {
+    "seed": 0,
+    "amp": 0,
+    "wavelength": 80,
+    "octaves": 1
+   },
+   "patches": [],
+   "dem": {
+    "name": "laax",
+    "checksum": "087ab10c168b2a87"
+   }
+  }
+ },
+ "spawn": {
+  "x": -75,
+  "z": -5,
+  "heading": 3.141592653589793
+ },
+ "features": [
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": -75,
+    "z": -228,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 6.7675662957058496,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.5854193427500266,
+    "knuckleRadius": 4.0035339622542505,
+    "runoutRadius": 8.007067924508501,
+    "yaw": 0
+   },
+   "meta": {
+    "type": "kicker",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 2.317013547032248,
+      "past": 2.9829994543517273
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 10.93411085583238,
+      "past": 9.203638414456059
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.531477005654867,
+      "past": 14.426644828404497
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 12.975654979249153,
+      "past": 15.378951760986942
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 8.164314100128593,
+      "past": 4.359634377687144
+     }
+    ],
+    "design": {
+     "kind": "kicker",
+     "place": {
+      "x": -75,
+      "z": -228,
+      "yaw": 0
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {}
+    }
+   }
+  },
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": -75,
+    "z": -328,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 6.880451710444776,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.5856969426614703,
+    "knuckleRadius": 3.9998487768833657,
+    "runoutRadius": 7.999697553766731,
+    "yaw": 0
+   },
+   "meta": {
+    "type": "kicker",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 2.1924106471089555,
+      "past": 2.830204286857615
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.143053008329543,
+      "past": 9.008981852564627
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.878159091374826,
+      "past": 14.215654393869135
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "sketchy",
+      "impact": 13.24944040625755,
+      "past": 14.983493930630784
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 7.647255814726404,
+      "past": 4.001587121385985
+     }
+    ],
+    "design": {
+     "kind": "kicker",
+     "place": {
+      "x": -75,
+      "z": -328,
+      "yaw": 0
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {}
+    }
+   }
+  },
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": -75,
+    "z": -420,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 5.485559643938149,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.5751512635308274,
+    "knuckleRadius": 4.143618576907447,
+    "runoutRadius": 8.287237153814894,
+    "yaw": 0
+   },
+   "meta": {
+    "type": "kicker",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 6.2211223731748335,
+      "past": 5.183366689709311
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 10.777814287087182,
+      "past": 10.710573298149189
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.510147813987336,
+      "past": 15.807954891700088
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 12.903480225796638,
+      "past": 17.10999052878324
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 10.484359860684934,
+      "past": 6.43459925068599
+     }
+    ],
+    "design": {
+     "kind": "kicker",
+     "place": {
+      "x": -75,
+      "z": -420,
+      "yaw": 0
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {}
+    }
+   }
+  },
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": -75,
+    "z": -528,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 7.084862941640507,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.5546398393587234,
+    "knuckleRadius": 4.447117736769981,
+    "runoutRadius": 8.894235473539961,
+    "yaw": 0
+   },
+   "meta": {
+    "type": "kicker",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 2.1854784411449137,
+      "past": 2.141802958189178
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 10.547749949204285,
+      "past": 9.267926862793724
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.462851886978552,
+      "past": 14.821240830459475
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 12.798496626820706,
+      "past": 15.582743100508724
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 7.03777311540145,
+      "past": 4.046557383801932
+     }
+    ],
+    "design": {
+     "kind": "kicker",
+     "place": {
+      "x": -75,
+      "z": -528,
+      "yaw": 0
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {}
+    }
+   }
+  },
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": 49.93776614752484,
+    "z": -53.04819976039608,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 7.96513414422863,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.38373031464529583,
+    "knuckleRadius": 9.16689356768889,
+    "runoutRadius": 18.33378713537778,
+    "tilt": -0.12880174120666382,
+    "yaw": 1.1383885512243588
+   },
+   "meta": {
+    "type": "corner",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 3.204526673012682,
+      "past": 2.346862684733228
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.320017747365624,
+      "past": 11.23143675116202
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "sketchy",
+      "impact": 13.727844264553354,
+      "past": 17.65504956297621
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "sketchy",
+      "impact": 15.089470656343208,
+      "past": 18.38898160794522
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 5.935329954158728,
+      "past": 4.5923148791675565
+     }
+    ],
+    "design": {
+     "kind": "corner",
+     "place": {
+      "x": 49.93776614752484,
+      "z": -53.04819976039608,
+      "yaw": 1.1383885512243588
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {
+      "turn": 10.590786433563208,
+      "left": 0
+     }
+    }
+   }
+  },
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": 79.23235417169742,
+    "z": -151.29125053460962,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 6.854376328996969,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.48829189913242,
+    "knuckleRadius": 5.70460976170513,
+    "runoutRadius": 11.40921952341026,
+    "tilt": 0.16616933665978628,
+    "yaw": -0.35344023035167316
+   },
+   "meta": {
+    "type": "corner",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 1.7508861057947982,
+      "past": 3.4029762797561176
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.57039071371451,
+      "past": 10.259579888297965
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 12.10448917747896,
+      "past": 16.455575875736315
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "sketchy",
+      "impact": 13.42034139311546,
+      "past": 16.528836976439294
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 5.275587451019013,
+      "past": 3.7253832017027726
+     }
+    ],
+    "design": {
+     "kind": "corner",
+     "place": {
+      "x": 79.23235417169742,
+      "z": -151.29125053460962,
+      "yaw": -0.35344023035167305
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {
+      "turn": 52.12104284052411,
+      "left": 1
+     }
+    }
+   }
+  },
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": 109.93776614752484,
+    "z": -243.04819976039607,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 6.341849113126026,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.5705977287991031,
+    "knuckleRadius": 4.208176943792096,
+    "runoutRadius": 8.416353887584192,
+    "tilt": -0.1813561037873022,
+    "yaw": 1.1383885512243588
+   },
+   "meta": {
+    "type": "corner",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 3.3318124911696057,
+      "past": 3.998671847408218
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.590657563570147,
+      "past": 9.424835102081477
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 12.439240061854761,
+      "past": 14.995894571285929
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "sketchy",
+      "impact": 13.780312530092377,
+      "past": 14.878016811426503
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 4.902326881055451,
+      "past": 3.186138646124558
+     }
+    ],
+    "design": {
+     "kind": "corner",
+     "place": {
+      "x": 109.93776614752484,
+      "z": -243.04819976039607,
+      "yaw": 1.1383885512243588
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {
+      "turn": 55.355173694243526,
+      "left": 0
+     }
+    }
+   }
+  },
+  {
+   "kind": "kicker",
+   "cfg": {
+    "x": 142.50914121256938,
+    "z": -342.965794172321,
+    "width": 5,
+    "lipHeight": 2.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 8.764967022989888,
+    "knuckleHeight": 2.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.3399291643720844,
+    "knuckleRadius": 10,
+    "runoutRadius": 20,
+    "tilt": 0.18361044531466564,
+    "yaw": -0.26113887238256805
+   },
+   "meta": {
+    "type": "corner",
+    "size": "M",
+    "speed": [
+     9,
+     13
+    ],
+    "lip": 9.330127018922196,
+    "checks": [
+     {
+      "speed": 9,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 3.67588859128485,
+      "past": 2.236360571696924
+     },
+     {
+      "speed": 11,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 12.01401778578982,
+      "past": 11.029961814890106
+     },
+     {
+      "speed": 13,
+      "pop": 3.5235,
+      "grade": "sketchy",
+      "impact": 14.26277091596051,
+      "past": 17.051599309926708
+     },
+     {
+      "speed": 13,
+      "pop": 5.481,
+      "grade": "sketchy",
+      "impact": 15.582966161753324,
+      "past": 18.16290655890147
+     },
+     {
+      "speed": 9,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 6.597251341228655,
+      "past": 4.741387355671691
+     }
+    ],
+    "design": {
+     "kind": "corner",
+     "place": {
+      "x": 142.50914121256938,
+      "z": -342.965794172321,
+      "yaw": -0.2611388723825679
+     },
+     "size": "M",
+     "speed": [
+      9,
+      13
+     ],
+     "inputs": {
+      "turn": 43.21873925774902,
+      "left": 1
+     }
+    }
+   }
+  }
+ ],
+ "lines": [
+  {
+   "name": "tables",
+   "features": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "speed": [
+    9.63,
+    10.21,
+    10.06,
+    9.67
+   ],
+   "path": [
+    [
+     -75,
+     -5,
+     0
+    ],
+    [
+     -75,
+     -640,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "meadow",
+   "features": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "speed": [
+    11.14,
+    10.07,
+    9.44,
+    11.84
+   ],
+   "path": [
+    [
+     -10,
+     -5,
+     0
+    ],
+    [
+     0,
+     -30,
+     0
+    ],
+    [
+     91,
+     -72,
+     0
+    ],
+    [
+     100,
+     -95,
+     0
+    ],
+    [
+     62,
+     -198,
+     0
+    ],
+    [
+     60,
+     -220,
+     0
+    ],
+    [
+     151,
+     -262,
+     0
+    ],
+    [
+     158,
+     -285,
+     0
+    ],
+    [
+     127,
+     -401,
+     0
+    ],
+    [
+     120,
+     -440,
+     0
+    ]
+   ]
+  }
+ ],
+ "links": []
+}

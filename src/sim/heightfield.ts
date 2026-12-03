@@ -1,5 +1,6 @@
 import * as dm from './dmath.ts';
 import { createRng, next } from './rng.ts';
+import { demField, type DemRef } from './dem.ts';
 
 /**
  * Generated ground: a plane at `pitch` reshaped by band patches and smooth noise, baked into
@@ -18,6 +19,7 @@ export type FieldConfig = {
   patches: PatchConfig[];
   forms?: FormConfig[];
   trails?: TrailConfig[];
+  dem?: DemRef; // real ground (dem.ts) in place of the plane at `pitch`; noise, banks, forms and trails still add on top
 };
 
 /**
@@ -83,12 +85,14 @@ export function buildField(cfg: FieldConfig): Field {
   const sinYaw = cfg.patches.map((p) => dm.sin(p.yaw));
   const noise = noiseLattice(cfg);
   const half = cfg.width / 2;
+  const dem = cfg.dem ? demField(cfg.dem) : undefined;
+  const ds: FieldSample = { h: 0, dx: 0, dz: 0 };
 
   for (let j = 0; j < rows; j++) {
     const z = z0 - j * cell;
     for (let i = 0; i < cols; i++) {
       const x = x0 + i * cell;
-      let y = z * slope + noise(x, z);
+      let y = (dem ? sampleField(dem, x, z, ds).h : z * slope) + noise(x, z);
       // Banks: the zone's edges roll up so a run drifting wide is turned back in.
       const over = Math.abs(x) - (half - cfg.bankWidth);
       if (over > 0) {

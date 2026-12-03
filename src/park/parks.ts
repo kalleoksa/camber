@@ -1,3 +1,4 @@
+import { addDem, type DemFile } from '../sim/dem.ts';
 import { layoutFromSlope, type Layout } from './layout.ts';
 import { PARK } from './park.ts';
 import { SLOPESTYLE } from './slopestyle.ts';
@@ -14,6 +15,10 @@ export const PARKS: Record<string, Layout> = {
   slopestyle: layoutFromSlope('slopestyle', SLOPESTYLE, { x: 0, z: 0, heading: DOWN }),
   sochi: layoutFromSlope('sochi', SOCHI, { x: 0, z: 0, heading: DOWN }),
 };
+
+// Real ground (parks/ground/, scripts/import-dem.ts) first: a layout or a take on it bakes from these.
+const grounds = import.meta.glob<DemFile>('../../parks/ground/*.json', { eager: true, import: 'default' });
+for (const g of Object.values(grounds)) addDem(g);
 
 // Every layout in parks/ (the park editor's exports, scripts/build-talma.ts), by its name.
 const files = import.meta.glob<Layout>('../../parks/*.json', { eager: true, import: 'default' });
