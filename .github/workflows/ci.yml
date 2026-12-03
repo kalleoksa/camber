@@ -18,3 +18,4 @@ jobs:
       - run: npm run determinism
       - run: npm run flow
       - run: npm run ridge
+      - run: npm run lines

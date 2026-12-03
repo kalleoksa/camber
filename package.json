@@ -26,6 +26,7 @@
     "talma-jumps": "node scripts/talma-jumps.ts",
     "flow": "node scripts/build-flow.ts",
     "ridge": "node scripts/build-ridge.ts",
+    "lines": "node scripts/build-lines.ts",
     "bot-take": "node scripts/bot-take.ts"
   },
   "dependencies": {

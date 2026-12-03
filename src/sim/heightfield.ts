@@ -17,6 +17,7 @@ export type FieldConfig = {
   noise: { seed: number; amp: number; wavelength: number; octaves: number }; // amp in m
   patches: PatchConfig[];
   forms?: FormConfig[];
+  trails?: TrailConfig[];
 };
 
 /**
@@ -27,6 +28,16 @@ export type FieldConfig = {
  * its ends are rounded the same way. Forms add up where they cross.
  */
 export type FormConfig = { points: [number, number, number][]; halfWidth: number; skirt: number };
+
+/**
+ * A trail: a line's path cut into the hill, so a rider can traverse, turn and drop in instead of
+ * only going down the fall line. Along the path it follows the ground as it is (after the forms),
+ * averaged over `smooth` m so lumps don't come through; across it, it is level for `halfWidth` m
+ * either side, then eases back into the ground over `skirt` m. Across a hill that leaves a bank
+ * rising on the uphill side and a shoulder falling away on the other. Trails are laid in order,
+ * each on the ground the ones before it left, so where two cross they meet at the same height.
+ */
+export type TrailConfig = { points: [number, number][]; halfWidth: number; skirt: number; smooth: number };
 
 /**
  * A stretch of terrain at its own steepness. Starting at `z` and running downhill, the ground
@@ -106,6 +117,7 @@ export function buildField(cfg: FieldConfig): Field {
     }
   }
   for (const form of cfg.forms ?? []) addForm(h, cols, rows, x0, z0, cell, form);
+  for (const trail of cfg.trails ?? []) addTrail(h, cols, rows, x0, z0, cell, trail);
   return { cols, rows, x0, z0, cell, h };
 }
 
@@ -113,24 +125,79 @@ const FORM_STEP = 1; // m between points of a form's rounded path: short, so the
 
 /** Adds one form to the grid: each node takes the height of the nearest point on the path, faded by its distance from it. */
 function addForm(h: Float64Array, cols: number, rows: number, x0: number, z0: number, cell: number, form: FormConfig): void {
-  const pts = form.points;
-  if (pts.length < 2) return;
-  // The path rounded through its points (Catmull-Rom), in pieces about FORM_STEP long.
+  if (form.points.length < 2) return;
+  const path = roundPath(form.points);
+  blendAlong(h, cols, rows, x0, z0, cell, path, form.halfWidth, form.skirt, (old, w, height) => old + w * height);
+}
+
+/**
+ * A path rounded through its points (Catmull-Rom), in pieces about FORM_STEP long: [x, z, value],
+ * the value (a height) eased linearly between points.
+ */
+export function roundPath(pts: readonly (readonly number[])[]): [number, number, number][] {
   const path: [number, number, number][] = [];
-  const at = (i: number): [number, number, number] => pts[Math.max(0, Math.min(pts.length - 1, i))] ?? [0, 0, 0];
+  const at = (i: number): readonly number[] => pts[Math.max(0, Math.min(pts.length - 1, i))] ?? [0, 0, 0];
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
-    const n = Math.max(1, Math.ceil(Math.sqrt((c[0] - b[0]) ** 2 + (c[1] - b[1]) ** 2) / FORM_STEP));
+    const ax = a[0] ?? 0, az = a[1] ?? 0, bx = b[0] ?? 0, bz = b[1] ?? 0, cx = c[0] ?? 0, cz = c[1] ?? 0, dx = d[0] ?? 0, dz = d[1] ?? 0;
+    const bv = b[2] ?? 0, cv = c[2] ?? 0;
+    const n = Math.max(1, Math.ceil(Math.sqrt((cx - bx) ** 2 + (cz - bz) ** 2) / FORM_STEP));
     for (let k = 0; k < n; k++) {
       const t = k / n;
       const t2 = t * t;
       const t3 = t2 * t;
       const cr = (p0: number, p1: number, p2: number, p3: number): number => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
-      path.push([cr(a[0], b[0], c[0], d[0]), cr(a[1], b[1], c[1], d[1]), b[2] + (c[2] - b[2]) * t]);
+      path.push([cr(ax, bx, cx, dx), cr(az, bz, cz, dz), bv + (cv - bv) * t]);
     }
   }
-  path.push(at(pts.length - 1));
-  const reach = form.halfWidth + form.skirt;
+  const last = at(pts.length - 1);
+  path.push([last[0] ?? 0, last[1] ?? 0, last[2] ?? 0]);
+  return path;
+}
+
+/** Cuts one trail into the grid: the ground along its path, averaged, held level across it. */
+function addTrail(h: Float64Array, cols: number, rows: number, x0: number, z0: number, cell: number, trail: TrailConfig): void {
+  if (trail.points.length < 2) return;
+  const path = roundPath(trail.points);
+  // The ground under the path as the grid has it now (bilinear is plenty: it is averaged next).
+  const raw = new Float64Array(path.length);
+  for (let i = 0; i < path.length; i++) {
+    const p = path[i];
+    if (!p) continue;
+    const u = Math.min(cols - 1.001, Math.max(0, (p[0] - x0) / cell));
+    const v = Math.min(rows - 1.001, Math.max(0, (z0 - p[1]) / cell));
+    const iu = Math.floor(u), iv = Math.floor(v);
+    const fu = u - iu, fv = v - iv;
+    const at = (a: number, b: number): number => h[(iv + b) * cols + iu + a] ?? 0;
+    raw[i] = (at(0, 0) * (1 - fu) + at(1, 0) * fu) * (1 - fv) + (at(0, 1) * (1 - fu) + at(1, 1) * fu) * fv;
+  }
+  // Pieces are about FORM_STEP long, so a box `smooth` m wide is smooth / FORM_STEP samples.
+  const r = Math.max(1, Math.round(trail.smooth / FORM_STEP / 2));
+  const eased = boxFilter(boxFilter(raw, r), r);
+  for (let i = 0; i < path.length; i++) {
+    const p = path[i];
+    if (p) p[2] = eased[i] ?? 0;
+  }
+  blendAlong(h, cols, rows, x0, z0, cell, path, trail.halfWidth, trail.skirt, (old, w, height) => old + w * (height - old));
+}
+
+/**
+ * Each node near `path` takes the value of the nearest point on it, weighted 1 within `halfWidth`
+ * and easing to 0 over `skirt`; `mix` folds that into the node's height.
+ */
+function blendAlong(
+  h: Float64Array,
+  cols: number,
+  rows: number,
+  x0: number,
+  z0: number,
+  cell: number,
+  path: [number, number, number][],
+  halfWidth: number,
+  skirt: number,
+  mix: (old: number, w: number, value: number) => number,
+): void {
+  const reach = halfWidth + skirt;
   const near = new Float64Array(cols * rows).fill(Infinity); // distance to the path
   const high = new Float64Array(cols * rows); // the path's height at its nearest point
   for (let s = 0; s + 1 < path.length; s++) {
@@ -161,11 +228,11 @@ function addForm(h: Float64Array, cols: number, rows: number, x0: number, z0: nu
     const dist = near[k] ?? Infinity;
     if (dist >= reach) continue;
     let w = 1;
-    if (dist > form.halfWidth) {
-      const t = 1 - (dist - form.halfWidth) / form.skirt;
+    if (dist > halfWidth) {
+      const t = 1 - (dist - halfWidth) / skirt;
       w = t * t * (3 - 2 * t);
     }
-    h[k] = (h[k] ?? 0) + w * (high[k] ?? 0);
+    h[k] = mix(h[k] ?? 0, w, high[k] ?? 0);
   }
 }
 
