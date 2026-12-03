@@ -589,6 +589,7 @@ function render(alpha: number): void {
   if (editing && editor) {
     editor.update(dt);
     view.ground.update(editor.camera.position, 3);
+    view.updateLight(editor.camera, params);
     view.renderer.render(view.scene, editor.camera);
     return;
   }
@@ -625,6 +626,7 @@ function render(alpha: number): void {
   // Terrain detail round the camera: all of it on the first frame, then a few ms a frame.
   view.ground.update(chase.camera.position, terrainSharp ? 3 : 2000);
   terrainSharp = true;
+  view.updateLight(chase.camera, params);
   view.renderer.render(view.scene, chase.camera);
   inputOverlay.draw();
 

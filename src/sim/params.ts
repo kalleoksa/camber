@@ -464,6 +464,19 @@ export const params = {
     flutterPerSpeed: 0.00045, // m of shell flutter per m/s of speed — a pure function of sim time, no state
     flutterMax: 0.008, // m
   },
+  // Sun, sky and haze (render/light.ts), render only. On white snow the shadows show the
+  // shape of the ground, so the sun is low and across the fall line.
+  light: {
+    sunElevation: 0.42, // rad above the horizon (~24°)
+    sunAzimuth: 1.75, // rad from straight down the hill round toward +X: 0 is into the sun riding down, π behind you
+    sunIntensity: 5.5,
+    fill: 2.0, // blue sky fill: how light the shadows are
+    shadowSize: 160, // m, side of the square of ground the shadow map covers
+    shadowAhead: 55, // m ahead of the camera the square is centred
+    shadowMap: 2048, // px per side
+    fogNear: 150, // m where the haze starts
+    fogFar: 900, // m where it is total
+  },
   spray: {
     rate: 900, // particles/s at full scrub
     scrubRef: 18.0, // m/s² of edge scrub that saturates emission — measured carve range is 3..23

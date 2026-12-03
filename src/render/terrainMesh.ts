@@ -133,6 +133,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;
+    mesh.castShadow = true; // lips, rolls and ridges shade the snow below them
     return mesh;
   }
 

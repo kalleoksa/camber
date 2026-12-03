@@ -9,6 +9,7 @@ import { length, vec3, type Vec3 } from '../sim/vec3.ts';
 import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
+import { createLight } from './light.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
@@ -188,6 +189,8 @@ export type SceneView = {
    * moving horizon and invites reading a flat board as resting on the ground.
    */
   setStage(clean: boolean): void;
+  /** Sun, shadow square and sky follow the camera being drawn from. */
+  updateLight(camera: THREE.PerspectiveCamera, params: Params): void;
   setDressed(on: boolean): void;
   /**
    * Show another park, or this one edited. `changed`: where the ground moved (a feature's old
@@ -550,13 +553,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9db6cc);
-  scene.fog = new THREE.Fog(0x9db6cc, 60, 320);
-
-  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
-  sun.position.set(-40, 80, 30);
-  scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xbcd7f0, 0xe8eef4, 1.1));
+  const light = createLight(scene, renderer);
 
   const snowMap = snowTexture();
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
@@ -575,7 +572,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const downhill = downhillArrow();
   downhill.visible = false;
   scene.add(downhill);
-  const skyColour = new THREE.Color(0x9db6cc);
+  const skyColour = scene.background as THREE.Color;
   const stageColour = new THREE.Color(0xeef2f6);
   const fog = scene.fog;
 
@@ -972,9 +969,14 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       markers.visible = !clean;
       scene.fog = clean ? null : fog;
       scene.background = clean ? stageColour : skyColour;
+      light.sky.visible = !clean;
       // Reach diagnostics belong to authoring, not to play.
       rig.showReach(clean);
       downhill.visible = clean;
+    },
+
+    updateLight(camera, params) {
+      light.update(camera, params);
     },
 
     setDressed(on) {
