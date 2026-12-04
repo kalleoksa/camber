@@ -8,10 +8,11 @@ import type { Light } from './light.ts';
  * What stands round a park on real ground (parks/scenery/, scripts/import-scenery.ts): the
  * mountains out to the horizon and the trees near the park. Render only.
  *
- * It is drawn in a pass of its own before the park, with a camera that reaches kilometres; then
- * the depth is cleared and the park is drawn over it as before. The park's own camera keeps its
- * short range and its depth precision, and the park always draws over the mountains, which
- * it is in front of anyway: the camera is in the park.
+ * The mountains are drawn in a pass of its own before the park, with a camera that reaches tens of
+ * kilometres; then the depth is cleared and the park is drawn over it as before. The park's own
+ * camera keeps its short range and its depth precision, and the ridden ground always draws over the
+ * mountains, which it is in front of anyway: the camera is over it. The trees go in the park's own
+ * scene (`near`), as they stand on the ridden ground.
  */
 export type BackdropGrid = { cols: number; rows: number; x0: number; z0: number; cell: number; base: number; step: number; none: number; heights: string; forest: string };
 export type SceneryFile = {
@@ -22,6 +23,8 @@ export type SceneryFile = {
 };
 
 export type Scenery = {
+  /** What stands where it is ridden among (the trees): for the park's own scene, drawn with it. */
+  near: THREE.Object3D;
   /** The far pass from `camera`; the caller then clears depth and draws the park. */
   drawFar(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, params: Params): void;
   dispose(): void;
@@ -32,8 +35,7 @@ const ROCK = new THREE.Color(0x7f8798);
 const FOREST = new THREE.Color(0x22332b);
 const ROCK_FROM = 35; // ° of slope where snow starts giving way to rock
 const ROCK_TO = 48; // ° where it is all rock
-const SINK = 0.6; // m a tree stands into the ground, so a coarse grid's error doesn't leave it floating
-const NEAR_FIELD = 35; // m round the park's ground where its own (sim) heights are used for a tree's foot
+const SINK = 0.6; // m a tree stands into the ground, so a coarse mesh's error doesn't leave it floating
 
 type Grid = { g: BackdropGrid; h: Float32Array }; // h: NaN where there is no data
 
@@ -125,7 +127,7 @@ function spruce(): THREE.BufferGeometry {
   return merged;
 }
 
-export function createScenery(file: SceneryFile, terrain: Terrain, field: { width: number; length: number }, light: Light): Scenery {
+export function createScenery(file: SceneryFile, terrain: Terrain, light: Light): Scenery {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 1, 20000);
   const fog = new THREE.Fog(light.fog.color, 600, 26000);
@@ -144,7 +146,8 @@ export function createScenery(file: SceneryFile, terrain: Terrain, field: { widt
     scene.add(gridMesh(grid, hole, ground));
   });
 
-  // Trees, each on the ground under it: the park's own where that reaches, the finest grid else.
+  // Trees, each on the ground under it: the ridden ground (the sim's) where that reaches, the finest
+  // grid else. They are drawn with the park, not in the far pass: the rider is among them.
   const t = file.trees;
   const xz = new DataView(Uint8Array.from(atob(t.xz), (c) => c.charCodeAt(0)).buffer);
   const th = Uint8Array.from(atob(t.height), (c) => c.charCodeAt(0));
@@ -156,7 +159,9 @@ export function createScenery(file: SceneryFile, terrain: Terrain, field: { widt
   const p = new THREE.Vector3();
   const tint = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
-  const onField = (x: number, z: number): boolean => Math.abs(x) < field.width / 2 + NEAR_FIELD && z < NEAR_FIELD && z > -field.length - NEAR_FIELD;
+  const ridden = terrain.field?.beyond ?? terrain.field;
+  const onField = (x: number, z: number): boolean =>
+    !!ridden && x > ridden.x0 + ridden.cell && x < ridden.x0 + (ridden.cols - 2) * ridden.cell && z < ridden.z0 - ridden.cell && z > ridden.z0 - (ridden.rows - 2) * ridden.cell;
   let n = 0;
   for (let k = 0; k < t.count; k++) {
     const x = xz.getInt16(4 * k, true) * t.xzStep;
@@ -182,9 +187,11 @@ export function createScenery(file: SceneryFile, terrain: Terrain, field: { widt
   trees.instanceMatrix.needsUpdate = true;
   if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
   trees.frustumCulled = false;
-  scene.add(trees);
+  trees.castShadow = true;
+  trees.receiveShadow = true;
 
   return {
+    near: trees,
     drawFar(renderer, from, params) {
       camera.position.copy(from.position);
       camera.quaternion.copy(from.quaternion);
@@ -206,6 +213,10 @@ export function createScenery(file: SceneryFile, terrain: Terrain, field: { widt
       renderer.render(scene, camera);
     },
     dispose() {
+      trees.removeFromParent();
+      trees.geometry.dispose();
+      (trees.material as THREE.Material).dispose();
+      trees.dispose();
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh && o !== light.sky) {
           o.geometry.dispose();

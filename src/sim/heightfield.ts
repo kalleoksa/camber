@@ -20,6 +20,7 @@ export type FieldConfig = {
   forms?: FormConfig[];
   trails?: TrailConfig[];
   dem?: DemRef; // real ground (dem.ts) in place of the plane at `pitch`; noise, banks, forms and trails still add on top
+  around?: DemRef; // real ground past the grid's edges, so a rider leaving the zone rides on (dem.ts); without it the ground runs on flat
 };
 
 /**
@@ -67,10 +68,12 @@ export type Field = {
   z0: number; // m, z of row 0 (rows run downhill, -Z)
   cell: number;
   h: Float64Array;
+  beyond?: Field; // the ground past the grid's edges (FieldConfig.around), handed over to across BLEND
 };
 
 const MARGIN = 40; // m of grid past the zone on every side, for run-out and the bicubic stencil
 const STEP = 0.5; // m, resolution of a patch's height profile
+const BLEND = 20; // m inside the grid's edge over which it hands over to the ground beyond it
 
 export function buildField(cfg: FieldConfig): Field {
   const cell = cfg.cell;
@@ -122,7 +125,7 @@ export function buildField(cfg: FieldConfig): Field {
   }
   for (const form of cfg.forms ?? []) addForm(h, cols, rows, x0, z0, cell, form);
   for (const trail of cfg.trails ?? []) addTrail(h, cols, rows, x0, z0, cell, trail);
-  return { cols, rows, x0, z0, cell, h };
+  return { cols, rows, x0, z0, cell, h, ...(cfg.around ? { beyond: demField(cfg.around) } : {}) };
 }
 
 const FORM_STEP = 1; // m between points of a form's rounded path: short, so the height a node takes from the path changes smoothly on the inside of a bend
@@ -327,8 +330,57 @@ function noiseLattice(cfg: FieldConfig): (x: number, z: number) => number {
 /** Height and slope written here by sampleField: module scratch, so the tick path never allocates. */
 export type FieldSample = { h: number; dx: number; dz: number };
 
-/** Catmull-Rom bicubic: height plus its x and z derivatives, continuous across cells. */
+const beyondSample: FieldSample = { h: 0, dx: 0, dz: 0 };
+
+/**
+ * Height and slope at (x, z). Past the grid's edges the ground beyond it takes over, eased in
+ * over BLEND m inside them; without one, the edge rows run on flat.
+ */
 export function sampleField(f: Field, x: number, z: number, out: FieldSample): FieldSample {
+  const b = f.beyond;
+  if (!b) return sampleGrid(f, x, z, out);
+  // Distance inside the grid's usable part (where the bicubic stencil fits), and its gradient.
+  let d = x - (f.x0 + f.cell);
+  let ddx = 1;
+  let ddz = 0;
+  const right = f.x0 + (f.cols - 2) * f.cell - x;
+  const top = f.z0 - f.cell - z;
+  const bottom = z - (f.z0 - (f.rows - 2) * f.cell);
+  if (right < d) {
+    d = right;
+    ddx = -1;
+  }
+  if (top < d) {
+    d = top;
+    ddx = 0;
+    ddz = -1;
+  }
+  if (bottom < d) {
+    d = bottom;
+    ddx = 0;
+    ddz = 1;
+  }
+  if (d >= BLEND) return sampleGrid(f, x, z, out);
+  const o = sampleGrid(b, x, z, beyondSample);
+  if (d <= 0) {
+    out.h = o.h;
+    out.dx = o.dx;
+    out.dz = o.dz;
+    return out;
+  }
+  sampleGrid(f, x, z, out);
+  const t = d / BLEND;
+  const w = t * t * (3 - 2 * t);
+  const dw = (6 * t * (1 - t)) / BLEND; // dw/dd
+  const diff = out.h - o.h;
+  out.dx = o.dx + w * (out.dx - o.dx) + diff * dw * ddx;
+  out.dz = o.dz + w * (out.dz - o.dz) + diff * dw * ddz;
+  out.h = o.h + w * diff;
+  return out;
+}
+
+/** Catmull-Rom bicubic: height plus its x and z derivatives, continuous across cells. */
+function sampleGrid(f: Field, x: number, z: number, out: FieldSample): FieldSample {
   const u = (x - f.x0) / f.cell;
   const v = (f.z0 - z) / f.cell;
   const iu = Math.min(f.cols - 3, Math.max(1, Math.floor(u)));

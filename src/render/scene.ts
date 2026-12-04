@@ -973,6 +973,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     setStage(clean) {
       staged = clean;
+      if (scenery) scenery.near.visible = !clean;
       slope.group.visible = !clean;
       markers.visible = !clean;
       scene.fog = clean ? null : fog;
@@ -989,9 +990,13 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     setScenery(file, terrain) {
       scenery?.dispose();
-      scenery = file ? createScenery(file, terrain, size, light) : undefined;
-      // Without scenery the sky is the park's own again.
-      if (!scenery) scene.add(light.sky);
+      scenery = file ? createScenery(file, terrain, light) : undefined;
+      if (scenery) {
+        scenery.near.visible = !staged;
+        scene.add(scenery.near);
+      } else {
+        scene.add(light.sky); // without scenery the sky is the park's own again
+      }
     },
 
     draw(camera, params) {

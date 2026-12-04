@@ -2,6 +2,9 @@
  * Laax: `node scripts/build-laax.ts` writes parks/laax.json (?park=laax), on real ground —
  * parks/ground/laax.json, the slope south of the Crap Sogn Gion top station (scripts/import-dem.ts).
  *
+ * Past the park's edges the rider rides on, over parks/ground/laax-around.json: 1.6 × 1.75 km of
+ * the real mountain at 4 m.
+ *
  * The ground is left as it is. Beside the superpipe's trench (x ≈ −135, the top 150 m) the park's
  * jump line is shaped into the hill: four tables down the fall line, each a near-flat deck about
  * 40 m long ending in a ~30° landing some 17 m high. Each deck gets a kit kicker whose own
@@ -29,6 +32,7 @@ type LineDef = { name: string; points: [number, number][]; spots: Spot[] };
 
 const LAAX = {
   ground: { name: 'laax', checksum: '087ab10c168b2a87' }, // parks/ground/laax.json; the import prints the checksum
+  around: { name: 'laax-around', checksum: '5bb0e6a6007bb92b' }, // the mountain round the park, ridden past its edges
   length: 700, // m down the ground file
   width: 360, // m across
   cell: 1, // m between heightfield nodes
@@ -95,6 +99,7 @@ const field: FieldConfig = {
   noise: { seed: 0, amp: 0, wavelength: 80, octaves: 1 },
   patches: [],
   dem: LAAX.ground,
+  around: LAAX.around,
 };
 // The nominal grade, for anything that asks the ground for one: its mean down the middle.
 const plain = createSlope({ length: LAAX.length, width: LAAX.width, pitch: 0, field }, buildField(field));

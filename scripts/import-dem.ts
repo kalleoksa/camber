@@ -14,18 +14,32 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { demChecksum, type DemFile } from '../src/sim/dem.ts';
 import { eachPoint, frame, LAAX_FRAME, tileFile } from './swisstopo.ts';
 
-const GROUND = {
-  name: 'laax',
+const SOURCE = {
   source: 'swisstopo swissALTI3D 2019, 2 m: Laax, the slope south of the Crap Sogn Gion top station',
   tiles: ['2734-1187', '2734-1188', '2735-1187', '2735-1188', '2736-1187', '2736-1188'],
   ...LAAX_FRAME, // where it sits on the Swiss grid and which way it faces (swisstopo.ts)
-  width: 360, // m across
-  length: 700, // m down
-  margin: 60, // m past every side: the bake's own margin plus its bicubic stencil
-  cell: 2, // m between stored nodes, the source's own spacing
   snow: 3, // m, Gaussian softening: snow cover and grooming fill what is smaller than this
-  step: 0.01, // m per stored unit
 };
+// Each file a rectangle in the game's frame: x across, z down (z0 its top, z1 its bottom).
+const GROUNDS = [
+  {
+    // The park's own: its 360 × 700 m plus 60 m past every side (the bake's margin and its stencil).
+    name: 'laax',
+    x: [-240, 240],
+    z: [60, -760],
+    cell: 2, // m between stored nodes, the source's own spacing
+    step: 0.01, // m per stored unit
+  },
+  {
+    // The open mountain round it, ridden past the park's edges (FieldConfig.around): coarser, as
+    // nothing is built on it.
+    name: 'laax-around',
+    x: [-800, 800],
+    z: [300, -1450],
+    cell: 4,
+    step: 0.02,
+  },
+];
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: node scripts/import-dem.ts <dir with the .xyz.zip tiles>');
@@ -33,15 +47,15 @@ if (!dir) throw new Error('usage: node scripts/import-dem.ts <dir with the .xyz.
 // The source grid: every tile pasted into one, row 0 at the north edge, nodes at cell centres.
 const T = 1000;
 const SRC = 2;
-const es = GROUND.tiles.map((t) => Number(t.split('-')[0]));
-const ns = GROUND.tiles.map((t) => Number(t.split('-')[1]));
+const es = SOURCE.tiles.map((t) => Number(t.split('-')[0]));
+const ns = SOURCE.tiles.map((t) => Number(t.split('-')[1]));
 const e0 = Math.min(...es) * T + SRC / 2;
 const n0 = (Math.max(...ns) + 1) * T - SRC / 2;
 const cols = ((Math.max(...es) - Math.min(...es) + 1) * T) / SRC;
 const rows = ((Math.max(...ns) - Math.min(...ns) + 1) * T) / SRC;
 const src = new Float64Array(cols * rows).fill(NaN);
 
-for (const t of GROUND.tiles) {
+for (const t of SOURCE.tiles) {
   const file = tileFile(dir, t, '2');
   if (!file) throw new Error(`tile ${t}: no .xyz.zip in ${dir}`);
   eachPoint(file, (e, n, h) => {
@@ -72,7 +86,7 @@ function soften(a: Float64Array, sigma: number): Float64Array {
   };
   return pass(pass(a, 1, 0), 0, 1);
 }
-const snow = soften(src, GROUND.snow);
+const snow = soften(src, SOURCE.snow);
 
 /** Bilinear height at LV95 (e, n). */
 function at(e: number, n: number): number {
@@ -89,34 +103,32 @@ function at(e: number, n: number): number {
   return h;
 }
 
-const [E, N] = GROUND.top;
-const lv95 = frame(GROUND).toLv95;
-
-const g = GROUND;
-const x0 = -g.width / 2 - g.margin;
-const z0 = g.margin;
-const gc = Math.round((g.width + 2 * g.margin) / g.cell) + 1;
-const gr = Math.round((g.length + 2 * g.margin) / g.cell) + 1;
+const [E, N] = SOURCE.top;
+const lv95 = frame(SOURCE).toLv95;
 const zero = at(E, N);
-const h = new Float64Array(gc * gr);
-for (let j = 0; j < gr; j++) for (let i = 0; i < gc; i++) h[j * gc + i] = at(...lv95(x0 + i * g.cell, z0 - j * g.cell)) - zero;
-
-let lo = Infinity;
-let hi = -Infinity;
-for (const v of h) {
-  lo = Math.min(lo, v);
-  hi = Math.max(hi, v);
-}
-const base = Math.floor(lo);
-if ((hi - base) / g.step > 65535) throw new Error(`${(hi - base).toFixed(0)} m of relief won't fit in 16 bits at ${g.step} m`);
-const bytes = Buffer.alloc(gc * gr * 2);
-for (let i = 0; i < h.length; i++) bytes.writeUInt16LE(Math.round(((h[i] ?? 0) - base) / g.step), i * 2);
-
-const body = { cols: gc, rows: gr, x0, z0, cell: g.cell, base, step: g.step, data: bytes.toString('base64') };
-const file: DemFile = { name: g.name, source: `${g.source}; top LV95 ${E} ${N}, fall line ${g.bearing}°`, ...body, checksum: demChecksum(body) };
 mkdirSync(new URL('../parks/ground/', import.meta.url), { recursive: true });
-writeFileSync(new URL(`../parks/ground/${g.name}.json`, import.meta.url), JSON.stringify(file) + '\n');
 
-const mid = (z: number): number => h[Math.round((z0 - z) / g.cell) * gc + Math.round(-x0 / g.cell)] ?? 0;
-console.log(`${g.name}: ${gc} × ${gr} nodes, ${(bytes.length / 1024).toFixed(0)} kB, checksum ${file.checksum}`);
-console.log(`drop ${(-mid(-g.length)).toFixed(0)} m over ${g.length} m (${((Math.atan(-mid(-g.length) / g.length) * 180) / Math.PI).toFixed(1)}° mean), relief ${(hi - lo).toFixed(0)} m`);
+for (const g of GROUNDS) {
+  const [x0 = 0, x1 = 0] = g.x;
+  const [z0 = 0, z1 = 0] = g.z;
+  const gc = Math.round((x1 - x0) / g.cell) + 1;
+  const gr = Math.round((z0 - z1) / g.cell) + 1;
+  const h = new Float64Array(gc * gr);
+  for (let j = 0; j < gr; j++) for (let i = 0; i < gc; i++) h[j * gc + i] = at(...lv95(x0 + i * g.cell, z0 - j * g.cell)) - zero;
+
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of h) {
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  const base = Math.floor(lo);
+  if ((hi - base) / g.step > 65535) throw new Error(`${g.name}: ${(hi - base).toFixed(0)} m of relief won't fit in 16 bits at ${g.step} m`);
+  const bytes = Buffer.alloc(gc * gr * 2);
+  for (let i = 0; i < h.length; i++) bytes.writeUInt16LE(Math.round(((h[i] ?? 0) - base) / g.step), i * 2);
+
+  const body = { cols: gc, rows: gr, x0, z0, cell: g.cell, base, step: g.step, data: bytes.toString('base64') };
+  const file: DemFile = { name: g.name, source: `${SOURCE.source}; top LV95 ${E} ${N}, fall line ${SOURCE.bearing}°`, ...body, checksum: demChecksum(body) };
+  writeFileSync(new URL(`../parks/ground/${g.name}.json`, import.meta.url), JSON.stringify(file) + '\n');
+  console.log(`${g.name}: ${gc} × ${gr} nodes at ${g.cell} m, ${(bytes.length / 1024).toFixed(0)} kB, relief ${(hi - lo).toFixed(0)} m, checksum ${file.checksum}`);
+}
