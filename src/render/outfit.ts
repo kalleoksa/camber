@@ -304,14 +304,12 @@ function mitten(thumb: 1 | -1): THREE.Group {
   const t = blob(c.palm, thumb * 0.047, 0.012, -0.014, 0.019, 0.036, 0.019);
   t.rotation.z = -thumb * 0.45;
   g.add(t);
-  // Undercuff, up inside the sleeve: narrower than the sleeve's end (OUTFIT.cuff), with its wrist
-  // strap across the back.
-  const p: Profile = [[0, -0.1], [0.062, -0.1], [0.066, -0.06], [0.064, -0.03], [0.054, -0.008], [0, -0.008]];
-  g.add(tube(p, 1, c.mitt));
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.006), c.mitt);
-  strap.position.set(thumb * 0.008, -0.03, 0.066);
-  strap.rotation.z = thumb * 0.15;
-  g.add(strap);
+  // Undercuff: a slim wrist, the shape of the shell's base, running up inside the sleeve. No
+  // gauntlet and nothing proud of it, so the sleeve's end falls straight onto the mitt.
+  const p: Profile = [[0, -0.11], [0.046, -0.11], [0.044, -0.05], [0.041, -0.02], [0.039, -0.004], [0, -0.004]];
+  const wrist = tube(p, 1, c.mitt);
+  wrist.scale.z = 0.72;
+  g.add(wrist);
   return g;
 }
 
