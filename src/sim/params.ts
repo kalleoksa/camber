@@ -507,15 +507,20 @@ export const params = {
     drift: 0.3, // m height of wind drifts — light and shade only, the ground itself doesn't move
     driftSize: 3.5, // m across a drift; they run ~3× longer along the wind
   },
-  // The board's line in the snow, drawn, multiplied onto it: 1 leaves the snow as it is. Render only.
+  // The board's line in the snow, drawn over it: shades are × the snow's brightness, 1 as it
+  // is, under 1 darker, over 1 lighter. Render only.
   tracks: {
     spacing: 0.3, // m between points along the line
-    width: 0.34, // m across in untracked powder: the trench
+    width: 0.32, // m across in untracked powder, the board along its line: the trench
     pisteWidth: 0.07, // m across on the piste: the edge's cut
-    floorShade: 0.5, // × the snow's brightness at the trench floor
-    wall: 1.0, // how steeply the walls face the floor, for their light: 1 is 45°
-    wallShade: 0.55, // how dark a wall turned fully from the sun gets: 0 never, 1 black
-    pisteShade: 0.82, // × the snow's brightness along the piste line
+    cut: 1.3, // m of extra width with the board square across its line — a shifty, a speed check
+    depth: 0.15, // m deep in powder: sets how far the lip's shadow reaches across the floor
+    berm: 0.08, // m either side where the thrown-out snow banks up
+    floorShade: 0.9, // the trench floor in the sun
+    shadowShade: 0.68, // the floor in the lip's shadow
+    lipShade: 1.06, // the lip on the sun's side
+    sunlit: 1.18, // the far wall, facing the sun
+    pisteShade: 0.86, // the piste line
     lift: 0.015, // m above the snow, so it doesn't flicker into it
   },
   spray: {

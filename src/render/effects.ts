@@ -179,14 +179,21 @@ export function createPowder(): Powder {
 }
 
 const MAX_SEGMENTS = 3000;
-const ACROSS = 3; // vertices across a track: two lips and the floor between them
+// Vertices across a track, left to right: berm, lip, wall foot, the shadow's edge (two, 1 cm
+// apart, so it is crisp), wall foot, lip, berm.
+const ACROSS = 8;
+const EDGE = 0.005; // m, half the shadow edge's softness
+const WALL = 0.02; // m, how much of a wall shows from above
 
 /**
  * The board's line in the snow: a ribbon laid on the surface behind the board while it is on
- * the snow, multiplied onto it so it only ever darkens — under a bright sun lit snow is near
- * white, and a lit ribbon can't read darker than it. In untracked powder a wide trench: a
- * shaded floor, and each wall as dark as it is turned away from the sun. On the piste a thin
- * cut line. The oldest segment is overwritten when the buffer is full.
+ * the snow, blended as twice the snow times its colour, so 0.5 leaves the snow as it is, under
+ * darkens and over lightens — a lit ribbon would come out flat white next to sunlit snow.
+ * In powder a trench `depth` deep: the lip on the sun's side throws a crisp shadow across the
+ * floor, as long as the sun is low; the far wall faces the sun and is bright; the displaced
+ * snow banks up in berms either side. On the piste a thin cut line. Turned across its line —
+ * a shifty, a speed check — the board cuts a wider swath. The oldest segment is overwritten
+ * when the buffer is full.
  */
 export type Tracks = { object: THREE.Mesh; update(view: RiderView, terrain: Terrain, params: Params): void; clear(): void };
 
@@ -194,14 +201,14 @@ export function createTracks(): Tracks {
   const verts = MAX_SEGMENTS * 2 * ACROSS;
   const positions = new Float32Array(verts * 3);
   const colours = new Float32Array(verts * 3);
-  const index = new Uint32Array(MAX_SEGMENTS * 12);
+  const index = new Uint32Array(MAX_SEGMENTS * (ACROSS - 1) * 6);
   for (let s = 0; s < MAX_SEGMENTS; s++) {
-    // Row 0 is the previous point, row 1 this one; columns left lip, floor, right lip.
+    // Row 0 is the previous point, row 1 this one.
     const v = s * 2 * ACROSS;
-    for (let c = 0; c < 2; c++) {
+    for (let c = 0; c < ACROSS - 1; c++) {
       const a = v + c;
       const b = v + ACROSS + c;
-      index.set([a, a + 1, b, b, a + 1, b + 1], s * 12 + c * 6);
+      index.set([a, a + 1, b, b, a + 1, b + 1], (s * (ACROSS - 1) + c) * 6);
     }
   }
   const positionAttribute = new THREE.BufferAttribute(positions, 3);
@@ -214,11 +221,13 @@ export function createTracks(): Tracks {
 
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
-    blending: THREE.MultiplyBlending,
-    premultipliedAlpha: true,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.DstColorFactor,
+    blendDst: THREE.SrcColorFactor, // src·dst + dst·src: twice the snow times the colour
     transparent: true,
     depthWrite: false,
     fog: false,
+    toneMapped: false,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -226,6 +235,9 @@ export function createTracks(): Tracks {
   });
   const object = new THREE.Mesh(geometry, material);
   object.frustumCulled = false;
+  // The blend works on what reaches the screen, so the colour must come out of the sRGB
+  // conversion as written: 0.5 on screen is no change.
+  const linear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
   const contact = createContact();
   const up = new THREE.Vector3();
@@ -233,9 +245,10 @@ export function createTracks(): Tracks {
   const right = new THREE.Vector3();
   const base = new THREE.Vector3();
   const toSun = new THREE.Vector3();
-  const n = new THREE.Vector3();
   // This point's cross-section, kept to join the next one to: per column x, y, z, shade.
   const row = new Float32Array(ACROSS * 4);
+  const across = new Float32Array(ACROSS); // m from the middle, + right
+  const shades = new Float32Array(ACROSS); // × the snow's brightness, 1 as it is
   let has = false;
   let cursor = 0;
   let segments = 0;
@@ -245,9 +258,9 @@ export function createTracks(): Tracks {
     positions[v * 3 + 1] = row[r + 1] ?? 0;
     positions[v * 3 + 2] = row[r + 2] ?? 0;
     const shade = row[r + 3] ?? 1;
-    colours[v * 3] = shade;
-    colours[v * 3 + 1] = shade;
-    colours[v * 3 + 2] = Math.min(1, shade + 0.06); // shade in snow is blue
+    colours[v * 3] = linear(shade * 0.5);
+    colours[v * 3 + 1] = linear(shade * 0.5);
+    colours[v * 3 + 2] = linear(Math.min(1, shade < 1 ? shade + 0.06 : shade) * 0.5); // shade in snow is blue
   };
   const touched = (attribute: THREE.BufferAttribute): void => {
     attribute.addUpdateRange(cursor * 2 * ACROSS * 3, 2 * ACROSS * 3);
@@ -275,35 +288,66 @@ export function createTracks(): Tracks {
       terrain.sample(x, z, contact);
       const snow = params.powder.mix * (1 - contact.groomed);
       up.set(contact.normal.x, contact.normal.y, contact.normal.z).normalize();
-      forward.set(Math.sin(view.heading), 0, Math.cos(view.heading));
+      // Along the travel, not the board: a skid's line runs where the rider goes.
+      forward.set(Math.sin(view.course), 0, Math.cos(view.course));
       forward.addScaledVector(up, -forward.dot(up)).normalize();
       right.crossVectors(up, forward);
       base.set(x, contact.height, z).addScaledVector(up, t.lift);
+
+      const yaw = view.heading + view.shifty - view.course; // the board across its line
+      const half = 0.5 * (t.pisteWidth + (t.width - t.pisteWidth) * snow + t.cut * Math.abs(Math.sin(yaw)));
+      const depth = t.depth * snow;
+      const berm = t.berm * snow;
       const ce = Math.cos(params.light.sunElevation);
       toSun.set(Math.sin(params.light.sunAzimuth) * ce, Math.sin(params.light.sunElevation), -Math.cos(params.light.sunAzimuth) * ce);
-      const flat = Math.max(up.dot(toSun), 0.05); // the snow round it, lit
-      const half = 0.5 * (t.width * snow + t.pisteWidth * (1 - snow));
+      const sunAcross = toSun.dot(right); // + the sun is to the right of the line
+      const sunUp = Math.max(toSun.dot(up), 0.05);
+      // The sun's-side lip shades the floor out to this far from its wall.
+      const shadow = Math.max(0, Math.min((depth * Math.abs(sunAcross)) / sunUp, 2 * (half - WALL) - 2 * EDGE));
+      const fromRight = sunAcross > 0;
+      const edgeAt = fromRight ? half - WALL - shadow : -half + WALL + shadow;
+
+      across[0] = -half - berm;
+      across[1] = -half;
+      across[2] = -half + WALL;
+      across[3] = edgeAt - EDGE;
+      across[4] = edgeAt + EDGE;
+      across[5] = half - WALL;
+      across[6] = half;
+      across[7] = half + berm;
+      // Powder: the sun's side lip and berm catch it, its wall foot is in the shadow; the far
+      // wall faces it. The piste: one even cut.
+      const lit = 1 + (t.sunlit - 1) * Math.min(1, Math.abs(sunAcross) / sunUp);
+      const near = shades; // reads left to right; mirrored below when the sun is on the right
+      near[0] = 1;
+      near[1] = t.lipShade;
+      near[2] = t.shadowShade;
+      near[3] = t.shadowShade;
+      near[4] = t.floorShade;
+      near[5] = t.floorShade;
+      near[6] = lit;
+      near[7] = 1;
+      if (fromRight) {
+        for (let c = 0; c < ACROSS / 2; c++) {
+          const a = shades[c] ?? 1;
+          shades[c] = shades[ACROSS - 1 - c] ?? 1;
+          shades[ACROSS - 1 - c] = a;
+        }
+      }
 
       if (has) {
         const v = cursor * 2 * ACROSS;
         for (let c = 0; c < ACROSS; c++) put(v + c, c * 4);
       }
       for (let c = 0; c < ACROSS; c++) {
-        const side = c - 1; // −1 left lip, 0 floor, +1 right lip
-        let shade: number;
-        if (side === 0) {
-          shade = t.pisteShade + (t.floorShade - t.pisteShade) * snow;
-        } else {
-          // A wall faces the floor; it is as dark as it is turned from the sun, next to the snow.
-          n.copy(up).addScaledVector(right, -side * t.wall).normalize();
-          const wall = Math.min(1, Math.max(n.dot(toSun), 0) / flat);
-          shade = t.pisteShade + (1 - (1 - wall) * t.wallShade - t.pisteShade) * snow;
-        }
+        const u = across[c] ?? 0;
+        const inside = c > 0 && c < ACROSS - 1;
+        const piste = inside ? t.pisteShade : 1;
         const r = c * 4;
-        row[r] = base.x + right.x * side * half;
-        row[r + 1] = base.y + right.y * side * half;
-        row[r + 2] = base.z + right.z * side * half;
-        row[r + 3] = shade;
+        row[r] = base.x + right.x * u;
+        row[r + 1] = base.y + right.y * u;
+        row[r + 2] = base.z + right.z * u;
+        row[r + 3] = piste + ((shades[c] ?? 1) - piste) * snow;
       }
       if (has) {
         const v = cursor * 2 * ACROSS + ACROSS;
@@ -312,7 +356,7 @@ export function createTracks(): Tracks {
         touched(colourAttribute);
         cursor = (cursor + 1) % MAX_SEGMENTS;
         segments = Math.min(segments + 1, MAX_SEGMENTS);
-        geometry.setDrawRange(0, segments * 12);
+        geometry.setDrawRange(0, segments * (ACROSS - 1) * 6);
       }
       has = true;
     },
