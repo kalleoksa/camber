@@ -507,21 +507,21 @@ export const params = {
     drift: 0.3, // m height of wind drifts — light and shade only, the ground itself doesn't move
     driftSize: 3.5, // m across a drift; they run ~3× longer along the wind
   },
-  // The board's line in the snow, drawn over it: shades are × the snow's brightness, 1 as it
-  // is, under 1 darker, over 1 lighter. Render only.
+  // The board's line in the snow, painted into it like the corduroy: shades are × the snow's
+  // brightness, 1 as it is, under 1 darker (and bluer), over 1 lighter. Render only.
   tracks: {
     spacing: 0.3, // m between points along the line
-    width: 0.32, // m across in untracked powder, the board along its line: the trench
-    pisteWidth: 0.07, // m across on the piste: the edge's cut
+    width: 0.4, // m across in untracked powder, the board along its line: the trench
+    pisteWidth: 0.12, // m across on the piste: the edge's cut
     cut: 1.3, // m of extra width with the board square across its line — a shifty, a speed check
     carveSlip: 0.3, // rad of board-off-line a carve has anyway, before the swath widens (~17°)
     depth: 0.15, // m deep in powder: sets how far the lip's shadow reaches across the floor
-    berm: 0.08, // m either side where the thrown-out snow banks up
     floorShade: 0.9, // the trench floor in the sun
-    shadowShade: 0.76, // the floor in the lip's shadow
-    lipShade: 1.0, // the lip on the sun's side
-    sunlit: 1.08, // the far wall, facing the sun
-    pisteShade: 0.86, // the piste line
+    shadowShade: 0.74, // the floor in the lip's shadow
+    sunlit: 1.06, // the far wall, facing the sun
+    pisteShade: 0.9, // the piste cut
+    ragged: 0.35, // how much the edges wander, × the half width
+    streaks: 0.18, // streaks along the line, like corduroy: 0 none
     lift: 0.015, // m above the snow, so it doesn't flicker into it
   },
   spray: {
