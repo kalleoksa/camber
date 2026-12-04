@@ -3,7 +3,7 @@ import { camo, fabric, lcg } from './fabric.ts';
 
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
- * an olive ribbed slouchy beanie, goggles on and a black neck gaiter up to them, a boxy black raglan
+ * the hood up over goggles and a black neck gaiter, a boxy black raglan
  * shell ending just below the hips, wide straight-leg olive pants breaking softly over the
  * boot, oversized mitts.
  *
@@ -24,6 +24,7 @@ export const OUTFIT = {
   camoRepeat: [1.5, 2.4], // tiles round a leg, and per metre along it: patches about hand-sized
   beanie: 0x5f7431, // olive, ribbed — slouchy, no cuff, pulled down over the ears
   beanieRibs: 56, // ribs round the head
+  hoodUp: true, // the hood over the head (and no beanie), or down on the back
   // Mitts, from your reference: rust shell, black leather palm, long gauntlet over the sleeve.
   mitt: 0xb95b24,
   palm: 0x17181b,
@@ -133,7 +134,7 @@ const cloth = (() => {
       pants: fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }),
       jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.35 }),
       yoke: fabric(o.yoke, { flutter: true, sheen: 0.35, folds: true }),
-      hood: fabric(o.yoke, { sheen: 0.35, folds: true }),
+      hood: fabric(o.yoke, { sheen: 0.35, folds: true, twoSided: true }),
       beanie: fabric(0xffffff, { map: ribs(o.beanie, o.beanieRibs), sheen: 0.4 }),
       gaiter: fabric(o.gaiter, { sheen: 0.6 }),
       mitt: fabric(o.mitt, { roughness: 0.75, sheen: 0.3 }),
@@ -458,34 +459,163 @@ const SKIRT_PIVOT = 0.02; // m up the spine from the hips: the waist the skirt h
 
 const HOOD_PIVOT = 1.12; // fraction of the spine up the back of the collar the hood swings from
 
+/** A hood ring: [y, half-width Z, depth to the front −X, depth to the back +X, face opening in degrees either side of the front, centre offset toward +X]. */
+type HoodRing = [number, number, number, number, number, number];
+
+/** `smoothRings` for hood rings: the same Catmull-Rom, every column. */
+function smoothHood(rings: readonly HoodRing[], step: number): HoodRing[] {
+  const out: HoodRing[] = [];
+  const at = (i: number): HoodRing => rings[Math.min(rings.length - 1, Math.max(0, i))] ?? [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const n = Math.max(1, Math.ceil(Math.abs(p2[0] - p1[0]) / step));
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const c = (j: number): number => {
+        const [a, b, c2, d] = [p0[j] ?? 0, p1[j] ?? 0, p2[j] ?? 0, p3[j] ?? 0];
+        return 0.5 * (2 * b + (c2 - a) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (3 * b - a - 3 * c2 + d) * t * t * t);
+      };
+      out.push([c(0), c(1), c(2), c(3), Math.max(0, c(4)), c(5)]);
+    }
+  }
+  out.push(at(rings.length - 1));
+  return out;
+}
+
 /**
- * A hood worn down, as a snowboard jacket's is: big enough to go over a helmet, so lying down
- * it is a thick roll round the back and sides of the collar — the face opening, folded — and a
- * wide, flat bag of fabric on the shoulder blades below it. Built in the hips-up frame, then set
- * back by `pivot` so the cloth spring swings it about the back of the collar.
+ * A rigid cloth shell from hood rings, bottom up: each ring an ellipse round Y from one side of
+ * its face opening, round the back, to the other. Where the opening is zero the ring closes.
+ * `bend` pulls the sides toward −X by bend·z², to lie on a curved back. Returns the opening's
+ * edge, one side up and the other down, for a rolled rim.
  */
-function hood(spine: number, pivot: THREE.Vector3): THREE.Group {
+function shell(rings: readonly HoodRing[], around: number, bend: number): { geometry: THREE.BufferGeometry; edge: THREE.Vector3[] } {
+  const cols = around + 1;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const left: THREE.Vector3[] = [];
+  const right: THREE.Vector3[] = [];
+  for (const [y, w, front, back, open, cx] of rings) {
+    const span = Math.PI - (open * Math.PI) / 180; // 0 is straight behind (+X)
+    for (let j = 0; j < cols; j++) {
+      const a = -span + (2 * span * j) / around;
+      const c = Math.cos(a);
+      const z = w * Math.sin(a);
+      const x = cx + (c < 0 ? front : back) * c - bend * z * z;
+      pos.push(x, y, z);
+      uv.push(((j / around) * 2 * span * (w + back)) / 2, y);
+    }
+    if (open > 0.5) {
+      const i = pos.length - 3 * cols;
+      left.push(new THREE.Vector3(pos[i] ?? 0, pos[i + 1] ?? 0, pos[i + 2] ?? 0));
+      const k = pos.length - 3;
+      right.push(new THREE.Vector3(pos[k] ?? 0, pos[k + 1] ?? 0, pos[k + 2] ?? 0));
+    }
+  }
+  const index: number[] = [];
+  for (let i = 0; i + 1 < rings.length; i++) {
+    for (let j = 0; j < around; j++) {
+      const a = i * cols + j;
+      index.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); // wound to face out, as ringTube
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  // Closed rings meet themselves at the front: one normal there, as joinSeam.
+  const n = geometry.getAttribute('normal');
+  const v = new THREE.Vector3();
+  rings.forEach((r, i) => {
+    if (r[4] > 0.5) return;
+    const a = i * cols;
+    const b = a + cols - 1;
+    v.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
+    n.setXYZ(a, v.x, v.y, v.z);
+    n.setXYZ(b, v.x, v.y, v.z);
+  });
+  return { geometry, edge: [...left, ...right.reverse()] };
+}
+
+/**
+ * The hood up, in the head's frame: roomy enough to go over a helmet, its opening framing the
+ * goggles and gaiter from the brow down, its neck tucked into the collar. The strap runs under it.
+ */
+const HOOD_UP: HoodRing[] = [
+  [-0.16, 0.098, 0.088, 0.094, 40, 0], // inside the collar
+  [-0.11, 0.102, 0.092, 0.098, 40, 0],
+  [-0.068, 0.108, 0.098, 0.104, 42, 0], // the collar's top
+  [-0.035, 0.126, 0.114, 0.13, 50, 0.004],
+  [0, 0.142, 0.13, 0.148, 62, 0.01],
+  [0.035, 0.149, 0.138, 0.152, 68, 0.014], // widest, beside the lens
+  [0.07, 0.148, 0.14, 0.158, 62, 0.018],
+  [0.09, 0.143, 0.138, 0.158, 40, 0.02], // brow, over the goggle frame
+  [0.115, 0.134, 0.13, 0.152, 0, 0.022],
+  [0.145, 0.112, 0.11, 0.135, 0, 0.024],
+  [0.172, 0.074, 0.075, 0.098, 0, 0.026],
+  [0.188, 0.032, 0.034, 0.045, 0, 0.026],
+  [0.193, 0, 0, 0, 0, 0.026],
+];
+/**
+ * Where the hood up meets the back, in the hips-up frame on the upper back: from under the yoke,
+ * over the back of the collar and the sides of the neck, up inside the hood's own neck. On the
+ * chest rather than the head, so the head turns inside it and the hood still slopes onto the back.
+ */
+const HOOD_DRAPE: HoodRing[] = [
+  [0.5, 0.19, 0.1, 0.145, 110, 0], // inside the jacket's back
+  [0.56, 0.19, 0.1, 0.158, 100, 0], // its edges still inside, behind the shoulders
+  [0.59, 0.165, 0.09, 0.154, 40, 0], // and coming round inside the front of the collar
+  [0.61, 0.15, 0.09, 0.148, 0, 0], // closed round the neck, the front inside the gaiter
+  [0.64, 0.14, 0.09, 0.14, 0, 0],
+  [0.67, 0.128, 0.09, 0.128, 0, 0], // inside the hood
+];
+const HOOD_RIM = 0.012; // m, the turned edge round the face opening
+
+/** A shell, with its opening's edge rolled unless `rim` is false. */
+function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = true): THREE.Group {
+  const material = cloth().hood;
+  const g = new THREE.Group();
+  const s = shell(smoothHood(rings, 0.01), around, bend);
+  g.add(new THREE.Mesh(s.geometry, material));
+  if (rim && s.edge.length > 1) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(s.edge), 64, HOOD_RIM, 8, false), material));
+  return g;
+}
+
+/**
+ * The hood down, in the hips-up frame: a soft pouch lying on the upper back, widest under the
+ * collar and tapering to a rounded point between the shoulder blades, and a thick rim round the
+ * back and sides of the collar where its opening has folded over. Its rings run down the back:
+ * "front" is toward the body.
+ */
+const HOOD_DOWN: HoodRing[] = [
+  [0.34, 0.01, 0.008, 0.006, 0, 0.172], // the point
+  [0.37, 0.055, 0.016, 0.016, 0, 0.176],
+  [0.42, 0.095, 0.02, 0.024, 0, 0.18],
+  [0.48, 0.125, 0.022, 0.03, 0, 0.18],
+  [0.54, 0.135, 0.024, 0.034, 0, 0.17],
+  [0.585, 0.12, 0.026, 0.03, 0, 0.156],
+  [0.61, 0.07, 0.02, 0.018, 0, 0.14], // under the rim
+];
+
+function hoodDown(spine: number, pivot: THREE.Vector3): THREE.Group {
   const k = spine / REST_SPINE;
   const material = cloth().hood;
   const g = new THREE.Group();
-  // The roll: round the collar from one side of the neck, behind it, to the other, dropping a
+  const rings = HOOD_DOWN.map(([y, ...r]): HoodRing => [y * k, ...r]);
+  g.add(new THREE.Mesh(shell(smoothHood(rings, 0.01), 32, 0.9).geometry, material));
+  // The rim: round the collar from one side of the neck, behind it, to the other, dropping a
   // little toward its ends where it runs into the zip.
   const path: THREE.Vector3[] = [];
-  const ends = (112 * Math.PI) / 180;
+  const ends = (100 * Math.PI) / 180;
   for (let i = 0; i <= 16; i++) {
     const a = -ends + (2 * ends * i) / 16; // 0 is straight behind (+X)
     const side = Math.abs(a) / ends;
-    path.push(new THREE.Vector3(0.132 * Math.cos(a), (0.592 - 0.03 * side * side) * k, 0.142 * Math.sin(a)));
+    path.push(new THREE.Vector3(0.128 * Math.cos(a), (0.6 - 0.025 * side * side) * k, 0.136 * Math.sin(a)));
   }
-  const roll = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 48, 0.032, 12, false);
-  g.add(new THREE.Mesh(roll, material));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 48, 0.026, 12, false), material));
   for (const end of [path[0], path[path.length - 1]]) {
-    if (end) g.add(blob(material, end.x, end.y, end.z, 0.032, 0.032, 0.032));
+    if (end) g.add(blob(material, end.x, end.y, end.z, 0.026, 0.026, 0.026));
   }
-  // The bag, flat on the back, its top tucked under the roll, leaning in with the back.
-  const bag = blob(material, 0.185, 0.48 * k, 0, 0.05, 0.125, 0.175);
-  bag.rotation.z = 0.2;
-  g.add(bag);
   g.position.set(-pivot.x, -pivot.y, -pivot.z);
   const wrap = new THREE.Group();
   wrap.add(g);
@@ -994,16 +1124,22 @@ export function dress(
   // down between the legs.
   const [sx, sy, sz] = OUTFIT.seat;
   hang(seg.pelvis, blob(c.pants, 0, -0.03, 0, sx ?? 0.17, sy ?? 0.15, sz ?? 0.25));
+  // Up, the hood is on the head and doesn't swing: its pivot is left out of the scene.
   const hoodPivot = new THREE.Group();
   hoodPivot.position.set(0.1, lengths.spine * HOOD_PIVOT, 0);
-  hoodPivot.add(hood(lengths.spine, hoodPivot.position));
-  hang(upper, hoodPivot);
+  if (!OUTFIT.hoodUp) {
+    hoodPivot.add(hoodDown(lengths.spine, hoodPivot.position));
+    hang(upper, hoodPivot);
+  } else {
+    const k = lengths.spine / REST_SPINE;
+    hang(upper, rimmed(HOOD_DRAPE.map(([y, ...r]): HoodRing => [y * k, ...r]), 40, 0, false));
+  }
 
   // Head, covered as in your reference: the head volume in the gaiter's black, the gaiter up
   // to the goggles, the goggles on, the beanie over the ears.
   hang(seg.head, blob(c.face, 0, 0, 0, 0.095, 0.11, 0.095));
   hang(seg.head, gaiter());
-  hang(seg.head, beanie());
+  hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 48, 0) : beanie());
   hang(seg.head, goggles());
 
   for (const piece of pieces) piece.traverse((o) => (o.castShadow = true));

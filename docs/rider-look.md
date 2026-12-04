@@ -29,8 +29,10 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   - Olive, wide straight-leg pant with a soft break over the boot.
   - Boxy raglan shell ending just below the hips, black (was teal yoke, sleeves and hood
     over a rust body).
-  - Face covered (your lift photo): goggles on, a black neck gaiter pulled up to them, an
-    olive slouchy beanie over the ears.
+  - Face covered (your lift photo): goggles on, a black neck gaiter pulled up to them, the
+    hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie
+    is on instead). Up, it is two rigid shells: one on the head framing the goggles, one on
+    the upper back so the hood still slopes onto it while the head turns inside.
   - Oversized mitts.
 - Fit numbers and palette are the `OUTFIT` const in `outfit.ts`, edited in code (Vite
   reloads). They aren't in Tweakpane yet.
@@ -41,9 +43,9 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   - Seeded, tileable camo on the pants from your reference, with UVs in metres along each
     tube so the patches keep their size.
 - **9c as built:**
-  - The jacket skirt (pivot at the waist) and the hood (worn down: a roll round the collar and a
-    bag on the back, pivot at the back of the collar) are 2-axis
-    springs on the fixed tick in `Secondary`. The skirt is blown back by travel in the
+  - The jacket skirt (pivot at the waist) and, with `OUTFIT.hoodUp` off, the hood (worn down: a
+    rim round the collar and a shield-shaped pouch on the back, pivot at the back of the collar)
+    are 2-axis springs on the fixed tick in `Secondary`. The skirt is blown back by travel in the
     board frame; the hood trails the spin; both kick on the landing tick.
   - Shell flutter is a vertex offset from sim time and speed only.
   - Params live in `params.cloth`. The determinism check has a cloth vacuity test: a skirt
