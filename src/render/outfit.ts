@@ -5,7 +5,7 @@ import { camo, fabric, lcg } from './fabric.ts';
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
  * the hood up over goggles and a black face mask, a cropped colour-blocked shell (stone body,
  * burgundy yoke, sleeves and hood),
- * wide straight-leg sand pants breaking softly over the boot, oversized mitts.
+ * wide straight-leg olive shell pants breaking softly over the boot, oversized mitts.
  *
  * The cloth is skinned so it folds instead of opening seams: the jacket, one shell hem to
  * collar (`jacket`); each sleeve, one tube from the shoulder to the cuff (`sleeve`); each pant
@@ -22,7 +22,10 @@ export const OUTFIT = {
   // sun isn't tone-mapped and lifts them.
   jacket: 0xa39c8e, // stone: the body, cuffs and underarm panels
   yoke: 0x4a1832, // burgundy, toward wine: the warm sun browns it: yoke, collar, sleeves, hood
-  pants: 0x9c8763, // plain sand (reads lighter in the game's sun, which isn't tone-mapped): a second mid-tone block under the teal, so the leg folds read
+  // Pants from your reference: olive shell, big angled cargo zips on the front of the thighs,
+  // articulated knees, darker scuff guards inside the hem. Dark of the real colour, for the sun.
+  pants: 0x44431f, // olive
+  pantsGuard: 0x352d1d, // scuff guards: darker, browner
   pantsCamo: false, // camo over the pants instead, on an olive ground
   camoGround: 0x5a6236, // olive drab
   camo: [0x9a8a62, 0x6e8a3a, 0x434a2a], // khaki, light green, dark: the patches over it
@@ -173,7 +176,7 @@ function blob(material: THREE.Material, x: number, y: number, z: number, sx: num
  * hip at 0, knee at `thighLen`. The bones are posed from the rig's thigh and shin segments
  * each frame (`Outfit.poseLegs`); the band either side of the knee blends between them.
  */
-function pantLeg(thighLen: number, shinLen: number): { mesh: THREE.SkinnedMesh; thigh: THREE.Bone; shin: THREE.Bone } {
+function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE.SkinnedMesh; thigh: THREE.Bone; shin: THREE.Bone } {
   const o = OUTFIT;
   const k = thighLen;
   const p: Profile = [];
@@ -188,14 +191,14 @@ function pantLeg(thighLen: number, shinLen: number): { mesh: THREE.SkinnedMesh; 
   dome(p, o.stackBase, k + shinLen - o.shinEnd, 1);
 
   const points = p.map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y));
-  const geometry = new THREE.LatheGeometry(points, 16);
+  const geometry = new THREE.LatheGeometry(points, 32);
   const pos = geometry.getAttribute('position');
   const uv = geometry.getAttribute('uv');
   const index = new Uint16Array(pos.count * 4);
   const weight = new Float32Array(pos.count * 4);
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    uv.setY(i, y); // metres, as `tube` does, so the camo keeps its size
+    uv.setXY(i, uv.getX(i) * LEG_CIRC, y); // metres both ways, as the painted maps are
     const t = Math.min(1, Math.max(0, (y - (k - KNEE_BLEND)) / (2 * KNEE_BLEND)));
     const w = t * t * (3 - 2 * t);
     index[i * 4 + 1] = 1;
@@ -212,7 +215,7 @@ function pantLeg(thighLen: number, shinLen: number): { mesh: THREE.SkinnedMesh; 
   const thigh = new THREE.Bone();
   const shin = new THREE.Bone();
   shin.position.set(0, k, 0);
-  const mesh = new THREE.SkinnedMesh(geometry, cloth().pants);
+  const mesh = new THREE.SkinnedMesh(geometry, o.pantsCamo ? cloth().pants : legLook(thighLen, side));
   const rest = new THREE.Group();
   rest.add(thigh, shin, mesh);
   rest.updateMatrixWorld(true);
@@ -234,7 +237,7 @@ const KNEE_BLEND = 0.07;
  * the deck, and the boot's lean is capped (board.ts maxFlex), so neither does this. Built
  * in the shaft's frame: origin at the ankle, up the shin.
  */
-function pantCuff(): THREE.Mesh {
+function pantCuff(side: number): THREE.Mesh {
   const o = OUTFIT;
   const p: Profile = [[0, o.hemEnd + 0.012], [o.hem * 0.85, o.hemEnd + 0.012], [o.hem, o.hemEnd]];
   const from = o.hemEnd + 0.03;
@@ -247,7 +250,9 @@ function pantCuff(): THREE.Mesh {
   }
   // The top tucks inside the leg, so the two never meet at the same radius and cut a sawtooth.
   p.push([o.stackBase * 0.9, o.cuffTop - 0.006], [o.stackBase * 0.86, o.cuffTop], [0, o.cuffTop]);
-  const mesh = tube(p, 1, cloth().pants, 48);
+  const mesh = tube(p, 1, o.pantsCamo ? cloth().pants : cuffLook(side), 48);
+  const uv = mesh.geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * CUFF_CIRC);
   // Stacks aren't rings: each bunch wanders round the leg, deeper on one side than the other.
   const pos = mesh.geometry.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
@@ -994,6 +999,115 @@ function sleeveMap(upper: number, len: number, side: number): Look {
   return { map: tubeTexture(colour, f, true), normal: folds.normal, bump: heightAt(folds.height, f) };
 }
 
+/**
+ * Pant maps, from your reference. Leg UVs: u in metres round `LEG_CIRC`, v in metres down from
+ * the hip (knee at `thighLen`). The front of the thigh is at 3/8 of the way round on the front
+ * leg (`side` +1) and 7/8 on the back leg; the outside lies toward lower u on the front leg and
+ * higher u on the back one.
+ */
+const LEG_CIRC = 0.8;
+const LEG_V: [number, number] = [-0.1, 0.9];
+/** Cuff UVs: u in metres round `CUFF_CIRC` from +Z, back (+X) a quarter round; v in metres up from the ankle. */
+const CUFF_CIRC = 0.86;
+const CUFF_V: [number, number] = [-0.01, 0.24];
+
+type Pen = { line(color: string, width: number, pts: [number, number][]): void; fill(color: string, pts: [number, number][]): void };
+function pen(g: CanvasRenderingContext2D): Pen {
+  const path = (pts: [number, number][]): void => {
+    g.beginPath();
+    pts.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
+  };
+  return {
+    line(color, width, pts) {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      path(pts);
+      g.stroke();
+    },
+    fill(color, pts) {
+      g.fillStyle = color;
+      path(pts);
+      g.closePath();
+      g.fill();
+    },
+  };
+}
+
+function legLook(thighLen: number, side: number): THREE.Material {
+  const o = OUTFIT;
+  const C = LEG_CIRC;
+  const f: Frame = { circ: C, v: LEG_V, px: 512 };
+  const front = C * (side > 0 ? 0.375 : 0.875);
+  const out = side > 0 ? -1 : 1; // toward the outside of the leg, in u
+  const k = thighLen;
+  const colour = paint(f, (g, px) => {
+    const [v0, v1] = LEG_V;
+    const seam = shade(o.pants, 0.6);
+    g.fillStyle = hex(o.pants);
+    g.fillRect(0, v0, C, v1 - v0);
+    // Drawn once and again a turn either way, so anything crossing u = 0 wraps.
+    for (const w of [-C, 0, C]) {
+      const F = front + w;
+      const at = (du: number, v: number): [number, number] => [F + out * du, v];
+      const { line, fill } = pen(g);
+      // Out- and inseams.
+      line(seam, 2 * px, [at(C / 4, v0), at(C / 4, v1)]);
+      line(seam, 2 * px, [at(-C / 4, v0), at(-C / 4, v1)]);
+      // Cargo pocket: a panel on the front of the thigh, its big zip angled down its inner edge.
+      const pocket: [number, number][] = [at(0.07, 0.08), at(0.035, 0.29), at(0.1, 0.285), at(0.19, 0.26), at(0.19, 0.08)];
+      fill(shade(o.pants, 0.88), pocket);
+      line(seam, 2 * px, [...pocket.slice(1), at(0.19, 0.08)]);
+      line(shade(o.pants, 0.55), 9 * px, [at(0.07, 0.075), at(0.035, 0.285)]); // zip tape
+      line(shade(o.pants, 0.25), 2.5 * px, [at(0.07, 0.075), at(0.035, 0.285)]); // teeth
+      fill(shade(o.pants, 0.3), [at(0.03, 0.272), at(0.044, 0.272), at(0.044, 0.3), at(0.03, 0.3)]); // puller
+      // Hip yoke seam above it, dropping toward the outside.
+      line(seam, 2 * px, [at(-C / 4, 0.05), at(0, 0.06), at(C / 4, 0.09)]);
+      // Articulated knee: curved seams above and below the kneecap, rising to the sides, and a
+      // dart off each.
+      line(seam, 2 * px, [at(-0.18, k - 0.11), at(-0.08, k - 0.07), at(0, k - 0.06), at(0.08, k - 0.07), at(0.18, k - 0.11)]);
+      line(seam, 2 * px, [at(-0.18, k + 0.02), at(-0.08, k + 0.07), at(0, k + 0.08), at(0.08, k + 0.07), at(0.18, k + 0.02)]);
+      line(seam, 1.5 * px, [at(-0.07, k - 0.07), at(-0.05, k - 0.02)]);
+      line(seam, 1.5 * px, [at(0.07, k - 0.07), at(0.05, k - 0.02)]);
+      // Across the back of the knee.
+      line(seam, 2 * px, [at(C / 4, k + 0.02), at(C / 2, k + 0.025), at((3 * C) / 4, k + 0.02)]);
+    }
+  });
+  return fabric(0xffffff, { map: tubeTexture(colour, f, true), flutter: true, sheen: 0.25, folds: true });
+}
+
+/** The cuff: plain olive with a darker scuff guard round the inside and back of the hem, where the other boot's edge wears it. */
+function cuffLook(side: number): THREE.Material {
+  const o = OUTFIT;
+  const C = CUFF_CIRC;
+  const f: Frame = { circ: C, v: CUFF_V, px: 512 };
+  const mid = C * (side > 0 ? 0.4 : 0.1); // between the inside and the back
+  const back = side > 0 ? -1 : 1; // toward the back, in u
+  const half = 0.15 * C;
+  const colour = paint(f, (g, px) => {
+    const [v0, v1] = CUFF_V;
+    g.fillStyle = hex(o.pants);
+    g.fillRect(0, v0, C, v1 - v0);
+    g.fillStyle = shade(o.pants, 0.8); // hem binding
+    g.fillRect(0, v0, C, 0.052 - v0);
+    for (const w of [-C, 0, C]) {
+      const { line, fill } = pen(g);
+      const at = (du: number, v: number): [number, number] => [mid + w + back * du, v];
+      // Tall at the back, low toward the instep, a soft curve between.
+      const top: [number, number][] = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        top.push(at(-half + 2 * half * t, 0.06 + 0.08 * t * t));
+      }
+      const guard: [number, number][] = [at(-half, v0), ...top, at(half, v0)];
+      fill(hex(o.pantsGuard), guard);
+      line(shade(o.pantsGuard, 0.55), 2 * px, top);
+      line(shade(o.pantsGuard, 0.55), 2 * px, [at(-half, v0), at(-half, 0.06)]);
+      line(shade(o.pantsGuard, 0.55), 2 * px, [at(half, v0), at(half, 0.14)]);
+    }
+  });
+  return fabric(0xffffff, { map: tubeTexture(colour, f, true), flutter: true, sheen: 0.25, folds: true });
+}
+
 /** Rib knit: soft light-dark bands, one per rib, tiled round a beanie. */
 function ribs(color: number, count: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -1232,16 +1346,16 @@ export function dress(
 
   // The legs hang beside the segments, in the rig root, rather than on them: their bones are
   // posed from the segments' transforms, minus the length scale the segments carry.
-  const legs = seg.thighs.map((m) => {
-    const leg = pantLeg(lengths.thigh, lengths.shin);
+  const legs = seg.thighs.map((m, i) => {
+    const leg = pantLeg(lengths.thigh, lengths.shin, i === 0 ? 1 : -1);
     m.parent?.add(leg.thigh, leg.shin);
     hang(m.parent ?? m, leg.mesh);
     return leg;
   });
   const thighs: THREE.Mesh[] = legs.map((l) => l.mesh);
   const shins: THREE.Mesh[] = [];
-  for (const shaft of seg.bootShafts) {
-    const c = pantCuff();
+  for (const [i, shaft] of seg.bootShafts.entries()) {
+    const c = pantCuff(i === 0 ? 1 : -1);
     hang(shaft, c);
     shins.push(c);
   }
