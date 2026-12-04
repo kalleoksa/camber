@@ -29,7 +29,8 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   - Olive, wide straight-leg pant with a soft break over the boot.
   - Boxy raglan shell ending just below the hips, black (was teal yoke, sleeves and hood
     over a rust body).
-  - Face covered (your lift photo): goggles on, a black neck gaiter pulled up to them, the
+  - Face covered (your lift photo): white-framed rose-lens goggles with a nose cutout, a black
+    face mask up under them, the
     hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie
     is on instead). Up, it is two rigid shells: one on the head framing the goggles, one on
     the upper back so the hood still slopes onto it while the head turns inside.
