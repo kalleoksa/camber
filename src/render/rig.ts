@@ -741,15 +741,15 @@ export function createRig(): Rig {
       if (d.shifty !== 0) {
         tmpQuat.setFromAxisAngle(yAxis, d.shifty);
         // About the front binding when the tail is pushed round: hold that binding where it was.
-        if (rig.shiftPivot > 0) pivotAt.set(0, 0.09, halfStance).applyQuaternion(board.quaternion).add(board.position);
+        if (rig.shiftPivot > 0) pivotAt.set(BOARD.bootSetback, 0.09, halfStance).applyQuaternion(board.quaternion).add(board.position);
         board.quaternion.premultiply(tmpQuat);
         board.position.applyQuaternion(tmpQuat);
         if (rig.shiftPivot > 0) board.position.addScaledVector(pivotAt.sub(pivotMoved.copy(pivotAt).applyQuaternion(tmpQuat)), rig.shiftPivot);
       }
 
       // 1. Feet, bolted to the bindings, following the board.
-      footF.set(0, 0.09, halfStance);
-      footB.set(0, 0.09, -halfStance);
+      footF.set(BOARD.bootSetback, 0.09, halfStance);
+      footB.set(BOARD.bootSetback, 0.09, -halfStance);
       bootF.position.copy(footF);
       bootB.position.copy(footB);
       footF.applyQuaternion(board.quaternion).add(board.position);

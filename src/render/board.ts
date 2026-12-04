@@ -30,6 +30,9 @@ export const BOARD = {
 
   stanceFront: 0.26, // rad of duck on the front binding, toe toward the nose
   stanceBack: -0.26, // rad on the back, toe toward the tail
+  // m heelward of the board centreline to the ankle. The boot sole runs 0.025 m toeward of
+  // the ankle, so this centres the boot: toe and heel overhang the edges about equally.
+  bootSetback: 0.025,
   // Binding and boot, from your references: white chassis and highback, black straps with
   // white ratchets, dark footbed. Boot: black lower and toe, cream cuff panel, black collar,
   // cream midsole, black sole with mint lugs. The black toe ends the foot against the white
