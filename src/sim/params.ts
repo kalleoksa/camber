@@ -504,8 +504,19 @@ export const params = {
   },
   // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
   surface: {
-    drift: 0.5, // m height of wind drifts — light and shade only, the ground itself doesn't move
+    drift: 0.3, // m height of wind drifts — light and shade only, the ground itself doesn't move
     driftSize: 3.5, // m across a drift; they run ~3× longer along the wind
+  },
+  // The board's line in the snow, drawn, multiplied onto it: 1 leaves the snow as it is. Render only.
+  tracks: {
+    spacing: 0.3, // m between points along the line
+    width: 0.34, // m across in untracked powder: the trench
+    pisteWidth: 0.07, // m across on the piste: the edge's cut
+    floorShade: 0.5, // × the snow's brightness at the trench floor
+    wall: 1.0, // how steeply the walls face the floor, for their light: 1 is 45°
+    wallShade: 0.55, // how dark a wall turned fully from the sun gets: 0 never, 1 black
+    pisteShade: 0.82, // × the snow's brightness along the piste line
+    lift: 0.015, // m above the snow, so it doesn't flicker into it
   },
   spray: {
     rate: 900, // particles/s at full scrub

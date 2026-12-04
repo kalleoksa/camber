@@ -16,7 +16,7 @@ import {
 import { neutralInput, quantizeInput } from './input/snapshot.ts';
 import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
-import { createPowder, createSpray } from './render/effects.ts';
+import { createPowder, createSpray, createTracks } from './render/effects.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
   blendToGrab,
@@ -207,7 +207,9 @@ view.resize();
 
 const spray = createSpray();
 const powder = createPowder();
+const tracks = createTracks();
 view.scene.add(spray.object);
+view.scene.add(tracks.object);
 
 // AudioContext can only start from a gesture, and the pad alone doesn't count as one.
 const audio = createAudioLayers();
@@ -611,6 +613,7 @@ function render(alpha: number): void {
 
   const rider = interpolateRider(previous, state, alpha);
   if (!poseMode) skid.apply(rider, params, dt);
+  if (!poseMode && !paused) tracks.update(rider, terrain, params);
   const snow = poseMode ? 0 : powder.apply(rider, terrain, params, dt);
   // The preview is authoring state, not sim state, so it keeps the real render dt. The hip
   // spring no longer does — it is stepped on the sim tick and sampled here.
@@ -878,6 +881,7 @@ export function setPark(next: Layout, changed?: readonly Rect[]): void {
   view.setPark(cfg, terrain, sameGround ? changed : undefined);
   if (!sameGround) loadScenery();
   trajectory.setPark(cfg, terrain);
+  tracks.clear(); // they lay on the old snow
   overlays.setPark(terrain, layout, speedMapOf(terrain, cfg));
 }
 
@@ -925,6 +929,7 @@ async function edit(): Promise<void> {
   editing = true;
   view.rider.visible = false;
   spray.object.visible = false;
+  tracks.object.visible = false;
   showPanel(false);
   view.scene.fog = null; // the whole park in view
   editor.enter();
@@ -937,6 +942,7 @@ function ride(from?: Spawn): void {
   if (paused) togglePause();
   view.rider.visible = true;
   spray.object.visible = true;
+  tracks.object.visible = true;
   showPanel(true);
   view.scene.fog = overview.on ? null : sceneFog;
   const s = from ?? spawn;
