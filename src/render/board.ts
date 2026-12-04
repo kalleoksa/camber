@@ -31,16 +31,20 @@ export const BOARD = {
   stanceFront: 0.26, // rad of duck on the front binding, toe toward the nose
   stanceBack: -0.26, // rad on the back, toe toward the tail
   // Binding and boot, from your references: white chassis and highback, black straps with
-  // white ratchets, dark footbed; olive boot with a black collar, white midsole, black sole.
+  // white ratchets, dark footbed. Boot: black lower and toe, cream cuff panel, black collar,
+  // cream midsole, black sole with mint lugs. The black toe ends the foot against the white
+  // binding and snow, the one part of the boot the pant stack leaves showing.
   chassis: 0xe6e8ea,
   footbed: 0x34363a,
   strap: 0x16171a,
   ratchet: 0xf2f2f2,
   leanAdjuster: 0x6b6233, // the olive-gold forward-lean block at the foot of the highback
-  boot: 0x6c7350,
+  boot: 0x1c1d20, // lower shell and toe
+  bootCuff: 0xd9d2bd, // cream panel round the top of the shaft
   collar: 0x16171a,
-  midsole: 0xeeeeea,
+  midsole: 0xd9d2bd,
   outsole: 0x1b1b1b,
+  lugs: 0x7fc4a4, // mint tread under the sole
   maxFlex: 0.7, // rad the boot shaft can follow the shin off the binding's up
 };
 
@@ -370,6 +374,7 @@ export function createBinding(angle: number, outside: 1 | -1): Binding {
   const soleBottom = deckTop + 0.018;
   // The toe and sole are all of the boot that shows under the pant stack, so they carry the
   // boot's shape: a foot-shaped sole, and uppers that sit on it rather than balls through it.
+  g.add(sole(0.29, 0.104, soleBottom - 0.003, 0.004, b.lugs));
   g.add(sole(0.31, 0.112, soleBottom, 0.014, b.outsole));
   g.add(sole(0.3, 0.108, soleBottom + 0.014, 0.022, b.midsole));
   const midsoleTop = soleBottom + 0.036;
@@ -378,9 +383,12 @@ export function createBinding(angle: number, outside: 1 | -1): Binding {
 
   // Boot shaft and highback pivot at the ankle and follow the shin (rig.ts aims them).
   const shaft = new THREE.Group();
-  const upper = part(new THREE.CylinderGeometry(0.066, 0.07, 0.19, 16), b.boot);
-  upper.position.set(0.02, 0.07, 0);
-  shaft.add(upper);
+  // Black to mid-shin, cream above.
+  const lower = part(new THREE.CylinderGeometry(0.068, 0.07, 0.09, 16), b.boot);
+  lower.position.set(0.02, 0.02, 0);
+  const upper = part(new THREE.CylinderGeometry(0.066, 0.068, 0.1, 16), b.bootCuff);
+  upper.position.set(0.02, 0.115, 0);
+  shaft.add(lower, upper);
   const collar = part(new THREE.CylinderGeometry(0.068, 0.066, 0.035, 16), b.collar);
   collar.position.set(0.022, 0.18, 0);
   shaft.add(collar);
