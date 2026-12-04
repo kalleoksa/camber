@@ -10,7 +10,7 @@ import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight } from './light.ts';
-import { createScenery, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
@@ -192,8 +192,8 @@ export type SceneView = {
   setStage(clean: boolean): void;
   /** Sun, shadow square and sky follow the camera being drawn from. */
   updateLight(camera: THREE.PerspectiveCamera, params: Params): void;
-  /** The real mountains and trees round a park on real ground (render/scenery.ts); none for other parks. */
-  setScenery(file: SceneryFile | undefined, terrain: Terrain): void;
+  /** The real mountains round a park on real ground (render/scenery.ts); none for other parks. */
+  setScenery(file: SceneryFile | undefined): void;
   /** One frame from `camera`: the scenery's far pass first, when there is one, then the park over it. */
   draw(camera: THREE.PerspectiveCamera, params: Params): void;
   setDressed(on: boolean): void;
@@ -582,6 +582,22 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const fog = scene.fog;
   let scenery: Scenery | undefined;
   let staged = false;
+  // The terrain's trees (sim/trees.ts), rebuilt with it.
+  let trees: THREE.InstancedMesh | undefined;
+  const setTrees = (t: Terrain): void => {
+    if (trees) {
+      scene.remove(trees);
+      trees.geometry.dispose();
+      (trees.material as THREE.Material).dispose();
+      trees.dispose();
+    }
+    trees = t.trees ? createTreeMesh(t.trees) : undefined;
+    if (trees) {
+      trees.visible = !staged;
+      scene.add(trees);
+    }
+  };
+  setTrees(terrain);
 
   const rig = createRig();
   scene.add(rig.root);
@@ -973,7 +989,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     setStage(clean) {
       staged = clean;
-      if (scenery) scenery.near.visible = !clean;
+      if (trees) trees.visible = !clean;
       slope.group.visible = !clean;
       markers.visible = !clean;
       scene.fog = clean ? null : fog;
@@ -988,15 +1004,10 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       light.update(camera, params);
     },
 
-    setScenery(file, terrain) {
+    setScenery(file) {
       scenery?.dispose();
-      scenery = file ? createScenery(file, terrain, light) : undefined;
-      if (scenery) {
-        scenery.near.visible = !staged;
-        scene.add(scenery.near);
-      } else {
-        scene.add(light.sky); // without scenery the sky is the park's own again
-      }
+      scenery = file ? createScenery(file, light) : undefined;
+      if (!scenery) scene.add(light.sky); // without scenery the sky is the park's own again
     },
 
     draw(camera, params) {
@@ -1025,6 +1036,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
+      setTrees(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);
       } else {

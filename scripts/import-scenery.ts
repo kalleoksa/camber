@@ -1,19 +1,21 @@
 /**
  * What stands round the Laax ground, from swisstopo open data:
- * `node scripts/import-scenery.ts <dtm dir> <dsm dir>` writes parks/scenery/laax.json.
+ * `node scripts/import-scenery.ts <dtm dir> <dsm dir>` writes parks/scenery/laax.json and parks/trees/laax.json.
  *
  * - <dtm dir>: swissALTI3D 2 m .xyz.zip tiles (the bare ground, as for import-dem.ts)
  * - <dsm dir>: swissSURFACE3D Raster 0.5 m .xyz.zip tiles (the surface, trees and roofs included):
  *     curl -O https://data.geo.admin.ch/ch.swisstopo.swisssurface3d-raster/swisssurface3d-raster_2020_2735-1188/swisssurface3d-raster_2020_2735-1188_0.5_2056_5728.xyz.zip
  *   (one per tile; the catalogue at data.geo.admin.ch/api/stac/v0.9 lists each tile's year).
  *
- * Render only — nothing here reaches the sim. Two things come out, both in the game's frame:
- * - the backdrop: the mountains for SCENERY.extent m round the park, every SCENERY.cell m, with how
- *   much of each cell is forest;
- * - trees: every tree within SCENERY.treeReach m of the park, where the surface stands a crown above
- *   the ground (a peak: a roof is flat and is left out), with its height.
+ * Two things come out, both in the game's frame:
+ * - the backdrop (render only): the mountains for SCENERY.levels round the park, with how much of
+ *   each cell is forest;
+ * - trees (solid, in the sim: src/sim/trees.ts): every tree within SCENERY.treeReach m of the park,
+ *   where the surface stands a crown above the ground (a peak: a roof is flat and is left out), with
+ *   its height. A park names them with their checksum, which this prints.
  */
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { treesChecksum, type TreeFile } from '../src/sim/trees.ts';
 import { eachPoint, frame, LAAX_FRAME, tileFile } from './swisstopo.ts';
 
 const SCENERY = {
@@ -204,12 +206,11 @@ for (let k = 0; k < count; k++) {
   th.writeUInt8(Math.min(255, Math.round((trees[3 * k + 2] ?? 0) * 4)), k);
 }
 
-const file = {
-  name: S.name,
-  source: `swisstopo swissALTI3D 2 m (ground) and swissSURFACE3D Raster 0.5 m (trees, forest); top LV95 ${S.top[0]} ${S.top[1]}, fall line ${S.bearing}°`,
-  backdrop,
-  trees: { count, xz: xz.toString('base64'), xzStep: 0.5, height: th.toString('base64'), heightStep: 0.25 },
-};
+const source = `swisstopo swissALTI3D 2 m (ground) and swissSURFACE3D Raster 0.5 m (trees, forest); top LV95 ${S.top[0]} ${S.top[1]}, fall line ${S.bearing}°`;
 mkdirSync(new URL('../parks/scenery/', import.meta.url), { recursive: true });
-writeFileSync(new URL(`../parks/scenery/${S.name}.json`, import.meta.url), JSON.stringify(file) + '\n');
-console.log(`${S.name}: backdrop ${backdrop.map((b) => `${b.cols}² at ${b.cell} m`).join(' + ')}, ${count} trees`);
+writeFileSync(new URL(`../parks/scenery/${S.name}.json`, import.meta.url), JSON.stringify({ name: S.name, source, backdrop }) + '\n');
+const body = { count, xz: xz.toString('base64'), xzStep: 0.5, height: th.toString('base64'), heightStep: 0.25 };
+const treeFile: TreeFile = { name: S.name, source, ...body, checksum: treesChecksum(body) };
+mkdirSync(new URL('../parks/trees/', import.meta.url), { recursive: true });
+writeFileSync(new URL(`../parks/trees/${S.name}.json`, import.meta.url), JSON.stringify(treeFile) + '\n');
+console.log(`${S.name}: backdrop ${backdrop.map((b) => `${b.cols}² at ${b.cell} m`).join(' + ')}, ${count} trees, checksum ${treeFile.checksum}`);

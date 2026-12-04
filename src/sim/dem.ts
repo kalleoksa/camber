@@ -24,9 +24,13 @@ export type DemRef = { name: string; checksum: string };
 
 const loaded = new Map<string, Field>();
 
-/** FNV-1a, twice with different seeds: 16 hex digits over everything that decides the heights. */
+/** FNV-1a over everything that decides the heights. */
 export function demChecksum(f: Omit<DemFile, 'checksum' | 'name' | 'source'>): string {
-  const s = `${f.cols},${f.rows},${f.x0},${f.z0},${f.cell},${f.base},${f.step},${f.data}`;
+  return fnv64(`${f.cols},${f.rows},${f.x0},${f.z0},${f.cell},${f.base},${f.step},${f.data}`);
+}
+
+/** FNV-1a, twice with different seeds: 16 hex digits. */
+export function fnv64(s: string): string {
   let a = 0x811c9dc5;
   let b = 0x01000193 ^ 0x5bd1e995;
   for (let i = 0; i < s.length; i++) {

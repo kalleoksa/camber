@@ -182,17 +182,17 @@ const chase = createChaseCamera(params);
 const view = createScene(slopeConfig, terrain, chase.camera);
 let terrainSharp = false;
 const sceneFog = view.scene.fog;
-// Mountains and trees round a park on real ground; the latest request wins if parks change quickly.
+// Mountains round a park on real ground; the latest request wins if parks change quickly.
 let sceneryAsked = 0;
 function loadScenery(): void {
   const ask = ++sceneryAsked;
   const pending = sceneryFor(layout);
   if (!pending) {
-    view.setScenery(undefined, terrain);
+    view.setScenery(undefined);
     return;
   }
   void pending.then((file) => {
-    if (ask === sceneryAsked) view.setScenery(file, terrain);
+    if (ask === sceneryAsked) view.setScenery(file);
   });
 }
 loadScenery();

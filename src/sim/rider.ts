@@ -7,6 +7,7 @@ import { butterAmount, stepGrounded } from './states/grounded.ts';
 import { stepRailed } from './states/railed.ts';
 import { stepPanel } from './states/walled.ts';
 import type { Terrain } from './terrain.ts';
+import { collideTrees } from './trees.ts';
 import { dampScalar } from './vec3.ts';
 
 /** One fixed sim step. Pure with respect to everything except `state`. */
@@ -110,6 +111,8 @@ export function tick(
       stepRailed(state, input, params, terrain, dt);
       break;
   }
+  // Trees stand in the way of everything but a rail (none run through them).
+  if (terrain.trees && state.mode !== 'railed') collideTrees(state, terrain.trees, params);
   // The spin it loaded is spent: down again, the next wind-up starts from nothing, either way.
   if (wasAir && state.mode !== 'airborne' && params.air.windLandReset > 0) state.windUp = 0;
 }

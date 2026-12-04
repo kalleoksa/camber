@@ -26,6 +26,10 @@
    "around": {
     "name": "laax-around",
     "checksum": "5bb0e6a6007bb92b"
+   },
+   "trees": {
+    "name": "laax",
+    "checksum": "d25074050e7d4b4c"
    }
   }
  },

@@ -149,6 +149,15 @@ export const params = {
     tumbleRate: 8.0, // rad/s, visual tumble while down, at full slide speed
     tumbleSpeedRef: 8.0, // m/s of slide at which the tumble reaches full rate
     faceDownhill: 3.0, // 1/s, while down the board swings to the fall line — nose or tail, whichever is nearer — so you get up pointing downhill. 0: older rule, heading frozen
+    fall: 1, // 1: a bail above the snow (off a rail, into a tree in the air) falls to it under gravity. 0: older rule, put straight down on it
+  },
+  // Trees on real ground (sim/trees.ts): solid cones, a trunk core and the branches round it.
+  tree: {
+    core: 0.25, // m, trunk and the dense wood round it, solid all the way up
+    crown: 0.12, // m of solid branch reach at the foot per m of tree height, narrowing to nothing at the top (drawn out to 0.16: the tips brush past)
+    rider: 0.3, // m, the rider's own radius against a tree
+    bailSpeed: 2.5, // m/s straight into a tree above which it takes you down; slower, it just stops you
+    keep: 0.25, // share of the speed kept by a hit that takes you down
   },
   rail: {
     captureRadius: 0.35, // m, board to rail top for it to catch

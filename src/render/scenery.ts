@@ -1,30 +1,27 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Params } from '../sim/params.ts';
-import { createContact, type Terrain } from '../sim/terrain.ts';
+import type { Trees } from '../sim/trees.ts';
 import type { Light } from './light.ts';
 
 /**
  * What stands round a park on real ground (parks/scenery/, scripts/import-scenery.ts): the
- * mountains out to the horizon and the trees near the park. Render only.
+ * mountains out to the horizon, render only; and the trees, which are the sim's (sim/trees.ts).
  *
  * The mountains are drawn in a pass of its own before the park, with a camera that reaches tens of
  * kilometres; then the depth is cleared and the park is drawn over it as before. The park's own
  * camera keeps its short range and its depth precision, and the ridden ground always draws over the
  * mountains, which it is in front of anyway: the camera is over it. The trees go in the park's own
- * scene (`near`), as they stand on the ridden ground.
+ * scene (createTreeMesh), as they stand on the ridden ground.
  */
 export type BackdropGrid = { cols: number; rows: number; x0: number; z0: number; cell: number; base: number; step: number; none: number; heights: string; forest: string };
 export type SceneryFile = {
   name: string;
   source: string;
   backdrop: BackdropGrid[]; // coarse first, then finer ones over the middle of it
-  trees: { count: number; xz: string; xzStep: number; height: string; heightStep: number };
 };
 
 export type Scenery = {
-  /** What stands where it is ridden among (the trees): for the park's own scene, drawn with it. */
-  near: THREE.Object3D;
   /** The far pass from `camera`; the caller then clears depth and draws the park. */
   drawFar(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, params: Params): void;
   dispose(): void;
@@ -48,19 +45,6 @@ function decode(g: BackdropGrid): Grid {
     h[i] = v === g.none ? NaN : g.base + v * g.step;
   }
   return { g, h };
-}
-
-function heightOn(grid: Grid, x: number, z: number): number {
-  const { g, h } = grid;
-  const u = (x - g.x0) / g.cell;
-  const v = (g.z0 - z) / g.cell;
-  const i = Math.floor(u);
-  const j = Math.floor(v);
-  if (i < 0 || j < 0 || i + 1 >= g.cols || j + 1 >= g.rows) return NaN;
-  const fu = u - i;
-  const fv = v - j;
-  const at = (a: number, b: number): number => h[(j + b) * g.cols + i + a] ?? NaN;
-  return at(0, 0) * (1 - fu) * (1 - fv) + at(1, 0) * fu * (1 - fv) + at(0, 1) * (1 - fu) * fv + at(1, 1) * fu * fv;
 }
 
 /**
@@ -114,20 +98,52 @@ function gridMesh(grid: Grid, hole: number, material: THREE.Material): THREE.Mes
   return mesh;
 }
 
-/** A spruce one metre tall: three tiers, narrow, the way they grow up here. */
+/**
+ * A spruce one metre tall: three tiers, narrow, the way they grow up here. The lowest reaches 0.16
+ * of the height out: a little past the solid cone the sim stops you at (params.tree.crown).
+ */
 function spruce(): THREE.BufferGeometry {
   const tiers = [
-    [0.4, 0.55, 0.3],
-    [0.3, 0.45, 0.58],
-    [0.18, 0.36, 0.82],
+    [0.16, 0.55, 0.3],
+    [0.12, 0.45, 0.58],
+    [0.075, 0.36, 0.82],
   ].map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7).translate(0, y ?? 0, 0));
-  const trunk = new THREE.CylinderGeometry(0.035, 0.05, 0.2, 5).translate(0, 0.1, 0);
+  const trunk = new THREE.CylinderGeometry(0.02, 0.03, 0.2, 5).translate(0, 0.1, 0);
   const merged = mergeGeometries([...tiers, trunk].map((g) => g.toNonIndexed()));
   if (!merged) throw new Error('tree geometry did not merge');
   return merged;
 }
 
-export function createScenery(file: SceneryFile, terrain: Terrain, light: Light): Scenery {
+/** The terrain's trees (sim/trees.ts) as drawn: where the sim has them, on the same ground. */
+export function createTreeMesh(t: Trees): THREE.InstancedMesh {
+  const trees = new THREE.InstancedMesh(spruce(), new THREE.MeshLambertMaterial({ color: 0xffffff }), t.count);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const tint = new THREE.Color();
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let k = 0; k < t.count; k++) {
+    const h = t.h[k] ?? 0;
+    // A fixed spread per tree (not random: the same trees every load). Narrower, never wider,
+    // than the sim's cone allows for.
+    const r = Math.sin(k * 12.9898) * 43758.5453;
+    const f = r - Math.floor(r);
+    q.setFromAxisAngle(up, f * Math.PI * 2);
+    s.set(h * (0.85 + 0.15 * f), h, h * (0.85 + 0.15 * f));
+    p.set(t.x[k] ?? 0, (t.base[k] ?? 0) - SINK, t.z[k] ?? 0);
+    trees.setMatrixAt(k, m.compose(p, q, s));
+    trees.setColorAt(k, tint.setRGB(0.13 + 0.05 * f, 0.22 + 0.06 * f, 0.17 + 0.03 * f));
+  }
+  trees.instanceMatrix.needsUpdate = true;
+  if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
+  trees.frustumCulled = false;
+  trees.castShadow = true;
+  trees.receiveShadow = true;
+  return trees;
+}
+
+export function createScenery(file: SceneryFile, light: Light): Scenery {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 1, 20000);
   const fog = new THREE.Fog(light.fog.color, 600, 26000);
@@ -146,52 +162,7 @@ export function createScenery(file: SceneryFile, terrain: Terrain, light: Light)
     scene.add(gridMesh(grid, hole, ground));
   });
 
-  // Trees, each on the ground under it: the ridden ground (the sim's) where that reaches, the finest
-  // grid else. They are drawn with the park, not in the far pass: the rider is among them.
-  const t = file.trees;
-  const xz = new DataView(Uint8Array.from(atob(t.xz), (c) => c.charCodeAt(0)).buffer);
-  const th = Uint8Array.from(atob(t.height), (c) => c.charCodeAt(0));
-  const trees = new THREE.InstancedMesh(spruce(), new THREE.MeshLambertMaterial({ color: 0xffffff }), t.count);
-  const contact = createContact();
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const s = new THREE.Vector3();
-  const p = new THREE.Vector3();
-  const tint = new THREE.Color();
-  const up = new THREE.Vector3(0, 1, 0);
-  const ridden = terrain.field?.beyond ?? terrain.field;
-  const onField = (x: number, z: number): boolean =>
-    !!ridden && x > ridden.x0 + ridden.cell && x < ridden.x0 + (ridden.cols - 2) * ridden.cell && z < ridden.z0 - ridden.cell && z > ridden.z0 - (ridden.rows - 2) * ridden.cell;
-  let n = 0;
-  for (let k = 0; k < t.count; k++) {
-    const x = xz.getInt16(4 * k, true) * t.xzStep;
-    const z = xz.getInt16(4 * k + 2, true) * t.xzStep;
-    const h = (th[k] ?? 0) * t.heightStep;
-    let y = onField(x, z) ? terrain.sample(x, z, contact).height : NaN;
-    for (let g = grids.length - 1; g >= 0 && !Number.isFinite(y); g--) {
-      const grid = grids[g];
-      if (grid) y = heightOn(grid, x, z);
-    }
-    if (!Number.isFinite(y)) continue;
-    // A fixed spread per tree (not random: the same trees every load).
-    const r = Math.sin(k * 12.9898) * 43758.5453;
-    const f = r - Math.floor(r);
-    q.setFromAxisAngle(up, f * Math.PI * 2);
-    s.set(h * (0.85 + 0.3 * f), h, h * (0.85 + 0.3 * f));
-    p.set(x, y - SINK, z);
-    trees.setMatrixAt(n, m.compose(p, q, s));
-    trees.setColorAt(n, tint.setRGB(0.13 + 0.05 * f, 0.22 + 0.06 * f, 0.17 + 0.03 * f));
-    n++;
-  }
-  trees.count = n;
-  trees.instanceMatrix.needsUpdate = true;
-  if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
-  trees.frustumCulled = false;
-  trees.castShadow = true;
-  trees.receiveShadow = true;
-
   return {
-    near: trees,
     drawFar(renderer, from, params) {
       camera.position.copy(from.position);
       camera.quaternion.copy(from.quaternion);
@@ -213,10 +184,6 @@ export function createScenery(file: SceneryFile, terrain: Terrain, light: Light)
       renderer.render(scene, camera);
     },
     dispose() {
-      trees.removeFromParent();
-      trees.geometry.dispose();
-      (trees.material as THREE.Material).dispose();
-      trees.dispose();
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh && o !== light.sky) {
           o.geometry.dispose();

@@ -17,12 +17,25 @@ const heelSide = vec3();
 export function stepBailed(state: RiderState, params: Params, terrain: Terrain, dt: number): void {
   const p = state.position;
   const v = state.velocity;
+  const gravity = params.world.gravity;
 
   terrain.sample(p.x, p.z, contact);
+  if (params.bail.fall > 0 && p.y > contact.height) {
+    // Above the snow — off a rail, out of a tree in the air: down to it first.
+    v.y -= gravity * dt;
+    addScaled(p, v, dt);
+    terrain.sample(p.x, p.z, contact);
+    if (p.y <= contact.height) {
+      p.y = contact.height;
+      projectOntoPlane(v, contact.normal);
+    }
+    state.clearance = p.y - contact.height;
+    state.bailTime += dt;
+    return;
+  }
   const n = contact.normal;
   damp(state.groundNormal, n, params.ground.normalSmoothing, dt);
 
-  const gravity = params.world.gravity;
   v.x += gravity * (n.x * n.y) * dt;
   v.y += gravity * (n.y * n.y - 1) * dt;
   v.z += gravity * (n.z * n.y) * dt;
