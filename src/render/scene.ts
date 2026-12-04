@@ -10,6 +10,7 @@ import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight } from './light.ts';
+import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
@@ -582,22 +583,33 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const fog = scene.fog;
   let scenery: Scenery | undefined;
   let staged = false;
-  // The terrain's trees (sim/trees.ts), rebuilt with it.
+  // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
+  // far part goes in the scenery's far pass when there is one.
   let trees: THREE.InstancedMesh | undefined;
-  const setTrees = (t: Terrain): void => {
+  let lifts: LiftMeshes | undefined;
+  const placeFar = (): void => {
+    if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
+  };
+  const setStanding = (t: Terrain): void => {
     if (trees) {
       scene.remove(trees);
       trees.geometry.dispose();
       (trees.material as THREE.Material).dispose();
       trees.dispose();
     }
-    trees = t.trees ? createTreeMesh(t.trees) : undefined;
-    if (trees) {
-      trees.visible = !staged;
-      scene.add(trees);
-    }
+    lifts?.dispose();
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles) : undefined;
+    lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
+    if (trees) scene.add(trees);
+    if (lifts) scene.add(lifts.near);
+    placeFar();
+    showStanding();
   };
-  setTrees(terrain);
+  const showStanding = (): void => {
+    if (trees) trees.visible = !staged;
+    if (lifts) lifts.near.visible = lifts.far.visible = !staged;
+  };
+  setStanding(terrain);
 
   const rig = createRig();
   scene.add(rig.root);
@@ -989,7 +1001,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     setStage(clean) {
       staged = clean;
-      if (trees) trees.visible = !clean;
+      showStanding();
       slope.group.visible = !clean;
       markers.visible = !clean;
       scene.fog = clean ? null : fog;
@@ -1008,6 +1020,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       scenery?.dispose();
       scenery = file ? createScenery(file, light) : undefined;
       if (!scenery) scene.add(light.sky); // without scenery the sky is the park's own again
+      placeFar();
     },
 
     draw(camera, params) {
@@ -1036,7 +1049,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
-      setTrees(nextTerrain);
+      setStanding(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);
       } else {

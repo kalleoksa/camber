@@ -151,13 +151,16 @@ export const params = {
     faceDownhill: 3.0, // 1/s, while down the board swings to the fall line — nose or tail, whichever is nearer — so you get up pointing downhill. 0: older rule, heading frozen
     fall: 1, // 1: a bail above the snow (off a rail, into a tree in the air) falls to it under gravity. 0: older rule, put straight down on it
   },
-  // Trees on real ground (sim/trees.ts): solid cones, a trunk core and the branches round it.
+  // What stands on real ground (sim/obstacles.ts): trees, lift pylons and stations.
+  obstacle: {
+    rider: 0.3, // m, the rider's own radius against them
+    bailSpeed: 2.5, // m/s straight into one above which it takes you down; slower, it just stops you
+    keep: 0.25, // share of the speed kept by a hit that takes you down
+  },
+  // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
   tree: {
     core: 0.25, // m, trunk and the dense wood round it, solid all the way up
     crown: 0.12, // m of solid branch reach at the foot per m of tree height, narrowing to nothing at the top (drawn out to 0.16: the tips brush past)
-    rider: 0.3, // m, the rider's own radius against a tree
-    bailSpeed: 2.5, // m/s straight into a tree above which it takes you down; slower, it just stops you
-    keep: 0.25, // share of the speed kept by a hit that takes you down
   },
   rail: {
     captureRadius: 0.35, // m, board to rail top for it to catch

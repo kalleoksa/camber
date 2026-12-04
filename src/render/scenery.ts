@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Params } from '../sim/params.ts';
-import type { Trees } from '../sim/trees.ts';
+import type { Obstacles } from '../sim/obstacles.ts';
 import type { Light } from './light.ts';
 
 /**
@@ -22,6 +22,8 @@ export type SceneryFile = {
 };
 
 export type Scenery = {
+  /** What else stands out there (the lifts past the ridden ground): drawn in the far pass. */
+  scene: THREE.Scene;
   /** The far pass from `camera`; the caller then clears depth and draws the park. */
   drawFar(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, params: Params): void;
   dispose(): void;
@@ -114,16 +116,16 @@ function spruce(): THREE.BufferGeometry {
   return merged;
 }
 
-/** The terrain's trees (sim/trees.ts) as drawn: where the sim has them, on the same ground. */
-export function createTreeMesh(t: Trees): THREE.InstancedMesh {
-  const trees = new THREE.InstancedMesh(spruce(), new THREE.MeshLambertMaterial({ color: 0xffffff }), t.count);
+/** The terrain's trees (sim/obstacles.ts, the first `trees` of them) as drawn: where the sim has them, on the same ground. */
+export function createTreeMesh(t: Obstacles): THREE.InstancedMesh {
+  const trees = new THREE.InstancedMesh(spruce(), new THREE.MeshLambertMaterial({ color: 0xffffff }), t.trees);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
   const tint = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
-  for (let k = 0; k < t.count; k++) {
+  for (let k = 0; k < t.trees; k++) {
     const h = t.h[k] ?? 0;
     // A fixed spread per tree (not random: the same trees every load). Narrower, never wider,
     // than the sim's cone allows for.
@@ -159,10 +161,13 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
   grids.forEach((grid, i) => {
     const finer = grids[i + 1];
     const hole = finer ? finer.g.cols * 0.5 * finer.g.cell - grid.g.cell : 0;
-    scene.add(gridMesh(grid, hole, ground));
+    const mesh = gridMesh(grid, hole, ground);
+    mesh.userData.backdrop = true; // its own, to dispose; the lifts added here belong to the scene view
+    scene.add(mesh);
   });
 
   return {
+    scene,
     drawFar(renderer, from, params) {
       camera.position.copy(from.position);
       camera.quaternion.copy(from.quaternion);
@@ -185,7 +190,7 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
     },
     dispose() {
       scene.traverse((o) => {
-        if (o instanceof THREE.Mesh && o !== light.sky) {
+        if (o instanceof THREE.Mesh && o !== light.sky && o.userData.backdrop) {
           o.geometry.dispose();
           (o.material as THREE.Material).dispose();
         }

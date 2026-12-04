@@ -3,7 +3,7 @@ import * as dm from './dmath.ts';
 import { inFrame, shapeProfile, turned, type ShapeConfig } from './features.ts';
 import { hipProfile, type HipShape } from './hip.ts';
 import { buildField, sampleField, type Field, type FieldConfig, type FieldSample } from './heightfield.ts';
-import { placeTrees, type Trees } from './trees.ts';
+import { placeObstacles, type Obstacles, type PlacedLift } from './obstacles.ts';
 import { buildRail, type Rail, type RailConfig } from './rails.ts';
 import { blockFaces, blockRamp, buildPanel, panelRamp, type BlockConfig, type Panel, type PanelConfig } from './walls.ts';
 
@@ -36,8 +36,10 @@ export type Terrain = {
   snow?(x: number, z: number, out: Contact): Contact;
   /** The baked heightfield, when the config has one: pass it back to `createSlope` to skip the bake. */
   field?: Field;
-  /** Real trees on the ground, solid (trees.ts), when the config names them. */
-  trees?: Trees;
+  /** Trees, lift pylons and stations on real ground, solid (obstacles.ts), when the config names them. */
+  obstacles?: Obstacles;
+  /** The lifts the config names, for drawing (obstacles.ts). */
+  lifts?: PlacedLift[];
 };
 
 export type SlopeConfig = {
@@ -269,7 +271,11 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   const fs: FieldSample = { h: 0, dx: 0, dz: 0 };
   const groundAt = (x: number, z: number): number => (field ? sampleField(field, x, z, fs).h : z * slope + bank(x));
   const heightAt = (x: number, z: number): number => groundAt(x, z) + featureHeight(x, z);
-  const trees = cfg.field?.trees ? placeTrees(cfg.field.trees, groundAt) : undefined;
+  // Ridden ground: the field's grid, or the ground beyond it where there is one.
+  const reach = field?.beyond ?? field;
+  const ridden = (x: number, z: number): boolean =>
+    !!reach && x > reach.x0 + reach.cell && x < reach.x0 + (reach.cols - 2) * reach.cell && z < reach.z0 - reach.cell && z > reach.z0 - (reach.rows - 2) * reach.cell;
+  const standing = cfg.field && (cfg.field.trees || cfg.field.lifts) ? placeObstacles(cfg.field, groundAt, ridden) : undefined;
   const rails = (cfg.rails ?? []).map((r) => buildRail(r, heightAt));
   const faces = [...(cfg.panels ?? []), ...(cfg.blocks ?? []).flatMap(blockFaces)];
   const panels = faces.map((pc) => buildPanel(pc, heightAt));
@@ -291,7 +297,8 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
       return out;
     },
     ...(field ? { field } : {}),
-    ...(trees ? { trees } : {}),
+    ...(standing?.obstacles ? { obstacles: standing.obstacles } : {}),
+    ...(standing?.lifts.length ? { lifts: standing.lifts } : {}),
     sample(x, z, out) {
       const eps = 0.05;
       if (field) {

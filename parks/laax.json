@@ -30,6 +30,10 @@
    "trees": {
     "name": "laax",
     "checksum": "d25074050e7d4b4c"
+   },
+   "lifts": {
+    "name": "laax",
+    "checksum": "a5e8c0a2613f32dd"
    }
   }
  },

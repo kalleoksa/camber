@@ -1,5 +1,6 @@
 import type { SceneryFile } from '../render/scenery.ts';
 import { addDem, type DemFile } from '../sim/dem.ts';
+import { addLifts, type LiftFile } from '../sim/lifts.ts';
 import { addTrees, type TreeFile } from '../sim/trees.ts';
 import { layoutFromSlope, type Layout } from './layout.ts';
 import { PARK } from './park.ts';
@@ -18,11 +19,13 @@ export const PARKS: Record<string, Layout> = {
   sochi: layoutFromSlope('sochi', SOCHI, { x: 0, z: 0, heading: DOWN }),
 };
 
-// Real ground (parks/ground/, scripts/import-dem.ts) and its trees (parks/trees/) first: a layout or a take on it bakes from these.
+// Real ground (parks/ground/, scripts/import-dem.ts) its trees (parks/trees/) and lifts (parks/lifts/) first: a layout or a take on it bakes from these.
 const grounds = import.meta.glob<DemFile>('../../parks/ground/*.json', { eager: true, import: 'default' });
 for (const g of Object.values(grounds)) addDem(g);
 const trees = import.meta.glob<TreeFile>('../../parks/trees/*.json', { eager: true, import: 'default' });
 for (const t of Object.values(trees)) addTrees(t);
+const lifts = import.meta.glob<LiftFile>('../../parks/lifts/*.json', { eager: true, import: 'default' });
+for (const l of Object.values(lifts)) addLifts(l);
 
 // What stands round real ground (parks/scenery/, scripts/import-scenery.ts), by the ground's name.
 // Render only, and fetched when a park on that ground is opened.
