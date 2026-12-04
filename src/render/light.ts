@@ -12,6 +12,7 @@ const SKY_FILL = 0xb5c2ff; // light from above: the colour every shadow takes
 const SNOW_BOUNCE = 0xe4eaf6; // light from below, off the snow
 const ZENITH = 0x3d6cce;
 const HORIZON = 0xd6e2f0; // also the haze: far snow fades to it
+const TONE_MAPS = [THREE.NoToneMapping, THREE.NeutralToneMapping, THREE.ACESFilmicToneMapping, THREE.AgXToneMapping] as const;
 
 export type Light = {
   sun: THREE.DirectionalLight;
@@ -40,7 +41,9 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
   scene.fog = fog;
   scene.background = new THREE.Color(HORIZON);
 
-  // A dome round the camera: deep blue overhead to haze at the horizon and below it.
+  // A dome round the camera: deep blue overhead to haze at the horizon and below it. Not tone
+  // mapped, like the background and the fog it meets at the horizon (three applies fog after
+  // the tone map), so they stay one colour.
   const dome = new THREE.SphereGeometry(1, 32, 16);
   const corners = dome.getAttribute('position');
   const colours = new Float32Array(corners.count * 3);
@@ -55,7 +58,7 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
   dome.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   const sky = new THREE.Mesh(
     dome,
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }),
   );
   sky.renderOrder = -1;
   sky.frustumCulled = false;
@@ -79,6 +82,9 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
       const p = params.light;
       sun.intensity = p.sunIntensity;
       fill.intensity = p.fill;
+      // Changing the operator recompiles materials; three notices by itself.
+      renderer.toneMapping = TONE_MAPS[Math.round(p.toneMap)] ?? THREE.NoToneMapping;
+      renderer.toneMappingExposure = p.exposure;
       fog.near = p.fogNear;
       fog.far = p.fogFar;
 

@@ -18,13 +18,13 @@ import { camo, fabric, lcg } from './fabric.ts';
  */
 export const OUTFIT = {
   // Colour-blocked shell from your reference: a stone body and a burgundy yoke, sleeves and
-  // hood, stone cuffs and underarm panels. Both set dark of the cloth's real colour: the game's
-  // sun isn't tone-mapped and lifts them.
+  // hood, stone cuffs and underarm panels. Colours are judged in the game's light (light.ts:
+  // strong sun, Neutral tone map), not on a swatch.
   jacket: 0xa39c8e, // stone: the body, cuffs and underarm panels
   yoke: 0x4a1832, // burgundy, toward wine: the warm sun browns it: yoke, collar, sleeves, hood
   // Pants from your reference: olive shell, big angled cargo zips on the front of the thighs,
-  // articulated knees, darker scuff guards inside the hem. Dark of the real colour, for the sun.
-  pants: 0x44431f, // olive
+  // articulated knees, darker scuff guards inside the hem.
+  pants: 0x47472a, // olive
   pantsGuard: 0x352d1d, // scuff guards: darker, browner
   pantsCamo: false, // camo over the pants instead, on an olive ground
   camoGround: 0x5a6236, // olive drab

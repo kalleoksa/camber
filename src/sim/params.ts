@@ -482,7 +482,9 @@ export const params = {
     sunElevation: 0.42, // rad above the horizon (~24°)
     sunAzimuth: 1.75, // rad from straight down the hill round toward +X: 0 is into the sun riding down, π behind you
     sunIntensity: 5.5,
-    fill: 2.0, // blue sky fill: how light the shadows are
+    fill: 1.6, // blue sky fill: how light the shadows are
+    toneMap: 1, // 0 none (clips), 1 Neutral, 2 ACES, 3 AgX. Neutral is linear to ~0.8 and only rolls off the top, so snow keeps its texture and hue
+    exposure: 1.3, // multiplier into the tone map; the sun and fill are set against it
     shadowSize: 160, // m, side of the square of ground the shadow map covers
     shadowAhead: 55, // m ahead of the camera the square is centred
     shadowMap: 2048, // px per side
