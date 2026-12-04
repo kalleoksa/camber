@@ -359,8 +359,12 @@ function rockTexture(): THREE.Texture {
 
 /**
  * The terrain's material: groomed snow, untracked snow and rock, mixed per vertex by the mesh's
- * `ground` attribute (terrainMesh.ts: x rock, y groomed).
+ * `ground` attribute (terrainMesh.ts: x rock, y groomed). Untracked snow also carries what the
+ * piste has had flattened out of it: wind drifts a few metres across, as light and shade in the
+ * normal. Set from params.surface each frame.
  */
+const SURFACE = { drift: { value: 0 }, driftSize: { value: 1 } };
+
 function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
   const groomed = snowTexture(true);
   const fresh = snowTexture(false);
@@ -370,15 +374,50 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.freshMap = { value: fresh };
     shader.uniforms.rockMap = { value: rock };
+    Object.assign(shader.uniforms, SURFACE);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D freshMap;\nuniform sampler2D rockMap;\nvarying vec2 vGround;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D freshMap;
+        uniform sampler2D rockMap;
+        uniform float drift;
+        uniform float driftSize;
+        varying vec2 vGround;
+        float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        // Drift height in m at world xz: ridges stretched across a fixed wind, two sizes.
+        float driftAt(vec2 p) {
+          vec2 w = mat2(0.8, 0.6, -0.6, 0.8) * p / driftSize;
+          w.y *= 0.35;
+          return drift * (vnoise(w) + 0.45 * vnoise(w * 2.7 + 17.0));
+        }`,
+      )
       .replace(
         '#include <map_fragment>',
         `vec4 snowColour = mix(texture2D(freshMap, vMapUv), texture2D(map, vMapUv), vGround.y);
-        diffuseColor *= mix(snowColour, texture2D(rockMap, vMapUv * 0.5), vGround.x);`,
+        diffuseColor *= mix(snowColour, texture2D(rockMap, vMapUv * 0.5), vGround.x);
+        vec2 worldXZ = vMapUv * 4.0; // uv is one tile per 4 m (terrainMesh.ts)
+        float untracked = (1.0 - vGround.y) * (1.0 - vGround.x);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if (untracked * drift > 0.0) {
+          // Tilt the normal by the drift's slope, faded out before it shimmers in the distance.
+          float e = 0.05 * driftSize;
+          float h = driftAt(worldXZ);
+          vec2 g = vec2(driftAt(worldXZ + vec2(e, 0.0)) - h, driftAt(worldXZ + vec2(0.0, e)) - h) / e;
+          g *= untracked * (1.0 - smoothstep(150.0, 400.0, length(vViewPosition)));
+          normal = normalize(normal - mat3(viewMatrix) * vec3(g.x, 0.0, g.y));
+        }`,
       );
   };
   return material;
@@ -1143,6 +1182,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     updateLight(camera, params) {
       light.update(camera, params);
+      SURFACE.drift.value = params.surface.drift;
+      SURFACE.driftSize.value = params.surface.driftSize;
     },
 
     setScenery(file) {

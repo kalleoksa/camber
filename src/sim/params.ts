@@ -502,6 +502,11 @@ export const params = {
     hazeNear: 600, // m where it starts
     hazeFar: 26000, // m where it is total
   },
+  // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
+  surface: {
+    drift: 0.5, // m height of wind drifts — light and shade only, the ground itself doesn't move
+    driftSize: 3.5, // m across a drift; they run ~3× longer along the wind
+  },
   spray: {
     rate: 900, // particles/s at full scrub
     scrubRef: 18.0, // m/s² of edge scrub that saturates emission — measured carve range is 3..23
