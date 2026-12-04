@@ -731,49 +731,76 @@ function tubeTexture(c: HTMLCanvasElement, f: Frame, colour: boolean): THREE.Can
 /** A fold: a ridge (h > 0) or a valley (h < 0) along a line, `w` m wide. */
 type Fold = { pts: [number, number][]; w: number; h: number };
 
+/** A fold height field over a tube's UVs: −1 deepest valley … 0 flat … 1 highest ridge, row 0 at v1. */
+type Field = { data: Float32Array; W: number; H: number };
+
 /**
  * Structural folds — the drape under the arms, bunching above a hem, compression at an elbow —
- * painted as a blurred height field over the tube's UVs. Returns the height canvas (0.5 is
- * flat) and the normals it implies. This is the code-side stand-in for the sculpted fold bake
- * a garment gets in production.
+ * as a height field over the tube's UVs, and the normals it implies. This is the code-side
+ * stand-in for the sculpted fold bake a garment gets in production.
+ *
+ * Built in floats, not on a canvas: an 8-bit height map steps every 1/255, and normals taken
+ * from it show each step as a contour line across the cloth. Each fold is a soft ridge (a
+ * stroke `w` wide blurred by `blur`, as a Gaussian of the same area) along its polyline;
+ * overlapping folds add and roll off toward ±1.
  */
-function foldMaps(f: Frame, folds: readonly Fold[], blur: number): { height: HTMLCanvasElement; normal: THREE.CanvasTexture } {
-  const sharp = paint(f, (g) => {
-    const [v0, v1] = f.v;
-    g.fillStyle = 'rgb(128,128,128)';
-    g.fillRect(0, v0, f.circ, v1 - v0);
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    for (const fold of folds) {
-      g.strokeStyle = fold.h > 0 ? `rgba(255,255,255,${fold.h})` : `rgba(0,0,0,${-fold.h})`;
-      g.lineWidth = fold.w;
-      g.beginPath();
-      fold.pts.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
-      g.stroke();
+function foldMaps(f: Frame, folds: readonly Fold[], blur: number): { height: Field; normal: THREE.CanvasTexture } {
+  const [, v1] = f.v;
+  const W = Math.round(f.circ * f.px);
+  const H = Math.round((f.v[1] - f.v[0]) * f.px);
+  const sum = new Float32Array(W * H);
+  for (const fold of folds) {
+    const s = Math.sqrt((fold.w * fold.w) / 12 + blur * blur);
+    const amp = (fold.h * fold.w) / (s * Math.sqrt(2 * Math.PI));
+    const reach = 3 * s;
+    for (const shift of [-f.circ, 0, f.circ]) {
+      const pts = fold.pts.map(([u, v]): [number, number] => [u + shift, v]);
+      let u0 = Infinity, u1 = -Infinity, va = Infinity, vb = -Infinity;
+      for (const [u, v] of pts) {
+        u0 = Math.min(u0, u); u1 = Math.max(u1, u); va = Math.min(va, v); vb = Math.max(vb, v);
+      }
+      const x0 = Math.max(0, Math.floor((u0 - reach) * f.px));
+      const x1 = Math.min(W - 1, Math.ceil((u1 + reach) * f.px));
+      const y0 = Math.max(0, Math.floor((v1 - vb - reach) * f.px));
+      const y1 = Math.min(H - 1, Math.ceil((v1 - va + reach) * f.px));
+      for (let y = y0; y <= y1; y++) {
+        const v = v1 - (y + 0.5) / f.px;
+        for (let x = x0; x <= x1; x++) {
+          const u = (x + 0.5) / f.px;
+          let d2 = Infinity;
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            const b = pts[Math.min(i + 1, pts.length - 1)];
+            if (!a || !b) continue;
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            const len2 = dx * dx + dy * dy;
+            const t = len2 > 0 ? Math.min(1, Math.max(0, ((u - a[0]) * dx + (v - a[1]) * dy) / len2)) : 0;
+            const ex = u - a[0] - t * dx, ey = v - a[1] - t * dy;
+            d2 = Math.min(d2, ex * ex + ey * ey);
+          }
+          const k = y * W + x;
+          if (d2 < reach * reach) sum[k] = (sum[k] ?? 0) + amp * Math.exp(-d2 / (2 * s * s));
+        }
+      }
     }
-  });
-  const height = document.createElement('canvas');
-  height.width = sharp.width;
-  height.height = sharp.height;
-  const hg = height.getContext('2d');
-  if (!hg) throw new Error('2d canvas unavailable');
-  hg.filter = `blur(${Math.round(blur * f.px)}px)`;
-  hg.drawImage(sharp, 0, 0);
-  const W = height.width;
-  const H = height.height;
-  const src = hg.getImageData(0, 0, W, H).data;
-  const at = (x: number, y: number): number => (src[(Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)) * 4] ?? 128) / 255;
+  }
+  for (let i = 0; i < sum.length; i++) sum[i] = Math.tanh(sum[i] ?? 0);
+  const height: Field = { data: sum, W, H };
+
+  const at = (x: number, y: number): number => sum[Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)] ?? 0;
   const normal = document.createElement('canvas');
   normal.width = W;
   normal.height = H;
   const ng = normal.getContext('2d');
   if (!ng) throw new Error('2d canvas unavailable');
   const out = ng.createImageData(W, H);
-  const slope = FOLD_SLOPE * f.px * 0.01; // height per pixel to tilt, independent of resolution
+  // Height per pixel to tilt, independent of resolution; the 0.5 keeps the strength the
+  // canvas version had, whose heights ran 0 … 1 rather than −1 … 1.
+  const slope = FOLD_SLOPE * f.px * 0.01 * 0.5;
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const nx = -(at(x + 1, y) - at(x - 1, y)) * slope;
-      const ny = (at(x, y + 1) - at(x, y - 1)) * slope; // canvas rows run down, v up
+      const ny = (at(x, y + 1) - at(x, y - 1)) * slope; // rows run down, v up
       const len = Math.sqrt(nx * nx + ny * ny + 1);
       const k = (y * W + x) * 4;
       out.data[k] = (nx / len) * 127.5 + 127.5;
@@ -787,19 +814,16 @@ function foldMaps(f: Frame, folds: readonly Fold[], blur: number): { height: HTM
 }
 
 const FOLD_SLOPE = 1.8; // normal tilt per unit of fold height per cm: the crisp part, on top of the relief
-const CAVITY = 0.18;
+const CAVITY = 0.18; // how far a fold's valley darkens the cloth: painted occlusion
 const FOLD_RELIEF = 0.03; // m the shape moves out per unit of fold height (−1 deepest valley … 1 highest ridge)
 
-/** The fold height at a tube's UV, −1 … 1, 0 flat: bilinear over the blurred height canvas. */
-function heightAt(height: HTMLCanvasElement, f: Frame): (u: number, v: number) => number {
-  const g = height.getContext('2d');
-  const W = height.width;
-  const H = height.height;
-  const data = g ? g.getImageData(0, 0, W, H).data : new Uint8ClampedArray(W * H * 4).fill(128);
-  const at = (x: number, y: number): number => (data[(Math.min(H - 1, Math.max(0, y)) * W + (((x % W) + W) % W)) * 4] ?? 128) / 127.5 - 1;
+/** The fold height at a tube's UV, −1 … 1, 0 flat: bilinear over the field. */
+function heightAt(height: Field, f: Frame): (u: number, v: number) => number {
+  const { data, W, H } = height;
+  const at = (x: number, y: number): number => data[Math.min(H - 1, Math.max(0, y)) * W + (((x % W) + W) % W)] ?? 0;
   return (u, v) => {
-    const x = u * f.px;
-    const y = (f.v[1] - v) * f.px;
+    const x = u * f.px - 0.5;
+    const y = (f.v[1] - v) * f.px - 0.5;
     const i = Math.floor(x);
     const j = Math.floor(y);
     const fx = x - i;
@@ -808,21 +832,18 @@ function heightAt(height: HTMLCanvasElement, f: Frame): (u: number, v: number) =
     const bottom = at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx;
     return top * (1 - fy) + bottom * fy;
   };
-} // how far a fold's valley darkens the cloth: painted occlusion
+}
 
 /** Darken a painted colour canvas where the fold height dips below flat. */
-function cavity(colour: HTMLCanvasElement, height: HTMLCanvasElement): void {
+function cavity(colour: HTMLCanvasElement, height: Field): void {
   const g = colour.getContext('2d');
-  const hg = height.getContext('2d');
-  if (!g || !hg) return;
+  if (!g || colour.width !== height.W || colour.height !== height.H) return;
   const c = g.getImageData(0, 0, colour.width, colour.height);
-  const h = hg.getImageData(0, 0, height.width, height.height).data;
-  for (let i = 0; i < c.data.length; i += 4) {
-    const dip = Math.max(0, 0.5 - (h[i] ?? 128) / 255) * 2; // 0 flat or ridge, 1 deepest valley
-    const k = 1 - CAVITY * dip;
-    c.data[i] = (c.data[i] ?? 0) * k;
-    c.data[i + 1] = (c.data[i + 1] ?? 0) * k;
-    c.data[i + 2] = (c.data[i + 2] ?? 0) * k;
+  for (let i = 0; i < height.data.length; i++) {
+    const k = 1 - CAVITY * Math.max(0, -(height.data[i] ?? 0)); // 0 flat or ridge, 1 deepest valley
+    c.data[i * 4] = (c.data[i * 4] ?? 0) * k;
+    c.data[i * 4 + 1] = (c.data[i * 4 + 1] ?? 0) * k;
+    c.data[i * 4 + 2] = (c.data[i * 4 + 2] ?? 0) * k;
   }
   g.putImageData(c, 0, 0);
 }
