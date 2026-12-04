@@ -16,12 +16,12 @@ import { camo, fabric, lcg } from './fabric.ts';
  * part of a take. Edit and let Vite reload.
  */
 export const OUTFIT = {
-  jacket: 0x2e6b66, // muted teal: a mid-tone, so folds and seams show in the light
-  yoke: 0x2e6b66, // sleeves and hood: the same
+  jacket: 0x245a56, // muted teal: a mid-tone, so folds and seams show — dark enough not to clip in the game's sun
+  yoke: 0x245a56, // sleeves and hood: the same
   trim: 0x1d1e21, // black: hem and collar bands, cuffs
   tape: 0xe6e4dc, // sleeve tape, off-white, a black zigzag down it
   tapeWidth: 0.03, // m
-  pants: 0xc2ad86, // plain sand: a second mid-tone block under the teal, so the leg folds read
+  pants: 0x9c8763, // plain sand (reads lighter in the game's sun, which isn't tone-mapped): a second mid-tone block under the teal, so the leg folds read
   pantsCamo: false, // camo over the pants instead, on an olive ground
   camoGround: 0x5a6236, // olive drab
   camo: [0x9a8a62, 0x6e8a3a, 0x434a2a], // khaki, light green, dark: the patches over it
@@ -141,9 +141,9 @@ const cloth = (() => {
     pattern?.repeat.set(o.camoRepeat[0] ?? 1, o.camoRepeat[1] ?? 1);
     made = {
       pants: pattern ? fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }) : fabric(o.pants, { flutter: true, sheen: 0.25, folds: true }),
-      jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.35 }),
-      yoke: fabric(o.yoke, { flutter: true, sheen: 0.35, folds: true }),
-      hood: fabric(o.yoke, { sheen: 0.35, folds: true, twoSided: true }),
+      jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.2 }),
+      yoke: fabric(o.yoke, { flutter: true, sheen: 0.2, folds: true }),
+      hood: fabric(o.yoke, { sheen: 0.2, twoSided: true }),
       beanie: fabric(0xffffff, { map: ribs(o.beanie, o.beanieRibs), sheen: 0.4 }),
       gaiter: fabric(o.gaiter, { sheen: 0.3, folds: true }),
       mitt: fabric(o.mitt, { roughness: 0.75, sheen: 0.3 }),
@@ -468,7 +468,7 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: numbe
   const upperBone = new THREE.Bone();
   const foreBone = new THREE.Bone();
   const elbowAt = s.clone().addScaledVector(dir, upper);
-  const material = fabric(0xffffff, { map: t.map, normalMap: t.normal, flutter: true, sheen: 0.35 });
+  const material = fabric(0xffffff, { map: t.map, normalMap: t.normal, flutter: true, sheen: 0.2 });
   const mesh = skinned(geometry, material, [chestBone, upperBone, foreBone], [
     new THREE.Matrix4(),
     new THREE.Matrix4().makeTranslation(-s.x, -s.y, -s.z),
@@ -740,9 +740,9 @@ function foldMaps(f: Frame, folds: readonly Fold[], blur: number): { height: HTM
   return { height, normal: tubeTexture(normal, f, false) };
 }
 
-const FOLD_SLOPE = 3; // normal tilt per unit of fold height per cm: the crisp part, on top of the relief
-const CAVITY = 0.3;
-const FOLD_RELIEF = 0.05; // m the shape moves out per unit of fold height (−1 deepest valley … 1 highest ridge)
+const FOLD_SLOPE = 1.8; // normal tilt per unit of fold height per cm: the crisp part, on top of the relief
+const CAVITY = 0.18;
+const FOLD_RELIEF = 0.03; // m the shape moves out per unit of fold height (−1 deepest valley … 1 highest ridge)
 
 /** The fold height at a tube's UV, −1 … 1, 0 flat: bilinear over the blurred height canvas. */
 function heightAt(height: HTMLCanvasElement, f: Frame): (u: number, v: number) => number {
