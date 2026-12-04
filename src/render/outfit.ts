@@ -123,7 +123,7 @@ function tube(profile: Profile, len: number, material: THREE.Material): THREE.Me
 
 /** Shared cloth materials: shells flutter (9c), the rest don't. Built once, on first dress. */
 const cloth = (() => {
-  let made: Record<'pants' | 'jacket' | 'yoke' | 'beanie' | 'gaiter' | 'mitt' | 'palm' | 'strap' | 'strapEdge' | 'frame' | 'lens' | 'face', THREE.Material> | null = null;
+  let made: Record<'pants' | 'jacket' | 'hood' | 'yoke' | 'beanie' | 'gaiter' | 'mitt' | 'palm' | 'strap' | 'strapEdge' | 'frame' | 'lens' | 'face', THREE.Material> | null = null;
   return () => {
     if (made) return made;
     const o = OUTFIT;
@@ -133,6 +133,7 @@ const cloth = (() => {
       pants: fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }),
       jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.35 }),
       yoke: fabric(o.yoke, { flutter: true, sheen: 0.35, folds: true }),
+      hood: fabric(o.yoke, { sheen: 0.35, folds: true }),
       beanie: fabric(0xffffff, { map: ribs(o.beanie, o.beanieRibs), sheen: 0.4 }),
       gaiter: fabric(o.gaiter, { sheen: 0.6 }),
       mitt: fabric(o.mitt, { roughness: 0.75, sheen: 0.3 }),
@@ -454,6 +455,42 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, upper: number, fore: numbe
 }
 
 const SKIRT_PIVOT = 0.02; // m up the spine from the hips: the waist the skirt hangs from
+
+const HOOD_PIVOT = 1.12; // fraction of the spine up the back of the collar the hood swings from
+
+/**
+ * A hood worn down, as a snowboard jacket's is: big enough to go over a helmet, so lying down
+ * it is a thick roll round the back and sides of the collar — the face opening, folded — and a
+ * wide, flat bag of fabric on the shoulder blades below it. Built in the hips-up frame, then set
+ * back by `pivot` so the cloth spring swings it about the back of the collar.
+ */
+function hood(spine: number, pivot: THREE.Vector3): THREE.Group {
+  const k = spine / REST_SPINE;
+  const material = cloth().hood;
+  const g = new THREE.Group();
+  // The roll: round the collar from one side of the neck, behind it, to the other, dropping a
+  // little toward its ends where it runs into the zip.
+  const path: THREE.Vector3[] = [];
+  const ends = (112 * Math.PI) / 180;
+  for (let i = 0; i <= 16; i++) {
+    const a = -ends + (2 * ends * i) / 16; // 0 is straight behind (+X)
+    const side = Math.abs(a) / ends;
+    path.push(new THREE.Vector3(0.132 * Math.cos(a), (0.592 - 0.03 * side * side) * k, 0.142 * Math.sin(a)));
+  }
+  const roll = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 48, 0.032, 12, false);
+  g.add(new THREE.Mesh(roll, material));
+  for (const end of [path[0], path[path.length - 1]]) {
+    if (end) g.add(blob(material, end.x, end.y, end.z, 0.032, 0.032, 0.032));
+  }
+  // The bag, flat on the back, its top tucked under the roll, leaning in with the back.
+  const bag = blob(material, 0.185, 0.48 * k, 0, 0.05, 0.125, 0.175);
+  bag.rotation.z = 0.2;
+  g.add(bag);
+  g.position.set(-pivot.x, -pivot.y, -pivot.z);
+  const wrap = new THREE.Group();
+  wrap.add(g);
+  return wrap;
+}
 
 /**
  * Goggles pushed up on the beanie: a wide strap with dark edges right round the head, and a
@@ -958,8 +995,8 @@ export function dress(
   const [sx, sy, sz] = OUTFIT.seat;
   hang(seg.pelvis, blob(c.pants, 0, -0.03, 0, sx ?? 0.17, sy ?? 0.15, sz ?? 0.25));
   const hoodPivot = new THREE.Group();
-  hoodPivot.position.set(0.07, lengths.spine * 1.02, 0);
-  hoodPivot.add(blob(c.yoke, 0.04, -0.02, 0, 0.09, 0.1, 0.14));
+  hoodPivot.position.set(0.1, lengths.spine * HOOD_PIVOT, 0);
+  hoodPivot.add(hood(lengths.spine, hoodPivot.position));
   hang(upper, hoodPivot);
 
   // Head, covered as in your reference: the head volume in the gaiter's black, the gaiter up

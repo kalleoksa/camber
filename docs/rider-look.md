@@ -41,7 +41,8 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   - Seeded, tileable camo on the pants from your reference, with UVs in metres along each
     tube so the patches keep their size.
 - **9c as built:**
-  - The jacket skirt (pivot at the waist) and the hood (pivot at the neck) are 2-axis
+  - The jacket skirt (pivot at the waist) and the hood (worn down: a roll round the collar and a
+    bag on the back, pivot at the back of the collar) are 2-axis
     springs on the fixed tick in `Secondary`. The skirt is blown back by travel in the
     board frame; the hood trails the spin; both kick on the landing tick.
   - Shell flutter is a vertex offset from sim time and speed only.
