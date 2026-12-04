@@ -36,8 +36,12 @@ const LAAX = {
   lines: [
     {
       name: 'tables',
+      // Starts 175 m down. Above that the hill falls 40–70° left, toward the pipe, so a rider
+      // dropping in from the top drifts off the tables. From here, hands off, the ground runs
+      // straight at the first booter and arrives inside its speed window (11–13 m/s) unbraked.
       points: [
-        [-75, -5],
+        [-74, -175],
+        [-75, -215],
         [-75, -640],
       ],
       // A booter on each table: a takeoff only, no landing built — the rider lands on the table's
@@ -46,10 +50,10 @@ const LAAX = {
       // 2.5 m high, the kit's lowest: the run-in is a flat deck, and a taller one costs the
       // climb more speed than the deck gives back.
       spots: [
-        { at: 0, from: 249, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
-        { at: 0, from: 345, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
-        { at: 0, from: 444, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
-        { at: 0, from: 550, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 1, from: 39, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 1, from: 135, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 1, from: 234, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 1, from: 340, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
       ],
     },
     {
