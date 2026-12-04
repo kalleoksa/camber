@@ -307,9 +307,11 @@ function buckle(rz: number, outside: 1 | -1, size: number): THREE.Group {
   const lever = part(new THREE.ExtrudeGeometry(loop, { depth: 0.01, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1 }), BOARD.ratchet);
   lever.rotation.z = Math.PI / 2; // long side up the strap
   lever.position.set(0, 0.028, outside > 0 ? 0.002 : -0.012);
-  const tongue = part(new THREE.BoxGeometry(0.022, 0.05, 0.005), BOARD.strap);
-  tongue.position.set(0, 0.07, outside * 0.01);
-  tongue.rotation.x = -outside * 0.25; // leaning out off the foot
+  // The tongue lies back over the top of the strap from the buckle, under the pant hem.
+  const phi = 0.55; // rad round the arc from the side
+  const tongue = part(new THREE.BoxGeometry(0.022, 0.05 / size, 0.005), BOARD.strap);
+  tongue.position.set(0, (rz * Math.sin(phi) + 0.005) / size, (outside * (rz * Math.cos(phi) + 0.004 - rz - 0.002)) / size);
+  tongue.rotation.x = -outside * phi;
   g.add(lever, tongue);
   g.position.z = outside * (rz + 0.002);
   g.scale.setScalar(size);
@@ -398,9 +400,9 @@ export function createBinding(angle: number, outside: 1 | -1): Binding {
     dial.position.set(x + 0.02, y, outside * 0.068);
     shaft.add(dial);
   }
-  shaft.add(highbackShell(0.02, 0.082, -0.03, 0.2));
+  shaft.add(highbackShell(0.02, 0.08, -0.03, 0.2));
   const lean = part(new THREE.BoxGeometry(0.008, 0.022, 0.06), b.leanAdjuster);
-  lean.position.set(0.106, 0.03, 0);
+  lean.position.set(0.104, 0.03, 0);
   shaft.add(lean);
   g.add(shaft);
 

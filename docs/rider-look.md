@@ -26,7 +26,8 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   cavity darkening — the code-side stand-in for a sculpted fold bake. Pants keep generic noise
   folds.
 - Silhouette from your references:
-  - Olive shell pant, wide and straight, soft break over the boot: angled cargo zips on
+  - Olive shell pant, baggy through the thigh and knee, narrowing to a hem that sits on the
+    boot (toe, straps and highback show below it): angled cargo zips on
     pocket panels at the front thighs, articulated knee seams, a seam across the back of the
     knee, darker scuff guards round the inside/back of the hem (`legLook`, `cuffLook`). Camo
     on an olive ground is still there behind `OUTFIT.pantsCamo`.

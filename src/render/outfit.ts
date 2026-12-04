@@ -54,16 +54,16 @@ export const OUTFIT = {
   face: 0x1d1e21, // under everything: the mask's black, so a gap reads as more mask
   gaiter: 0x1d1e21,
 
-  // Pants: baggy and straight, hip to boot.
+  // Pants: baggy through the thigh and knee, narrowing to a hem that sits on the boot.
   thighTop: 0.09, // m radius at the hip joint, under the jacket
   thighFull: 0.128, // m radius the thigh opens out to a third of the way down
-  knee: 0.137, // m radius through the knee — the thigh's and shin's domes meet here
-  stackBase: 0.137, // m radius of the leg above the boot — straight, no taper
-  stackAmp: 0.016, // m the bunches stand out — a clear break over the boot
+  knee: 0.13, // m radius through the knee — the thigh's and shin's domes meet here
+  stackBase: 0.106, // m radius of the leg above the boot: in from the knee, so it isn't a tube
+  stackAmp: 0.013, // m the bunches stand out — a clear break over the boot
   stacks: 3, // bunches between stackFrom and the hem
   stackWander: 0.06, // of the radius: how far each bunch wanders in and out round the leg
   stackFrom: 0.7, // fraction down the shin where the stack starts
-  hem: 0.148, // m radius of the hem over the boot
+  hem: 0.112, // m radius of the hem: on the boot, clear of the straps and highback
   hemEnd: 0.042, // m above the ankle point the hem ends — at the boot, clear of the deck
   cuffTop: 0.22, // m up the boot shaft the pant cuff reaches, overlapping the shin tube
   shinEnd: 0.16, // m above the ankle the shin tube stops and domes into the cuff
@@ -228,6 +228,9 @@ const legUp = new THREE.Vector3();
 const legDown = new THREE.Vector3();
 const legBend = new THREE.Quaternion();
 
+/** m the cuff sits back (+X) of the ankle point: the boot shaft's own offset in board.ts. */
+const CUFF_BACK = 0.015;
+
 /** m either side of the knee the leg blends from the thigh's bone to the shin's. */
 const KNEE_BLEND = 0.07;
 
@@ -263,6 +266,8 @@ function pantCuff(side: number): THREE.Mesh {
     const k = 1 + o.stackWander * Math.sin(2 * a + y * 70) * Math.min(1, Math.max(0, (y - o.hemEnd) / 0.03));
     pos.setXYZ(i, x * k, y, z * k);
   }
+  // Centred on the boot shaft rather than the ankle point, so the highback behind it stays inside.
+  mesh.geometry.translate(CUFF_BACK, 0, 0);
   mesh.geometry.computeVertexNormals();
   return mesh;
 }
