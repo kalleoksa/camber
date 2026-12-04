@@ -514,12 +514,13 @@ export const params = {
     width: 0.32, // m across in untracked powder, the board along its line: the trench
     pisteWidth: 0.07, // m across on the piste: the edge's cut
     cut: 1.3, // m of extra width with the board square across its line — a shifty, a speed check
+    carveSlip: 0.3, // rad of board-off-line a carve has anyway, before the swath widens (~17°)
     depth: 0.15, // m deep in powder: sets how far the lip's shadow reaches across the floor
     berm: 0.08, // m either side where the thrown-out snow banks up
     floorShade: 0.9, // the trench floor in the sun
-    shadowShade: 0.68, // the floor in the lip's shadow
-    lipShade: 1.06, // the lip on the sun's side
-    sunlit: 1.18, // the far wall, facing the sun
+    shadowShade: 0.76, // the floor in the lip's shadow
+    lipShade: 1.0, // the lip on the sun's side
+    sunlit: 1.08, // the far wall, facing the sun
     pisteShade: 0.86, // the piste line
     lift: 0.015, // m above the snow, so it doesn't flicker into it
   },

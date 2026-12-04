@@ -184,6 +184,7 @@ const MAX_SEGMENTS = 3000;
 const ACROSS = 8;
 const EDGE = 0.005; // m, half the shadow edge's softness
 const WALL = 0.02; // m, how much of a wall shows from above
+const TELEPORT = 5; // m in one frame: only a reset moves the rider that far
 
 /**
  * The board's line in the snow: a ribbon laid on the surface behind the board while it is on
@@ -252,6 +253,8 @@ export function createTracks(): Tracks {
   let has = false;
   let cursor = 0;
   let segments = 0;
+  let lastX = 0; // the rider last frame, to tell a reset from riding
+  let lastZ = 0;
 
   const put = (v: number, r: number): void => {
     positions[v * 3] = row[r] ?? 0;
@@ -272,12 +275,17 @@ export function createTracks(): Tracks {
 
     update(view, terrain, params) {
       const t = params.tracks;
+      const x = view.position.x;
+      const z = view.position.z;
+      // A reset puts the rider back on the same line, and the last run's track under this
+      // one stacks into stripes: start clean.
+      if ((x - lastX) ** 2 + (z - lastZ) ** 2 > TELEPORT * TELEPORT) this.clear();
+      lastX = x;
+      lastZ = z;
       if (view.mode !== 'grounded' || view.speed < 1) {
         has = false;
         return;
       }
-      const x = view.position.x;
-      const z = view.position.z;
       if (has) {
         const dx = x - base.x;
         const dz = z - base.z;
@@ -294,9 +302,13 @@ export function createTracks(): Tracks {
       right.crossVectors(up, forward);
       base.set(x, contact.height, z).addScaledVector(up, t.lift);
 
-      const yaw = view.heading + view.shifty - view.course; // the board across its line
-      const half = 0.5 * (t.pisteWidth + (t.width - t.pisteWidth) * snow + t.cut * Math.abs(Math.sin(yaw)));
-      const depth = t.depth * snow;
+      // The board across its line: past a carve's own few degrees of lag it sweeps snow aside,
+      // and the same snow spread over a wider swath leaves it shallower.
+      const yaw = view.heading + view.shifty - view.course;
+      const narrow = t.pisteWidth + (t.width - t.pisteWidth) * snow;
+      const swept = t.cut * Math.max(0, Math.abs(Math.sin(yaw)) - Math.sin(t.carveSlip));
+      const half = 0.5 * (narrow + swept);
+      const depth = (t.depth * snow * narrow) / (narrow + swept);
       const berm = t.berm * snow;
       const ce = Math.cos(params.light.sunElevation);
       toSun.set(Math.sin(params.light.sunAzimuth) * ce, Math.sin(params.light.sunElevation), -Math.cos(params.light.sunAzimuth) * ce);
