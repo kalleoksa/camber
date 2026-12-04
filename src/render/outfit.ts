@@ -601,12 +601,12 @@ const HOOD_UP: HoodRing[] = [
  * chest rather than the head, so the head turns inside it and the hood still slopes onto the back.
  */
 const HOOD_DRAPE: HoodRing[] = [
-  [0.5, 0.19, 0.1, 0.145, 110, 0], // inside the jacket's back
-  [0.56, 0.19, 0.1, 0.158, 100, 0], // its edges still inside, behind the shoulders
-  [0.59, 0.165, 0.09, 0.154, 40, 0], // and coming round inside the front of the collar
-  [0.61, 0.15, 0.09, 0.148, 0, 0], // closed round the neck, the front inside the gaiter
-  [0.64, 0.14, 0.09, 0.14, 0, 0],
-  [0.67, 0.128, 0.09, 0.128, 0, 0], // inside the hood
+  [0.5, 0.19, 0.1, 0.14, 110, 0], // inside the jacket's back
+  [0.535, 0.19, 0.1, 0.14, 100, 0], // its edges still inside, behind the shoulders
+  [0.57, 0.15, 0.092, 0.122, 40, 0], // sloping in over the collar's back, never proud of it
+  [0.6, 0.124, 0.088, 0.108, 0, 0], // closed round the neck, the front inside the gaiter
+  [0.635, 0.112, 0.086, 0.102, 0, 0],
+  [0.67, 0.106, 0.084, 0.098, 0, 0], // inside the hood
 ];
 const HOOD_RIM = 0.012; // m, the turned edge round the face opening
 
@@ -632,7 +632,7 @@ function hoodSeam(rings: readonly HoodRing[], z: number): THREE.Mesh {
   const front: THREE.Vector3[] = [];
   const back: THREE.Vector3[] = [];
   for (const [y, w, f, b, open, cx] of fine) {
-    if (w < Math.abs(z) + 0.004 || y < -0.06) continue;
+    if (w < Math.abs(z) + 0.004 || y < -0.02) continue;
     const c = Math.sqrt(1 - (z / w) ** 2);
     back.push(new THREE.Vector3(cx + b * c + 0.002, y, z));
     // The front of a ring is only cloth above the face opening.
