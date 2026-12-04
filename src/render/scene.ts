@@ -209,10 +209,10 @@ export type SceneView = {
 /**
  * Snow, one tile per 4 m. What sells speed is texture streaming past near the board, so it
  * carries detail at two sizes: fine speckle (cm-scale crust and sparkle) for the near field
- * and soft patches for the middle distance, over groomer corduroy running down the fall line.
- * Seeded, so it is the same every load.
+ * and soft patches for the middle distance. `groomed`: over groomer corduroy running down the
+ * fall line; else untracked, with wind ripples across it. Seeded, so it is the same every load.
  */
-function snowTexture(): THREE.Texture {
+function snowTexture(groomed: boolean): THREE.Texture {
   const size = 512; // px per 4 m tile: ~8 mm a pixel
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -233,10 +233,39 @@ function snowTexture(): THREE.Texture {
         ctx.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
       }
     }
-    // Corduroy along the fall line (v is z): ~5 cm ribs.
-    for (let x = 0; x < size; x += 6) {
-      ctx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(205,218,232,0.45)' : 'rgba(255,255,255,0.35)';
-      ctx.fillRect(x, 0, 3, size);
+    if (groomed) {
+      // Corduroy along the fall line (v is z): ~5 cm ribs.
+      for (let x = 0; x < size; x += 6) {
+        ctx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(205,218,232,0.45)' : 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x, 0, 3, size);
+      }
+    } else {
+      // Wind ripples, roughly across the fall line: soft waves 20–40 cm apart, each a shaded
+      // lee under a lit crest, wandering so the tile doesn't read as stripes. Whole periods of
+      // the tile, so it stays seamless.
+      for (let n = 0; n < 14; n++) {
+        const y0 = (n / 14) * size + rnd() * 10;
+        const a1 = 3 + rnd() * 6;
+        const a2 = 2 + rnd() * 4;
+        const p1 = rnd() * Math.PI * 2;
+        const p2 = rnd() * Math.PI * 2;
+        for (const [dy, colour, width] of [
+          [3, 'rgba(186,204,224,0.3)', 4],
+          [0, 'rgba(255,255,255,0.4)', 2],
+        ] as const) {
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = width;
+          for (const oy of [-size, 0, size]) {
+            ctx.beginPath();
+            for (let x = 0; x <= size; x += 8) {
+              const y = y0 + oy + dy + a1 * Math.sin((x / size) * Math.PI * 2 + p1) + a2 * Math.sin((x / size) * Math.PI * 6 + p2);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+        }
+      }
     }
     // Speckle: crust and sparkle, dark and light.
     for (let i = 0; i < 2600; i++) {
@@ -247,14 +276,112 @@ function snowTexture(): THREE.Texture {
       ctx.ellipse(rnd() * size, rnd() * size, r, r * (0.6 + rnd() * 0.8), rnd() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(201,216,230,0.6)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, size, size);
+    if (groomed) {
+      ctx.strokeStyle = 'rgba(201,216,230,0.6)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, size, size);
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   return texture;
+}
+
+/**
+ * Rock, one tile per 8 m (sampled at half the snow's rate): grey-blue granite in blocks, dark
+ * cracks along a dip, and snow held on the ledges, so a face reads as wintry rock rather than
+ * as grey paint. Seeded.
+ */
+function rockTexture(): THREE.Texture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const rnd = lcg(23);
+    ctx.fillStyle = '#5d6676';
+    ctx.fillRect(0, 0, size, size);
+    const wrapped = (draw: (ox: number, oy: number) => void): void => {
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) draw(ox, oy);
+    };
+    // Blocks: tilted slabs, lighter faces and darker ones.
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * size, y = rnd() * size, w = 40 + rnd() * 120, h = 20 + rnd() * 50, a = -0.35 + rnd() * 0.2;
+      const shade = 70 + rnd() * 55;
+      ctx.fillStyle = `rgba(${shade - 8},${shade},${shade + 14},0.55)`;
+      wrapped((ox, oy) => {
+        ctx.save();
+        ctx.translate(x + ox, y + oy);
+        ctx.rotate(a);
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.restore();
+      });
+    }
+    // Cracks along the dip, and a few across it.
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      const x = rnd() * size, y = rnd() * size, len = 40 + rnd() * 160, across = rnd() < 0.3;
+      const a = across ? 1.2 + rnd() * 0.4 : -0.3 + rnd() * 0.15;
+      ctx.strokeStyle = `rgba(38,44,56,${0.45 + rnd() * 0.35})`;
+      ctx.lineWidth = 1.5 + rnd() * 3;
+      wrapped((ox, oy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+        ctx.stroke();
+      });
+      // Snow on the ledge just above a crack along the dip.
+      if (!across) {
+        ctx.strokeStyle = 'rgba(240,245,252,0.75)';
+        ctx.lineWidth = 3 + rnd() * 5;
+        wrapped((ox, oy) => {
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + oy - 4);
+          ctx.lineTo(x + ox + Math.cos(a) * len * 0.8, y + oy - 4 + Math.sin(a) * len * 0.8);
+          ctx.stroke();
+        });
+      }
+    }
+    // Grit.
+    for (let i = 0; i < 3000; i++) {
+      const v = 60 + rnd() * 120;
+      ctx.fillStyle = `rgba(${v},${v + 4},${v + 12},0.5)`;
+      ctx.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+/**
+ * The terrain's material: groomed snow, untracked snow and rock, mixed per vertex by the mesh's
+ * `ground` attribute (terrainMesh.ts: x rock, y groomed).
+ */
+function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
+  const groomed = snowTexture(true);
+  const fresh = snowTexture(false);
+  const rock = rockTexture();
+  for (const t of [groomed, fresh, rock]) t.anisotropy = anisotropy;
+  const material = new THREE.MeshStandardMaterial({ map: groomed, roughness: 0.95, metalness: 0 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.freshMap = { value: fresh };
+    shader.uniforms.rockMap = { value: rock };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D freshMap;\nuniform sampler2D rockMap;\nvarying vec2 vGround;')
+      .replace(
+        '#include <map_fragment>',
+        `vec4 snowColour = mix(texture2D(freshMap, vMapUv), texture2D(map, vMapUv), vGround.y);
+        diffuseColor *= mix(snowColour, texture2D(rockMap, vMapUv * 0.5), vGround.x);`,
+      );
+  };
+  return material;
 }
 
 /**
@@ -565,11 +692,9 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const scene = new THREE.Scene();
   const light = createLight(scene, renderer);
 
-  const snowMap = snowTexture();
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
   // texture smears to flat white a few metres out and the ground stops showing speed.
-  snowMap.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const snow = new THREE.MeshStandardMaterial({ map: snowMap, roughness: 0.95, metalness: 0 });
+  const snow = groundMaterial(renderer.capabilities.getMaxAnisotropy());
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
   let rails = railMeshes(terrain);

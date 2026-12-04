@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { demField } from '../sim/dem.ts';
+import { sampleField, type Field, type FieldSample } from '../sim/heightfield.ts';
 import { createContact, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
 
 /**
@@ -33,6 +34,33 @@ const NEAR = [90, 220, 500]; // m from the camera within which level 0, 1, then 
 const DROP = 260; // m beyond which a fine (level 0) chunk is freed
 const SKIRT = 1.5; // m the skirt hangs below a chunk's edge
 const RUN_OUT = 20; // m of terrain above the start (z > 0)
+const GROOM_FADE = 20; // m past the park's own ground over which the corduroy gives way to untracked snow
+// Rock by slope, on the real ground under the features. The ground is softened for snow cover,
+// so a real cliff comes through at ~40°; ridden faces (landings up to ~35°) stay snow, as snow
+// holds there.
+const ROCK_FROM = 37; // °, where snow starts giving way to rock
+const ROCK_TO = 45; // °, all rock
+const ROCK_NOISE = 4; // ° the rock line wanders by, so it breaks up instead of following a contour
+const ROCK_PATCH = 9; // m, the size of that wander
+
+/** Smooth value noise in −1..1 from position only, so chunks at every detail agree. */
+function noise(x: number, z: number): number {
+  const hash = (i: number, j: number): number => {
+    const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return (h - Math.floor(h)) * 2 - 1;
+  };
+  const u = x / ROCK_PATCH;
+  const v = z / ROCK_PATCH;
+  const i = Math.floor(u);
+  const j = Math.floor(v);
+  const fu = u - i;
+  const fv = v - j;
+  const su = fu * fu * (3 - 2 * fu);
+  const sv = fv * fv * (3 - 2 * fv);
+  const a = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * su;
+  const b = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * su;
+  return a + (b - a) * sv;
+}
 
 type Chunk = {
   x0: number;
@@ -60,6 +88,30 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
   const xStart = around ? around.x0 + around.cell : -half;
   const xEnd = around ? around.x0 + (around.cols - 2) * around.cell : half;
   const last = CELLS.length - 1;
+
+  // What the snow is like, per vertex (the `ground` attribute: rock, groomed), from the real
+  // ground under the features — a kicker's face is snow however steep. Generated ground is all
+  // groomed piste; on real ground, the park's own ground file is groomed and the mountain round
+  // it untracked, and its steep faces show rock.
+  const dem = cfg.field?.dem ? demField(cfg.field.dem) : undefined;
+  const ds: FieldSample = { h: 0, dx: 0, dz: 0 };
+  const outside = (f: Field, x: number, z: number): number => {
+    const dx = Math.max(f.x0 + f.cell - x, x - (f.x0 + (f.cols - 2) * f.cell), 0);
+    const dz = Math.max(z - (f.z0 - f.cell), f.z0 - (f.rows - 2) * f.cell - z, 0);
+    return Math.hypot(dx, dz);
+  };
+  const groundAt = (x: number, z: number, out: Float32Array, k: number): void => {
+    if (!dem) {
+      out[k * 2] = 0;
+      out[k * 2 + 1] = 1;
+      return;
+    }
+    const off = outside(dem, x, z);
+    const s = sampleField(off > 0 && around ? around : dem, x, z, ds);
+    const slope = (Math.atan(Math.hypot(s.dx, s.dz)) * 180) / Math.PI + noise(x, z) * ROCK_NOISE;
+    out[k * 2] = THREE.MathUtils.smoothstep(slope, ROCK_FROM, ROCK_TO);
+    out[k * 2 + 1] = around ? 1 - Math.min(1, off / GROOM_FADE) : 1;
+  };
   for (let z0 = zTop; z0 > zBottom; z0 -= CHUNK) {
     for (let x0 = xStart; x0 < xEnd; x0 += CHUNK) {
       const off = x0 + CHUNK <= -half || x0 >= half || z0 - CHUNK >= RUN_OUT || z0 <= -cfg.length - RUN_OUT;
@@ -81,6 +133,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     const pos = new Float32Array(count * 3);
     const nor = new Float32Array(count * 3);
     const uv = new Float32Array(count * 2);
+    const ground = new Float32Array(count * 2);
     for (let j = 0; j < rows; j++) {
       const z = c.z0 - (d * j) / nz;
       for (let i = 0; i < cols; i++) {
@@ -97,6 +150,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
         nor[k * 3 + 2] = contact.normal.z;
         uv[k * 2] = x / 4; // one texture tile per 4 m, whatever the detail
         uv[k * 2 + 1] = z / 4;
+        groundAt(x, z, ground, k);
       }
       yield;
     }
@@ -125,6 +179,8 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
       nor[k * 3 + 2] = nor[v * 3 + 2] ?? 0;
       uv[k * 2] = uv[v * 2] ?? 0;
       uv[k * 2 + 1] = uv[v * 2 + 1] ?? 0;
+      ground[k * 2] = ground[v * 2] ?? 0;
+      ground[k * 2 + 1] = ground[v * 2 + 1] ?? 1;
     });
     for (let n = 0; n < border.length; n++) {
       const a = border[n] ?? 0;
@@ -137,6 +193,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.setAttribute('ground', new THREE.BufferAttribute(ground, 2));
     geometry.setIndex(index);
     geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, material);
