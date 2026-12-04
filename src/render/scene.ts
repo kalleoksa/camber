@@ -15,7 +15,7 @@ import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from '.
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
-import { flutter, lcg } from './toon.ts';
+import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
 
 /**

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lcg, toon } from './toon.ts';
+import { fabric, lcg } from './fabric.ts';
 
 /**
  * Board and bindings, drawn only. Board local: +Z nose, +Y up, +X heel side; the rider
@@ -195,14 +195,14 @@ export function createDeck(): THREE.Group {
   group.add(
     mesh(
       strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z) + b.thickness, z], true),
-      toon(0xffffff, { map: topsheet() }),
+      fabric(0xffffff, { map: topsheet(), roughness: 0.35 }),
     ),
     mesh(
       strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z), z], false),
-      toon(0xffffff, { map: baseGraphic() }),
+      fabric(0xffffff, { map: baseGraphic(), roughness: 0.3 }),
     ),
   );
-  const wall = toon(b.side, { twoSided: true });
+  const wall = fabric(b.side, { twoSided: true, roughness: 0.5 });
   group.add(
     mesh(strip((z, s) => [halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], false), wall),
     mesh(strip((z, s) => [-halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], true), wall),
@@ -211,7 +211,7 @@ export function createDeck(): THREE.Group {
 }
 
 function part(geometry: THREE.BufferGeometry, color: number, twoSided = false): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, toon(color, { twoSided }));
+  const mesh = new THREE.Mesh(geometry, fabric(color, { twoSided, roughness: 0.6 }));
   mesh.castShadow = true;
   return mesh;
 }

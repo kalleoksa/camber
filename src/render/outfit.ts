@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { camo, toon } from './toon.ts';
+import { camo, fabric, lcg } from './fabric.ts';
 
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
@@ -40,49 +40,55 @@ export const OUTFIT = {
   face: 0x1d1e21, // under everything: the gaiter's black, so a gap reads as more gaiter
   gaiter: 0x1d1e21,
 
-  // Pants: baggy, but tucked in at the hip so the thigh tops stay under the jacket.
-  thighTop: 0.085, // m radius at the hip joint — tucked, under the skirt and the seat
-  thighFull: 0.115, // m radius the thigh opens out to a third of the way down
-  knee: 0.124, // m radius through the knee — the thigh's and shin's domes meet here
-  stackBase: 0.122, // m radius of the leg above the boot — straight, no taper
+  // Pants: baggy and straight, hip to boot.
+  thighTop: 0.09, // m radius at the hip joint, under the jacket
+  thighFull: 0.128, // m radius the thigh opens out to a third of the way down
+  knee: 0.137, // m radius through the knee — the thigh's and shin's domes meet here
+  stackBase: 0.137, // m radius of the leg above the boot — straight, no taper
   stackAmp: 0.016, // m the bunches stand out — a clear break over the boot
   stacks: 3, // bunches between stackFrom and the hem
   stackFrom: 0.7, // fraction down the shin where the stack starts
-  hem: 0.132, // m radius of the hem over the boot
-  hemEnd: 0.03, // m above the ankle point the hem ends — at the boot, clear of the deck
+  hem: 0.148, // m radius of the hem over the boot
+  hemEnd: 0.042, // m above the ankle point the hem ends — at the boot, clear of the deck
   cuffTop: 0.22, // m up the boot shaft the pant cuff reaches, overlapping the shin tube
   shinEnd: 0.16, // m above the ankle the shin tube stops and domes into the cuff
-  seat: [0.17, 0.15, 0.19], // m half-extents of the seat and crotch piece, over both hip joints
+  seat: [0.13, 0.14, 0.17], // m half-extents of the seat and crotch piece, over both hip joints
 
   // Jacket, one skinned shell hem to collar (`jacket`). Cross-sections up the body in the hips-up
-  // frame, drawn for a 0.52 m spine and scaled to the rig's: [m up, m half-width across the
-  // shoulders (Z), m half-depth front to back (X)]. Boxy and straight, a little flare at the hem
-  // to clear the thighs, a shoulder line sloping into a stand-up collar outside the gaiter.
+  // frame, drawn for a 0.52 m spine and scaled to the rig's above the hips: [m up, m half-width
+  // across the shoulders (Z), m in front of the spine (−X), m behind it (+X)]. Body-sized plus a
+  // few cm of insulation: it hangs off the chest in front and the shoulder blades behind, falls
+  // nearly straight to the upper thigh, dropped shoulders over the sleeve tops, a low collar.
   jacketRings: [
-    [-0.056, 0.282, 0.198], // hem, turned in a little: the bottom edge reads as cloth, not a cut
-    [-0.06, 0.292, 0.206],
-    [-0.03, 0.283, 0.2],
-    [0.02, 0.265, 0.19],
-    [0.09, 0.246, 0.179],
-    [0.18, 0.237, 0.176],
-    [0.26, 0.24, 0.179],
-    [0.34, 0.246, 0.181],
-    [0.42, 0.251, 0.178],
-    [0.475, 0.246, 0.168],
-    [0.51, 0.226, 0.152],
-    [0.54, 0.185, 0.132],
-    [0.565, 0.14, 0.114],
-    [0.585, 0.112, 0.104],
-    [0.6, 0.104, 0.1],
-    [0.632, 0.102, 0.097], // collar top
-    [0.626, 0.088, 0.084], // and its inside edge
-  ] as [number, number, number][],
+    [-0.196, 0.25, 0.168, 0.154], // hem, turned in a little: the bottom edge reads as cloth, not a cut
+    [-0.2, 0.258, 0.176, 0.161],
+    [-0.1, 0.258, 0.173, 0.158],
+    [0.0, 0.25, 0.169, 0.155], // hips
+    [0.12, 0.226, 0.165, 0.146], // waist: it hangs past it, barely in
+    [0.25, 0.223, 0.168, 0.145],
+    [0.35, 0.229, 0.173, 0.151], // chest
+    [0.42, 0.236, 0.17, 0.158], // shoulder blades
+    [0.49, 0.245, 0.155, 0.152], // dropped shoulder: the sleeve tops sit inside it
+    [0.53, 0.234, 0.136, 0.14],
+    [0.555, 0.195, 0.121, 0.126],
+    [0.575, 0.15, 0.106, 0.111],
+    [0.588, 0.12, 0.098, 0.102],
+    [0.598, 0.112, 0.095, 0.1],
+    [0.612, 0.11, 0.094, 0.098], // collar top: low, the gaiter shows above it
+    [0.606, 0.097, 0.083, 0.087], // and its inside edge
+  ] as [number, number, number, number][],
   jacketSquare: 2.6, // cross-section superellipse: 2 is an ellipse, higher is boxier
-  jacketHem: 0.06, // m below the hips the hem hangs — the first rings above, kept in step
-  sleeveTop: 0.078, // m radius at the shoulder
+  jacketHem: 0.2, // m below the hips the hem hangs — the first rings above, kept in step
+  // Below the hips the front of the jacket rides partly on the thighs, so a raised knee lifts the
+  // hem instead of coming through it. The thighs' share at the front of the hem, and the thigh
+  // direction it rests at (pelvis frame, front leg; the back leg mirrors Z).
+  hemOnThighs: 0.5,
+  thighRest: [-0.4, -0.83, 0.38] as [number, number, number], // the riding stance's, so riding leaves the hem alone
+  sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
-  elbow: 0.068, // m radius
-  cuff: 0.08, // m radius, stacked at the mitt
+  elbow: 0.074, // m radius
+  cuff: 0.084, // m radius at the end, over the glove's cuff
+  sleeveEnd: 0.9, // fraction of the forearm the sleeve reaches: over the wrist
 };
 
 /** The spine `OUTFIT.jacketRings` was drawn for; heights scale with the rig's. */
@@ -127,18 +133,21 @@ const cloth = (() => {
     const pattern = camo({ ground: o.pants, blobs: o.camo });
     pattern.repeat.set(o.camoRepeat[0] ?? 1, o.camoRepeat[1] ?? 1);
     made = {
-      pants: toon(0xffffff, { map: pattern, flutter: true }),
-      jacket: toon(o.jacket, { flutter: true, rim: true }),
-      yoke: toon(o.yoke, { flutter: true, rim: true }),
-      beanie: toon(0xffffff, { map: ribs(o.beanie, o.beanieRibs) }),
-      gaiter: toon(o.gaiter, { rim: true }),
-      mitt: toon(o.mitt),
-      palm: toon(o.palm),
-      strap: toon(o.strap, { twoSided: true }),
-      strapEdge: toon(o.strapEdge, { twoSided: true }),
-      frame: toon(o.goggleFrame, { twoSided: true }),
-      lens: toon(o.lens, { twoSided: true }),
-      face: toon(o.face),
+      pants: fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }),
+      jacket: (() => {
+        const t = jacketMap();
+        return fabric(0xffffff, { map: t.map, normalMap: t.normal, flutter: true, sheen: 0.35 });
+      })(),
+      yoke: fabric(o.yoke, { flutter: true, sheen: 0.35, folds: true }),
+      beanie: fabric(0xffffff, { map: ribs(o.beanie, o.beanieRibs), sheen: 0.4 }),
+      gaiter: fabric(o.gaiter, { sheen: 0.6 }),
+      mitt: fabric(o.mitt, { roughness: 0.75, sheen: 0.3 }),
+      palm: fabric(o.palm, { roughness: 0.5 }), // leather
+      strap: fabric(o.strap, { twoSided: true }),
+      strapEdge: fabric(o.strapEdge, { twoSided: true }),
+      frame: fabric(o.goggleFrame, { twoSided: true, roughness: 0.4 }),
+      lens: fabric(o.lens, { twoSided: true, roughness: 0.1, metalness: 0.6 }),
+      face: fabric(o.face),
     };
     return made;
   };
@@ -241,17 +250,17 @@ function mitten(thumb: 1 | -1): THREE.Group {
   const c = cloth();
   const g = new THREE.Group();
   // Chunky shell, and the leather palm proud of it on the palm side.
-  g.add(blob(c.mitt, 0, 0.032, 0.004, 0.056, 0.076, 0.04));
-  g.add(blob(c.palm, 0, 0.028, -0.012, 0.052, 0.07, 0.033));
-  const t = blob(c.mitt, thumb * 0.05, 0.006, -0.016, 0.021, 0.04, 0.021);
+  g.add(blob(c.mitt, 0, 0.03, 0.004, 0.05, 0.068, 0.036));
+  g.add(blob(c.palm, 0, 0.026, -0.011, 0.046, 0.062, 0.03));
+  const t = blob(c.mitt, thumb * 0.045, 0.006, -0.015, 0.019, 0.036, 0.019);
   t.rotation.z = -thumb * 0.45;
   g.add(t);
-  // Gauntlet, flaring back over the sleeve end: wider than the bunched sleeve cuff (OUTFIT.cuff).
-  const p: Profile = [[0.088, -0.145], [0.095, -0.14], [0.093, -0.1], [0.089, -0.06], [0.076, -0.03], [0.06, -0.008], [0, -0.008]];
+  // Short cuff, up inside the sleeve: narrower than the sleeve's end (OUTFIT.cuff).
+  const p: Profile = [[0, -0.1], [0.062, -0.1], [0.066, -0.06], [0.064, -0.03], [0.054, -0.008], [0, -0.008]];
   g.add(tube(p, 1, c.mitt));
-  // Wrist strap cinching the gauntlet.
-  const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.093, 0.096, 0.02, 20, 1, true), c.palm);
-  strap.position.y = -0.055;
+  // Wrist strap.
+  const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.067, 0.068, 0.016, 20, 1, true), c.palm);
+  strap.position.y = -0.04;
   g.add(strap);
   return g;
 }
@@ -259,54 +268,78 @@ function mitten(thumb: 1 | -1): THREE.Group {
 /** Fraction up the spine of the mid-back joint the upper back curls on (rig.ts `spineCurl`). */
 export const SPINE_CURL_AT = 0.45;
 
-type Ring = [number, number, number]; // [m along the axis, m half-width (Z), m half-depth (X)]
+type Ring = [number, number, number, number]; // [m along the axis, m half-width (Z), m to the front (−X), m to the back (+X)]
+
+/** Up to four [bone, weight] pairs, flat. */
+type Weights = [number, number, number, number, number, number, number, number];
 
 /**
- * A closed tube of superellipse rings up +Y, open at both ends, with no seam: shared
- * vertices all the way round so the toon bands run smooth. `bones` gives each ring height
- * its two bone indices and the second's weight.
+ * A tube of superellipse rings up +Y, open at both ends. UV u runs round it in metres of a
+ * `circ`-metre circumference, v in metres up it, for the fold texture. The seam's two columns
+ * share their normals, so the shading runs smooth across it. `weigh` skins each vertex from
+ * its rest position.
  */
-function ringTube(rings: readonly Ring[], square: number, bones: (y: number) => [number, number, number]): THREE.BufferGeometry {
+function ringTube(rings: readonly Ring[], square: number, circ: number, weigh: (x: number, y: number, z: number) => Weights): THREE.BufferGeometry {
   const around = 40;
+  const cols = around + 1; // the last column repeats the first, for the UV seam
   const e = 2 / square;
   const pos: number[] = [];
+  const uv: number[] = [];
   const skinIndex: number[] = [];
   const skinWeight: number[] = [];
-  for (const [y, w, d] of rings) {
-    const [i0, i1, t] = bones(y);
-    for (let j = 0; j < around; j++) {
+  for (const [y, w, front, back] of rings) {
+    for (let j = 0; j < cols; j++) {
       const a = (j / around) * Math.PI * 2;
       const c = Math.cos(a);
       const s = Math.sin(a);
-      pos.push(d * Math.sign(c) * Math.abs(c) ** e, y, w * Math.sign(s) * Math.abs(s) ** e);
-      skinIndex.push(i0, i1, 0, 0);
-      skinWeight.push(1 - t, t, 0, 0);
+      const x = (c < 0 ? front : back) * Math.sign(c) * Math.abs(c) ** e;
+      const z = w * Math.sign(s) * Math.abs(s) ** e;
+      pos.push(x, y, z);
+      uv.push((j / around) * circ, y);
+      const k = weigh(x, y, z);
+      skinIndex.push(k[0], k[2], k[4], k[6]);
+      skinWeight.push(k[1], k[3], k[5], k[7]);
     }
   }
   const index: number[] = [];
   for (let i = 0; i + 1 < rings.length; i++) {
     for (let j = 0; j < around; j++) {
-      const a = i * around + j;
-      const b = i * around + ((j + 1) % around);
-      index.push(a, a + around, b, b, a + around, b + around); // wound to face out
+      const a = i * cols + j;
+      index.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); // wound to face out
     }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
+  joinSeam(geometry, rings.length, cols);
   return geometry;
+}
+
+/** Each ring's first and last vertex are one point: give both the sum of their normals. */
+function joinSeam(geometry: THREE.BufferGeometry, rows: number, cols: number): void {
+  const n = geometry.getAttribute('normal');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < rows; i++) {
+    const a = i * cols;
+    const b = a + cols - 1;
+    v.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
+    n.setXYZ(a, v.x, v.y, v.z);
+    n.setXYZ(b, v.x, v.y, v.z);
+  }
+  n.needsUpdate = true;
 }
 
 /**
  * More rings between the drawn ones, on a Catmull-Rom curve through them, no further apart
- * than `step` m: the toon ramp turns a coarse shell's facets into hard-edged patches.
+ * than `step` m, so the shell curves rather than facets.
  */
 function smoothRings(rings: readonly Ring[], step: number): Ring[] {
   const out: Ring[] = [];
-  const at = (i: number): Ring => rings[Math.min(rings.length - 1, Math.max(0, i))] ?? [0, 0, 0];
+  const at = (i: number): Ring => rings[Math.min(rings.length - 1, Math.max(0, i))] ?? [0, 0, 0, 0];
   for (let i = 0; i + 1 < rings.length; i++) {
     const p0 = at(i - 1);
     const p1 = at(i);
@@ -317,7 +350,7 @@ function smoothRings(rings: readonly Ring[], step: number): Ring[] {
       const t = k / n;
       const c = (a: number, b: number, c2: number, d: number): number =>
         0.5 * (2 * b + (c2 - a) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (3 * b - a - 3 * c2 + d) * t * t * t);
-      out.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1]), c(p0[2], p1[2], p2[2], p3[2])]);
+      out.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1]), c(p0[2], p1[2], p2[2], p3[2]), c(p0[3], p1[3], p2[3], p3[3])]);
     }
   }
   out.push(at(rings.length - 1));
@@ -330,10 +363,9 @@ const smooth = (from: number, to: number, x: number): number => {
 };
 
 /**
- * A skinned mesh whose bones all rest at identity in one shared frame — the hips-up frame
- * the rings are drawn in — except where `inverses` say otherwise. Bound in attached mode with
- * an identity bind matrix, so a vertex lands at bone · inverse · rest, wherever the mesh
- * itself hangs.
+ * A skinned mesh bound in attached mode with an identity bind matrix, so a vertex lands at
+ * bone · inverse · rest wherever the mesh itself hangs. Bones resting at identity in the
+ * hips-up frame the rings are drawn in take an identity inverse.
  */
 function skinned(geometry: THREE.BufferGeometry, material: THREE.Material, bones: THREE.Bone[], inverses: THREE.Matrix4[]): THREE.SkinnedMesh {
   const mesh = new THREE.SkinnedMesh(geometry, material);
@@ -342,59 +374,41 @@ function skinned(geometry: THREE.BufferGeometry, material: THREE.Material, bones
   return mesh;
 }
 
+/** The jacket's bones, as `jacket` binds them. */
+type JacketBones = { skirt: THREE.Bone; torso: THREE.Bone; chest: THREE.Bone; thighs: THREE.Bone[] };
+
 /**
- * The jacket, hem to collar, one skinned shell on three bones: the skirt pivot (so the cloth
- * spring still swings the hem), the lower spine, the upper back. Weights blend skirt → lower
- * spine just above the hips and lower → upper either side of the mid-back joint, so a bend
- * or a curl folds the shell instead of opening a seam between drums.
+ * The jacket, hem to collar, one skinned shell. Above the hips it folds between the lower
+ * spine and the upper back either side of the mid-back joint. Below, it hangs from the skirt
+ * pivot (the cloth spring swings the hem) and its front rides partly on the thighs, most at the
+ * hem, split between the legs across the middle. `hip` is the hip joints' rest distance out
+ * from the centre.
  */
-function jacket(spine: number, skirtBone: THREE.Bone, torsoBone: THREE.Bone, chestBone: THREE.Bone): THREE.SkinnedMesh {
+function jacket(spine: number, hip: number, b: JacketBones): THREE.SkinnedMesh {
   const o = OUTFIT;
   const k = spine / REST_SPINE;
   const mid = spine * SPINE_CURL_AT;
-  const rings = smoothRings(o.jacketRings.map(([y, w, d]): Ring => [y > 0 ? y * k : y, w, d]), 0.03);
-  const geometry = ringTube(rings, o.jacketSquare, (y) => {
-    if (y < 0.15) return [0, 1, smooth(0.02, 0.12, y)];
-    return [1, 2, smooth(mid - 0.06, mid + 0.06, y)];
+  const rings = smoothRings(o.jacketRings.map(([y, w, f, b]): Ring => [y > 0 ? y * k : y, w, f, b]), 0.03);
+  const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, (x, y, z): Weights => {
+    if (y >= 0.15) {
+      const t = smooth(mid - 0.06, mid + 0.06, y);
+      return [1, 1 - t, 2, t, 0, 0, 0, 0];
+    }
+    const up = smooth(0.02, 0.12, y); // skirt → lower spine
+    // Thighs: down the hem, toward the front, and some at the sides where a splayed leg pushes.
+    const front = Math.max(smooth(0.06, -0.2, x), 0.9 * smooth(0.1, 0.22, Math.abs(z)));
+    const legs = o.hemOnThighs * smooth(0.02, -0.2, y) * front;
+    const side = smooth(-0.22, 0.22, z); // the front leg's share: a wide blend, so the middle can't kink
+    const rest = 1 - legs;
+    return [0, rest * (1 - up), 1, rest * up, 3, legs * side, 4, legs * (1 - side)];
   });
   const id = (): THREE.Matrix4 => new THREE.Matrix4();
-  return skinned(geometry, cloth().jacket, [skirtBone, torsoBone, chestBone], [id(), id(), id()]);
-}
-
-/** Jacket cross-section at a height, for the clip check: [half-width, half-depth]. */
-function jacketAt(y: number, spine: number): [number, number] {
-  const k = spine / REST_SPINE;
-  const rings = OUTFIT.jacketRings.slice(1); // past the turned-in hem
-  for (let i = 0; i + 1 < rings.length; i++) {
-    const [y0, w0, d0] = rings[i] ?? [0, 0, 0];
-    const [y1, w1, d1] = rings[i + 1] ?? [0, 0, 0];
-    const a = y0 > 0 ? y0 * k : y0;
-    const b = y1 > 0 ? y1 * k : y1;
-    if (y >= a && y <= b) {
-      const t = (y - a) / Math.max(b - a, 1e-6);
-      return [w0 + (w1 - w0) * t, d0 + (d1 - d0) * t];
-    }
-  }
-  return [0, 0];
+  const atHip = (z: number): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(0, 0, -z);
+  return skinned(geometry, cloth().jacket, [b.skirt, b.torso, b.chest, b.thighs[0] ?? b.torso, b.thighs[1] ?? b.torso], [id(), id(), id(), atHip(hip), atHip(-hip)]);
 }
 
 /**
- * How far a point in the skirt bone's frame (hips-up, metres) stands outside the jacket's
- * cross-section at its height — negative inside. Approximate: the superellipse scaled to pass
- * through the point, measured along the ray from the axis.
- */
-export function jacketOutside(x: number, y: number, z: number, spine: number): number {
-  const [w, d] = jacketAt(y, spine);
-  if (w <= 0) return -1;
-  const n = OUTFIT.jacketSquare;
-  const r = Math.sqrt(x * x + z * z);
-  const f = (Math.abs(x) / d) ** n + (Math.abs(z) / w) ** n;
-  const scale = f ** (1 / n); // 1 on the surface
-  return scale > 1e-9 ? r - r / scale : -1;
-}
-
-/**
- * A sleeve, shoulder to cuff, one skinned tube on three bones: the upper back at the shoulder
+ * A sleeve, shoulder to wrist, one skinned tube on three bones: the upper back at the shoulder
  * (so the top of the sleeve stays part of the jacket as the arm lifts), the upper arm, the
  * forearm, blended either side of the elbow. Built hanging from shoulder `s` along `dir`; the
  * bones are posed each frame from the arm segments (`Outfit.pose`).
@@ -403,33 +417,41 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, upper: number, fore: numbe
   const o = OUTFIT;
   const rings: Ring[] = [];
   const ring = (at: number, r: number): void => {
-    rings.push([at, r, r]);
+    rings.push([at, r, r, r]);
   };
-  // Shoulder cap, flattened so it blends into the shoulder line rather than standing on it.
+  // Shoulder cap, flat and low: it stays inside the jacket's dropped shoulder.
   for (let i = 0; i <= 4; i++) {
     const a = (i / 4) * (Math.PI / 2);
-    ring(-0.05 * Math.cos(a), o.sleeveTop * Math.sin(a) + 0.004);
+    ring(0.01 - 0.03 * Math.cos(a), o.sleeveTop * Math.sin(a) + 0.004);
   }
   ring(0.05, o.sleeveTop * 1.02);
   ring(upper * 0.5, o.sleeveTop * 0.96);
   for (let i = -3; i <= 3; i++) ring(upper + i * 0.03, o.elbow * (1.04 - 0.012 * Math.abs(i)));
-  ring(upper + fore * 0.45, o.elbow * 0.97);
-  // Sleeve bunched at the wrist, ending under the mitt's gauntlet.
+  ring(upper + fore * 0.4, o.elbow * 0.98);
+  // Loose down the forearm, bunching toward the wrist, open at the end over the glove.
+  const end = fore * o.sleeveEnd;
   for (let i = 0; i <= 8; i++) {
     const t = i / 8;
-    ring(upper + fore * (0.55 + 0.27 * t), o.elbow + (o.cuff - o.elbow) * t + 0.006 * Math.sin(t * Math.PI * 4));
+    ring(upper + fore * 0.5 + (end - fore * 0.5) * t, o.elbow + (o.cuff - o.elbow) * t + 0.005 * Math.sin(t * Math.PI * 3));
   }
-  ring(upper + fore * 0.84, o.cuff * 0.6);
-  ring(upper + fore * 0.841, 0.002);
-  const geometry = ringTube(rings, 2, (y) => (y < upper - 0.1 ? [0, 1, smooth(-0.04, 0.06, y)] : [1, 2, smooth(upper - 0.07, upper + 0.07, y)]));
+  ring(upper + end - 0.006, o.cuff * 0.92); // turned in
+  const geometry = ringTube(rings, 2, SLEEVE_CIRC, (_x, y): Weights => {
+    if (y < upper - 0.1) {
+      const t = smooth(-0.04, 0.06, y);
+      return [0, 1 - t, 1, t, 0, 0, 0, 0];
+    }
+    const t = smooth(upper - 0.07, upper + 0.07, y);
+    return [1, 1 - t, 2, t, 0, 0, 0, 0];
+  });
   // Down the sleeve's own +Y onto `dir`, from the shoulder.
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
   geometry.applyMatrix4(new THREE.Matrix4().compose(s, turn, new THREE.Vector3(1, 1, 1)));
-  geometry.computeVertexNormals();
   const upperBone = new THREE.Bone();
   const foreBone = new THREE.Bone();
   const elbowAt = s.clone().addScaledVector(dir, upper);
-  const mesh = skinned(geometry, cloth().yoke, [chestBone, upperBone, foreBone], [
+  const t = sleeveMap(upper, upper + end);
+  const material = fabric(0xffffff, { map: t.map, normalMap: t.normal, flutter: true, sheen: 0.35 });
+  const mesh = skinned(geometry, material, [chestBone, upperBone, foreBone], [
     new THREE.Matrix4(),
     new THREE.Matrix4().makeTranslation(-s.x, -s.y, -s.z),
     new THREE.Matrix4().makeTranslation(-elbowAt.x, -elbowAt.y, -elbowAt.z),
@@ -444,6 +466,248 @@ const SKIRT_PIVOT = 0.02; // m up the spine from the hips: the waist the skirt h
  * cylindrical lens in a white frame wrapped round the front (−X). Built round the head's
  * axis, then tipped back as one piece.
  */
+/** Jacket map frame: UV u in metres round a `JACKET_CIRC` circumference, v in metres up from the hem. */
+const JACKET_CIRC = 1.6;
+const JACKET_V: [number, number] = [-0.2, 0.62];
+const SLEEVE_CIRC = 0.5;
+const SLEEVE_V: [number, number] = [-0.03, 0.7];
+
+type Frame = { circ: number; v: [number, number]; px: number };
+
+/** A canvas over a tube's UVs: `draw` paints in metres, u round and v up. */
+function paint(f: Frame, draw: (g: CanvasRenderingContext2D, m: number) => void): HTMLCanvasElement {
+  const [v0, v1] = f.v;
+  const c = document.createElement('canvas');
+  c.width = Math.round(f.circ * f.px);
+  c.height = Math.round((v1 - v0) * f.px);
+  const g = c.getContext('2d');
+  if (!g) throw new Error('2d canvas unavailable');
+  g.setTransform(f.px, 0, 0, -f.px, 0, v1 * f.px); // metres, v up: canvas y runs down from v1
+  draw(g, 1 / f.px);
+  return c;
+}
+
+/** A painted canvas as a texture laid over the tube's metre UVs. */
+function tubeTexture(c: HTMLCanvasElement, f: Frame, colour: boolean): THREE.CanvasTexture {
+  const [v0, v1] = f.v;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.set(1 / f.circ, 1 / (v1 - v0));
+  t.offset.set(0, -v0 / (v1 - v0));
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A fold: a ridge (h > 0) or a valley (h < 0) along a line, `w` m wide. */
+type Fold = { pts: [number, number][]; w: number; h: number };
+
+/**
+ * Structural folds — the drape under the arms, bunching above a hem, compression at an elbow —
+ * painted as a blurred height field over the tube's UVs. Returns the height canvas (0.5 is
+ * flat) and the normals it implies. This is the code-side stand-in for the sculpted fold bake
+ * a garment gets in production.
+ */
+function foldMaps(f: Frame, folds: readonly Fold[], blur: number): { height: HTMLCanvasElement; normal: THREE.CanvasTexture } {
+  const sharp = paint(f, (g) => {
+    const [v0, v1] = f.v;
+    g.fillStyle = 'rgb(128,128,128)';
+    g.fillRect(0, v0, f.circ, v1 - v0);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const fold of folds) {
+      g.strokeStyle = fold.h > 0 ? `rgba(255,255,255,${fold.h})` : `rgba(0,0,0,${-fold.h})`;
+      g.lineWidth = fold.w;
+      g.beginPath();
+      fold.pts.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
+      g.stroke();
+    }
+  });
+  const height = document.createElement('canvas');
+  height.width = sharp.width;
+  height.height = sharp.height;
+  const hg = height.getContext('2d');
+  if (!hg) throw new Error('2d canvas unavailable');
+  hg.filter = `blur(${Math.round(blur * f.px)}px)`;
+  hg.drawImage(sharp, 0, 0);
+  const W = height.width;
+  const H = height.height;
+  const src = hg.getImageData(0, 0, W, H).data;
+  const at = (x: number, y: number): number => (src[(Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)) * 4] ?? 128) / 255;
+  const normal = document.createElement('canvas');
+  normal.width = W;
+  normal.height = H;
+  const ng = normal.getContext('2d');
+  if (!ng) throw new Error('2d canvas unavailable');
+  const out = ng.createImageData(W, H);
+  const slope = FOLD_SLOPE * f.px * 0.01; // height per pixel to tilt, independent of resolution
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const nx = -(at(x + 1, y) - at(x - 1, y)) * slope;
+      const ny = (at(x, y + 1) - at(x, y - 1)) * slope; // canvas rows run down, v up
+      const len = Math.sqrt(nx * nx + ny * ny + 1);
+      const k = (y * W + x) * 4;
+      out.data[k] = (nx / len) * 127.5 + 127.5;
+      out.data[k + 1] = (ny / len) * 127.5 + 127.5;
+      out.data[k + 2] = (1 / len) * 127.5 + 127.5;
+      out.data[k + 3] = 255;
+    }
+  }
+  ng.putImageData(out, 0, 0);
+  return { height, normal: tubeTexture(normal, f, false) };
+}
+
+const FOLD_SLOPE = 5; // normal tilt per unit of fold height per cm
+const CAVITY = 0.3; // how far a fold's valley darkens the cloth: painted occlusion
+
+/** Darken a painted colour canvas where the fold height dips below flat. */
+function cavity(colour: HTMLCanvasElement, height: HTMLCanvasElement): void {
+  const g = colour.getContext('2d');
+  const hg = height.getContext('2d');
+  if (!g || !hg) return;
+  const c = g.getImageData(0, 0, colour.width, colour.height);
+  const h = hg.getImageData(0, 0, height.width, height.height).data;
+  for (let i = 0; i < c.data.length; i += 4) {
+    const dip = Math.max(0, 0.5 - (h[i] ?? 128) / 255) * 2; // 0 flat or ridge, 1 deepest valley
+    const k = 1 - CAVITY * dip;
+    c.data[i] = (c.data[i] ?? 0) * k;
+    c.data[i + 1] = (c.data[i + 1] ?? 0) * k;
+    c.data[i + 2] = (c.data[i + 2] ?? 0) * k;
+  }
+  g.putImageData(c, 0, 0);
+}
+
+/** A fold line with a valley either side, so it reads as a crease and not a bump. */
+function crease(out: Fold[], pts: [number, number][], w: number, h: number): void {
+  out.push({ pts, w, h });
+  for (const s of [-1, 1]) {
+    out.push({ pts: pts.map(([u, v]) => [u + s * w, v]), w, h: -h * 0.5 });
+  }
+}
+
+/** The jacket's folds: drapes from each armpit, from the shoulder blades and off the chest; bunching above the hem. */
+function jacketFolds(): Fold[] {
+  const C = JACKET_CIRC;
+  const out: Fold[] = [];
+  const rnd = lcg(21);
+  for (const side of [C / 4, (3 * C) / 4]) {
+    for (const k of [-1.6, 0, 1.6]) {
+      const len = 0.18 + 0.08 * rnd();
+      crease(out, [[side + k * 0.012, 0.45], [side + k * 0.05 + 0.01, 0.45 - len * 0.5], [side + k * 0.075, 0.45 - len]], 0.045, 0.4);
+    }
+  }
+  // Off the shoulder blades and the chest, long and soft.
+  for (const u of [0.14, C - 0.14]) crease(out, [[u, 0.4], [u + 0.01 * rnd(), 0.15], [u + 0.02, -0.08]], 0.06, 0.18);
+  for (const s of [-1, 1]) crease(out, [[C / 2 + s * 0.09, 0.32], [C / 2 + s * 0.11, 0.1], [C / 2 + s * 0.11, -0.12]], 0.05, 0.18);
+  // Bunching just above the hem band: short soft bows all the way round.
+  for (let i = 0; i < 16; i++) {
+    const u = (i / 16) * C + 0.03 * rnd();
+    const v = -0.1 + 0.03 * rnd();
+    crease(out, [[u - 0.05, v], [u, v - 0.015], [u + 0.05, v]], 0.03, 0.3);
+  }
+  return out;
+}
+
+/** A sleeve's folds: compression rings round the elbow, drapes off the armpit, twist down the forearm. */
+function sleeveFolds(upper: number, end: number): Fold[] {
+  const C = SLEEVE_CIRC;
+  const out: Fold[] = [];
+  const rnd = lcg(7);
+  for (let i = -2; i <= 2; i++) {
+    const v = upper + i * 0.035 + 0.01 * rnd();
+    crease(out, [[0.05, v], [C / 4, v - 0.015], [C / 2 - 0.05, v]], 0.022, 0.45);
+  }
+  for (const k of [-1, 1]) crease(out, [[C / 2 + k * 0.04, 0.03], [C / 2 + k * 0.07, 0.17]], 0.035, 0.3);
+  for (let i = 0; i < 4; i++) {
+    const v = upper + 0.12 + i * 0.045;
+    if (v > end - 0.06) break;
+    crease(out, [[0.05 + 0.1 * rnd(), v], [0.3, v - 0.04]], 0.025, 0.3);
+  }
+  return out;
+}
+
+const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+const shade = (c: number, k: number): string => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
+
+/**
+ * What makes the shell read as a jacket rather than a sack: a centre-front zip on a placket,
+ * a yoke seam across the shoulders, side seams, a chest pocket zip, hand-warmer welts, a hem
+ * band and a collar band. Round the tube, u = 0 is the centre back (+X) and the centre front
+ * is half way (−X); the front leg's side (+Z) comes first.
+ */
+function jacketMap(): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
+  const o = OUTFIT;
+  const C = JACKET_CIRC;
+  const front = C / 2;
+  const f: Frame = { circ: C, v: JACKET_V, px: 640 };
+  const colour = paint(f, (g, px) => {
+    const [v0, v1] = JACKET_V;
+    g.fillStyle = hex(o.jacket);
+    g.fillRect(0, v0, C, v1 - v0);
+    const line = (color: string, width: number, pts: [number, number][]): void => {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.beginPath();
+      pts.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
+      g.stroke();
+    };
+    const seam = shade(o.jacket, 0.55);
+    const stitch = shade(o.jacket, 1.45);
+    // Hem band and collar band: a touch darker, a seam along each.
+    g.fillStyle = shade(o.jacket, 0.85);
+    g.fillRect(0, v0, C, 0.045);
+    g.fillRect(0, 0.585, C, v1 - 0.585);
+    line(seam, 2 * px, [[0, v0 + 0.045], [C, v0 + 0.045]]);
+    line(seam, 2 * px, [[0, 0.585], [C, 0.585]]);
+    // Yoke: across the back and the chest, dipping toward the centre front.
+    line(seam, 2.5 * px, [[0, 0.44], [front - 0.18, 0.44], [front - 0.06, 0.41], [front + 0.06, 0.41], [front + 0.18, 0.44], [C, 0.44]]);
+    line(stitch, 1 * px, [[0, 0.432], [front - 0.18, 0.432], [front - 0.06, 0.402], [front + 0.06, 0.402], [front + 0.18, 0.432], [C, 0.432]]);
+    // Side seams, under the arms.
+    for (const u of [C / 4, (3 * C) / 4]) line(seam, 2 * px, [[u, v0], [u, 0.47]]);
+    // Placket: a darker strip down the centre front, the zip down its middle.
+    g.fillStyle = shade(o.jacket, 0.72);
+    g.fillRect(front - 0.022, v0, 0.044, 0.585 - v0);
+    line(shade(o.jacket, 0.45), 1.5 * px, [[front - 0.022, v0], [front - 0.022, 0.585]]);
+    line(shade(o.jacket, 0.45), 1.5 * px, [[front + 0.022, v0], [front + 0.022, 0.585]]);
+    line('#6c7179', 3.5 * px, [[front, v0], [front, v1]]);
+    // Chest pocket zip, on the front leg's side, angled.
+    line('#5d626a', 3 * px, [[front - 0.07, 0.36], [front - 0.17, 0.33]]);
+    // Hand-warmer welts either side, slanting out toward the hem.
+    for (const s of [-1, 1]) line(seam, 3 * px, [[front + s * 0.1, 0.12], [front + s * 0.16, -0.04]]);
+  });
+  const folds = foldMaps(f, jacketFolds(), 0.022);
+  cavity(colour, folds.height);
+  return { map: tubeTexture(colour, f, true), normal: folds.normal };
+}
+
+/** Sleeve: a seam down the back of the arm and a cuff band at the wrist, `len` m down it. */
+function sleeveMap(upper: number, len: number): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
+  const o = OUTFIT;
+  const f: Frame = { circ: SLEEVE_CIRC, v: SLEEVE_V, px: 640 };
+  const colour = paint(f, (g, px) => {
+    const [v0, v1] = SLEEVE_V;
+    g.fillStyle = hex(o.jacket);
+    g.fillRect(0, v0, SLEEVE_CIRC, v1 - v0);
+    g.strokeStyle = shade(o.jacket, 0.55);
+    g.lineWidth = 2 * px;
+    g.beginPath();
+    g.moveTo(0.001, v0);
+    g.lineTo(0.001, v1);
+    g.stroke();
+    // Cuff band, over the glove: from a little short of the sleeve's end.
+    g.fillStyle = shade(o.jacket, 0.8);
+    g.fillRect(0, len - 0.05, SLEEVE_CIRC, 0.06);
+    g.strokeStyle = shade(o.jacket, 0.5);
+    g.beginPath();
+    g.moveTo(0, len - 0.05);
+    g.lineTo(SLEEVE_CIRC, len - 0.05);
+    g.stroke();
+  });
+  const folds = foldMaps(f, sleeveFolds(upper, len), 0.014);
+  cavity(colour, folds.height);
+  return { map: tubeTexture(colour, f, true), normal: folds.normal };
+}
+
 /** Rib knit: soft light-dark bands, one per rib, tiled round a beanie. */
 function ribs(color: number, count: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -506,7 +770,7 @@ function beanie(): THREE.Group {
   crown.rotation.z = -0.22; // top tipped back
   g.add(crown);
   // The slouch: spare length folded over at the back of the crown.
-  g.add(blob(c.beanie, 0.07, 0.12, 0, 0.075, 0.06, 0.085));
+  g.add(blob(c.beanie, 0.06, 0.105, 0, 0.06, 0.05, 0.075));
   // Skirt round the sides and back, from above the strap down over the ears; the front 140°
   // is left open for the goggles and the gaiter.
   const open = (140 * Math.PI) / 180;
@@ -557,11 +821,8 @@ export type Outfit = {
   pieces: THREE.Object3D[];
   skirt: THREE.Object3D;
   hood: THREE.Object3D;
-  /**
-   * For the clip check (scripts/clip-check.ts): the skirt bone, whose frame `jacketOutside`
-   * measures in, and the pant legs and cuffs.
-   */
-  fit: { skirt: THREE.Object3D; thighs: THREE.Mesh[]; shins: THREE.Mesh[] };
+  /** For the clip check (scripts/clip-check.ts): the jacket, the pant legs and the cuffs. */
+  fit: { jacket: THREE.SkinnedMesh; thighs: THREE.Mesh[]; shins: THREE.Mesh[] };
   /** Pose the pant legs' and sleeves' bones from the limb segments. After the rig places them. */
   pose(): void;
 };
@@ -569,7 +830,7 @@ export type Outfit = {
 /** Hang the outfit on the rig's segments. Rest lengths come from the rig params at load. */
 export function dress(
   seg: Segments,
-  lengths: { thigh: number; shin: number; upperArm: number; forearm: number; spine: number; shoulderWidth: number },
+  lengths: { thigh: number; shin: number; upperArm: number; forearm: number; spine: number; shoulderWidth: number; hip: number },
 ): Outfit {
   const pieces: THREE.Object3D[] = [];
   const hang = (parent: THREE.Object3D, piece: THREE.Object3D): void => {
@@ -611,7 +872,18 @@ export function dress(
   seg.chest.add(upper);
   const chestBone = new THREE.Bone();
   upper.add(chestBone);
-  hang(seg.torso, jacket(lengths.spine, skirtBone, torsoBone, chestBone));
+  // And one per thigh for the front of the hem, in the rig root beside the thigh segments.
+  const hemThighs = seg.thighs.map((m) => {
+    const bone = new THREE.Bone();
+    m.parent?.add(bone);
+    return bone;
+  });
+  const thighRest = seg.thighs.map((_, i) => {
+    const [x, y, z] = OUTFIT.thighRest;
+    return new THREE.Vector3(x, y, i === 0 ? z : -z).normalize();
+  });
+  const coat = jacket(lengths.spine, lengths.hip, { skirt: skirtBone, torso: torsoBone, chest: chestBone, thighs: hemThighs });
+  hang(seg.torso, coat);
 
   // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
   // root beside the arm segments, like the legs'.
@@ -641,6 +913,19 @@ export function dress(
       legDown.set(0, 1, 0).applyQuaternion(s.quaternion);
       legBend.setFromUnitVectors(legUp, legDown);
       leg.shin.quaternion.copy(legBend).multiply(t.quaternion);
+    }
+    // The hem's thigh bones: the pelvis's frame turned from the thigh's rest direction onto
+    // where the thigh points now.
+    for (let i = 0; i < hemThighs.length; i++) {
+      const bone = hemThighs[i];
+      const t = seg.thighs[i];
+      const rest = thighRest[i];
+      if (!bone || !t || !rest) continue;
+      legUp.copy(rest).applyQuaternion(seg.pelvis.quaternion);
+      legDown.set(0, 1, 0).applyQuaternion(t.quaternion);
+      legBend.setFromUnitVectors(legUp, legDown);
+      bone.position.copy(t.position);
+      bone.quaternion.copy(legBend).multiply(seg.pelvis.quaternion);
     }
     // Sleeves the same way, from the upper back down: the shoulder is the chest's frame turned
     // from the rest hang onto the upper arm, the elbow that bent onto the forearm. No twist
@@ -681,5 +966,5 @@ export function dress(
   hang(seg.head, goggles());
 
   for (const piece of pieces) piece.traverse((o) => (o.castShadow = true));
-  return { pieces, skirt: skirtPivot, hood: hoodPivot, fit: { skirt: skirtBone, thighs, shins }, pose };
+  return { pieces, skirt: skirtPivot, hood: hoodPivot, fit: { jacket: coat, thighs, shins }, pose };
 }

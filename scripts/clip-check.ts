@@ -2,10 +2,9 @@
  * Outfit clip check (docs/rider-look.md). `npm run dev`, then `npm run clip`.
  *
  * Poses the dressed rig through every anchor and along every grab transition, and reports
- * from the real mesh vertices how far the thigh tops stick out through the jacket skirt and
- * how far the pants reach below the deck. Rigid pieces can't drape, so a lifted leg in a
- * deep grab still shows some hip poke — that is the case the skinned lower body (phase 2)
- * exists for; the numbers say whether it's needed.
+ * from the real, skinned mesh vertices how far the upper thighs stand out through the jacket
+ * below the waist (against the nearest jacket vertex, outward from its ring's centre) and
+ * how far the pants reach below the deck.
  *
  * Playwright is not a project dependency: resolved at runtime, skipped when absent.
  */

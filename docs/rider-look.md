@@ -1,6 +1,6 @@
 # Rider look — plan (milestone 9a–9c)
 
-Status: 9a–9c first pass built (`outfit.ts`, `board.ts`, `toon.ts`, cloth in `secondary.ts`). Gates are yours. Implements `docs/visual-identity.md` §6 steps 9a–9c.
+Status: 9a–9c first pass built (`outfit.ts`, `board.ts`, `fabric.ts`, cloth in `secondary.ts`). Gates are yours. Implements `docs/visual-identity.md` §6 steps 9a–9c.
 The constraints there (render-side only, no cloth solver, replay reproduces cloth, bare
 silhouette view kept) apply unchanged and are not repeated here.
 
@@ -10,15 +10,20 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
 
 ## 0. As built (9a)
 
-- **Skinned cloth, rigid trim.** The jacket is one skinned shell, hem to collar, on three
-  bones (skirt pivot, lower spine, upper back) from superellipse cross-sections
-  (`OUTFIT.jacketRings`). Each sleeve is one skinned tube on the upper back, upper arm and
+- **Skinned cloth, rigid trim.** The jacket is one skinned shell, hem (upper thigh) to collar,
+  from superellipse cross-sections with separate front and back depths
+  (`OUTFIT.jacketRings`), on the skirt pivot, lower spine and upper back, with the hem's front
+  and sides riding partly on two thigh bones (`hemOnThighs`, `thighRest`). Each sleeve is one skinned tube on the upper back, upper arm and
   forearm; each pant leg one on thigh and shin. Bones rest at identity in the hips-up frame
   and hang on the segments, or are posed from them each frame (`Outfit.pose`), always
   without twist about the limb. Head, mitts, seat, hood and pant cuffs stay rigid pieces
   parented to their segment.
-- Dark cloth (jacket, sleeves, hood, gaiter) gets a hard sky-blue rim band (`RIM` in
-  `toon.ts`) so its form reads against shadowed ground.
+- **Soft shading (replaced 9b's toon, from your game references).** Matte `fabric()`
+  materials (`fabric.ts`): cloth gets a sky-tinted sheen, the board and bindings a lower
+  roughness, no outlines. Jacket and sleeves carry painted construction (zip and placket,
+  yoke and side seams, pocket zips, hem, collar and cuff bands) and painted structural folds
+  (armpit drapes, waist bunching, elbow rings) as a normal map plus cavity darkening — the
+  code-side stand-in for a sculpted fold bake. Pants keep generic noise folds.
 - Silhouette from your references:
   - Olive, wide straight-leg pant with a soft break over the boot.
   - Boxy raglan shell ending just below the hips, black (was teal yoke, sleeves and hood
@@ -31,13 +36,9 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
 - `status → dressed` toggles the dressed view; `?look=bare` starts bare. The reach overlay
   tints the bare segments only.
 
-- **9b as built:**
-  - `MeshToonMaterial` with a 3-step ramp.
-  - Inverted-hull outlines, pushed out in view space so the width holds at any distance
-    and limb scale.
+- **9b as built (toon and outlines since replaced by soft shading, above):**
   - Seeded, tileable camo on the pants from your reference, with UVs in metres along each
     tube so the patches keep their size.
-  - The board and bindings are toon too; the terrain isn't.
 - **9c as built:**
   - The jacket skirt (pivot at the waist) and the hood (pivot at the neck) are 2-axis
     springs on the fixed tick in `Secondary`. The skirt is blown back by travel in the

@@ -7,16 +7,46 @@
       import * as THREE from 'three';
       import { blendToGrab, createRig, gripWeight, neutralDrivers } from '/src/render/rig.ts';
       import { ANCHORS } from '/src/render/poses.ts';
-      import { OUTFIT, jacketOutside } from '/src/render/outfit.ts';
       import { params } from '/src/sim/params.ts';
 
       const rig = createRig();
       rig.setDressed(true);
       const scene = new THREE.Scene();
       scene.add(rig.root);
-      // The skirt: the jacket from its hem to where it stops following the skirt bone.
-      const hemY = -OUTFIT.jacketHem;
-      const topY = 0.12;
+      // The jacket, posed: every vertex where skinning puts it, and its ring's centre.
+      const coat = rig.fit.jacket;
+      const coatPos = coat.geometry.getAttribute('position');
+      const COLS = 41; // ringTube: 40 round, plus the seam column
+      const rings = coatPos.count / COLS;
+      const posed = Array.from({ length: coatPos.count }, () => new THREE.Vector3());
+      const centres = Array.from({ length: rings }, () => new THREE.Vector3());
+      const restY = (i) => coatPos.getY(i);
+      function poseCoat() {
+        for (let i = 0; i < coatPos.count; i++) coat.getVertexPosition(i, posed[i]).applyMatrix4(coat.matrixWorld);
+        for (let r = 0; r < rings; r++) {
+          centres[r].set(0, 0, 0);
+          for (let j = 0; j < COLS - 1; j++) centres[r].add(posed[r * COLS + j]);
+          centres[r].multiplyScalar(1 / (COLS - 1));
+        }
+      }
+      // How far a point stands out through the jacket: against its nearest jacket vertex, outward
+      // from that vertex's ring centre. Only below the waist, and not past the hem's edge.
+      const u = new THREE.Vector3();
+      function poke(v) {
+        let best = Infinity, at = -1;
+        for (let i = 0; i < coatPos.count; i++) {
+          if (restY(i) > 0.12) continue;
+          const d = posed[i].distanceToSquared(v);
+          if (d < best) { best = d; at = i; }
+        }
+        const ring = Math.floor(at / COLS);
+        if (ring < 2) return 0; // nearest the hem edge: the leg is leaving from under it
+        const c = centres[ring];
+        u.subVectors(posed[at], c);
+        const r = u.length();
+        u.multiplyScalar(1 / r);
+        return v.clone().sub(c).dot(u) - r;
+      }
       const DECK_TOP = 0.028; // board local: base 0.015 + thickness 0.013
       const v = new THREE.Vector3();
       const inv = new THREE.Matrix4();
@@ -24,21 +54,17 @@
       function measure(drivers) {
         rig.apply(drivers, params);
         rig.root.updateMatrixWorld(true);
-        const skirt = rig.fit.skirt;
-        inv.copy(skirt.matrixWorld).invert();
+        poseCoat();
         let hip = 0;
         for (const t of rig.fit.thighs) {
           const pos = t.geometry.getAttribute('position');
-          for (let i = 0; i < pos.count; i++) {
+          for (let i = 0; i < pos.count; i += 2) {
             // The upper thigh, hip to past mid-thigh: in a wide stance it is the sides of the
-            // thigh that poke out, not just its top. Further down, a raised knee is meant to come
-            // out from under the hem. The leg is built in metres from the hip.
+            // thigh that poke out, not just its top. The leg is built in metres from the hip.
             if (pos.getY(i) > 0.6 * params.rig.thigh) continue;
-            t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld).applyMatrix4(inv);
-            if (v.y < hemY || v.y > topY) continue;
-            // The skirt bone's frame is the jacket's hips-up frame, in metres.
-            const over = jacketOutside(v.x, v.y, v.z, params.rig.spine);
-            if (over > hip) { hip = over; window.__hipAt = [v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3)]; }
+            t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld);
+            const over = poke(v);
+            if (over > hip) hip = over;
           }
         }
         inv.copy(rig.board.matrixWorld).invert();
@@ -52,7 +78,7 @@
             if (below > deck) { deck = below; window.__worst = [s.name, pos.getY(i).toFixed(3), v.y.toFixed(3)]; }
           }
         }
-        return { hip, hipAt: window.__hipAt, deck, worst: deck > 0 ? window.__worst : null };
+        return { hip, deck, worst: deck > 0 ? window.__worst : null };
       }
 
       const rows = [];
