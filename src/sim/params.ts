@@ -511,6 +511,12 @@ export const params = {
     rise: 1.6, // m/s upward bias
     size: 0.16, // m
     gravity: 6.0, // m/s²
+    // Untracked powder, off the piste — drawn only; the ride itself is powder.* above.
+    powderRate: 500, // particles/s of bow wave off the base at powderSpeed, straight running included
+    powderSpeed: 15, // m/s at which the bow wave is full
+    powderLoft: 1.8, // × rise, size and life of every particle: light snow hangs in the air
+    powderSink: 0.1, // m the board rides under the powder surface
+    sinkRate: 8, // 1/s how fast it settles in or comes up
   },
   audio: {
     /**

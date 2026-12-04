@@ -16,7 +16,7 @@ import {
 import { neutralInput, quantizeInput } from './input/snapshot.ts';
 import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
-import { createSpray } from './render/effects.ts';
+import { createPowder, createSpray } from './render/effects.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
   blendToGrab,
@@ -206,6 +206,7 @@ new ResizeObserver(() => view.resize()).observe(view.renderer.domElement);
 view.resize();
 
 const spray = createSpray();
+const powder = createPowder();
 view.scene.add(spray.object);
 
 // AudioContext can only start from a gesture, and the pad alone doesn't count as one.
@@ -610,6 +611,7 @@ function render(alpha: number): void {
 
   const rider = interpolateRider(previous, state, alpha);
   if (!poseMode) skid.apply(rider, params, dt);
+  const snow = poseMode ? 0 : powder.apply(rider, terrain, params, dt);
   // The preview is authoring state, not sim state, so it keeps the real render dt. The hip
   // spring no longer does — it is stepped on the sim tick and sampled here.
   if (poseMode) updatePreview(dt);
@@ -619,7 +621,7 @@ function render(alpha: number): void {
   if (poseMode) {
     orbit.update(rider);
   } else {
-    spray.update(rider, params, paused ? 0 : dt);
+    spray.update(rider, params, paused ? 0 : dt, snow);
     chase.update(rider, params, dt);
     // Debug overview: high above and behind, looking down the hill past the rider, no fog.
     if (overview.on) {

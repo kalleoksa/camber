@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Params } from '../sim/params.ts';
+import { createContact, type Terrain } from '../sim/terrain.ts';
 import type { RiderView } from './scene.ts';
 
 const MAX_PARTICLES = 2000;
@@ -28,13 +29,14 @@ const FRAGMENT = `
 
 export type Spray = {
   object: THREE.Points;
-  update(view: RiderView, params: Params, dt: number): void;
+  update(view: RiderView, params: Params, dt: number, snow: number): void;
 };
 
 /**
  * Snow thrown off the engaged edge. Render-side, so `Math.random` is fine here — none of
  * this reaches the sim. Emission is driven by `scrub`: a flat base at speed throws
- * nothing, a hard carve throws a wall of it.
+ * nothing, a hard carve throws a wall of it. In untracked powder (`snow` 1) the base throws
+ * a bow wave even running straight, and every particle is lighter: higher, bigger, longer.
  */
 export function createSpray(): Spray {
   const positions = new Float32Array(MAX_PARTICLES * 3);
@@ -72,6 +74,8 @@ export function createSpray(): Spray {
   let pending = 0;
   let burstFired = false;
 
+  let loft = 1; // this frame's powder lightness, × rise, size and life
+
   const spawn = (view: RiderView, p: Params, edgeSign: number): void => {
     const i = cursor;
     cursor = (cursor + 1) % MAX_PARTICLES;
@@ -83,19 +87,20 @@ export function createSpray(): Spray {
     positions[i * 3 + 2] = view.position.z + right.z * offset;
 
     const launch = p.spray.launch * (0.5 + Math.random());
-    const rise = p.spray.rise * (0.5 + Math.random());
+    const rise = p.spray.rise * loft * (0.5 + Math.random());
     velocities[i * 3] = -edgeSign * right.x * launch + up.x * rise + (Math.random() - 0.5) * p.spray.spread;
     velocities[i * 3 + 1] = -edgeSign * right.y * launch + up.y * rise + (Math.random() - 0.5) * p.spray.spread;
     velocities[i * 3 + 2] = -edgeSign * right.z * launch + up.z * rise + (Math.random() - 0.5) * p.spray.spread;
 
-    lives[i] = p.spray.life * (0.6 + Math.random() * 0.4);
-    scales[i] = p.spray.size * (0.6 + Math.random() * 0.8);
+    lives[i] = p.spray.life * loft * (0.6 + Math.random() * 0.4);
+    scales[i] = p.spray.size * loft * (0.6 + Math.random() * 0.8);
   };
 
   return {
     object,
 
-    update(view, params, dt) {
+    update(view, params, dt, snow) {
+      loft = 1 + (params.spray.powderLoft - 1) * snow;
       up.set(view.groundNormal.x, view.groundNormal.y, view.groundNormal.z).normalize();
       forward.set(Math.sin(view.heading), 0, Math.cos(view.heading));
       forward.addScaledVector(up, -forward.dot(up)).normalize();
@@ -111,13 +116,15 @@ export function createSpray(): Spray {
         burstFired = false;
       }
 
-      if ((view.mode === 'grounded' || view.mode === 'walled') && view.scrub > 0) {
+      if ((view.mode === 'grounded' || view.mode === 'walled') && (view.scrub > 0 || snow > 0)) {
         const intensity = Math.min(view.scrub / params.spray.scrubRef, 1);
-        pending += intensity * params.spray.rate * dt;
+        const wave = snow * Math.min(view.speed / params.spray.powderSpeed, 1);
+        pending += (intensity * params.spray.rate + wave * params.spray.powderRate) * dt;
         const edgeSign = view.edge >= 0 ? 1 : -1;
         while (pending >= 1) {
           pending -= 1;
-          spawn(view, params, edgeSign);
+          // The bow wave comes off both sides; the carve's off the engaged edge.
+          spawn(view, params, Math.random() * (intensity + wave) < wave ? (Math.random() < 0.5 ? 1 : -1) : edgeSign);
         }
       } else {
         pending = 0;
@@ -145,6 +152,28 @@ export function createSpray(): Spray {
       positionAttribute.needsUpdate = true;
       alphaAttribute.needsUpdate = true;
       scaleAttribute.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * Untracked powder, drawn: how much of it is under the board (0 piste, 1 powder, as the sim
+ * rides it), and the board riding under its surface while on the snow. Lowers the drawn
+ * rider only — the sim's contact stays on the surface.
+ */
+export type Powder = { apply(view: RiderView, terrain: Terrain, params: Params, dt: number): number };
+
+export function createPowder(): Powder {
+  const contact = createContact();
+  let sink = 0; // m, eased
+  return {
+    apply(view, terrain, params, dt) {
+      terrain.sample(view.position.x, view.position.z, contact);
+      const snow = params.powder.mix * (1 - contact.groomed);
+      const target = view.mode === 'grounded' ? params.spray.powderSink * snow : 0;
+      sink += (target - sink) * (1 - Math.exp(-params.spray.sinkRate * dt));
+      view.position.y -= sink;
+      return snow;
     },
   };
 }
