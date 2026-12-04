@@ -10,10 +10,9 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
 
 ## 0. As built (9a)
 
-- **Skinned cloth, rigid trim.** The jacket is one skinned shell, hem (upper thigh) to collar,
-  from superellipse cross-sections with separate front and back depths
-  (`OUTFIT.jacketRings`), on the skirt pivot, lower spine and upper back, with the hem's front
-  and sides riding partly on two thigh bones (`hemOnThighs`, `thighRest`). Each sleeve is one skinned tube on the upper back, upper arm and
+- **Skinned cloth, rigid trim.** The jacket is one skinned shell, cut 90s: cropped at the
+  hips, the body bloused over a cinched band, from superellipse cross-sections with separate
+  front and back depths (`OUTFIT.jacketRings`), on the skirt pivot, lower spine and upper back. Each sleeve is one skinned tube on the upper back, upper arm and
   forearm; each pant leg one on thigh and shin. Bones rest at identity in the hips-up frame
   and hang on the segments, or are posed from them each frame (`Outfit.pose`), always
   without twist about the limb. Head, mitts, seat, hood and pant cuffs stay rigid pieces
@@ -22,8 +21,10 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   materials (`fabric.ts`): cloth gets a sky-tinted sheen, the board and bindings a lower
   roughness, no outlines. Jacket and sleeves carry painted construction (zip and placket,
   yoke and side seams, pocket zips, hem, collar and cuff bands) and painted structural folds
-  (armpit drapes, waist bunching, elbow rings) as a normal map plus cavity darkening — the
-  code-side stand-in for a sculpted fold bake. Pants keep generic noise folds.
+  (armpit drapes, gathers over the band, elbow rings). The same fold height moves the
+  shell's vertices (`FOLD_RELIEF`), so folds break the silhouette, and drives a normal map and
+  cavity darkening — the code-side stand-in for a sculpted fold bake. Pants keep generic noise
+  folds.
 - Silhouette from your references:
   - Olive, wide straight-leg pant with a soft break over the boot.
   - Boxy raglan shell ending just below the hips, black (was teal yoke, sleeves and hood

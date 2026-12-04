@@ -16,7 +16,7 @@
       // The jacket, posed: every vertex where skinning puts it, and its ring's centre.
       const coat = rig.fit.jacket;
       const coatPos = coat.geometry.getAttribute('position');
-      const COLS = 41; // ringTube: 40 round, plus the seam column
+      const COLS = coat.geometry.userData.cols; // ringTube: round, plus the seam column
       const rings = coatPos.count / COLS;
       const posed = Array.from({ length: coatPos.count }, () => new THREE.Vector3());
       const centres = Array.from({ length: rings }, () => new THREE.Vector3());

@@ -622,7 +622,7 @@ export function createRig(): Rig {
 
   const outfit = dress(
     { pelvis, torso, chest, head, thighs: [thighL, thighR], shins: [shinL, shinR], upperArms: [armLU, armRU], forearms: [armLL, armRL], mitts: [mittF, mittB], bootShafts: [bindF.shaft, bindB.shaft] },
-    { ...defaults.rig, hip: (defaults.rig.stanceWidth / 2) * HIP_SPREAD },
+    defaults.rig,
   );
   // Hiding a segment's material, not the mesh, keeps its outfit children drawn.
   const bare = [pelvis, torso, chest, head, visor, thighL, shinL, thighR, shinR, armLU, armLL, armRU, armRL, mittF, mittB];
