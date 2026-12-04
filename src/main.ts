@@ -60,7 +60,7 @@ import type { Rect } from './render/terrainMesh.ts';
 import { toSlopeConfig, type Layout } from './park/layout.ts';
 import { localCopy, parkKey } from './editor/store.ts';
 import type { Editor } from './editor/editor.ts';
-import { HOME, PARKS } from './park/parks.ts';
+import { HOME, PARKS, sceneryFor } from './park/parks.ts';
 import { length } from './sim/vec3.ts';
 import { addParkFolder } from './tuning/parkPanel.ts';
 import { createOverlays } from './render/debugOverlays.ts';
@@ -182,6 +182,20 @@ const chase = createChaseCamera(params);
 const view = createScene(slopeConfig, terrain, chase.camera);
 let terrainSharp = false;
 const sceneFog = view.scene.fog;
+// Mountains and trees round a park on real ground; the latest request wins if parks change quickly.
+let sceneryAsked = 0;
+function loadScenery(): void {
+  const ask = ++sceneryAsked;
+  const pending = sceneryFor(layout);
+  if (!pending) {
+    view.setScenery(undefined, terrain);
+    return;
+  }
+  void pending.then((file) => {
+    if (ask === sceneryAsked) view.setScenery(file, terrain);
+  });
+}
+loadScenery();
 const overview = { on: false };
 const trajectory = createTrajectoryPreview(view.scene, slopeConfig, terrain, params);
 const skid = createSkid();
@@ -590,7 +604,7 @@ function render(alpha: number): void {
     editor.update(dt);
     view.ground.update(editor.camera.position, 3);
     view.updateLight(editor.camera, params);
-    view.renderer.render(view.scene, editor.camera);
+    view.draw(editor.camera, params);
     return;
   }
 
@@ -627,7 +641,7 @@ function render(alpha: number): void {
   view.ground.update(chase.camera.position, terrainSharp ? 3 : 2000);
   terrainSharp = true;
   view.updateLight(chase.camera, params);
-  view.renderer.render(view.scene, chase.camera);
+  view.draw(chase.camera, params);
   inputOverlay.draw();
 
   if (++refreshCounter % 6 === 0) {
@@ -860,6 +874,7 @@ export function setPark(next: Layout, changed?: readonly Rect[]): void {
   slopeConfig = cfg;
   terrain = createSlope(cfg, sameGround ? terrain.field : undefined);
   view.setPark(cfg, terrain, sameGround ? changed : undefined);
+  if (!sameGround) loadScenery();
   trajectory.setPark(cfg, terrain);
   overlays.setPark(terrain, layout, speedMapOf(terrain, cfg));
 }

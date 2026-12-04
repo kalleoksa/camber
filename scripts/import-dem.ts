@@ -10,17 +10,15 @@
  * for snow, and stored relative to its top. A park's FieldConfig names it (`dem`), and the bake
  * adds trails and features onto it as on any generated ground.
  */
-import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { inflateRawSync } from 'node:zlib';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { demChecksum, type DemFile } from '../src/sim/dem.ts';
+import { eachPoint, frame, LAAX_FRAME, tileFile } from './swisstopo.ts';
 
 const GROUND = {
   name: 'laax',
   source: 'swisstopo swissALTI3D 2019, 2 m: Laax, the slope south of the Crap Sogn Gion top station',
   tiles: ['2734-1187', '2734-1188', '2735-1187', '2735-1188', '2736-1187', '2736-1188'],
-  top: [2735540, 1188563], // LV95 E, N (m) of the game's origin, top centre of the ground
-  bearing: 175, // ° compass bearing of the fall line, which becomes −Z
+  ...LAAX_FRAME, // where it sits on the Swiss grid and which way it faces (swisstopo.ts)
   width: 360, // m across
   length: 700, // m down
   margin: 60, // m past every side: the bake's own margin plus its bicubic stencil
@@ -43,26 +41,12 @@ const cols = ((Math.max(...es) - Math.min(...es) + 1) * T) / SRC;
 const rows = ((Math.max(...ns) - Math.min(...ns) + 1) * T) / SRC;
 const src = new Float64Array(cols * rows).fill(NaN);
 
-/** The one file in a tile's zip (stored or deflated, no data descriptor: what swisstopo serves). */
-function unzip(buf: Buffer): string {
-  if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error('not a zip');
-  const method = buf.readUInt16LE(8);
-  const size = buf.readUInt32LE(18);
-  const start = 30 + buf.readUInt16LE(26) + buf.readUInt16LE(28);
-  const body = buf.subarray(start, start + size);
-  return (method === 8 ? inflateRawSync(body) : body).toString('latin1');
-}
-
-const files = readdirSync(dir);
 for (const t of GROUND.tiles) {
-  const file = files.find((f) => f.includes(`_${t}_2_`) && f.endsWith('.xyz.zip'));
+  const file = tileFile(dir, t, '2');
   if (!file) throw new Error(`tile ${t}: no .xyz.zip in ${dir}`);
-  const text = unzip(readFileSync(join(dir, file)));
-  for (const line of text.split('\n')) {
-    const [e, n, h] = line.trim().split(/\s+/).map(Number);
-    if (e === undefined || n === undefined || h === undefined || !Number.isFinite(e + n + h)) continue; // the header
+  eachPoint(file, (e, n, h) => {
     src[Math.round((n0 - n) / SRC) * cols + Math.round((e - e0) / SRC)] = h;
-  }
+  });
 }
 
 // Snow: a separable Gaussian over the source grid.
@@ -105,12 +89,8 @@ function at(e: number, n: number): number {
   return h;
 }
 
-// The game's frame: −Z down the bearing, +X to the right looking down it.
-const b = (GROUND.bearing * Math.PI) / 180;
-const down = [Math.sin(b), Math.cos(b)];
-const right = [Math.cos(b), -Math.sin(b)];
-const [E, N] = GROUND.top as [number, number];
-const lv95 = (x: number, z: number): [number, number] => [E + (down[0] ?? 0) * -z + (right[0] ?? 0) * x, N + (down[1] ?? 0) * -z + (right[1] ?? 0) * x];
+const [E, N] = GROUND.top;
+const lv95 = frame(GROUND).toLv95;
 
 const g = GROUND;
 const x0 = -g.width / 2 - g.margin;

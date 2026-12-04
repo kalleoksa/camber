@@ -15,6 +15,7 @@ const HORIZON = 0xd6e2f0; // also the haze: far snow fades to it
 
 export type Light = {
   sun: THREE.DirectionalLight;
+  fill: THREE.HemisphereLight;
   sky: THREE.Mesh;
   fog: THREE.Fog;
   /** Sun, shadow square and sky follow `camera`; params read live. */
@@ -71,6 +72,7 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
 
   return {
     sun,
+    fill,
     sky,
     fog,
     update(camera, params) {

@@ -10,6 +10,7 @@ import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight } from './light.ts';
+import { createScenery, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
@@ -191,6 +192,10 @@ export type SceneView = {
   setStage(clean: boolean): void;
   /** Sun, shadow square and sky follow the camera being drawn from. */
   updateLight(camera: THREE.PerspectiveCamera, params: Params): void;
+  /** The real mountains and trees round a park on real ground (render/scenery.ts); none for other parks. */
+  setScenery(file: SceneryFile | undefined, terrain: Terrain): void;
+  /** One frame from `camera`: the scenery's far pass first, when there is one, then the park over it. */
+  draw(camera: THREE.PerspectiveCamera, params: Params): void;
   setDressed(on: boolean): void;
   /**
    * Show another park, or this one edited. `changed`: where the ground moved (a feature's old
@@ -575,6 +580,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const skyColour = scene.background as THREE.Color;
   const stageColour = new THREE.Color(0xeef2f6);
   const fog = scene.fog;
+  let scenery: Scenery | undefined;
+  let staged = false;
 
   const rig = createRig();
   scene.add(rig.root);
@@ -965,6 +972,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setStage(clean) {
+      staged = clean;
       slope.group.visible = !clean;
       markers.visible = !clean;
       scene.fog = clean ? null : fog;
@@ -977,6 +985,34 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     updateLight(camera, params) {
       light.update(camera, params);
+    },
+
+    setScenery(file, terrain) {
+      scenery?.dispose();
+      scenery = file ? createScenery(file, terrain, size, light) : undefined;
+      // Without scenery the sky is the park's own again.
+      if (!scenery) scene.add(light.sky);
+    },
+
+    draw(camera, params) {
+      if (!scenery || staged) {
+        renderer.render(scene, camera);
+        return;
+      }
+      scenery.drawFar(renderer, camera, params);
+      // The park's haze matches the mountains' so it doesn't fade out in front of them.
+      if (fog instanceof THREE.Fog) {
+        fog.near = params.light.hazeNear;
+        fog.far = params.light.hazeFar;
+      }
+      // A colour background clears the frame even with autoClear off: drop it for this pass.
+      const background = scene.background;
+      scene.background = null;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+      scene.background = background;
     },
 
     setDressed(on) {

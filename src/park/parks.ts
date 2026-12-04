@@ -1,3 +1,4 @@
+import type { SceneryFile } from '../render/scenery.ts';
 import { addDem, type DemFile } from '../sim/dem.ts';
 import { layoutFromSlope, type Layout } from './layout.ts';
 import { PARK } from './park.ts';
@@ -19,6 +20,14 @@ export const PARKS: Record<string, Layout> = {
 // Real ground (parks/ground/, scripts/import-dem.ts) first: a layout or a take on it bakes from these.
 const grounds = import.meta.glob<DemFile>('../../parks/ground/*.json', { eager: true, import: 'default' });
 for (const g of Object.values(grounds)) addDem(g);
+
+// What stands round real ground (parks/scenery/, scripts/import-scenery.ts), by the ground's name.
+// Render only, and fetched when a park on that ground is opened.
+const scenery = import.meta.glob<SceneryFile>('../../parks/scenery/*.json', { import: 'default' });
+export function sceneryFor(layout: Layout): Promise<SceneryFile> | undefined {
+  const name = layout.ground.field?.dem?.name;
+  return name ? scenery[`../../parks/scenery/${name}.json`]?.() : undefined;
+}
 
 // Every layout in parks/ (the park editor's exports, scripts/build-talma.ts), by its name.
 const files = import.meta.glob<Layout>('../../parks/*.json', { eager: true, import: 'default' });

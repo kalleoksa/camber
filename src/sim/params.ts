@@ -476,6 +476,9 @@ export const params = {
     shadowMap: 2048, // px per side
     fogNear: 150, // m where the haze starts
     fogFar: 900, // m where it is total
+    // With real mountains round the park (render/scenery.ts) the haze is the air's, not a wall:
+    hazeNear: 600, // m where it starts
+    hazeFar: 26000, // m where it is total
   },
   spray: {
     rate: 900, // particles/s at full scrub
