@@ -232,6 +232,25 @@ welded together.
   to contact overspins. `air.takeoffWindow` (0.1 s) lets a stick that arrives just after
   the trigger still count as the wind-up; it only ever strengthens the spin. Both new
   params at 0 restore the old coast.
+- **Spin model 1, checked again; rates for real-scale air (2026-12).** Counter-rotation
+  (`air.spinModel` 1) had dropped the centred check: the stick only tucked or opened, so a
+  spin coasted at its takeoff rate to the ground and how far it went was decided by the
+  wind-up alone. Rates were still the ones set for 0.7 s airs while the parks had grown
+  to 2.3–3 s, so the measured cost of 50 ms of wind-up timing was ~130°, and clean and
+  bailed landings alternated every 0.05 s down the `npm run airs` table. Now
+  (`air.centreCheck`) a stick not pointing toward the spin checks its yaw at
+  `air.checkRate`, as model 0 did: hold to keep it, let go to spot. `air.spinTakeoff`
+  9 → 4 spans ~160–860° by wind-up on these kickers held to touchdown (the backcountry reference: 360–720
+  on big jumps), and a clean landing is ~±0.12 s of release timing. `air.flipRate` 6 → 4.5:
+  one flip in ~1.1 s held, still enough off a small hit with the tuck. `air.corkDeadzone`
+  0.5 → 0.25: the 0.5 came from one stick, where Y was the tail press; on two sticks it
+  dropped corks thrown at a shallow diagonal 0.2 s after the pop.
+- **Legs take up the last of the tilt.** RT held coming down (`compress`) lets the legs
+  bring the board onto the slope by up to `land.legReach` before the roll test reads it.
+  Render-side, the legs reach for the snow over the last `rig.openTime`
+  (`rig.landReach`), the body lags any quick change in the board's tilt on the snow and
+  bends at the hips over it (`rig.landFollow`), and the absorb folds the chest over the
+  knees (`rig.landFold`).
 - **Levelling moves the whole rotation.** In flight the takeoff surface's up (`airUp`)
   is rotated toward the ground below at `air.levelRate`, and the board with it, as one
   rigid rotation. A full spin about any axis returns the board to its takeoff attitude, so

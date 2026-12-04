@@ -940,6 +940,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.headYaw += secondary.head;
     drivers.hipX += secondary.swayX;
     drivers.hipZ += secondary.swayZ;
+    // The body lags the board's tilt on the snow and folds over the knees on a landing,
+    // bending at the hips (secondary.ts, stepLanding).
+    drivers.hipRoll += secondary.landNose;
+    drivers.pelvisPitch += secondary.landHeel;
+    drivers.spineBend += secondary.landFold;
     // Carving posture (two-stick spec §8): legs and torso shape the turn apart. Heelside you
     // sit toward the heel and fold the chest forward over the toes; toeside the knees drive
     // at the snow while the hips stay over the board and the chest stays tall. The torso

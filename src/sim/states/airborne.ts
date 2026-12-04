@@ -97,6 +97,14 @@ export function stepAirborne(
     const s = along > 1 ? 1 : along < -1 ? -1 : along;
     const target = s >= 0 ? 1 + s * params.air.tuckGain : 1 + s * params.air.openGain;
     state.tuck += (target - state.tuck) * (1 - dm.exp(-params.air.tuckRate * dt));
+    // Not pointing toward the spin, the body opens up and the yaw is checked — how you spot
+    // the landing. The flip part is left to recoverCork, so this never doubles up on a flip.
+    // Holding toward keeps it; against opens the body as well, so it slows hardest.
+    if (params.air.centreCheck > 0 && s <= 0) {
+      const r = state.spinRate;
+      set(spinW, state.spinAxis.x * r, state.spinAxis.y * r * dm.exp(-params.air.checkRate * dt), state.spinAxis.z * r);
+      setRotation(state, spinW, params);
+    }
   } else if (flips && (input.lx !== 0 || corkStick(input.ly, params) !== 0)) {
     // The stick read against the axis already turning: held, it holds the rotation — spin,
     // flip or the cork between — and eased, it slows it. It cannot swing the axis mid-air.
@@ -396,7 +404,10 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   // Flying into a wall fast enough sticks: the board is slaved to the face, so only the
   // heading angle is judged — the roll test would bail every ollie onto a wall.
   const wall = onWall && n.y < dm.cos(params.wall.minAngle) && courseSpeed >= params.wall.minSpeed;
-  const phi = wall ? 0 : dm.acos(Math.min(1, Math.max(-1, dot(boardUp, n))));
+  // Legs bent for it (RT held, `compress`) bring the board onto the slope by up to
+  // `land.legReach` — knees and hips take up the tilt the body can't rotate away in the air.
+  const tilt = dm.acos(Math.min(1, Math.max(-1, dot(boardUp, n))));
+  const phi = wall ? 0 : Math.max(0, tilt - params.land.legReach * state.compress);
 
   // Impact: how hard you came down, judged apart from the angles. Absorbing (RT held,
   // `compress`) raises both limits. Flying onto a wall is an entry, not a landing.

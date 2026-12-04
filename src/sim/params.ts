@@ -81,13 +81,14 @@ export const params = {
     spinMax: 9.0, // rad/s cap
     axisTiltMax: 1.1, // rad, max cork axis lerp
     corkRightMax: 1.0, // rad (was 1.2, lowered by play), board within this of the ground below is righted when you open up; further, it isn't
-    flipRate: 6.0, // rad/s about the board's long axis at full stick Y — back is a backflip. 0 = older rule, no flips
+    flipRate: 4.5, // rad/s about the board's lateral axis at full stick Y — back is a backflip. 0 = older rule, no flips. Was 6, set for 0.7 s airs: one flip in ~1.1 s held, quicker tucked off an ollie, so a small hit still flips; on a big jump you let go to open up
     switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back is still a backflip
-    corkDeadzone: 0.5, // |stick Y| below this at takeoff is a flat spin — Y is also the tail press
+    corkDeadzone: 0.25, // |stick Y| below which a cork comes out in the air (and, one stick, a flat spin at takeoff). Was 0.5, from one stick where Y was also the tail press; it dropped corks thrown at a shallow diagonal
     corkRecover: 6.0, // 1/s (was 4, raised by play), coming out of a cork once stick Y is centred: axis back to flat, board righted
-    spinTakeoff: 9.0, // rad/s at full whip on takeoff — overspins a full pop on purpose; centre to check
+    spinTakeoff: 4.0, // rad/s at full whip on takeoff. Was 9, set for 0.7 s airs; real-scale kickers give 2.3–3 s, where 4 spans ~160–860° by wind-up held to touchdown
     takeoffWindow: 0.1, // s after a pop the stick still sets spin at full authority — 0 = trigger tick only
     checkRate: 6.0, // 1/s, spin decay with the stick centred; leftover rotation ≈ rate/checkRate. 0 = coast
+    centreCheck: 1, // spin model 1: a stick not pointing toward the spin checks its yaw at checkRate — open up to spot the landing. 0: older rule, centred coasts
     shiftyMax: 1.57, // rad (90°) of board yaw against the body at full shifty — the full turn across a rail, so a shifty onto it lands a boardslide. Was 0.9
     shiftyRate: 8.0, // 1/s, board swinging out and back — held at contact, it's judged
     pokeSettle: 0.2, // s before contact the poke eases to a press's tip (butter.pitch), so holding the stick lands you into the press. 0: the full poke is judged
@@ -140,6 +141,7 @@ export const params = {
     impactSketchy: 13.0, // m/s
     impactBail: 17.0, // m/s
     absorbGain: 0.25, // both limits × (1 + this·compress): RT held coming down is a legs-bent landing
+    legReach: 0.25, // rad of board tilt against the landing (pitch or roll) the legs take up at full compress — RT held, knees and hips bend the board onto the slope. 0: older rule, the board's tilt is judged as is
     // Skid and revert (Landing & Feel spec). The spin left at touchdown keeps turning the
     // board on the snow, slowed by the edge, instead of stopping dead.
     skidCarry: 0.35, // fraction of the touchdown yaw rate carried into the skid (0: rotation stops dead)
@@ -423,6 +425,11 @@ export const params = {
     airSlouch: 0.35, // rad of extra upper-back curl
     airFold: 0.15, // rad of extra fold at the hips
     airCrouchRate: 6.0, // 1/s it comes on after takeoff and goes as a grab takes over
+    landReach: 0.6, // 0..1 of the air crouch let out over the last openTime before touchdown — legs reach for the snow, so the absorb has somewhere to go. 0: older rule, lands compact
+    landFollow: 0.7, // 0..1 of a change in the board's tilt on the snow (touchdown onto the slope, a lip, a knuckle) the body doesn't take at once: it bends at the hips over the board, then comes back. 0: off, the body turns rigidly with the board
+    landFollowMax: 0.5, // rad cap on that bend, each axis
+    landFold: 1.8, // rad of fold at the hips per m of landing absorb (absorbPerImpact): the chest comes over the knees. 0: off
+    landStiffness: 90.0, // ω² of the bend's and the fold's spring — ω ≈ 9.5 rad/s; damped at chainDamping
     headLead: 0.18, // s, head looks where the board will be this far ahead
     headTurnMax: 1.2, // rad, neck limit on that look
     // Loose body (secondary.ts): the rider trails the board's acceleration instead of being
