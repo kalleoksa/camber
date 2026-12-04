@@ -101,7 +101,7 @@ export const OUTFIT = {
   sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
   elbow: 0.074, // m radius
-  cuff: 0.084, // m radius at the end, over the glove's cuff
+  cuff: 0.07, // m radius at the end, cinched at the wrist onto the mitt
   sleeveEnd: 0.9, // fraction of the forearm the sleeve reaches: over the wrist
 };
 
@@ -299,19 +299,25 @@ function mitten(thumb: 1 | -1): THREE.Group {
   ];
   const shell = new THREE.Mesh(ringTube(smoothRings(rings, 0.006), 2.6, MITT_CIRC, 32, () => [0, 1, 0, 0, 0, 0, 0, 0]), mittLook());
   shell.rotation.y = Math.PI / 2;
+  shell.scale.set(MITT_SIZE[2], MITT_SIZE[1], MITT_SIZE[0]); // turned: its X is the hand's Z
   g.add(shell);
-  // Thumb in black leather, angled off the palm side.
-  const t = blob(c.palm, thumb * 0.047, 0.012, -0.014, 0.019, 0.036, 0.019);
+  // Thumb in the shell colour, tucked against the side and angled off the palm: black, it read
+  // as a loose ball.
+  const [kx, ky, kz] = MITT_SIZE;
+  const t = blob(c.mitt, thumb * 0.042 * kx, 0.012 * ky, -0.014 * kz, 0.019 * kx, 0.036 * ky, 0.019 * kz);
   t.rotation.z = -thumb * 0.45;
   g.add(t);
   // Undercuff: a slim wrist, the shape of the shell's base, running up inside the sleeve. No
   // gauntlet and nothing proud of it, so the sleeve's end falls straight onto the mitt.
   const p: Profile = [[0, -0.11], [0.046, -0.11], [0.044, -0.05], [0.041, -0.02], [0.039, -0.004], [0, -0.004]];
   const wrist = tube(p, 1, c.mitt);
-  wrist.scale.z = 0.72;
+  wrist.scale.set(1.36, 1, 0.92); // the shell's base, wider than deep
   g.add(wrist);
   return g;
 }
+
+/** Mitt size over the drawn shell: across the knuckles, length, thickness. Long only a little, so grabbing fingertips stay out of the board. */
+const MITT_SIZE = [1.25, 1.1, 1.2] as const;
 
 /** Mitt shell UVs: u in metres round `MITT_CIRC` from the middle of the palm, v in metres up from the wrist. */
 const MITT_CIRC = 0.3;
