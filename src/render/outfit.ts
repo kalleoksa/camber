@@ -22,6 +22,8 @@ export const OUTFIT = {
   // strong sun, Neutral tone map), not on a swatch.
   jacket: 0xa39c8e, // stone: the body, cuffs and underarm panels
   yoke: 0x4a1832, // burgundy, toward wine: the warm sun browns it: yoke, collar, sleeves, hood
+  cord: 0xd8c6c0, // hood and hem drawcords, pale against the burgundy as in the reference
+  toggle: 0x1d1e21, // cord locks and the zip's puller
   // Pants from your reference: olive shell, big angled cargo zips on the front of the thighs,
   // articulated knees, darker scuff guards inside the hem.
   pants: 0x47472a, // olive
@@ -138,7 +140,7 @@ function tube(profile: Profile, len: number, material: THREE.Material, segments 
 
 /** Shared cloth materials: shells flutter (9c), the rest don't. Built once, on first dress. */
 const cloth = (() => {
-  let made: Record<'pants' | 'jacket' | 'hood' | 'yoke' | 'beanie' | 'gaiter' | 'mitt' | 'palm' | 'strap' | 'strapEdge' | 'frame' | 'lens' | 'face', THREE.Material> | null = null;
+  let made: Record<'pants' | 'jacket' | 'hood' | 'hoodSeam' | 'cord' | 'toggle' | 'yoke' | 'beanie' | 'gaiter' | 'mitt' | 'palm' | 'strap' | 'strapEdge' | 'frame' | 'lens' | 'face', THREE.Material> | null = null;
   return () => {
     if (made) return made;
     const o = OUTFIT;
@@ -149,6 +151,9 @@ const cloth = (() => {
       jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.2 }),
       yoke: fabric(o.yoke, { flutter: true, sheen: 0.2, folds: true }),
       hood: fabric(o.yoke, { sheen: 0.2, twoSided: true }),
+      hoodSeam: fabric(new THREE.Color(o.yoke).multiplyScalar(0.62).getHex(), { sheen: 0.2 }),
+      cord: fabric(o.cord, { roughness: 0.8 }),
+      toggle: fabric(o.toggle, { roughness: 0.5 }),
       beanie: fabric(0xffffff, { map: ribs(o.beanie, o.beanieRibs), sheen: 0.4 }),
       gaiter: fabric(o.gaiter, { sheen: 0.3, folds: true }),
       mitt: fabric(o.mitt, { roughness: 0.75, sheen: 0.3 }),
@@ -613,7 +618,89 @@ function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = 
   g.add(new THREE.Mesh(s.geometry, material));
   if (rim && s.edge.length > 1) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(s.edge), 64, HOOD_RIM, 8, false), material));
   if (brim > 0 && s.edge.length > 1) g.add(visor(s.edge, brim, material));
+  if (brim > 0) for (const side of [1, -1]) g.add(hoodSeam(rings, side * HOOD_PANEL));
   return g;
+}
+
+/**
+ * A seam of the hood's centre panel, from your reference: from the brow over the crown and down
+ * the back to the collar, `z` m off the centre line, standing just proud of the shell.
+ */
+const HOOD_PANEL = 0.04; // m half-width of the centre panel
+function hoodSeam(rings: readonly HoodRing[], z: number): THREE.Mesh {
+  const fine = smoothHood(rings, 0.005);
+  const front: THREE.Vector3[] = [];
+  const back: THREE.Vector3[] = [];
+  for (const [y, w, f, b, open, cx] of fine) {
+    if (w < Math.abs(z) + 0.004 || y < -0.06) continue;
+    const c = Math.sqrt(1 - (z / w) ** 2);
+    back.push(new THREE.Vector3(cx + b * c + 0.002, y, z));
+    // The front of a ring is only cloth above the face opening.
+    if (open < 0.5) front.push(new THREE.Vector3(cx - f * c - 0.002, y, z));
+  }
+  const path = [...front, ...back.reverse()];
+  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 64, 0.0028, 6, false), cloth().hoodSeam);
+}
+
+/** A drawcord through `points`, with a cord lock at its end. */
+function drawcord(points: THREE.Vector3[]): THREE.Group {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, 0.003, 6, false), cloth().cord));
+  const end = points[points.length - 1] ?? new THREE.Vector3();
+  const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0075, 0.022, 10), cloth().toggle);
+  lock.position.copy(end).add(new THREE.Vector3(0, -0.008, 0));
+  g.add(lock);
+  return g;
+}
+
+/**
+ * A point on the jacket's rest surface, from the built geometry: on the front (−X) nearest
+ * (y, z), or (`side`) the widest point toward the sign of `z` within 1 cm of height `y`.
+ */
+function coatAt(coat: THREE.BufferGeometry, y: number, z: number, side: 'front' | 'side'): THREE.Vector3 {
+  const p = coat.getAttribute('position');
+  const v = new THREE.Vector3();
+  const best = new THREE.Vector3();
+  let d = Infinity;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    if (side === 'front' ? v.x > 0 : Math.abs(v.y - y) > 0.01) continue;
+    const e = side === 'front' ? (v.y - y) ** 2 + (v.z - z) ** 2 : -v.z * Math.sign(z);
+    if (e < d) {
+      d = e;
+      best.copy(v);
+    }
+  }
+  return best;
+}
+
+/**
+ * Trims from the jacket reference, rigid on the bones they move with: the hood's drawcords out
+ * of the collar front and the zip's puller (upper back), the hem's cord locks at each hip (skirt).
+ */
+function coatTrims(coat: THREE.BufferGeometry, spine: number, upper: THREE.Object3D, skirt: THREE.Object3D): THREE.Object3D[] {
+  const k = spine / REST_SPINE;
+  const out = new THREE.Vector3(-1, 0, 0);
+  const pieces: THREE.Object3D[] = [];
+  for (const side of [1, -1]) {
+    // From the collar's top either side of the zip, down over the yoke.
+    const pts = [0.6, 0.575, 0.55, 0.525].map((y, i) => coatAt(coat, y * k, side * (0.055 + 0.006 * i), 'front').addScaledVector(out, i === 0 ? 0.003 : 0.011));
+    const cord = drawcord(pts);
+    upper.add(cord);
+    pieces.push(cord);
+    // A short loop out of the hem's side, its lock hanging below.
+    const at = coatAt(coat, -0.02, side, 'side');
+    const hem = drawcord([at.clone().add(new THREE.Vector3(0, 0, side * 0.004)), at.clone().add(new THREE.Vector3(-0.004, -0.02, side * 0.012)), at.clone().add(new THREE.Vector3(-0.006, -0.04, side * 0.014))]);
+    skirt.add(hem);
+    pieces.push(hem);
+  }
+  const top = coatAt(coat, 0.592 * k, 0, 'front');
+  const puller = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.034, 0.011), cloth().toggle);
+  puller.position.copy(top).add(new THREE.Vector3(-0.006, -0.02, 0));
+  puller.rotation.z = -0.15; // hanging off the collar's slope
+  upper.add(puller);
+  pieces.push(puller);
+  return pieces;
 }
 
 /**
@@ -1086,6 +1173,17 @@ function legLook(thighLen: number, side: number): THREE.Material {
       line(shade(o.pants, 0.55), 9 * px, [at(0.07, 0.075), at(0.035, 0.285)]); // zip tape
       line(shade(o.pants, 0.25), 2.5 * px, [at(0.07, 0.075), at(0.035, 0.285)]); // teeth
       fill(shade(o.pants, 0.3), [at(0.03, 0.272), at(0.044, 0.272), at(0.044, 0.3), at(0.03, 0.3)]); // puller
+      // Bellows cargo pocket on the side of the thigh, just behind the outseam, under a flap with
+      // two snaps.
+      const cargo: [number, number][] = [at(0.2, 0.15), at(0.33, 0.15), at(0.33, 0.32), at(0.2, 0.32)];
+      fill(shade(o.pants, 0.9), cargo);
+      line(seam, 2 * px, [...cargo, at(0.2, 0.15)]);
+      line(shade(o.pants, 0.7), 1.5 * px, [at(0.205, 0.31), at(0.325, 0.31)]); // the bellows' fold at its foot
+      const cargoFlap: [number, number][] = [at(0.195, 0.14), at(0.335, 0.14), at(0.335, 0.2), at(0.195, 0.2)];
+      fill(shade(o.pants, 1.04), cargoFlap);
+      line(shade(o.pants, 0.4), 3 * px, [at(0.195, 0.202), at(0.335, 0.202)]); // its shadow
+      line(seam, 1.5 * px, [at(0.195, 0.14), at(0.195, 0.2), at(0.335, 0.2), at(0.335, 0.14)]);
+      for (const du of [0.23, 0.3]) fill(shade(o.pants, 0.45), [at(du - 0.006, 0.182), at(du + 0.006, 0.182), at(du + 0.006, 0.192), at(du - 0.006, 0.192)]);
       // Hip yoke seam above it, dropping toward the outside.
       line(seam, 2 * px, [at(-C / 4, 0.05), at(0, 0.06), at(C / 4, 0.09)]);
       // Articulated knee: curved seams above and below the kneecap, rising to the sides, and a
@@ -1406,6 +1504,7 @@ export function dress(
   upper.add(chestBone);
   const coat = jacket(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone });
   hang(seg.torso, coat);
+  pieces.push(...coatTrims(coat.geometry, lengths.spine, upper, skirtBone));
 
   // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
   // root beside the arm segments, like the legs'.

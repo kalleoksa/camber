@@ -28,13 +28,14 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
 - Silhouette from your references:
   - Olive shell pant, baggy through the thigh and knee, narrowing to a hem that sits on the
     boot (toe, straps and highback show below it): angled cargo zips on
-    pocket panels at the front thighs, articulated knee seams, a seam across the back of the
+    pocket panels at the front thighs, flapped cargo pockets on the outer thighs, articulated knee seams, a seam across the back of the
     knee, darker scuff guards round the inside/back of the hem (`legLook`, `cuffLook`). Camo
     on an olive ground is still there behind `OUTFIT.pantsCamo`.
   - Cropped 90s shell, colour-blocked from your reference: a stone body stepped up to the
     chin beside the zip, a burgundy yoke, collar, sleeves and hood, stone cuffs and underarm
     panels, a chest zip and an angled flap pocket. The hood has a stiffened brim
-    (`OUTFIT.hoodBrim`). (Was black, then teal with sleeve tape: black hid the folds and seams.)
+    (`OUTFIT.hoodBrim`) and centre-panel seams; pale drawcords with cord locks hang from the
+    collar, cord locks at the hem's sides, a zip puller (`coatTrims`). (Was black, then teal with sleeve tape: black hid the folds and seams.)
   - Face covered (your lift photo): white-framed rose-lens goggles with a nose cutout, a black
     face mask up under them, the
     hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie
