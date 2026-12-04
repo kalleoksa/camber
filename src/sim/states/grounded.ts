@@ -55,6 +55,8 @@ export function stepGrounded(
   const g = params.ground;
 
   terrain.sample(p.x, p.z, contact);
+  // How far into untracked powder the board is: 0 on the piste.
+  const powder = params.powder.mix * (1 - contact.groomed);
   damp(state.groundNormal, contact.normal, g.normalSmoothing, dt);
   const n = contact.normal;
 
@@ -162,6 +164,7 @@ export function stepGrounded(
   // and the travel keeps its line rather than following the turning board.
   const skidding = state.skid !== 0 ? 1 : 0;
   grip *= 1 + (params.land.skidGrip - 1) * skidding;
+  grip *= 1 + (params.powder.grip - 1) * powder;
   const vlAfter = vl * dm.exp(-Math.max(grip, 0) * dt);
   const scrubbed = Math.abs(vl) - Math.abs(vlAfter);
 
@@ -179,7 +182,7 @@ export function stepGrounded(
   let speed = Math.sqrt(vf * vf + vl * vl);
   if (speed > 0) {
     // Snow friction on the normal load, then air drag, brake and wall drag.
-    const friction = g.friction * params.world.gravity * n.y;
+    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * params.world.gravity * n.y;
     // Posture (two sticks): a tuck cuts the air drag, standing tall adds to it. 1 on one stick.
     const post = state.posture;
     const airDrag = post > 0 ? 1 + post * (g.tuckDrag - 1) : 1 - post * (g.tallDrag - 1);

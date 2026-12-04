@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { demField } from '../sim/dem.ts';
 import { sampleField, type Field, type FieldSample } from '../sim/heightfield.ts';
-import { createContact, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
+import { createContact, groomedAt, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
 
 /**
  * The terrain as chunks, each drawn at the detail its distance from the camera needs: fine near
@@ -34,7 +34,6 @@ const NEAR = [90, 220, 500]; // m from the camera within which level 0, 1, then 
 const DROP = 260; // m beyond which a fine (level 0) chunk is freed
 const SKIRT = 1.5; // m the skirt hangs below a chunk's edge
 const RUN_OUT = 20; // m of terrain above the start (z > 0)
-const GROOM_FADE = 20; // m past the park's own ground over which the corduroy gives way to untracked snow
 // Rock by slope, on the real ground under the features. The ground is softened for snow cover,
 // so a real cliff comes through at ~40°; ridden faces (landings up to ~35°) stay snow, as snow
 // holds there.
@@ -110,7 +109,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     const s = sampleField(off > 0 && around ? around : dem, x, z, ds);
     const slope = (Math.atan(Math.hypot(s.dx, s.dz)) * 180) / Math.PI + noise(x, z) * ROCK_NOISE;
     out[k * 2] = THREE.MathUtils.smoothstep(slope, ROCK_FROM, ROCK_TO);
-    out[k * 2 + 1] = around ? 1 - Math.min(1, off / GROOM_FADE) : 1;
+    out[k * 2 + 1] = around ? groomedAt(dem, x, z) : 1; // as the sim rides it
   };
   for (let z0 = zTop; z0 > zBottom; z0 -= CHUNK) {
     for (let x0 = xStart; x0 < xEnd; x0 += CHUNK) {

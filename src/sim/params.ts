@@ -27,7 +27,7 @@ export const params = {
     switchEdges: 1, // 1: riding switch, the sticks follow the direction of travel — right turns right on the edge that's on the right, up presses the leading end
     switchSpeed: 0.5, // m/s of travel along the board before riding switch (or back) latches
     switchCarry: 1, // 1: when the switch latch flips, the smoothed edge and press flip with it, so a held stick keeps meaning the same
-    friction: 0.06, // Coulomb μ of a waxed base on groomed snow — decel μ·g on the normal load. Per surface later (powder)
+    friction: 0.06, // Coulomb μ of a waxed base on groomed snow — decel μ·g on the normal load (powder.friction off the piste)
     edgeDrag: 0.35, // fraction of scrubbed speed lost outright at full edge
     stanceYawGain: 0.55, // extra yaw authority at full nose/tail press
     stanceGripLoss: 0.35, // grip lost at full press
@@ -41,6 +41,14 @@ export const params = {
     normalSmoothing: 12.0, // 1/s, board-to-terrain alignment rate
     edgeResponse: 9.0, // 1/s, stick-to-edge-angle rate
     stanceResponse: 9.0, // 1/s, stick-to-stance rate — weight shifts, it isn't an edge
+  },
+  // Untracked snow off the piste (the terrain's `groomed` at 0). Each value is what applies in
+  // full powder; on the piste everything is 1×, and across the park's edge it blends.
+  powder: {
+    mix: 1, // 0..1 how much of the difference applies — 0 rides powder like the piste
+    friction: 2.5, // × snow friction: the base ploughs instead of gliding (μ 0.06 → 0.15)
+    grip: 0.6, // × edge grip: the edge sinks rather than biting — wider, skiddier turns
+    landing: 1.5, // × the impact a landing takes before it goes sketchy or bails: powder cushions
   },
   pop: {
     // Two sticks: the press at release picks the pop. Replaces stanceBias, which made a nollie

@@ -28,7 +28,8 @@
     "ridge": "node scripts/build-ridge.ts",
     "lines": "node scripts/build-lines.ts",
     "laax": "node scripts/build-laax.ts",
-    "bot-take": "node scripts/bot-take.ts"
+    "bot-take": "node scripts/bot-take.ts",
+    "powder": "node scripts/powder-check.ts"
   },
   "dependencies": {
     "three": "^0.180.0",
