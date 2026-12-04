@@ -4,7 +4,7 @@ import { camo, fabric, lcg } from './fabric.ts';
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
  * the hood up over goggles and a black face mask, a cropped teal shell with taped sleeves,
- * wide straight-leg olive pants breaking softly over the boot, oversized mitts.
+ * wide straight-leg sand pants breaking softly over the boot, oversized mitts.
  *
  * The cloth is skinned so it folds instead of opening seams: the jacket, one shell hem to
  * collar (`jacket`); each sleeve, one tube from the shoulder to the cuff (`sleeve`); each pant
@@ -21,7 +21,9 @@ export const OUTFIT = {
   trim: 0x1d1e21, // black: hem and collar bands, cuffs
   tape: 0xe6e4dc, // sleeve tape, off-white, a black zigzag down it
   tapeWidth: 0.03, // m
-  pants: 0x5a6236, // olive drab ground of the camo — ref: wide straight-leg shell pant
+  pants: 0xc2ad86, // plain sand: a second mid-tone block under the teal, so the leg folds read
+  pantsCamo: false, // camo over the pants instead, on an olive ground
+  camoGround: 0x5a6236, // olive drab
   camo: [0x9a8a62, 0x6e8a3a, 0x434a2a], // khaki, light green, dark: the patches over it
   camoRepeat: [1.5, 2.4], // tiles round a leg, and per metre along it: patches about hand-sized
   beanie: 0x5f7431, // olive, ribbed — slouchy, no cuff, pulled down over the ears
@@ -54,6 +56,7 @@ export const OUTFIT = {
   stackBase: 0.137, // m radius of the leg above the boot — straight, no taper
   stackAmp: 0.016, // m the bunches stand out — a clear break over the boot
   stacks: 3, // bunches between stackFrom and the hem
+  stackWander: 0.06, // of the radius: how far each bunch wanders in and out round the leg
   stackFrom: 0.7, // fraction down the shin where the stack starts
   hem: 0.148, // m radius of the hem over the boot
   hemEnd: 0.042, // m above the ankle point the hem ends — at the boot, clear of the deck
@@ -115,9 +118,9 @@ function dome(out: Profile, r: number, y: number, facing: 1 | -1): void {
  * placeBone). The domes come out round at that length; limb lengths only change when the
  * rig params are tuned.
  */
-function tube(profile: Profile, len: number, material: THREE.Material): THREE.Mesh {
+function tube(profile: Profile, len: number, material: THREE.Material, segments = 16): THREE.Mesh {
   const points = profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y));
-  const geometry = new THREE.LatheGeometry(points, 16);
+  const geometry = new THREE.LatheGeometry(points, segments);
   // Lathe UVs run by point count, so a stretch with few points smears a pattern along it.
   // V in metres up the segment instead: camo patches keep their size everywhere.
   const pos = geometry.getAttribute('position');
@@ -134,10 +137,10 @@ const cloth = (() => {
   return () => {
     if (made) return made;
     const o = OUTFIT;
-    const pattern = camo({ ground: o.pants, blobs: o.camo });
-    pattern.repeat.set(o.camoRepeat[0] ?? 1, o.camoRepeat[1] ?? 1);
+    const pattern = o.pantsCamo ? camo({ ground: o.camoGround, blobs: o.camo }) : undefined;
+    pattern?.repeat.set(o.camoRepeat[0] ?? 1, o.camoRepeat[1] ?? 1);
     made = {
-      pants: fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }),
+      pants: pattern ? fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }) : fabric(o.pants, { flutter: true, sheen: 0.25, folds: true }),
       jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.35 }),
       yoke: fabric(o.yoke, { flutter: true, sheen: 0.35, folds: true }),
       hood: fabric(o.yoke, { sheen: 0.35, folds: true, twoSided: true }),
@@ -240,8 +243,21 @@ function pantCuff(): THREE.Mesh {
     const bunch = 0.5 - 0.5 * Math.cos(t * o.stacks * Math.PI * 2);
     p.push([o.stackBase + o.stackAmp * bunch * (1 - 0.4 * t), from + (to - from) * t]);
   }
-  p.push([o.stackBase * 0.96, o.cuffTop], [0, o.cuffTop]);
-  return tube(p, 1, cloth().pants);
+  // The top tucks inside the leg, so the two never meet at the same radius and cut a sawtooth.
+  p.push([o.stackBase * 0.9, o.cuffTop - 0.006], [o.stackBase * 0.86, o.cuffTop], [0, o.cuffTop]);
+  const mesh = tube(p, 1, cloth().pants, 48);
+  // Stacks aren't rings: each bunch wanders round the leg, deeper on one side than the other.
+  const pos = mesh.geometry.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const a = Math.atan2(z, x);
+    const k = 1 + o.stackWander * Math.sin(2 * a + y * 70) * Math.min(1, Math.max(0, (y - o.hemEnd) / 0.03));
+    pos.setXYZ(i, x * k, y, z * k);
+  }
+  mesh.geometry.computeVertexNormals();
+  return mesh;
 }
 
 /**
