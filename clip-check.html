@@ -7,26 +7,16 @@
       import * as THREE from 'three';
       import { blendToGrab, createRig, gripWeight, neutralDrivers } from '/src/render/rig.ts';
       import { ANCHORS } from '/src/render/poses.ts';
-      import { OUTFIT, skirtProfile } from '/src/render/outfit.ts';
-      const SKIRT_WIDTH = OUTFIT.skirtWidth; // the widest way the skirt's lathe is stretched
+      import { OUTFIT, jacketOutside } from '/src/render/outfit.ts';
       import { params } from '/src/sim/params.ts';
 
       const rig = createRig();
       rig.setDressed(true);
       const scene = new THREE.Scene();
       scene.add(rig.root);
-      const profile = skirtProfile(); // [radius, y] from hem (bottom) up
-      const hemY = profile[1][1];
-      const topY = profile[profile.length - 2][1];
-      // Outer radius of the skirt at a lathe height, by linear interpolation up its profile.
-      const skirtR = (y) => {
-        for (let i = 1; i < profile.length - 2; i++) {
-          const [r0, y0] = profile[i];
-          const [r1, y1] = profile[i + 1];
-          if (y >= y0 && y <= y1) return r0 + ((r1 - r0) * (y - y0)) / Math.max(y1 - y0, 1e-6);
-        }
-        return 0;
-      };
+      // The skirt: the jacket from its hem to where it stops following the skirt bone.
+      const hemY = -OUTFIT.jacketHem;
+      const topY = 0.12;
       const DECK_TOP = 0.028; // board local: base 0.015 + thickness 0.013
       const v = new THREE.Vector3();
       const inv = new THREE.Matrix4();
@@ -46,10 +36,9 @@
             if (pos.getY(i) > 0.6 * params.rig.thigh) continue;
             t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld).applyMatrix4(inv);
             if (v.y < hemY || v.y > topY) continue;
-            // Lathe space is unscaled inside the skirt's matrix, so the radius compares
-            // directly; the poke is scaled back to metres by the skirt's width.
-            const over = Math.hypot(v.x, v.z) - skirtR(v.y);
-            if (over > hip) { hip = over; window.__hipAt = [v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3), skirtR(v.y).toFixed(3)]; }
+            // The skirt bone's frame is the jacket's hips-up frame, in metres.
+            const over = jacketOutside(v.x, v.y, v.z, params.rig.spine);
+            if (over > hip) { hip = over; window.__hipAt = [v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3)]; }
           }
         }
         inv.copy(rig.board.matrixWorld).invert();
@@ -63,7 +52,7 @@
             if (below > deck) { deck = below; window.__worst = [s.name, pos.getY(i).toFixed(3), v.y.toFixed(3)]; }
           }
         }
-        return { hip: hip * SKIRT_WIDTH, hipAt: window.__hipAt, deck, worst: deck > 0 ? window.__worst : null }; // ×skirtWidth: the widest way the lathe is stretched
+        return { hip, hipAt: window.__hipAt, deck, worst: deck > 0 ? window.__worst : null };
       }
 
       const rows = [];

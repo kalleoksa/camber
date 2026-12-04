@@ -10,11 +10,15 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
 
 ## 0. As built (9a)
 
-- **Rigid pieces, not skinning.** Each piece is a lathe tube or blob parented to the rig's
-  existing segment mesh. Limb tubes have domed ends centred on the joints, so the thigh's
-  and the shin's domes are one sphere at the knee: a bend reads as a bent tube, not a gap.
-  No bones, no bind pose. Skinning (below) stays the upgrade path if knee/elbow creasing or
-  waist twist ever reads badly.
+- **Skinned cloth, rigid trim.** The jacket is one skinned shell, hem to collar, on three
+  bones (skirt pivot, lower spine, upper back) from superellipse cross-sections
+  (`OUTFIT.jacketRings`). Each sleeve is one skinned tube on the upper back, upper arm and
+  forearm; each pant leg one on thigh and shin. Bones rest at identity in the hips-up frame
+  and hang on the segments, or are posed from them each frame (`Outfit.pose`), always
+  without twist about the limb. Head, mitts, seat, hood and pant cuffs stay rigid pieces
+  parented to their segment.
+- Dark cloth (jacket, sleeves, hood, gaiter) gets a hard sky-blue rim band (`RIM` in
+  `toon.ts`) so its form reads against shadowed ground.
 - Silhouette from your references:
   - Olive, wide straight-leg pant with a soft break over the boot.
   - Boxy raglan shell ending just below the hips, black (was teal yoke, sleeves and hood

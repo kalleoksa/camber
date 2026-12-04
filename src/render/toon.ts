@@ -41,18 +41,40 @@ function addFlutter(shader: { uniforms: Record<string, THREE.IUniform>; vertexSh
     );
 }
 
-/** Toon material, optionally textured and optionally fluttering. */
-export function toon(color: number, opts: { map?: THREE.Texture; flutter?: boolean; twoSided?: boolean } = {}): THREE.MeshToonMaterial {
+/**
+ * Rim: a hard band of sky light round the silhouette, so a near-black jacket still shows its
+ * form against dark ground — the toon ramp alone takes it from black to black.
+ */
+const RIM = { color: new THREE.Color(0x9fb4d6), from: 0.7, to: 0.76, strength: 0.2 };
+
+function addRim(shader: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }): void {
+  shader.uniforms.uRim = { value: RIM.color.clone().multiplyScalar(RIM.strength) };
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
+    .replace(
+      '#include <opaque_fragment>',
+      `float rimEdge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+      outgoingLight += uRim * smoothstep(${RIM.from.toFixed(3)}, ${RIM.to.toFixed(3)}, rimEdge);
+      #include <opaque_fragment>`,
+    );
+}
+
+/** Toon material, optionally textured, fluttering, and rim-lit. */
+export function toon(color: number, opts: { map?: THREE.Texture; flutter?: boolean; twoSided?: boolean; rim?: boolean } = {}): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({
     color,
     gradientMap: ramp,
     side: opts.twoSided ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (opts.map) m.map = opts.map;
-  if (opts.flutter) {
-    m.onBeforeCompile = addFlutter;
-    m.customProgramCacheKey = () => 'flutter';
-    m.userData.flutter = true;
+  if (opts.flutter || opts.rim) {
+    const { flutter: f, rim } = opts;
+    m.onBeforeCompile = (shader) => {
+      if (f) addFlutter(shader);
+      if (rim) addRim(shader);
+    };
+    m.customProgramCacheKey = () => `toon-${f ? 'flutter' : ''}-${rim ? 'rim' : ''}`;
+    m.userData.flutter = Boolean(f);
   }
   return m;
 }

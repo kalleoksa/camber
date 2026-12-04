@@ -7,18 +7,18 @@ import { camo, toon } from './toon.ts';
  * shell ending just below the hips, wide straight-leg olive pants breaking softly over the
  * boot, oversized mitts.
  *
- * Every piece is a rigid mesh parented to the rig's existing segment, so it moves with the
- * solve, except the pant legs: one tube each from hip to boot, skinned to two bones posed
- * from the thigh and shin, so the knee bends like cloth (`pantLeg`). Arms are lathe tubes
- * with domed ends centred on the joints, the two domes the same sphere at the elbow. Render
- * only — nothing here reaches the sim.
+ * The cloth is skinned so it folds instead of opening seams: the jacket, one shell hem to
+ * collar (`jacket`); each sleeve, one tube from the shoulder to the cuff (`sleeve`); each pant
+ * leg, hip to boot (`pantLeg`). Their bones follow the rig's segments. Head, mitts, seat,
+ * hood and pant cuffs are rigid meshes parented to their segment. Render only — nothing here
+ * reaches the sim.
  *
  * Fit numbers are here rather than in params because they don't change feel and aren't
  * part of a take. Edit and let Vite reload.
  */
 export const OUTFIT = {
-  jacket: 0x26282c, // black body — a charcoal black, so the toon bands still read against the outline
-  yoke: 0x26282c, // shoulders, sleeves, hood: the same black
+  jacket: 0x30333a, // black body — a charcoal black, so the toon bands and the rim still read against the outline
+  yoke: 0x30333a, // sleeves and hood: the same black
   pants: 0x5a6236, // olive drab ground of the camo — ref: wide straight-leg shell pant
   camo: [0x9a8a62, 0x6e8a3a, 0x434a2a], // khaki, light green, dark: the patches over it
   camoRepeat: [1.5, 2.4], // tiles round a leg, and per metre along it: patches about hand-sized
@@ -45,8 +45,8 @@ export const OUTFIT = {
   thighFull: 0.115, // m radius the thigh opens out to a third of the way down
   knee: 0.124, // m radius through the knee — the thigh's and shin's domes meet here
   stackBase: 0.122, // m radius of the leg above the boot — straight, no taper
-  stackAmp: 0.009, // m the bunches stand out — a soft break, not a heavy stack
-  stacks: 2, // bunches between stackFrom and the hem
+  stackAmp: 0.016, // m the bunches stand out — a clear break over the boot
+  stacks: 3, // bunches between stackFrom and the hem
   stackFrom: 0.7, // fraction down the shin where the stack starts
   hem: 0.132, // m radius of the hem over the boot
   hemEnd: 0.03, // m above the ankle point the hem ends — at the boot, clear of the deck
@@ -54,20 +54,39 @@ export const OUTFIT = {
   shinEnd: 0.16, // m above the ankle the shin tube stops and domes into the cuff
   seat: [0.17, 0.15, 0.19], // m half-extents of the seat and crotch piece, over both hip joints
 
-  jacketHem: 0.05, // m below the hips — ends at them, so the thighs leave from under it rather than through it
-  jacketWaist: 0.2, // m radius — boxy, barely taken in
-  jacketChest: 0.21, // m radius
-  skirtHem: 0.24, // m radius the skirt flares out to at the hem, clear of hips and thighs
-  skirtTop: 0.225, // m radius at the waist, where the skirt meets the body — barely less than the hem, over the hip joints
-  yokeFrom: 0.72, // fraction up the spine where the teal yoke starts
-  jacketDepth: 0.84, // front-to-back squash of the jacket's round section
-  jacketWidth: 1.07, // shoulder-to-shoulder stretch
-  skirtDepth: 0.84, // the hem's front-to-back squash
-  skirtWidth: 1.3, // the hem's stretch across the stance, wider than the chest: the hip joints sit out along it
-  sleeveTop: 0.075, // m radius at the shoulder
-  elbow: 0.066, // m radius
+  // Jacket, one skinned shell hem to collar (`jacket`). Cross-sections up the body in the hips-up
+  // frame, drawn for a 0.52 m spine and scaled to the rig's: [m up, m half-width across the
+  // shoulders (Z), m half-depth front to back (X)]. Boxy and straight, a little flare at the hem
+  // to clear the thighs, a shoulder line sloping into a stand-up collar outside the gaiter.
+  jacketRings: [
+    [-0.056, 0.282, 0.198], // hem, turned in a little: the bottom edge reads as cloth, not a cut
+    [-0.06, 0.292, 0.206],
+    [-0.03, 0.283, 0.2],
+    [0.02, 0.265, 0.19],
+    [0.09, 0.246, 0.179],
+    [0.18, 0.237, 0.176],
+    [0.26, 0.24, 0.179],
+    [0.34, 0.246, 0.181],
+    [0.42, 0.251, 0.178],
+    [0.475, 0.246, 0.168],
+    [0.51, 0.226, 0.152],
+    [0.54, 0.185, 0.132],
+    [0.565, 0.14, 0.114],
+    [0.585, 0.112, 0.104],
+    [0.6, 0.104, 0.1],
+    [0.632, 0.102, 0.097], // collar top
+    [0.626, 0.088, 0.084], // and its inside edge
+  ] as [number, number, number][],
+  jacketSquare: 2.6, // cross-section superellipse: 2 is an ellipse, higher is boxier
+  jacketHem: 0.06, // m below the hips the hem hangs — the first rings above, kept in step
+  sleeveTop: 0.078, // m radius at the shoulder
+  sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
+  elbow: 0.068, // m radius
   cuff: 0.08, // m radius, stacked at the mitt
 };
+
+/** The spine `OUTFIT.jacketRings` was drawn for; heights scale with the rig's. */
+const REST_SPINE = 0.52;
 
 type Profile = [number, number][]; // [radius, y] in metres along the segment
 
@@ -109,10 +128,10 @@ const cloth = (() => {
     pattern.repeat.set(o.camoRepeat[0] ?? 1, o.camoRepeat[1] ?? 1);
     made = {
       pants: toon(0xffffff, { map: pattern, flutter: true }),
-      jacket: toon(o.jacket, { flutter: true }),
-      yoke: toon(o.yoke, { flutter: true }),
+      jacket: toon(o.jacket, { flutter: true, rim: true }),
+      yoke: toon(o.yoke, { flutter: true, rim: true }),
       beanie: toon(0xffffff, { map: ribs(o.beanie, o.beanieRibs) }),
-      gaiter: toon(o.gaiter),
+      gaiter: toon(o.gaiter, { rim: true }),
       mitt: toon(o.mitt),
       palm: toon(o.palm),
       strap: toon(o.strap, { twoSided: true }),
@@ -214,29 +233,6 @@ function pantCuff(): THREE.Mesh {
   return tube(p, 1, cloth().pants);
 }
 
-function upperArm(len: number): THREE.Mesh {
-  const o = OUTFIT;
-  const p: Profile = [];
-  dome(p, o.sleeveTop, 0, -1);
-  p.push([o.sleeveTop * 0.95, len * 0.4]);
-  dome(p, o.elbow, len, 1);
-  return tube(p, len, cloth().yoke);
-}
-
-function forearm(len: number): THREE.Mesh {
-  const o = OUTFIT;
-  const p: Profile = [];
-  dome(p, o.elbow, 0, -1);
-  p.push([o.elbow * 0.97, len * 0.4]);
-  // Sleeve bunched at the wrist, ending under the mitt.
-  for (let i = 0; i <= 8; i++) {
-    const t = i / 8;
-    p.push([o.elbow + (o.cuff - o.elbow) * t + 0.006 * Math.sin(t * Math.PI * 4), len * (0.55 + 0.27 * t)]);
-  }
-  p.push([o.cuff * 0.6, len * 0.84], [0, len * 0.84]);
-  return tube(p, len, cloth().yoke);
-}
-
 /**
  * Mitt in the hand frame rig.ts sets: +y along the forearm to the fingertips, palm toward −z,
  * origin at the hand point. `thumb` is the side the thumb sits on: +x left hand, −x right.
@@ -263,84 +259,185 @@ function mitten(thumb: 1 | -1): THREE.Group {
 /** Fraction up the spine of the mid-back joint the upper back curls on (rig.ts `spineCurl`). */
 export const SPINE_CURL_AT = 0.45;
 
-/**
- * Rust body from the waist up, open at the top under the yoke, in two pieces either side of
- * the mid-back joint. Each closes over the joint with a ball centred on it, so when the upper
- * back curls the rounding shows as a hump of jacket rather than a gap — the knee's trick.
- */
-function jacketLower(spine: number): THREE.Mesh {
-  const o = OUTFIT;
-  const mid = spine * SPINE_CURL_AT;
-  // Down inside the skirt, short of its hem, so a bend at the waist never opens a gap
-  // between them and the body's bottom never shows below the hem.
-  const bottom = -Math.min(0.08, o.jacketHem - 0.015);
-  const p: Profile = [
-    [0, bottom],
-    [o.jacketWaist, bottom],
-    [o.jacketWaist * 1.03, 0.02],
-    [o.jacketChest, mid],
-  ];
-  dome(p, o.jacketChest * 0.98, mid, 1);
-  const mesh = tube(p, 1, cloth().jacket);
-  mesh.scale.set(o.jacketDepth, 1, o.jacketWidth);
-  return mesh;
-}
-
-/** The upper piece, in the same spine coordinates as the lower — its parent offsets it. */
-function jacketUpper(spine: number): THREE.Mesh {
-  const o = OUTFIT;
-  const mid = spine * SPINE_CURL_AT;
-  const p: Profile = [];
-  dome(p, o.jacketChest * 0.98, mid, -1);
-  p.push([o.jacketChest, mid + 0.01], [o.jacketChest, spine * (o.yokeFrom + 0.04)], [0, spine * (o.yokeFrom + 0.04)]);
-  const mesh = tube(p, 1, cloth().jacket);
-  mesh.scale.set(o.jacketDepth, 1, o.jacketWidth);
-  return mesh;
-}
+type Ring = [number, number, number]; // [m along the axis, m half-width (Z), m half-depth (X)]
 
 /**
- * The skirt: waist to hem, hung from a pivot on the pelvis — where the legs attach — so
- * the hip joints stay inside it whatever the spine does, and the cloth springs (9c) swing
- * it. A-line out to `skirtHem`, wide enough to clear the hips and the tops of the thighs;
- * its top rides up inside the jacket body.
+ * A closed tube of superellipse rings up +Y, open at both ends, with no seam: shared
+ * vertices all the way round so the toon bands run smooth. `bones` gives each ring height
+ * its two bone indices and the second's weight.
  */
-export function skirtProfile(): Profile {
-  const o = OUTFIT;
-  // Open at the hem, as a jacket is: a closed bottom showed as a dark band between the legs.
-  return [
-    [o.skirtHem * 0.97, -o.jacketHem - SKIRT_PIVOT + 0.004],
-    [o.skirtHem, -o.jacketHem - SKIRT_PIVOT],
-    [o.skirtHem * 0.99, -o.jacketHem * 0.55 - SKIRT_PIVOT],
-    [o.skirtTop, 0.03 - SKIRT_PIVOT],
-    [o.skirtTop * 0.95, 0.12 - SKIRT_PIVOT],
-    [o.skirtTop * 0.83, 0.12 - SKIRT_PIVOT],
-  ];
+function ringTube(rings: readonly Ring[], square: number, bones: (y: number) => [number, number, number]): THREE.BufferGeometry {
+  const around = 40;
+  const e = 2 / square;
+  const pos: number[] = [];
+  const skinIndex: number[] = [];
+  const skinWeight: number[] = [];
+  for (const [y, w, d] of rings) {
+    const [i0, i1, t] = bones(y);
+    for (let j = 0; j < around; j++) {
+      const a = (j / around) * Math.PI * 2;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      pos.push(d * Math.sign(c) * Math.abs(c) ** e, y, w * Math.sign(s) * Math.abs(s) ** e);
+      skinIndex.push(i0, i1, 0, 0);
+      skinWeight.push(1 - t, t, 0, 0);
+    }
+  }
+  const index: number[] = [];
+  for (let i = 0; i + 1 < rings.length; i++) {
+    for (let j = 0; j < around; j++) {
+      const a = i * around + j;
+      const b = i * around + ((j + 1) % around);
+      index.push(a, a + around, b, b, a + around, b + around); // wound to face out
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
-function skirt(): THREE.Mesh {
-  const o = OUTFIT;
-  const mesh = tube(skirtProfile(), 1, cloth().jacket);
-  mesh.scale.set(o.skirtDepth, 1, o.skirtWidth);
+/**
+ * More rings between the drawn ones, on a Catmull-Rom curve through them, no further apart
+ * than `step` m: the toon ramp turns a coarse shell's facets into hard-edged patches.
+ */
+function smoothRings(rings: readonly Ring[], step: number): Ring[] {
+  const out: Ring[] = [];
+  const at = (i: number): Ring => rings[Math.min(rings.length - 1, Math.max(0, i))] ?? [0, 0, 0];
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const p0 = at(i - 1);
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p3 = at(i + 2);
+    const n = Math.max(1, Math.ceil(Math.abs(p2[0] - p1[0]) / step));
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const c = (a: number, b: number, c2: number, d: number): number =>
+        0.5 * (2 * b + (c2 - a) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (3 * b - a - 3 * c2 + d) * t * t * t);
+      out.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1]), c(p0[2], p1[2], p2[2], p3[2])]);
+    }
+  }
+  out.push(at(rings.length - 1));
+  return out;
+}
+
+const smooth = (from: number, to: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * A skinned mesh whose bones all rest at identity in one shared frame — the hips-up frame
+ * the rings are drawn in — except where `inverses` say otherwise. Bound in attached mode with
+ * an identity bind matrix, so a vertex lands at bone · inverse · rest, wherever the mesh
+ * itself hangs.
+ */
+function skinned(geometry: THREE.BufferGeometry, material: THREE.Material, bones: THREE.Bone[], inverses: THREE.Matrix4[]): THREE.SkinnedMesh {
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+  mesh.frustumCulled = false; // its bounds are the rest pose's, not where the body is
   return mesh;
 }
+
+/**
+ * The jacket, hem to collar, one skinned shell on three bones: the skirt pivot (so the cloth
+ * spring still swings the hem), the lower spine, the upper back. Weights blend skirt → lower
+ * spine just above the hips and lower → upper either side of the mid-back joint, so a bend
+ * or a curl folds the shell instead of opening a seam between drums.
+ */
+function jacket(spine: number, skirtBone: THREE.Bone, torsoBone: THREE.Bone, chestBone: THREE.Bone): THREE.SkinnedMesh {
+  const o = OUTFIT;
+  const k = spine / REST_SPINE;
+  const mid = spine * SPINE_CURL_AT;
+  const rings = smoothRings(o.jacketRings.map(([y, w, d]): Ring => [y > 0 ? y * k : y, w, d]), 0.03);
+  const geometry = ringTube(rings, o.jacketSquare, (y) => {
+    if (y < 0.15) return [0, 1, smooth(0.02, 0.12, y)];
+    return [1, 2, smooth(mid - 0.06, mid + 0.06, y)];
+  });
+  const id = (): THREE.Matrix4 => new THREE.Matrix4();
+  return skinned(geometry, cloth().jacket, [skirtBone, torsoBone, chestBone], [id(), id(), id()]);
+}
+
+/** Jacket cross-section at a height, for the clip check: [half-width, half-depth]. */
+function jacketAt(y: number, spine: number): [number, number] {
+  const k = spine / REST_SPINE;
+  const rings = OUTFIT.jacketRings.slice(1); // past the turned-in hem
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const [y0, w0, d0] = rings[i] ?? [0, 0, 0];
+    const [y1, w1, d1] = rings[i + 1] ?? [0, 0, 0];
+    const a = y0 > 0 ? y0 * k : y0;
+    const b = y1 > 0 ? y1 * k : y1;
+    if (y >= a && y <= b) {
+      const t = (y - a) / Math.max(b - a, 1e-6);
+      return [w0 + (w1 - w0) * t, d0 + (d1 - d0) * t];
+    }
+  }
+  return [0, 0];
+}
+
+/**
+ * How far a point in the skirt bone's frame (hips-up, metres) stands outside the jacket's
+ * cross-section at its height — negative inside. Approximate: the superellipse scaled to pass
+ * through the point, measured along the ray from the axis.
+ */
+export function jacketOutside(x: number, y: number, z: number, spine: number): number {
+  const [w, d] = jacketAt(y, spine);
+  if (w <= 0) return -1;
+  const n = OUTFIT.jacketSquare;
+  const r = Math.sqrt(x * x + z * z);
+  const f = (Math.abs(x) / d) ** n + (Math.abs(z) / w) ** n;
+  const scale = f ** (1 / n); // 1 on the surface
+  return scale > 1e-9 ? r - r / scale : -1;
+}
+
+/**
+ * A sleeve, shoulder to cuff, one skinned tube on three bones: the upper back at the shoulder
+ * (so the top of the sleeve stays part of the jacket as the arm lifts), the upper arm, the
+ * forearm, blended either side of the elbow. Built hanging from shoulder `s` along `dir`; the
+ * bones are posed each frame from the arm segments (`Outfit.pose`).
+ */
+function sleeve(s: THREE.Vector3, dir: THREE.Vector3, upper: number, fore: number, chestBone: THREE.Bone): { mesh: THREE.SkinnedMesh; upper: THREE.Bone; fore: THREE.Bone } {
+  const o = OUTFIT;
+  const rings: Ring[] = [];
+  const ring = (at: number, r: number): void => {
+    rings.push([at, r, r]);
+  };
+  // Shoulder cap, flattened so it blends into the shoulder line rather than standing on it.
+  for (let i = 0; i <= 4; i++) {
+    const a = (i / 4) * (Math.PI / 2);
+    ring(-0.05 * Math.cos(a), o.sleeveTop * Math.sin(a) + 0.004);
+  }
+  ring(0.05, o.sleeveTop * 1.02);
+  ring(upper * 0.5, o.sleeveTop * 0.96);
+  for (let i = -3; i <= 3; i++) ring(upper + i * 0.03, o.elbow * (1.04 - 0.012 * Math.abs(i)));
+  ring(upper + fore * 0.45, o.elbow * 0.97);
+  // Sleeve bunched at the wrist, ending under the mitt's gauntlet.
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    ring(upper + fore * (0.55 + 0.27 * t), o.elbow + (o.cuff - o.elbow) * t + 0.006 * Math.sin(t * Math.PI * 4));
+  }
+  ring(upper + fore * 0.84, o.cuff * 0.6);
+  ring(upper + fore * 0.841, 0.002);
+  const geometry = ringTube(rings, 2, (y) => (y < upper - 0.1 ? [0, 1, smooth(-0.04, 0.06, y)] : [1, 2, smooth(upper - 0.07, upper + 0.07, y)]));
+  // Down the sleeve's own +Y onto `dir`, from the shoulder.
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  geometry.applyMatrix4(new THREE.Matrix4().compose(s, turn, new THREE.Vector3(1, 1, 1)));
+  geometry.computeVertexNormals();
+  const upperBone = new THREE.Bone();
+  const foreBone = new THREE.Bone();
+  const elbowAt = s.clone().addScaledVector(dir, upper);
+  const mesh = skinned(geometry, cloth().yoke, [chestBone, upperBone, foreBone], [
+    new THREE.Matrix4(),
+    new THREE.Matrix4().makeTranslation(-s.x, -s.y, -s.z),
+    new THREE.Matrix4().makeTranslation(-elbowAt.x, -elbowAt.y, -elbowAt.z),
+  ]);
+  return { mesh, upper: upperBone, fore: foreBone };
+}
+
 const SKIRT_PIVOT = 0.02; // m up the spine from the hips: the waist the skirt hangs from
-
-/** Teal yoke over the shoulders into the collar, the raglan line the reference reads by. */
-function yoke(spine: number): THREE.Mesh {
-  const o = OUTFIT;
-  const p: Profile = [
-    [0, spine * o.yokeFrom],
-    [o.jacketChest * 1.015, spine * o.yokeFrom],
-    [o.jacketChest * 0.98, spine * 0.88],
-    [o.jacketChest * 0.6, spine * 1.02],
-    [0.085, spine * 1.07], // high collar
-    [0.075, spine * 1.13],
-    [0, spine * 1.13],
-  ];
-  const mesh = tube(p, 1, cloth().yoke);
-  mesh.scale.set(o.jacketDepth, 1, o.jacketWidth);
-  return mesh;
-}
 
 /**
  * Goggles pushed up on the beanie: a wide strap with dark edges right round the head, and a
@@ -460,14 +557,20 @@ export type Outfit = {
   pieces: THREE.Object3D[];
   skirt: THREE.Object3D;
   hood: THREE.Object3D;
-  /** For the clip check (scripts/clip-check.ts): the skirt mesh and the pant legs and cuffs. */
-  fit: { skirt: THREE.Mesh; thighs: THREE.Mesh[]; shins: THREE.Mesh[] };
-  /** Pose the pant legs' bones from the thigh and shin segments. After the rig places them. */
-  poseLegs(): void;
+  /**
+   * For the clip check (scripts/clip-check.ts): the skirt bone, whose frame `jacketOutside`
+   * measures in, and the pant legs and cuffs.
+   */
+  fit: { skirt: THREE.Object3D; thighs: THREE.Mesh[]; shins: THREE.Mesh[] };
+  /** Pose the pant legs' and sleeves' bones from the limb segments. After the rig places them. */
+  pose(): void;
 };
 
 /** Hang the outfit on the rig's segments. Rest lengths come from the rig params at load. */
-export function dress(seg: Segments, lengths: { thigh: number; shin: number; upperArm: number; forearm: number; spine: number }): Outfit {
+export function dress(
+  seg: Segments,
+  lengths: { thigh: number; shin: number; upperArm: number; forearm: number; spine: number; shoulderWidth: number },
+): Outfit {
   const pieces: THREE.Object3D[] = [];
   const hang = (parent: THREE.Object3D, piece: THREE.Object3D): void => {
     parent.add(piece);
@@ -484,7 +587,45 @@ export function dress(seg: Segments, lengths: { thigh: number; shin: number; upp
   });
   const thighs: THREE.Mesh[] = legs.map((l) => l.mesh);
   const shins: THREE.Mesh[] = [];
-  const poseLegs = (): void => {
+  for (const shaft of seg.bootShafts) {
+    const c = pantCuff();
+    hang(shaft, c);
+    shins.push(c);
+  }
+  const c = cloth();
+  seg.mitts.forEach((m, i) => hang(m, mitten(i === 0 ? 1 : -1)));
+
+  // Jacket bones, each resting at identity in the hips-up frame: the skirt's set back down
+  // under its pivot, the upper back's under a group that undoes the mid-back joint's height.
+  // Posed by the segments they hang on — nothing to do per frame.
+  const skirtPivot = new THREE.Group();
+  skirtPivot.position.y = SKIRT_PIVOT;
+  hang(seg.pelvis, skirtPivot);
+  const skirtBone = new THREE.Bone();
+  skirtBone.position.y = -SKIRT_PIVOT;
+  skirtPivot.add(skirtBone);
+  const torsoBone = new THREE.Bone();
+  seg.torso.add(torsoBone);
+  const upper = new THREE.Group();
+  upper.position.y = -lengths.spine * SPINE_CURL_AT;
+  seg.chest.add(upper);
+  const chestBone = new THREE.Bone();
+  upper.add(chestBone);
+  hang(seg.torso, jacket(lengths.spine, skirtBone, torsoBone, chestBone));
+
+  // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
+  // root beside the arm segments, like the legs'.
+  const sleeves = seg.upperArms.map((m, i) => {
+    const side = i === 0 ? 1 : -1; // front arm on +Z
+    const s = new THREE.Vector3(0, lengths.spine, (side * lengths.shoulderWidth) / 2);
+    const dir = new THREE.Vector3(0, -1, side * OUTFIT.sleeveOut).normalize();
+    const sl = sleeve(s, dir, lengths.upperArm, lengths.forearm, chestBone);
+    m.parent?.add(sl.upper, sl.fore);
+    hang(seg.torso, sl.mesh);
+    return { ...sl, dir };
+  });
+
+  const pose = (): void => {
     for (let i = 0; i < legs.length; i++) {
       const leg = legs[i];
       const t = seg.thighs[i];
@@ -501,35 +642,32 @@ export function dress(seg: Segments, lengths: { thigh: number; shin: number; upp
       legBend.setFromUnitVectors(legUp, legDown);
       leg.shin.quaternion.copy(legBend).multiply(t.quaternion);
     }
+    // Sleeves the same way, from the upper back down: the shoulder is the chest's frame turned
+    // from the rest hang onto the upper arm, the elbow that bent onto the forearm. No twist
+    // about the arm, so the shoulder blend and the elbow fold without wringing.
+    for (let i = 0; i < sleeves.length; i++) {
+      const sl = sleeves[i];
+      const u = seg.upperArms[i];
+      const f = seg.forearms[i];
+      if (!sl || !u || !f) continue;
+      legUp.copy(sl.dir).applyQuaternion(seg.chest.quaternion);
+      legDown.set(0, 1, 0).applyQuaternion(u.quaternion);
+      legBend.setFromUnitVectors(legUp, legDown);
+      sl.upper.position.copy(u.position);
+      sl.upper.quaternion.copy(legBend).multiply(seg.chest.quaternion);
+      legUp.copy(legDown);
+      legDown.set(0, 1, 0).applyQuaternion(f.quaternion);
+      legBend.setFromUnitVectors(legUp, legDown);
+      sl.fore.position.copy(f.position);
+      sl.fore.quaternion.copy(legBend).multiply(sl.upper.quaternion);
+    }
   };
-  for (const shaft of seg.bootShafts) {
-    const c = pantCuff();
-    hang(shaft, c);
-    shins.push(c);
-  }
-  for (const m of seg.upperArms) hang(m, upperArm(lengths.upperArm));
-  for (const m of seg.forearms) hang(m, forearm(lengths.forearm));
-  const c = cloth();
-  seg.mitts.forEach((m, i) => hang(m, mitten(i === 0 ? 1 : -1)));
 
-  // Seat of the pants; the jacket body, its skirt on a pivot at the waist, and the hood on a
-  // pivot at the back of the neck (+X is the heel side, behind the rider, who faces −X).
-  // Seat and crotch in one piece, over both hip joints and down between the legs.
+  // Seat of the pants, and the hood on a pivot at the back of the neck (+X is the heel side,
+  // behind the rider, who faces −X). Seat and crotch in one piece, over both hip joints and
+  // down between the legs.
   const [sx, sy, sz] = OUTFIT.seat;
   hang(seg.pelvis, blob(c.pants, 0, -0.03, 0, sx ?? 0.17, sy ?? 0.15, sz ?? 0.25));
-  hang(seg.torso, jacketLower(lengths.spine));
-  // Upper back pieces keep their hips-up coordinates: a group on the chest sets them back
-  // down by the joint's height, so with no curl everything sits exactly where it did.
-  const upper = new THREE.Group();
-  upper.position.y = -lengths.spine * SPINE_CURL_AT;
-  seg.chest.add(upper);
-  hang(upper, jacketUpper(lengths.spine));
-  hang(upper, yoke(lengths.spine));
-  const skirtPivot = new THREE.Group();
-  skirtPivot.position.y = SKIRT_PIVOT;
-  const skirtMesh = skirt();
-  skirtPivot.add(skirtMesh);
-  hang(seg.pelvis, skirtPivot);
   const hoodPivot = new THREE.Group();
   hoodPivot.position.set(0.07, lengths.spine * 1.02, 0);
   hoodPivot.add(blob(c.yoke, 0.04, -0.02, 0, 0.09, 0.1, 0.14));
@@ -543,5 +681,5 @@ export function dress(seg: Segments, lengths: { thigh: number; shin: number; upp
   hang(seg.head, goggles());
 
   for (const piece of pieces) piece.traverse((o) => (o.castShadow = true));
-  return { pieces, skirt: skirtPivot, hood: hoodPivot, fit: { skirt: skirtMesh, thighs, shins }, poseLegs };
+  return { pieces, skirt: skirtPivot, hood: hoodPivot, fit: { skirt: skirtBone, thighs, shins }, pose };
 }
