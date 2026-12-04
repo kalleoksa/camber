@@ -4,8 +4,9 @@
  *
  * The ground is left as it is. Beside the superpipe's trench (x ≈ −135, the top 150 m) the park's
  * jump line is shaped into the hill: four tables down the fall line, each a near-flat deck about
- * 40 m long ending in a ~30° landing some 17 m high. The kit builds a kicker on each deck and the
- * check bot rides the line.
+ * 40 m long ending in a ~30° landing some 17 m high. Each deck gets a booter, a takeoff with no
+ * landing built, so the rider lands on the table's own landing. The meadow beside it has no shaping;
+ * its corners are full kit kickers. The check bot rides both lines.
  *
  * Every number is in LAAX below.
  */
@@ -23,7 +24,7 @@ import { loadGround } from './load-ground.ts';
 const RAD = Math.PI / 180;
 
 /** A feature on a line: between path points `at` and `at + 1`, `from` m past `at`, facing along that piece. */
-type Spot = { at: number; from: number; size: Size; kind?: 'kicker' | 'corner' };
+type Spot = { at: number; from: number; size: Size; kind?: 'kicker' | 'corner' | 'booter'; inputs?: Record<string, number> };
 type LineDef = { name: string; points: [number, number][]; spots: Spot[] };
 
 const LAAX = {
@@ -39,12 +40,16 @@ const LAAX = {
         [-75, -5],
         [-75, -640],
       ],
-      // A kicker on each table, its run-in starting this far down.
+      // A booter on each table: a takeoff only, no landing built — the rider lands on the table's
+      // own earth landing. Each sits where its flight comes down on that landing from about 9 m/s
+      // to 14 (the kit only builds one where a 2 m/s window of speeds lands clean, 22–38°).
+      // 2.5 m high, the kit's lowest: the run-in is a flat deck, and a taller one costs the
+      // climb more speed than the deck gives back.
       spots: [
-        { at: 0, from: 223, size: 'M' },
-        { at: 0, from: 323, size: 'M' },
-        { at: 0, from: 415, size: 'M' },
-        { at: 0, from: 523, size: 'M' },
+        { at: 0, from: 249, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 0, from: 345, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 0, from: 444, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 0, from: 550, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
       ],
     },
     {
@@ -114,7 +119,7 @@ function build(l: LineDef): number[] {
     const speed = GEN.kicker.sizes[s.size].speed;
     // A corner turns itself off the fall line by its `turn` and `left` inputs: given here so it
     // faces its leg, and so the editor re-solves it facing the same way.
-    const inputs: Record<string, number> = {};
+    const inputs: Record<string, number> = { ...(s.inputs ?? {}) };
     if (s.kind === 'corner') {
       const n = bare.sample(place.x, place.z, contact).normal;
       const off = (place.yaw - Math.atan2(n.x, -n.z)) / RAD;

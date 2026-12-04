@@ -32,73 +32,30 @@
  },
  "features": [
   {
-   "kind": "kicker",
+   "kind": "shape",
    "cfg": {
+    "kind": "sideHit",
     "x": -75,
-    "z": -228,
-    "width": 5,
-    "lipHeight": 2.5,
-    "lipAngle": 0.5235987755982988,
-    "deckLength": 6.7675662957058496,
-    "knuckleHeight": 2.5,
-    "sideTaper": 1,
-    "deckWidth": 11,
-    "deckTaper": 4,
-    "landingAngle": 0.5854193427500266,
-    "knuckleRadius": 4.0035339622542505,
-    "runoutRadius": 8.007067924508501,
-    "yaw": 0
+    "z": -254,
+    "yaw": 0,
+    "height": 2.5,
+    "angle": 0.5235987755982988,
+    "back": 2.5,
+    "width": 5.5,
+    "taper": 1.5
    },
    "meta": {
-    "type": "kicker",
-    "size": "M",
+    "type": "booter",
     "speed": [
      9,
-     13
+     14
     ],
     "lip": 9.330127018922196,
-    "checks": [
-     {
-      "speed": 9,
-      "pop": 1.566,
-      "grade": "clean",
-      "impact": 2.317013547032248,
-      "past": 2.9829994543517273
-     },
-     {
-      "speed": 11,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 10.93411085583238,
-      "past": 9.203638414456059
-     },
-     {
-      "speed": 13,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 11.531477005654867,
-      "past": 14.426644828404497
-     },
-     {
-      "speed": 13,
-      "pop": 5.481,
-      "grade": "clean",
-      "impact": 12.975654979249153,
-      "past": 15.378951760986942
-     },
-     {
-      "speed": 9,
-      "pop": 5.481,
-      "grade": "clean",
-      "impact": 8.164314100128593,
-      "past": 4.359634377687144
-     }
-    ],
     "design": {
-     "kind": "kicker",
+     "kind": "booter",
      "place": {
       "x": -75,
-      "z": -228,
+      "z": -254,
       "yaw": 0
      },
      "size": "M",
@@ -106,78 +63,39 @@
       9,
       13
      ],
-     "inputs": {}
+     "inputs": {
+      "height": 2.5,
+      "angle": 30,
+      "width": 5.5
+     }
     }
    }
   },
   {
-   "kind": "kicker",
+   "kind": "shape",
    "cfg": {
+    "kind": "sideHit",
     "x": -75,
-    "z": -328,
-    "width": 5,
-    "lipHeight": 2.5,
-    "lipAngle": 0.5235987755982988,
-    "deckLength": 6.880451710444776,
-    "knuckleHeight": 2.5,
-    "sideTaper": 1,
-    "deckWidth": 11,
-    "deckTaper": 4,
-    "landingAngle": 0.5856969426614703,
-    "knuckleRadius": 3.9998487768833657,
-    "runoutRadius": 7.999697553766731,
-    "yaw": 0
+    "z": -350,
+    "yaw": 0,
+    "height": 2.5,
+    "angle": 0.5235987755982988,
+    "back": 2.5,
+    "width": 5.5,
+    "taper": 1.5
    },
    "meta": {
-    "type": "kicker",
-    "size": "M",
+    "type": "booter",
     "speed": [
      9,
-     13
+     14
     ],
     "lip": 9.330127018922196,
-    "checks": [
-     {
-      "speed": 9,
-      "pop": 1.566,
-      "grade": "clean",
-      "impact": 2.1924106471089555,
-      "past": 2.830204286857615
-     },
-     {
-      "speed": 11,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 11.143053008329543,
-      "past": 9.008981852564627
-     },
-     {
-      "speed": 13,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 11.878159091374826,
-      "past": 14.215654393869135
-     },
-     {
-      "speed": 13,
-      "pop": 5.481,
-      "grade": "sketchy",
-      "impact": 13.24944040625755,
-      "past": 14.983493930630784
-     },
-     {
-      "speed": 9,
-      "pop": 5.481,
-      "grade": "clean",
-      "impact": 7.647255814726404,
-      "past": 4.001587121385985
-     }
-    ],
     "design": {
-     "kind": "kicker",
+     "kind": "booter",
      "place": {
       "x": -75,
-      "z": -328,
+      "z": -350,
       "yaw": 0
      },
      "size": "M",
@@ -185,78 +103,39 @@
       9,
       13
      ],
-     "inputs": {}
+     "inputs": {
+      "height": 2.5,
+      "angle": 30,
+      "width": 5.5
+     }
     }
    }
   },
   {
-   "kind": "kicker",
+   "kind": "shape",
    "cfg": {
+    "kind": "sideHit",
     "x": -75,
-    "z": -420,
-    "width": 5,
-    "lipHeight": 2.5,
-    "lipAngle": 0.5235987755982988,
-    "deckLength": 5.485559643938149,
-    "knuckleHeight": 2.5,
-    "sideTaper": 1,
-    "deckWidth": 11,
-    "deckTaper": 4,
-    "landingAngle": 0.5751512635308274,
-    "knuckleRadius": 4.143618576907447,
-    "runoutRadius": 8.287237153814894,
-    "yaw": 0
+    "z": -449,
+    "yaw": 0,
+    "height": 2.5,
+    "angle": 0.5235987755982988,
+    "back": 2.5,
+    "width": 5.5,
+    "taper": 1.5
    },
    "meta": {
-    "type": "kicker",
-    "size": "M",
+    "type": "booter",
     "speed": [
      9,
-     13
+     14
     ],
     "lip": 9.330127018922196,
-    "checks": [
-     {
-      "speed": 9,
-      "pop": 1.566,
-      "grade": "clean",
-      "impact": 6.2211223731748335,
-      "past": 5.183366689709311
-     },
-     {
-      "speed": 11,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 10.777814287087182,
-      "past": 10.710573298149189
-     },
-     {
-      "speed": 13,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 11.510147813987336,
-      "past": 15.807954891700088
-     },
-     {
-      "speed": 13,
-      "pop": 5.481,
-      "grade": "clean",
-      "impact": 12.903480225796638,
-      "past": 17.10999052878324
-     },
-     {
-      "speed": 9,
-      "pop": 5.481,
-      "grade": "clean",
-      "impact": 10.484359860684934,
-      "past": 6.43459925068599
-     }
-    ],
     "design": {
-     "kind": "kicker",
+     "kind": "booter",
      "place": {
       "x": -75,
-      "z": -420,
+      "z": -449,
       "yaw": 0
      },
      "size": "M",
@@ -264,78 +143,39 @@
       9,
       13
      ],
-     "inputs": {}
+     "inputs": {
+      "height": 2.5,
+      "angle": 30,
+      "width": 5.5
+     }
     }
    }
   },
   {
-   "kind": "kicker",
+   "kind": "shape",
    "cfg": {
+    "kind": "sideHit",
     "x": -75,
-    "z": -528,
-    "width": 5,
-    "lipHeight": 2.5,
-    "lipAngle": 0.5235987755982988,
-    "deckLength": 7.084862941640507,
-    "knuckleHeight": 2.5,
-    "sideTaper": 1,
-    "deckWidth": 11,
-    "deckTaper": 4,
-    "landingAngle": 0.5546398393587234,
-    "knuckleRadius": 4.447117736769981,
-    "runoutRadius": 8.894235473539961,
-    "yaw": 0
+    "z": -555,
+    "yaw": 0,
+    "height": 2.5,
+    "angle": 0.5235987755982988,
+    "back": 2.5,
+    "width": 5.5,
+    "taper": 1.5
    },
    "meta": {
-    "type": "kicker",
-    "size": "M",
+    "type": "booter",
     "speed": [
      9,
-     13
+     15
     ],
     "lip": 9.330127018922196,
-    "checks": [
-     {
-      "speed": 9,
-      "pop": 1.566,
-      "grade": "clean",
-      "impact": 2.1854784411449137,
-      "past": 2.141802958189178
-     },
-     {
-      "speed": 11,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 10.547749949204285,
-      "past": 9.267926862793724
-     },
-     {
-      "speed": 13,
-      "pop": 3.5235,
-      "grade": "clean",
-      "impact": 11.462851886978552,
-      "past": 14.821240830459475
-     },
-     {
-      "speed": 13,
-      "pop": 5.481,
-      "grade": "clean",
-      "impact": 12.798496626820706,
-      "past": 15.582743100508724
-     },
-     {
-      "speed": 9,
-      "pop": 5.481,
-      "grade": "clean",
-      "impact": 7.03777311540145,
-      "past": 4.046557383801932
-     }
-    ],
     "design": {
-     "kind": "kicker",
+     "kind": "booter",
      "place": {
       "x": -75,
-      "z": -528,
+      "z": -555,
       "yaw": 0
      },
      "size": "M",
@@ -343,7 +183,11 @@
       9,
       13
      ],
-     "inputs": {}
+     "inputs": {
+      "height": 2.5,
+      "angle": 30,
+      "width": 5.5
+     }
     }
    }
   },
@@ -690,10 +534,10 @@
     3
    ],
    "speed": [
-    9.63,
-    10.21,
-    10.06,
-    9.67
+    9.64,
+    9.65,
+    9.29,
+    12.55
    ],
    "path": [
     [
