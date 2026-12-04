@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lcg, toon } from './toon.ts';
+import { fabric, lcg } from './fabric.ts';
 
 /**
  * Board and bindings, drawn only. Board local: +Z nose, +Y up, +X heel side; the rider
@@ -30,16 +30,24 @@ export const BOARD = {
 
   stanceFront: 0.26, // rad of duck on the front binding, toe toward the nose
   stanceBack: -0.26, // rad on the back, toe toward the tail
+  // m heelward of the board centreline to the ankle. The boot sole runs 0.025 m toeward of
+  // the ankle, so this centres the boot: toe and heel overhang the edges about equally.
+  bootSetback: 0.025,
   // Binding and boot, from your references: white chassis and highback, black straps with
-  // white ratchets, dark footbed; olive boot with a black collar, white midsole, black sole.
+  // white ratchets, dark footbed. Boot: black lower and toe, cream cuff panel, black collar,
+  // cream midsole, black sole with mint lugs. The black toe ends the foot against the white
+  // binding and snow, the one part of the boot the pant stack leaves showing.
   chassis: 0xe6e8ea,
   footbed: 0x34363a,
   strap: 0x16171a,
   ratchet: 0xf2f2f2,
-  boot: 0x6c7350,
+  leanAdjuster: 0x6b6233, // the olive-gold forward-lean block at the foot of the highback
+  boot: 0x1c1d20, // lower shell and toe
+  bootCuff: 0xd9d2bd, // cream panel round the top of the shaft
   collar: 0x16171a,
-  midsole: 0xeeeeea,
+  midsole: 0xd9d2bd,
   outsole: 0x1b1b1b,
+  lugs: 0x7fc4a4, // mint tread under the sole
   maxFlex: 0.7, // rad the boot shaft can follow the shin off the binding's up
 };
 
@@ -195,14 +203,14 @@ export function createDeck(): THREE.Group {
   group.add(
     mesh(
       strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z) + b.thickness, z], true),
-      toon(0xffffff, { map: topsheet() }),
+      fabric(0xffffff, { map: topsheet(), roughness: 0.35 }),
     ),
     mesh(
       strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z), z], false),
-      toon(0xffffff, { map: baseGraphic() }),
+      fabric(0xffffff, { map: baseGraphic(), roughness: 0.3 }),
     ),
   );
-  const wall = toon(b.side, { twoSided: true });
+  const wall = fabric(b.side, { twoSided: true, roughness: 0.5 });
   group.add(
     mesh(strip((z, s) => [halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], false), wall),
     mesh(strip((z, s) => [-halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], true), wall),
@@ -211,16 +219,39 @@ export function createDeck(): THREE.Group {
 }
 
 function part(geometry: THREE.BufferGeometry, color: number, twoSided = false): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, toon(color, { twoSided }));
+  const mesh = new THREE.Mesh(geometry, fabric(color, { twoSided, roughness: 0.6 }));
   mesh.castShadow = true;
   return mesh;
 }
 
-function blob(color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number): THREE.Mesh {
-  const mesh = part(new THREE.SphereGeometry(1, 16, 10), color);
-  mesh.position.set(x, y, z);
+/** Upper half of an ellipsoid standing on `y`: a boot upper sitting on its midsole. */
+function dome(color: number, x: number, y: number, sx: number, sy: number, sz: number): THREE.Mesh {
+  const mesh = part(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), color);
+  mesh.position.set(x, y, 0);
   mesh.scale.set(sx, sy, sz);
   return mesh;
+}
+/**
+ * A sole layer `len` × `width`, `depth` thick from `y` up: foot-shaped, wide round toe toward
+ * −X, narrower heel, edges rounded. Centred on the same x the boot's sole always was.
+ */
+function sole(len: number, width: number, y: number, depth: number, color: number): THREE.Mesh {
+  const cx = -0.025;
+  const L = len / 2;
+  const W = width / 2;
+  const s = new THREE.Shape();
+  s.moveTo(cx - L, 0);
+  s.quadraticCurveTo(cx - L, W, cx - L * 0.55, W);
+  s.lineTo(cx + L * 0.6, W * 0.86);
+  s.quadraticCurveTo(cx + L, W * 0.84, cx + L, 0);
+  s.quadraticCurveTo(cx + L, -W * 0.84, cx + L * 0.6, -W * 0.86);
+  s.lineTo(cx - L * 0.55, -W);
+  s.quadraticCurveTo(cx - L, -W, cx - L, 0);
+  const bevel = Math.min(0.004, depth / 3);
+  const geometry = new THREE.ExtrudeGeometry(s, { depth: depth - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 });
+  geometry.rotateX(-Math.PI / 2); // shape in XZ, extruded up
+  geometry.translate(0, y + bevel, 0);
+  return part(geometry, color);
 }
 
 /**
@@ -254,6 +285,40 @@ function highbackShell(cx: number, r: number, y0: number, y1: number): THREE.Mes
   g.setIndex(idx);
   g.computeVertexNormals();
   return part(g, BOARD.chassis, true);
+}
+
+/**
+ * A ratchet on the outside end of a strap (`rz` its half-span, `size` 1 for the ankle): a white
+ * open-loop lever lying along the strap, and the black ladder tongue sticking up out of it.
+ * In the strap's frame: across the foot along Z, the strap's ends at y = 0.
+ */
+function buckle(rz: number, outside: 1 | -1, size: number): THREE.Group {
+  const g = new THREE.Group();
+  const loop = new THREE.Shape();
+  loop.moveTo(-0.035, -0.015);
+  loop.lineTo(0.03, -0.018);
+  loop.quadraticCurveTo(0.042, 0, 0.03, 0.018);
+  loop.lineTo(-0.035, 0.015);
+  loop.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-0.022, -0.007);
+  hole.lineTo(0.02, -0.009);
+  hole.lineTo(0.02, 0.009);
+  hole.lineTo(-0.022, 0.007);
+  hole.closePath();
+  loop.holes.push(hole);
+  const lever = part(new THREE.ExtrudeGeometry(loop, { depth: 0.01, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1 }), BOARD.ratchet);
+  lever.rotation.z = Math.PI / 2; // long side up the strap
+  lever.position.set(0, 0.028, outside > 0 ? 0.002 : -0.012);
+  // The tongue lies back over the top of the strap from the buckle, under the pant hem.
+  const phi = 0.55; // rad round the arc from the side
+  const tongue = part(new THREE.BoxGeometry(0.022, 0.05 / size, 0.005), BOARD.strap);
+  tongue.position.set(0, (rz * Math.sin(phi) + 0.005) / size, (outside * (rz * Math.cos(phi) + 0.004 - rz - 0.002)) / size);
+  tongue.rotation.x = -outside * phi;
+  g.add(lever, tongue);
+  g.position.z = outside * (rz + 0.002);
+  g.scale.setScalar(size);
+  return g;
 }
 
 /** A band arched over the foot: across it along board-local Z, `width` along the foot. */
@@ -312,20 +377,23 @@ export function createBinding(angle: number, outside: 1 | -1): Binding {
 
   // Boot lower: outsole, midsole, the foot. Fixed in the binding.
   const soleBottom = deckTop + 0.018;
-  const outsole = part(new THREE.BoxGeometry(0.31, 0.014, 0.112), b.outsole);
-  outsole.position.set(-0.025, soleBottom + 0.007, 0);
-  g.add(outsole);
-  const midsole = part(new THREE.BoxGeometry(0.3, 0.022, 0.108), b.midsole);
-  midsole.position.set(-0.025, soleBottom + 0.025, 0);
-  g.add(midsole);
-  g.add(blob(b.boot, -0.085, soleBottom + 0.058, 0, 0.1, 0.045, 0.056)); // toe box
-  g.add(blob(b.boot, 0.035, soleBottom + 0.07, 0, 0.085, 0.06, 0.058)); // heel and instep
+  // The toe and sole are all of the boot that shows under the pant stack, so they carry the
+  // boot's shape: a foot-shaped sole, and uppers that sit on it rather than balls through it.
+  g.add(sole(0.29, 0.104, soleBottom - 0.003, 0.004, b.lugs));
+  g.add(sole(0.31, 0.112, soleBottom, 0.014, b.outsole));
+  g.add(sole(0.3, 0.108, soleBottom + 0.014, 0.022, b.midsole));
+  const midsoleTop = soleBottom + 0.036;
+  g.add(dome(b.boot, -0.085, midsoleTop, 0.1, 0.06, 0.053)); // toe box
+  g.add(dome(b.boot, 0.035, midsoleTop, 0.065, 0.08, 0.056)); // heel and instep: inside the highback
 
   // Boot shaft and highback pivot at the ankle and follow the shin (rig.ts aims them).
   const shaft = new THREE.Group();
-  const upper = part(new THREE.CylinderGeometry(0.066, 0.07, 0.19, 16), b.boot);
-  upper.position.set(0.02, 0.07, 0);
-  shaft.add(upper);
+  // Black to mid-shin, cream above.
+  const lower = part(new THREE.CylinderGeometry(0.068, 0.07, 0.09, 16), b.boot);
+  lower.position.set(0.02, 0.02, 0);
+  const upper = part(new THREE.CylinderGeometry(0.066, 0.068, 0.1, 16), b.bootCuff);
+  upper.position.set(0.02, 0.115, 0);
+  shaft.add(lower, upper);
   const collar = part(new THREE.CylinderGeometry(0.068, 0.066, 0.035, 16), b.collar);
   collar.position.set(0.022, 0.18, 0);
   shaft.add(collar);
@@ -335,20 +403,22 @@ export function createBinding(angle: number, outside: 1 | -1): Binding {
     dial.position.set(x + 0.02, y, outside * 0.068);
     shaft.add(dial);
   }
-  shaft.add(highbackShell(0.02, 0.082, -0.03, 0.2));
+  shaft.add(highbackShell(0.02, 0.08, -0.03, 0.2));
+  const lean = part(new THREE.BoxGeometry(0.008, 0.022, 0.06), b.leanAdjuster);
+  lean.position.set(0.104, 0.03, 0);
+  shaft.add(lean);
   g.add(shaft);
 
   // Straps: a wide ankle strap across the instep with its ratchet outside, a toe cap.
   const ankleTilt = new THREE.Group();
   ankleTilt.add(strapArc(0.078, 0.078, 0.065, b.strap));
-  const ratchet = part(new THREE.BoxGeometry(0.05, 0.018, 0.012), b.ratchet);
-  ratchet.position.set(0.035, 0, outside * 0.08);
-  ankleTilt.add(ratchet);
+  ankleTilt.add(buckle(0.078, outside, 1));
   ankleTilt.position.set(-0.035, soleBottom + 0.05, 0);
   ankleTilt.rotation.z = 0.55; // lying on the instep, top forward
   g.add(ankleTilt);
   const toeTilt = new THREE.Group();
   toeTilt.add(strapArc(0.05, 0.064, 0.035, b.strap));
+  toeTilt.add(buckle(0.064, outside, 0.7));
   toeTilt.position.set(-0.14, soleBottom + 0.03, 0);
   toeTilt.rotation.z = -0.9; // capped over the front of the toe
   g.add(toeTilt);

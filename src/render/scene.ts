@@ -9,10 +9,13 @@ import { length, vec3, type Vec3 } from '../sim/vec3.ts';
 import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
+import { createLight } from './light.ts';
+import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
+import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
-import { flutter, lcg } from './toon.ts';
+import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
 
 /**
@@ -188,6 +191,12 @@ export type SceneView = {
    * moving horizon and invites reading a flat board as resting on the ground.
    */
   setStage(clean: boolean): void;
+  /** Sun, shadow square and sky follow the camera being drawn from. */
+  updateLight(camera: THREE.PerspectiveCamera, params: Params): void;
+  /** The real mountains round a park on real ground (render/scenery.ts); none for other parks. */
+  setScenery(file: SceneryFile | undefined): void;
+  /** One frame from `camera`: the scenery's far pass first, when there is one, then the park over it. */
+  draw(camera: THREE.PerspectiveCamera, params: Params): void;
   setDressed(on: boolean): void;
   /**
    * Show another park, or this one edited. `changed`: where the ground moved (a feature's old
@@ -200,10 +209,10 @@ export type SceneView = {
 /**
  * Snow, one tile per 4 m. What sells speed is texture streaming past near the board, so it
  * carries detail at two sizes: fine speckle (cm-scale crust and sparkle) for the near field
- * and soft patches for the middle distance, over groomer corduroy running down the fall line.
- * Seeded, so it is the same every load.
+ * and soft patches for the middle distance. `groomed`: over groomer corduroy running down the
+ * fall line; else untracked, with wind ripples across it. Seeded, so it is the same every load.
  */
-function snowTexture(): THREE.Texture {
+function snowTexture(groomed: boolean): THREE.Texture {
   const size = 512; // px per 4 m tile: ~8 mm a pixel
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -224,10 +233,39 @@ function snowTexture(): THREE.Texture {
         ctx.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
       }
     }
-    // Corduroy along the fall line (v is z): ~5 cm ribs.
-    for (let x = 0; x < size; x += 6) {
-      ctx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(205,218,232,0.45)' : 'rgba(255,255,255,0.35)';
-      ctx.fillRect(x, 0, 3, size);
+    if (groomed) {
+      // Corduroy along the fall line (v is z): ~5 cm ribs.
+      for (let x = 0; x < size; x += 6) {
+        ctx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(205,218,232,0.45)' : 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x, 0, 3, size);
+      }
+    } else {
+      // Wind ripples, roughly across the fall line: soft waves 20–40 cm apart, each a shaded
+      // lee under a lit crest, wandering so the tile doesn't read as stripes. Whole periods of
+      // the tile, so it stays seamless.
+      for (let n = 0; n < 14; n++) {
+        const y0 = (n / 14) * size + rnd() * 10;
+        const a1 = 3 + rnd() * 6;
+        const a2 = 2 + rnd() * 4;
+        const p1 = rnd() * Math.PI * 2;
+        const p2 = rnd() * Math.PI * 2;
+        for (const [dy, colour, width] of [
+          [3, 'rgba(186,204,224,0.3)', 4],
+          [0, 'rgba(255,255,255,0.4)', 2],
+        ] as const) {
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = width;
+          for (const oy of [-size, 0, size]) {
+            ctx.beginPath();
+            for (let x = 0; x <= size; x += 8) {
+              const y = y0 + oy + dy + a1 * Math.sin((x / size) * Math.PI * 2 + p1) + a2 * Math.sin((x / size) * Math.PI * 6 + p2);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+        }
+      }
     }
     // Speckle: crust and sparkle, dark and light.
     for (let i = 0; i < 2600; i++) {
@@ -238,14 +276,151 @@ function snowTexture(): THREE.Texture {
       ctx.ellipse(rnd() * size, rnd() * size, r, r * (0.6 + rnd() * 0.8), rnd() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(201,216,230,0.6)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, size, size);
+    if (groomed) {
+      ctx.strokeStyle = 'rgba(201,216,230,0.6)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, size, size);
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   return texture;
+}
+
+/**
+ * Rock, one tile per 8 m (sampled at half the snow's rate): grey-blue granite in blocks, dark
+ * cracks along a dip, and snow held on the ledges, so a face reads as wintry rock rather than
+ * as grey paint. Seeded.
+ */
+function rockTexture(): THREE.Texture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const rnd = lcg(23);
+    ctx.fillStyle = '#5d6676';
+    ctx.fillRect(0, 0, size, size);
+    const wrapped = (draw: (ox: number, oy: number) => void): void => {
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) draw(ox, oy);
+    };
+    // Blocks: tilted slabs, lighter faces and darker ones.
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * size, y = rnd() * size, w = 40 + rnd() * 120, h = 20 + rnd() * 50, a = -0.35 + rnd() * 0.2;
+      const shade = 70 + rnd() * 55;
+      ctx.fillStyle = `rgba(${shade - 8},${shade},${shade + 14},0.55)`;
+      wrapped((ox, oy) => {
+        ctx.save();
+        ctx.translate(x + ox, y + oy);
+        ctx.rotate(a);
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.restore();
+      });
+    }
+    // Cracks along the dip, and a few across it.
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      const x = rnd() * size, y = rnd() * size, len = 40 + rnd() * 160, across = rnd() < 0.3;
+      const a = across ? 1.2 + rnd() * 0.4 : -0.3 + rnd() * 0.15;
+      ctx.strokeStyle = `rgba(38,44,56,${0.45 + rnd() * 0.35})`;
+      ctx.lineWidth = 1.5 + rnd() * 3;
+      wrapped((ox, oy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+        ctx.stroke();
+      });
+      // Snow on the ledge just above a crack along the dip.
+      if (!across) {
+        ctx.strokeStyle = 'rgba(240,245,252,0.75)';
+        ctx.lineWidth = 3 + rnd() * 5;
+        wrapped((ox, oy) => {
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + oy - 4);
+          ctx.lineTo(x + ox + Math.cos(a) * len * 0.8, y + oy - 4 + Math.sin(a) * len * 0.8);
+          ctx.stroke();
+        });
+      }
+    }
+    // Grit.
+    for (let i = 0; i < 3000; i++) {
+      const v = 60 + rnd() * 120;
+      ctx.fillStyle = `rgba(${v},${v + 4},${v + 12},0.5)`;
+      ctx.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+/**
+ * The terrain's material: groomed snow, untracked snow and rock, mixed per vertex by the mesh's
+ * `ground` attribute (terrainMesh.ts: x rock, y groomed). Untracked snow also carries what the
+ * piste has had flattened out of it: wind drifts a few metres across, as light and shade in the
+ * normal. Set from params.surface each frame.
+ */
+const SURFACE = { drift: { value: 0 }, driftSize: { value: 1 } };
+
+function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
+  const groomed = snowTexture(true);
+  const fresh = snowTexture(false);
+  const rock = rockTexture();
+  for (const t of [groomed, fresh, rock]) t.anisotropy = anisotropy;
+  const material = new THREE.MeshStandardMaterial({ map: groomed, roughness: 0.95, metalness: 0 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.freshMap = { value: fresh };
+    shader.uniforms.rockMap = { value: rock };
+    Object.assign(shader.uniforms, SURFACE);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D freshMap;
+        uniform sampler2D rockMap;
+        uniform float drift;
+        uniform float driftSize;
+        varying vec2 vGround;
+        float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        // Drift height in m at world xz: ridges stretched across a fixed wind, two sizes.
+        float driftAt(vec2 p) {
+          vec2 w = mat2(0.8, 0.6, -0.6, 0.8) * p / driftSize;
+          w.y *= 0.35;
+          return drift * (vnoise(w) + 0.45 * vnoise(w * 2.7 + 17.0));
+        }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `vec4 snowColour = mix(texture2D(freshMap, vMapUv), texture2D(map, vMapUv), vGround.y);
+        diffuseColor *= mix(snowColour, texture2D(rockMap, vMapUv * 0.5), vGround.x);
+        vec2 worldXZ = vMapUv * 4.0; // uv is one tile per 4 m (terrainMesh.ts)
+        float untracked = (1.0 - vGround.y) * (1.0 - vGround.x);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if (untracked * drift > 0.0) {
+          // Tilt the normal by the drift's slope, faded out before it shimmers in the distance.
+          float e = 0.05 * driftSize;
+          float h = driftAt(worldXZ);
+          vec2 g = vec2(driftAt(worldXZ + vec2(e, 0.0)) - h, driftAt(worldXZ + vec2(0.0, e)) - h) / e;
+          g *= untracked * (1.0 - smoothstep(150.0, 400.0, length(vViewPosition)));
+          normal = normalize(normal - mat3(viewMatrix) * vec3(g.x, 0.0, g.y));
+        }`,
+      );
+  };
+  return material;
 }
 
 /**
@@ -264,9 +439,13 @@ function takeoffs(cfg: SlopeConfig): Array<KickerConfig | HipConfig> {
   return [...(cfg.kickers ?? []), ...(cfg.corners ?? [])];
 }
 
-/** Side markers every 20 m — a fixed reference for reading speed and turn shape. */
+/**
+ * Side markers every 20 m — a fixed reference for reading speed and turn shape. Not on real
+ * ground: its trees and lifts are the reference, and the poles would stand in its backcountry.
+ */
 function slopeMarkers(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
+  if (cfg.field?.dem) return group;
   const geometry = new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6);
   const material = new THREE.MeshStandardMaterial({ color: 0xe2582f, roughness: 0.7 });
   const contact = createContact();
@@ -550,19 +729,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9db6cc);
-  scene.fog = new THREE.Fog(0x9db6cc, 60, 320);
+  const light = createLight(scene, renderer);
 
-  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
-  sun.position.set(-40, 80, 30);
-  scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xbcd7f0, 0xe8eef4, 1.1));
-
-  const snowMap = snowTexture();
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
   // texture smears to flat white a few metres out and the ground stops showing speed.
-  snowMap.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const snow = new THREE.MeshStandardMaterial({ map: snowMap, roughness: 0.95, metalness: 0 });
+  const snow = groundMaterial(renderer.capabilities.getMaxAnisotropy());
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
   let rails = railMeshes(terrain);
@@ -575,9 +746,38 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const downhill = downhillArrow();
   downhill.visible = false;
   scene.add(downhill);
-  const skyColour = new THREE.Color(0x9db6cc);
+  const skyColour = scene.background as THREE.Color;
   const stageColour = new THREE.Color(0xeef2f6);
   const fog = scene.fog;
+  let scenery: Scenery | undefined;
+  let staged = false;
+  // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
+  // far part goes in the scenery's far pass when there is one.
+  let trees: THREE.InstancedMesh | undefined;
+  let lifts: LiftMeshes | undefined;
+  const placeFar = (): void => {
+    if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
+  };
+  const setStanding = (t: Terrain): void => {
+    if (trees) {
+      scene.remove(trees);
+      trees.geometry.dispose();
+      (trees.material as THREE.Material).dispose();
+      trees.dispose();
+    }
+    lifts?.dispose();
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles) : undefined;
+    lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
+    if (trees) scene.add(trees);
+    if (lifts) scene.add(lifts.near);
+    placeFar();
+    showStanding();
+  };
+  const showStanding = (): void => {
+    if (trees) trees.visible = !staged;
+    if (lifts) lifts.near.visible = lifts.far.visible = !staged;
+  };
+  setStanding(terrain);
 
   const rig = createRig();
   scene.add(rig.root);
@@ -968,13 +1168,50 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setStage(clean) {
+      staged = clean;
+      showStanding();
       slope.group.visible = !clean;
       markers.visible = !clean;
       scene.fog = clean ? null : fog;
       scene.background = clean ? stageColour : skyColour;
+      light.sky.visible = !clean;
       // Reach diagnostics belong to authoring, not to play.
       rig.showReach(clean);
       downhill.visible = clean;
+    },
+
+    updateLight(camera, params) {
+      light.update(camera, params);
+      SURFACE.drift.value = params.surface.drift;
+      SURFACE.driftSize.value = params.surface.driftSize;
+    },
+
+    setScenery(file) {
+      scenery?.dispose();
+      scenery = file ? createScenery(file, light) : undefined;
+      if (!scenery) scene.add(light.sky); // without scenery the sky is the park's own again
+      placeFar();
+    },
+
+    draw(camera, params) {
+      if (!scenery || staged) {
+        renderer.render(scene, camera);
+        return;
+      }
+      scenery.drawFar(renderer, camera, params);
+      // The park's haze matches the mountains' so it doesn't fade out in front of them.
+      if (fog instanceof THREE.Fog) {
+        fog.near = params.light.hazeNear;
+        fog.far = params.light.hazeFar;
+      }
+      // A colour background clears the frame even with autoClear off: drop it for this pass.
+      const background = scene.background;
+      scene.background = null;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+      scene.background = background;
     },
 
     setDressed(on) {
@@ -982,6 +1219,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
+      setStanding(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);
       } else {

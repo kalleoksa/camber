@@ -9,7 +9,7 @@ export type ChaseCamera = {
 };
 
 export function createChaseCamera(params: Params): ChaseCamera {
-  const camera = new THREE.PerspectiveCamera(params.camera.fovBase, innerWidth / innerHeight, 0.1, 1000);
+  const camera = new THREE.PerspectiveCamera(params.camera.fovBase, innerWidth / innerHeight, 0.1, 2500); // far: across the open mountain round a real park
   const target = new THREE.Vector3();
   const look = new THREE.Vector3();
   const forward = new THREE.Vector3();

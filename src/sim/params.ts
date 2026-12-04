@@ -27,7 +27,7 @@ export const params = {
     switchEdges: 1, // 1: riding switch, the sticks follow the direction of travel — right turns right on the edge that's on the right, up presses the leading end
     switchSpeed: 0.5, // m/s of travel along the board before riding switch (or back) latches
     switchCarry: 1, // 1: when the switch latch flips, the smoothed edge and press flip with it, so a held stick keeps meaning the same
-    friction: 0.06, // Coulomb μ of a waxed base on groomed snow — decel μ·g on the normal load. Per surface later (powder)
+    friction: 0.06, // Coulomb μ of a waxed base on groomed snow — decel μ·g on the normal load (powder.friction off the piste)
     edgeDrag: 0.35, // fraction of scrubbed speed lost outright at full edge
     stanceYawGain: 0.55, // extra yaw authority at full nose/tail press
     stanceGripLoss: 0.35, // grip lost at full press
@@ -41,6 +41,14 @@ export const params = {
     normalSmoothing: 12.0, // 1/s, board-to-terrain alignment rate
     edgeResponse: 9.0, // 1/s, stick-to-edge-angle rate
     stanceResponse: 9.0, // 1/s, stick-to-stance rate — weight shifts, it isn't an edge
+  },
+  // Untracked snow off the piste (the terrain's `groomed` at 0). Each value is what applies in
+  // full powder; on the piste everything is 1×, and across the park's edge it blends.
+  powder: {
+    mix: 1, // 0..1 how much of the difference applies — 0 rides powder like the piste
+    friction: 2.5, // × snow friction: the base ploughs instead of gliding (μ 0.06 → 0.15)
+    grip: 0.6, // × edge grip: the edge sinks rather than biting — wider, skiddier turns
+    landing: 1.5, // × the impact a landing takes before it goes sketchy or bails: powder cushions
   },
   pop: {
     // Two sticks: the press at release picks the pop. Replaces stanceBias, which made a nollie
@@ -149,6 +157,18 @@ export const params = {
     tumbleRate: 8.0, // rad/s, visual tumble while down, at full slide speed
     tumbleSpeedRef: 8.0, // m/s of slide at which the tumble reaches full rate
     faceDownhill: 3.0, // 1/s, while down the board swings to the fall line — nose or tail, whichever is nearer — so you get up pointing downhill. 0: older rule, heading frozen
+    fall: 1, // 1: a bail above the snow (off a rail, into a tree in the air) falls to it under gravity. 0: older rule, put straight down on it
+  },
+  // What stands on real ground (sim/obstacles.ts): trees, lift pylons and stations.
+  obstacle: {
+    rider: 0.3, // m, the rider's own radius against them
+    bailSpeed: 2.5, // m/s straight into one above which it takes you down; slower, it just stops you
+    keep: 0.25, // share of the speed kept by a hit that takes you down
+  },
+  // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
+  tree: {
+    core: 0.25, // m, trunk and the dense wood round it, solid all the way up
+    crown: 0.12, // m of solid branch reach at the foot per m of tree height, narrowing to nothing at the top (drawn out to 0.16: the tips brush past)
   },
   rail: {
     captureRadius: 0.35, // m, board to rail top for it to catch
@@ -464,6 +484,46 @@ export const params = {
     flutterPerSpeed: 0.00045, // m of shell flutter per m/s of speed — a pure function of sim time, no state
     flutterMax: 0.008, // m
   },
+  // Sun, sky and haze (render/light.ts), render only. On white snow the shadows show the
+  // shape of the ground, so the sun is low and across the fall line.
+  light: {
+    sunElevation: 0.42, // rad above the horizon (~24°)
+    sunAzimuth: 1.75, // rad from straight down the hill round toward +X: 0 is into the sun riding down, π behind you
+    sunIntensity: 5.5,
+    fill: 1.6, // blue sky fill: how light the shadows are
+    toneMap: 1, // 0 none (clips), 1 Neutral, 2 ACES, 3 AgX. Neutral is linear to ~0.8 and only rolls off the top, so snow keeps its texture and hue
+    exposure: 1.3, // multiplier into the tone map; the sun and fill are set against it
+    shadowSize: 160, // m, side of the square of ground the shadow map covers
+    shadowAhead: 55, // m ahead of the camera the square is centred
+    shadowMap: 2048, // px per side
+    fogNear: 150, // m where the haze starts
+    fogFar: 900, // m where it is total
+    // With real mountains round the park (render/scenery.ts) the haze is the air's, not a wall:
+    hazeNear: 600, // m where it starts
+    hazeFar: 26000, // m where it is total
+  },
+  // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
+  surface: {
+    drift: 0.3, // m height of wind drifts — light and shade only, the ground itself doesn't move
+    driftSize: 3.5, // m across a drift; they run ~3× longer along the wind
+  },
+  // The board's line in the snow, painted into it like the corduroy: shades are × the snow's
+  // brightness, 1 as it is, under 1 darker (and bluer), over 1 lighter. Render only.
+  tracks: {
+    spacing: 0.3, // m between points along the line
+    width: 0.4, // m across in untracked powder, the board along its line: the trench
+    pisteWidth: 0.12, // m across on the piste: the edge's cut
+    cut: 1.3, // m of extra width with the board square across its line — a shifty, a speed check
+    carveSlip: 0.3, // rad of board-off-line a carve has anyway, before the swath widens (~17°)
+    depth: 0.15, // m deep in powder: sets how far the lip's shadow reaches across the floor
+    floorShade: 0.9, // the trench floor in the sun
+    shadowShade: 0.74, // the floor in the lip's shadow
+    sunlit: 1.06, // the far wall, facing the sun
+    pisteShade: 0.9, // the piste cut
+    ragged: 0.35, // how much the edges wander, × the half width
+    streaks: 0.18, // streaks along the line, like corduroy: 0 none
+    lift: 0.015, // m above the snow, so it doesn't flicker into it
+  },
   spray: {
     rate: 900, // particles/s at full scrub
     scrubRef: 18.0, // m/s² of edge scrub that saturates emission — measured carve range is 3..23
@@ -473,6 +533,12 @@ export const params = {
     rise: 1.6, // m/s upward bias
     size: 0.16, // m
     gravity: 6.0, // m/s²
+    // Untracked powder, off the piste — drawn only; the ride itself is powder.* above.
+    powderRate: 500, // particles/s of bow wave off the base at powderSpeed, straight running included
+    powderSpeed: 15, // m/s at which the bow wave is full
+    powderLoft: 1.8, // × rise, size and life of every particle: light snow hangs in the air
+    powderSink: 0.1, // m the board rides under the powder surface
+    sinkRate: 8, // 1/s how fast it settles in or comes up
   },
   audio: {
     /**

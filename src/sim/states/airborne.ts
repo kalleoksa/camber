@@ -170,7 +170,7 @@ export function stepAirborne(
 
   p.y = contact.height;
   state.clearance = 0;
-  land(state, params, contact.normal, contact.surface === 'wall');
+  land(state, params, contact.normal, contact.surface === 'wall', contact.groomed);
 }
 
 /**
@@ -359,7 +359,7 @@ function composeBoard(out: Quat, state: RiderState, params: Params): Quat {
  * Design §6. The whole thing turns on two angles, and it is deliberately the only place
  * rotation is ever corrected. Resist adding a rotation-count check — the angle contains it.
  */
-function land(state: RiderState, params: Params, n: Vec3, onWall: boolean): void {
+function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groomed: number): void {
   const v = state.velocity;
 
   state.impact = Math.abs(dot(v, n));
@@ -400,7 +400,8 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean): void
 
   // Impact: how hard you came down, judged apart from the angles. Absorbing (RT held,
   // `compress`) raises both limits. Flying onto a wall is an entry, not a landing.
-  const give = 1 + params.land.absorbGain * state.compress;
+  // Powder cushions a landing the piste would punish.
+  const give = (1 + params.land.absorbGain * state.compress) * (1 + (params.powder.landing - 1) * params.powder.mix * (1 - groomed));
   const hard = !wall && state.impact >= params.land.impactSketchy * give;
   const broken = !wall && state.impact >= params.land.impactBail * give;
 

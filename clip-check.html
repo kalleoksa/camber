@@ -7,26 +7,46 @@
       import * as THREE from 'three';
       import { blendToGrab, createRig, gripWeight, neutralDrivers } from '/src/render/rig.ts';
       import { ANCHORS } from '/src/render/poses.ts';
-      import { OUTFIT, skirtProfile } from '/src/render/outfit.ts';
-      const SKIRT_WIDTH = OUTFIT.skirtWidth; // the widest way the skirt's lathe is stretched
       import { params } from '/src/sim/params.ts';
 
       const rig = createRig();
       rig.setDressed(true);
       const scene = new THREE.Scene();
       scene.add(rig.root);
-      const profile = skirtProfile(); // [radius, y] from hem (bottom) up
-      const hemY = profile[1][1];
-      const topY = profile[profile.length - 2][1];
-      // Outer radius of the skirt at a lathe height, by linear interpolation up its profile.
-      const skirtR = (y) => {
-        for (let i = 1; i < profile.length - 2; i++) {
-          const [r0, y0] = profile[i];
-          const [r1, y1] = profile[i + 1];
-          if (y >= y0 && y <= y1) return r0 + ((r1 - r0) * (y - y0)) / Math.max(y1 - y0, 1e-6);
+      // The jacket, posed: every vertex where skinning puts it, and its ring's centre.
+      const coat = rig.fit.jacket;
+      const coatPos = coat.geometry.getAttribute('position');
+      const COLS = coat.geometry.userData.cols; // ringTube: round, plus the seam column
+      const rings = coatPos.count / COLS;
+      const posed = Array.from({ length: coatPos.count }, () => new THREE.Vector3());
+      const centres = Array.from({ length: rings }, () => new THREE.Vector3());
+      const restY = (i) => coatPos.getY(i);
+      function poseCoat() {
+        for (let i = 0; i < coatPos.count; i++) coat.getVertexPosition(i, posed[i]).applyMatrix4(coat.matrixWorld);
+        for (let r = 0; r < rings; r++) {
+          centres[r].set(0, 0, 0);
+          for (let j = 0; j < COLS - 1; j++) centres[r].add(posed[r * COLS + j]);
+          centres[r].multiplyScalar(1 / (COLS - 1));
         }
-        return 0;
-      };
+      }
+      // How far a point stands out through the jacket: against its nearest jacket vertex, outward
+      // from that vertex's ring centre. Only below the waist, and not past the hem's edge.
+      const u = new THREE.Vector3();
+      function poke(v) {
+        let best = Infinity, at = -1;
+        for (let i = 0; i < coatPos.count; i++) {
+          if (restY(i) > 0.12) continue;
+          const d = posed[i].distanceToSquared(v);
+          if (d < best) { best = d; at = i; }
+        }
+        const ring = Math.floor(at / COLS);
+        if (ring < 2) return 0; // nearest the hem edge: the leg is leaving from under it
+        const c = centres[ring];
+        u.subVectors(posed[at], c);
+        const r = u.length();
+        u.multiplyScalar(1 / r);
+        return v.clone().sub(c).dot(u) - r;
+      }
       const DECK_TOP = 0.028; // board local: base 0.015 + thickness 0.013
       const v = new THREE.Vector3();
       const inv = new THREE.Matrix4();
@@ -34,22 +54,17 @@
       function measure(drivers) {
         rig.apply(drivers, params);
         rig.root.updateMatrixWorld(true);
-        const skirt = rig.fit.skirt;
-        inv.copy(skirt.matrixWorld).invert();
+        poseCoat();
         let hip = 0;
         for (const t of rig.fit.thighs) {
           const pos = t.geometry.getAttribute('position');
-          for (let i = 0; i < pos.count; i++) {
+          for (let i = 0; i < pos.count; i += 2) {
             // The upper thigh, hip to past mid-thigh: in a wide stance it is the sides of the
-            // thigh that poke out, not just its top. Further down, a raised knee is meant to come
-            // out from under the hem. The leg is built in metres from the hip.
+            // thigh that poke out, not just its top. The leg is built in metres from the hip.
             if (pos.getY(i) > 0.6 * params.rig.thigh) continue;
-            t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld).applyMatrix4(inv);
-            if (v.y < hemY || v.y > topY) continue;
-            // Lathe space is unscaled inside the skirt's matrix, so the radius compares
-            // directly; the poke is scaled back to metres by the skirt's width.
-            const over = Math.hypot(v.x, v.z) - skirtR(v.y);
-            if (over > hip) { hip = over; window.__hipAt = [v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3), skirtR(v.y).toFixed(3)]; }
+            t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld);
+            const over = poke(v);
+            if (over > hip) hip = over;
           }
         }
         inv.copy(rig.board.matrixWorld).invert();
@@ -63,7 +78,7 @@
             if (below > deck) { deck = below; window.__worst = [s.name, pos.getY(i).toFixed(3), v.y.toFixed(3)]; }
           }
         }
-        return { hip: hip * SKIRT_WIDTH, hipAt: window.__hipAt, deck, worst: deck > 0 ? window.__worst : null }; // ×skirtWidth: the widest way the lathe is stretched
+        return { hip, deck, worst: deck > 0 ? window.__worst : null };
       }
 
       const rows = [];

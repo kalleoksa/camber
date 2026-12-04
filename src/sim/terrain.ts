@@ -2,7 +2,9 @@ import { normalize, vec3, type Vec3 } from './vec3.ts';
 import * as dm from './dmath.ts';
 import { inFrame, shapeProfile, turned, type ShapeConfig } from './features.ts';
 import { hipProfile, type HipShape } from './hip.ts';
+import { demField } from './dem.ts';
 import { buildField, sampleField, type Field, type FieldConfig, type FieldSample } from './heightfield.ts';
+import { placeObstacles, type Obstacles, type PlacedLift } from './obstacles.ts';
 import { buildRail, type Rail, type RailConfig } from './rails.ts';
 import { blockFaces, blockRamp, buildPanel, panelRamp, type BlockConfig, type Panel, type PanelConfig } from './walls.ts';
 
@@ -19,7 +21,23 @@ export type Contact = {
    */
   faceX: number;
   faceZ: number;
+  /** 1 on groomed piste, 0 in untracked powder, between across the edge of the park's ground. */
+  groomed: number;
 };
+
+/**
+ * Where the park's own ground (FieldConfig.dem) ends and the mountain round it (`around`) goes
+ * on, the piste gives way to untracked snow over this many metres. The terrain mesh draws the
+ * same edge, so what you see is what you ride.
+ */
+export const GROOM_FADE = 20; // m
+
+/** How groomed the snow is at (x, z): 1 on the park's ground `piste`, falling to 0 past its edge. */
+export function groomedAt(piste: Field, x: number, z: number): number {
+  const dx = Math.max(piste.x0 + piste.cell - x, x - (piste.x0 + (piste.cols - 2) * piste.cell), 0);
+  const dz = Math.max(z - (piste.z0 - piste.cell), piste.z0 - (piste.rows - 2) * piste.cell - z, 0);
+  return 1 - Math.min(1, Math.sqrt(dx * dx + dz * dz) / GROOM_FADE);
+}
 
 /**
  * The sim only ever asks the world for a contact under a point. Milestone 1 answers
@@ -35,6 +53,10 @@ export type Terrain = {
   snow?(x: number, z: number, out: Contact): Contact;
   /** The baked heightfield, when the config has one: pass it back to `createSlope` to skip the bake. */
   field?: Field;
+  /** Trees, lift pylons and stations on real ground, solid (obstacles.ts), when the config names them. */
+  obstacles?: Obstacles;
+  /** The lifts the config names, for drawing (obstacles.ts). */
+  lifts?: PlacedLift[];
 };
 
 export type SlopeConfig = {
@@ -199,7 +221,7 @@ export type KickerConfig = {
 };
 
 export function createContact(): Contact {
-  return { height: 0, normal: vec3(0, 1, 0), surface: 'snow', faceX: 0, faceZ: 0 };
+  return { height: 0, normal: vec3(0, 1, 0), surface: 'snow', faceX: 0, faceZ: 0, groomed: 1 };
 }
 
 /**
@@ -264,8 +286,15 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
 
   const field = cfg.field ? (baked ?? buildField(cfg.field)) : undefined;
   const fs: FieldSample = { h: 0, dx: 0, dz: 0 };
+  // Only real ground that goes on past the park has anywhere untracked; everything else is piste.
+  const piste = cfg.field?.dem && cfg.field.around ? demField(cfg.field.dem) : undefined;
   const groundAt = (x: number, z: number): number => (field ? sampleField(field, x, z, fs).h : z * slope + bank(x));
   const heightAt = (x: number, z: number): number => groundAt(x, z) + featureHeight(x, z);
+  // Ridden ground: the field's grid, or the ground beyond it where there is one.
+  const reach = field?.beyond ?? field;
+  const ridden = (x: number, z: number): boolean =>
+    !!reach && x > reach.x0 + reach.cell && x < reach.x0 + (reach.cols - 2) * reach.cell && z < reach.z0 - reach.cell && z > reach.z0 - (reach.rows - 2) * reach.cell;
+  const standing = cfg.field && (cfg.field.trees || cfg.field.lifts) ? placeObstacles(cfg.field, groundAt, ridden) : undefined;
   const rails = (cfg.rails ?? []).map((r) => buildRail(r, heightAt));
   const faces = [...(cfg.panels ?? []), ...(cfg.blocks ?? []).flatMap(blockFaces)];
   const panels = faces.map((pc) => buildPanel(pc, heightAt));
@@ -287,6 +316,8 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
       return out;
     },
     ...(field ? { field } : {}),
+    ...(standing?.obstacles ? { obstacles: standing.obstacles } : {}),
+    ...(standing?.lifts.length ? { lifts: standing.lifts } : {}),
     sample(x, z, out) {
       const eps = 0.05;
       if (field) {
@@ -327,6 +358,7 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
       out.surface = 'snow';
       out.faceX = 0;
       out.faceZ = 0;
+      out.groomed = piste ? groomedAt(piste, x, z) : 1;
       for (let i = 0; i < walls.length; i++) if ((walls[i]?.(x, z) ?? 0) > 0) out.surface = 'wall';
       for (let i = 0; i < quarters.length; i++) {
         const q = quarters[i];

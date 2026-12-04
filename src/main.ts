@@ -16,7 +16,7 @@ import {
 import { neutralInput, quantizeInput } from './input/snapshot.ts';
 import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
-import { createSpray } from './render/effects.ts';
+import { createPowder, createSpray, createTracks } from './render/effects.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
   blendToGrab,
@@ -60,7 +60,7 @@ import type { Rect } from './render/terrainMesh.ts';
 import { toSlopeConfig, type Layout } from './park/layout.ts';
 import { localCopy, parkKey } from './editor/store.ts';
 import type { Editor } from './editor/editor.ts';
-import { HOME, PARKS } from './park/parks.ts';
+import { HOME, PARKS, sceneryFor } from './park/parks.ts';
 import { length } from './sim/vec3.ts';
 import { addParkFolder } from './tuning/parkPanel.ts';
 import { createOverlays } from './render/debugOverlays.ts';
@@ -182,6 +182,20 @@ const chase = createChaseCamera(params);
 const view = createScene(slopeConfig, terrain, chase.camera);
 let terrainSharp = false;
 const sceneFog = view.scene.fog;
+// Mountains round a park on real ground; the latest request wins if parks change quickly.
+let sceneryAsked = 0;
+function loadScenery(): void {
+  const ask = ++sceneryAsked;
+  const pending = sceneryFor(layout);
+  if (!pending) {
+    view.setScenery(undefined);
+    return;
+  }
+  void pending.then((file) => {
+    if (ask === sceneryAsked) view.setScenery(file);
+  });
+}
+loadScenery();
 const overview = { on: false };
 const trajectory = createTrajectoryPreview(view.scene, slopeConfig, terrain, params);
 const skid = createSkid();
@@ -192,7 +206,10 @@ new ResizeObserver(() => view.resize()).observe(view.renderer.domElement);
 view.resize();
 
 const spray = createSpray();
+const powder = createPowder();
+const tracks = createTracks();
 view.scene.add(spray.object);
+view.scene.add(tracks.object);
 
 // AudioContext can only start from a gesture, and the pad alone doesn't count as one.
 const audio = createAudioLayers();
@@ -589,12 +606,15 @@ function render(alpha: number): void {
   if (editing && editor) {
     editor.update(dt);
     view.ground.update(editor.camera.position, 3);
-    view.renderer.render(view.scene, editor.camera);
+    view.updateLight(editor.camera, params);
+    view.draw(editor.camera, params);
     return;
   }
 
   const rider = interpolateRider(previous, state, alpha);
   if (!poseMode) skid.apply(rider, params, dt);
+  if (!poseMode && !paused) tracks.update(rider, terrain, params);
+  const snow = poseMode ? 0 : powder.apply(rider, terrain, params, dt);
   // The preview is authoring state, not sim state, so it keeps the real render dt. The hip
   // spring no longer does — it is stepped on the sim tick and sampled here.
   if (poseMode) updatePreview(dt);
@@ -604,7 +624,7 @@ function render(alpha: number): void {
   if (poseMode) {
     orbit.update(rider);
   } else {
-    spray.update(rider, params, paused ? 0 : dt);
+    spray.update(rider, params, paused ? 0 : dt, snow);
     chase.update(rider, params, dt);
     // Debug overview: high above and behind, looking down the hill past the rider, no fog.
     if (overview.on) {
@@ -625,7 +645,8 @@ function render(alpha: number): void {
   // Terrain detail round the camera: all of it on the first frame, then a few ms a frame.
   view.ground.update(chase.camera.position, terrainSharp ? 3 : 2000);
   terrainSharp = true;
-  view.renderer.render(view.scene, chase.camera);
+  view.updateLight(chase.camera, params);
+  view.draw(chase.camera, params);
   inputOverlay.draw();
 
   if (++refreshCounter % 6 === 0) {
@@ -858,7 +879,9 @@ export function setPark(next: Layout, changed?: readonly Rect[]): void {
   slopeConfig = cfg;
   terrain = createSlope(cfg, sameGround ? terrain.field : undefined);
   view.setPark(cfg, terrain, sameGround ? changed : undefined);
+  if (!sameGround) loadScenery();
   trajectory.setPark(cfg, terrain);
+  tracks.clear(); // they lay on the old snow
   overlays.setPark(terrain, layout, speedMapOf(terrain, cfg));
 }
 
@@ -906,6 +929,7 @@ async function edit(): Promise<void> {
   editing = true;
   view.rider.visible = false;
   spray.object.visible = false;
+  tracks.object.visible = false;
   showPanel(false);
   view.scene.fog = null; // the whole park in view
   editor.enter();
@@ -918,6 +942,7 @@ function ride(from?: Spawn): void {
   if (paused) togglePause();
   view.rider.visible = true;
   spray.object.visible = true;
+  tracks.object.visible = true;
   showPanel(true);
   view.scene.fog = overview.on ? null : sceneFog;
   const s = from ?? spawn;

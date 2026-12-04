@@ -54,7 +54,8 @@ already used for the trailing arm, not by a separate solver bolted on later.
 
 Art direction is the rider's call. These are technical steers only.
 
-- **Flat or toon shading, not PBR.** Cheaper, holds the silhouette instead of dissolving
+- **Flat or toon shading, not PBR.** *Superseded for the rider: soft matte shading, from your
+  game references (docs/rider-look.md §0).* Cheaper, holds the silhouette instead of dissolving
   it into specular highlights, and survives the browser's fill-rate limits on an iPad.
   Snow rendered realistically is a research problem; snow rendered graphically is a
   palette decision.

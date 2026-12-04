@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { params as defaults, type Params } from '../sim/params.ts';
 import { aimShaft, BOARD, createBinding, createDeck, NOSE_END, rise, TAIL_END } from './board.ts';
 import { dress, SPINE_CURL_AT, type Outfit } from './outfit.ts';
-import { outlineAll } from './toon.ts';
 
 /**
  * The rider, inverted from a normal character rig (design §7.1): the feet are bolted to
@@ -538,6 +537,9 @@ const SHORT = 0xff2d2d;
 /** Valid, but at full extension — no elbow room left, so no arm routing. */
 const SNUG = 0xffa524;
 
+/** Hip joints out from the pelvis centre, as a fraction of half the stance. */
+const HIP_SPREAD = 0.42;
+
 export function createRig(): Rig {
   const root = new THREE.Group();
 
@@ -622,10 +624,6 @@ export function createRig(): Rig {
     { pelvis, torso, chest, head, thighs: [thighL, thighR], shins: [shinL, shinR], upperArms: [armLU, armRU], forearms: [armLL, armRL], mitts: [mittF, mittB], bootShafts: [bindF.shaft, bindB.shaft] },
     defaults.rig,
   );
-  // Toon outlines on everything dressed and on the board and bindings; the bare segments
-  // keep their plain look, since they are the authoring view.
-  outlineAll(board);
-  for (const piece of outfit.pieces) outlineAll(piece);
   // Hiding a segment's material, not the mesh, keeps its outfit children drawn.
   const bare = [pelvis, torso, chest, head, visor, thighL, shinL, thighR, shinR, armLU, armLL, armRU, armRL, mittF, mittB];
 
@@ -743,15 +741,15 @@ export function createRig(): Rig {
       if (d.shifty !== 0) {
         tmpQuat.setFromAxisAngle(yAxis, d.shifty);
         // About the front binding when the tail is pushed round: hold that binding where it was.
-        if (rig.shiftPivot > 0) pivotAt.set(0, 0.09, halfStance).applyQuaternion(board.quaternion).add(board.position);
+        if (rig.shiftPivot > 0) pivotAt.set(BOARD.bootSetback, 0.09, halfStance).applyQuaternion(board.quaternion).add(board.position);
         board.quaternion.premultiply(tmpQuat);
         board.position.applyQuaternion(tmpQuat);
         if (rig.shiftPivot > 0) board.position.addScaledVector(pivotAt.sub(pivotMoved.copy(pivotAt).applyQuaternion(tmpQuat)), rig.shiftPivot);
       }
 
       // 1. Feet, bolted to the bindings, following the board.
-      footF.set(0, 0.09, halfStance);
-      footB.set(0, 0.09, -halfStance);
+      footF.set(BOARD.bootSetback, 0.09, halfStance);
+      footB.set(BOARD.bootSetback, 0.09, -halfStance);
       bootF.position.copy(footF);
       bootB.position.copy(footB);
       footF.applyQuaternion(board.quaternion).add(board.position);
@@ -768,8 +766,8 @@ export function createRig(): Rig {
       hipQuat.multiply(tmpQuat);
       pelvis.position.copy(hipCentre);
       pelvis.quaternion.copy(hipQuat);
-      hipL.set(0, 0, halfStance * 0.42).applyQuaternion(hipQuat).add(hipCentre);
-      hipR.set(0, 0, -halfStance * 0.42).applyQuaternion(hipQuat).add(hipCentre);
+      hipL.set(0, 0, halfStance * HIP_SPREAD).applyQuaternion(hipQuat).add(hipCentre);
+      hipR.set(0, 0, -halfStance * HIP_SPREAD).applyQuaternion(hipQuat).add(hipCentre);
       // A leg can't stretch: if a binding is out of reach — a board tweaked hard about the
       // hand swings one end away — the body comes down to it, rather than the shin stopping
       // short of the boot. Twice, so pulling toward one foot can't leave the other out.
@@ -921,7 +919,7 @@ export function createRig(): Rig {
       solveTwoBone(kneeB, hipR, footB, r.thigh, r.shin, pole);
       placeBone(thighR, hipR, kneeB, r.thigh);
       placeBone(shinR, kneeB, footB, r.shin);
-      outfit.poseLegs();
+      outfit.pose();
       // Boot shafts follow the shins, in the board's frame.
       tmpQuat.copy(board.quaternion).invert();
       aimShaft(bindF, dir.subVectors(kneeF, footF).applyQuaternion(tmpQuat));
