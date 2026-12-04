@@ -27,8 +27,9 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   folds.
 - Silhouette from your references:
   - Olive, wide straight-leg pant with a soft break over the boot.
-  - Boxy raglan shell ending just below the hips, black (was teal yoke, sleeves and hood
-    over a rust body).
+  - Cropped 90s shell, muted teal with black bands and cuffs, an off-white zigzag tape down
+    the outside of each sleeve (was black: it hid the folds and seams, and the tape shows arm
+    position and spin direction from a distance).
   - Face covered (your lift photo): white-framed rose-lens goggles with a nose cutout, a black
     face mask up under them, the
     hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie

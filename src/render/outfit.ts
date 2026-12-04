@@ -3,9 +3,8 @@ import { camo, fabric, lcg } from './fabric.ts';
 
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
- * the hood up over goggles and a black neck gaiter, a boxy black raglan
- * shell ending just below the hips, wide straight-leg olive pants breaking softly over the
- * boot, oversized mitts.
+ * the hood up over goggles and a black face mask, a cropped teal shell with taped sleeves,
+ * wide straight-leg olive pants breaking softly over the boot, oversized mitts.
  *
  * The cloth is skinned so it folds instead of opening seams: the jacket, one shell hem to
  * collar (`jacket`); each sleeve, one tube from the shoulder to the cuff (`sleeve`); each pant
@@ -17,8 +16,11 @@ import { camo, fabric, lcg } from './fabric.ts';
  * part of a take. Edit and let Vite reload.
  */
 export const OUTFIT = {
-  jacket: 0x30333a, // black body — a charcoal black, so the toon bands and the rim still read against the outline
-  yoke: 0x30333a, // sleeves and hood: the same black
+  jacket: 0x2e6b66, // muted teal: a mid-tone, so folds and seams show in the light
+  yoke: 0x2e6b66, // sleeves and hood: the same
+  trim: 0x1d1e21, // black: hem and collar bands, cuffs
+  tape: 0xe6e4dc, // sleeve tape, off-white, a black zigzag down it
+  tapeWidth: 0.03, // m
   pants: 0x5a6236, // olive drab ground of the camo — ref: wide straight-leg shell pant
   camo: [0x9a8a62, 0x6e8a3a, 0x434a2a], // khaki, light green, dark: the patches over it
   camoRepeat: [1.5, 2.4], // tiles round a leg, and per metre along it: patches about hand-sized
@@ -413,7 +415,7 @@ function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
  * forearm, blended either side of the elbow. Built hanging from shoulder `s` along `dir`; the
  * bones are posed each frame from the arm segments (`Outfit.pose`).
  */
-function sleeve(s: THREE.Vector3, dir: THREE.Vector3, upper: number, fore: number, chestBone: THREE.Bone): { mesh: THREE.SkinnedMesh; upper: THREE.Bone; fore: THREE.Bone } {
+function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: number, fore: number, chestBone: THREE.Bone): { mesh: THREE.SkinnedMesh; upper: THREE.Bone; fore: THREE.Bone } {
   const o = OUTFIT;
   const rings: Ring[] = [];
   const ring = (at: number, r: number): void => {
@@ -435,7 +437,7 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, upper: number, fore: numbe
     ring(upper + fore * 0.5 + (end - fore * 0.5) * t, o.elbow + (o.cuff - o.elbow) * t + 0.005 * Math.sin(t * Math.PI * 3));
   }
   ring(upper + end - 0.006, o.cuff * 0.92); // turned in
-  const t = sleeveMap(upper, upper + end);
+  const t = sleeveMap(upper, upper + end, side);
   const geometry = ringTube(smoothRings(rings, 0.015), 2, SLEEVE_CIRC, 36, (_x, y): Weights => {
     if (y < upper - 0.1) {
       const b = smooth(-0.04, 0.06, y);
@@ -845,8 +847,8 @@ function jacketMap(): Look {
     };
     const seam = shade(o.jacket, 0.55);
     const stitch = shade(o.jacket, 1.45);
-    // Hem band and collar band: a touch darker, a seam along each.
-    g.fillStyle = shade(o.jacket, 0.85);
+    // Hem band and collar band in the trim, a seam along each.
+    g.fillStyle = hex(o.trim);
     g.fillRect(0, v0, C, 0.016 - v0);
     g.fillRect(0, 0.585, C, v1 - 0.585);
     line(seam, 2 * px, [[0, 0.016], [C, 0.016]]);
@@ -857,11 +859,11 @@ function jacketMap(): Look {
     // Side seams, under the arms.
     for (const u of [C / 4, (3 * C) / 4]) line(seam, 2 * px, [[u, v0], [u, 0.47]]);
     // Placket: a darker strip down the centre front, the zip down its middle.
-    g.fillStyle = shade(o.jacket, 0.72);
+    g.fillStyle = shade(o.jacket, 0.8);
     g.fillRect(front - 0.022, v0, 0.044, 0.585 - v0);
-    line(shade(o.jacket, 0.45), 1.5 * px, [[front - 0.022, v0], [front - 0.022, 0.585]]);
-    line(shade(o.jacket, 0.45), 1.5 * px, [[front + 0.022, v0], [front + 0.022, 0.585]]);
-    line('#6c7179', 3.5 * px, [[front, v0], [front, v1]]);
+    line(seam, 1.5 * px, [[front - 0.022, v0], [front - 0.022, 0.585]]);
+    line(seam, 1.5 * px, [[front + 0.022, v0], [front + 0.022, 0.585]]);
+    line(hex(o.trim), 3.5 * px, [[front, v0], [front, v1]]);
     // Chest pocket zip, on the front leg's side, angled.
     line('#5d626a', 3 * px, [[front - 0.07, 0.36], [front - 0.17, 0.33]]);
     // Hand-warmer welts either side, slanting out toward the hem.
@@ -878,8 +880,13 @@ const jacketLook = (() => {
   return (): Look => (made ??= jacketMap());
 })();
 
-/** Sleeve: a seam down the back of the arm and a cuff band at the wrist, `len` m down it. */
-function sleeveMap(upper: number, len: number): Look {
+/**
+ * Sleeve: a seam down the back of the arm, a cuff band at the wrist `len` m down it, and a tape
+ * down the outside of the arm from the shoulder to the cuff. The outside is a quarter of the way
+ * round on the back arm and three quarters on the front arm (`side` +1), the sleeve being turned
+ * from hanging up to hanging down.
+ */
+function sleeveMap(upper: number, len: number, side: number): Look {
   const o = OUTFIT;
   const f: Frame = { circ: SLEEVE_CIRC, v: SLEEVE_V, px: 640 };
   const colour = paint(f, (g, px) => {
@@ -892,8 +899,26 @@ function sleeveMap(upper: number, len: number): Look {
     g.moveTo(0.001, v0);
     g.lineTo(0.001, v1);
     g.stroke();
-    // Cuff band, over the glove: from a little short of the sleeve's end.
-    g.fillStyle = shade(o.jacket, 0.8);
+    // Tape down the outside: off-white, black edges, a black zigzag along it.
+    const mid = SLEEVE_CIRC * (side > 0 ? 0.75 : 0.25);
+    const w = o.tapeWidth;
+    g.fillStyle = hex(o.tape);
+    g.fillRect(mid - w / 2, v0, w, len - 0.05 - v0);
+    g.fillStyle = hex(o.trim);
+    g.fillRect(mid - w / 2, v0, 1.5 * px, len - 0.05 - v0);
+    g.fillRect(mid + w / 2 - 1.5 * px, v0, 1.5 * px, len - 0.05 - v0);
+    g.strokeStyle = hex(o.trim);
+    g.lineWidth = 2.5 * px;
+    g.beginPath();
+    const zig = w * 0.6; // m per tooth along the arm
+    for (let v = v0, k = 0; v < len - 0.05; v += zig / 2, k++) {
+      const u = mid + (k % 2 === 0 ? -1 : 1) * w * 0.26;
+      if (k === 0) g.moveTo(u, v);
+      else g.lineTo(u, v);
+    }
+    g.stroke();
+    // Cuff band in the trim, over the glove: from a little short of the sleeve's end.
+    g.fillStyle = hex(o.trim);
     g.fillRect(0, len - 0.05, SLEEVE_CIRC, 0.06);
     g.strokeStyle = shade(o.jacket, 0.5);
     g.beginPath();
@@ -1185,7 +1210,7 @@ export function dress(
     const side = i === 0 ? 1 : -1; // front arm on +Z
     const s = new THREE.Vector3(0, lengths.spine, (side * lengths.shoulderWidth) / 2);
     const dir = new THREE.Vector3(0, -1, side * OUTFIT.sleeveOut).normalize();
-    const sl = sleeve(s, dir, lengths.upperArm, lengths.forearm, chestBone);
+    const sl = sleeve(s, dir, side, lengths.upperArm, lengths.forearm, chestBone);
     m.parent?.add(sl.upper, sl.fore);
     hang(seg.torso, sl.mesh);
     return { ...sl, dir };
