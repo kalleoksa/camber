@@ -4,9 +4,9 @@
  *
  * The ground is left as it is. Beside the superpipe's trench (x ≈ −135, the top 150 m) the park's
  * jump line is shaped into the hill: four tables down the fall line, each a near-flat deck about
- * 40 m long ending in a ~30° landing some 17 m high. Each deck gets a booter, a takeoff with no
- * landing built, so the rider lands on the table's own landing. The meadow beside it has no shaping;
- * its corners are full kit kickers. The check bot rides both lines.
+ * 40 m long ending in a ~30° landing some 17 m high. Each deck gets a kit kicker whose own
+ * landing runs out onto the table's. The meadow beside it has no shaping; its corners are kit
+ * kickers too. The check bot rides both lines.
  *
  * Every number is in LAAX below.
  */
@@ -44,16 +44,15 @@ const LAAX = {
         [-75, -215],
         [-75, -640],
       ],
-      // A booter on each table: a takeoff only, no landing built — the rider lands on the table's
-      // own earth landing. Each sits where its flight comes down on that landing from about 9 m/s
-      // to 14 (the kit only builds one where a 2 m/s window of speeds lands clean, 22–38°).
-      // 2.5 m high, the kit's lowest: the run-in is a flat deck, and a taller one costs the
-      // climb more speed than the deck gives back.
+      // A kicker on each table, about 25 m up its deck, with its own deck and landing built over
+      // the rest of it. Ridden too fast, the air carries on past that landing onto the table's own
+      // ~30° landing below, so between them the landing is long. (Booters, a takeoff only, stood
+      // at the deck's edge and sent a fast rider over the table's landing onto the next deck.)
       spots: [
-        { at: 1, from: 39, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
-        { at: 1, from: 135, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
-        { at: 1, from: 234, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
-        { at: 1, from: 340, size: 'M', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 1, from: 13, size: 'M' },
+        { at: 1, from: 113, size: 'M' },
+        { at: 1, from: 205, size: 'M' },
+        { at: 1, from: 313, size: 'M' },
       ],
     },
     {
