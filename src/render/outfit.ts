@@ -3,7 +3,8 @@ import { camo, fabric, lcg } from './fabric.ts';
 
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
- * the hood up over goggles and a black face mask, a cropped teal shell with taped sleeves,
+ * the hood up over goggles and a black face mask, a cropped colour-blocked shell (stone body,
+ * burgundy yoke, sleeves and hood),
  * wide straight-leg sand pants breaking softly over the boot, oversized mitts.
  *
  * The cloth is skinned so it folds instead of opening seams: the jacket, one shell hem to
@@ -16,11 +17,11 @@ import { camo, fabric, lcg } from './fabric.ts';
  * part of a take. Edit and let Vite reload.
  */
 export const OUTFIT = {
-  jacket: 0x245a56, // muted teal: a mid-tone, so folds and seams show — dark enough not to clip in the game's sun
-  yoke: 0x245a56, // sleeves and hood: the same
-  trim: 0x1d1e21, // black: hem and collar bands, cuffs
-  tape: 0xe6e4dc, // sleeve tape, off-white, a black zigzag down it
-  tapeWidth: 0.03, // m
+  // Colour-blocked shell from your reference: a stone body and a burgundy yoke, sleeves and
+  // hood, stone cuffs and underarm panels. Both set dark of the cloth's real colour: the game's
+  // sun isn't tone-mapped and lifts them.
+  jacket: 0xa39c8e, // stone: the body, cuffs and underarm panels
+  yoke: 0x4a1832, // burgundy, toward wine: the warm sun browns it: yoke, collar, sleeves, hood
   pants: 0x9c8763, // plain sand (reads lighter in the game's sun, which isn't tone-mapped): a second mid-tone block under the teal, so the leg folds read
   pantsCamo: false, // camo over the pants instead, on an olive ground
   camoGround: 0x5a6236, // olive drab
@@ -29,6 +30,7 @@ export const OUTFIT = {
   beanie: 0x5f7431, // olive, ribbed — slouchy, no cuff, pulled down over the ears
   beanieRibs: 56, // ribs round the head
   hoodUp: true, // the hood over the head (and no beanie), or down on the back
+  hoodBrim: 0.04, // m the stiffened peak stands out at the brow
   // Mitts, from your reference: rust shell, black leather palm, long gauntlet over the sleeve.
   mitt: 0xb95b24,
   palm: 0x17181b,
@@ -594,12 +596,46 @@ const HOOD_DRAPE: HoodRing[] = [
 const HOOD_RIM = 0.012; // m, the turned edge round the face opening
 
 /** A shell, with its opening's edge rolled unless `rim` is false. */
-function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = true): THREE.Group {
+function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = true, brim = 0): THREE.Group {
   const material = cloth().hood;
   const g = new THREE.Group();
   const s = shell(smoothHood(rings, 0.01), around, bend);
   g.add(new THREE.Mesh(s.geometry, material));
   if (rim && s.edge.length > 1) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(s.edge), 64, HOOD_RIM, 8, false), material));
+  if (brim > 0 && s.edge.length > 1) g.add(visor(s.edge, brim, material));
+  return g;
+}
+
+/**
+ * The hood's stiffened brim, from your reference: a peak standing out from the top of the face
+ * opening, `length` m at the brow and none where the opening turns down the sides.
+ */
+const BRIM_FROM = 0.04; // m above the head's centre where the brim starts, each side
+const BRIM_FULL = 0.085; // m where it has its full length
+const BRIM_DROOP = 0.25; // of its length, how far the peak tips down
+function visor(edge: readonly THREE.Vector3[], length: number, material: THREE.Material): THREE.Group {
+  const top = edge.filter((p) => p.y > BRIM_FROM);
+  const out = top.map((p) => {
+    const k = smooth(BRIM_FROM, BRIM_FULL, p.y) * length;
+    const d = new THREE.Vector3(p.x, 0, p.z).normalize();
+    return p.clone().addScaledVector(d, k).add(new THREE.Vector3(0, -k * BRIM_DROOP, 0));
+  });
+  const pos: number[] = [];
+  for (let i = 0; i < top.length; i++) {
+    const a = top[i];
+    const b = out[i];
+    if (a && b) pos.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  }
+  const index: number[] = [];
+  for (let i = 0; i + 1 < top.length; i++) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geometry, material));
+  // Its bound front edge.
+  if (out.length > 1) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(out), 48, HOOD_RIM * 0.6, 6, false), material));
   return g;
 }
 
@@ -852,8 +888,6 @@ function jacketMap(): Look {
   const f: Frame = { circ: C, v: JACKET_V, px: 640 };
   const colour = paint(f, (g, px) => {
     const [v0, v1] = JACKET_V;
-    g.fillStyle = hex(o.jacket);
-    g.fillRect(0, v0, C, v1 - v0);
     const line = (color: string, width: number, pts: [number, number][]): void => {
       g.strokeStyle = color;
       g.lineWidth = width;
@@ -861,29 +895,45 @@ function jacketMap(): Look {
       pts.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
       g.stroke();
     };
-    const seam = shade(o.jacket, 0.55);
-    const stitch = shade(o.jacket, 1.45);
-    // Hem band and collar band in the trim, a seam along each.
-    g.fillStyle = hex(o.trim);
-    g.fillRect(0, v0, C, 0.016 - v0);
+    const fill = (color: string, pts: [number, number][]): void => {
+      g.fillStyle = color;
+      g.beginPath();
+      pts.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
+      g.closePath();
+      g.fill();
+    };
+    const seam = shade(o.jacket, 0.62);
+    const yokeSeam = shade(o.yoke, 0.6);
+    g.fillStyle = hex(o.jacket);
+    g.fillRect(0, v0, C, v1 - v0);
+    // The yoke: low across the back, dropping round under the arms, level across the chest and
+    // stepped up beside the zip to the collar, so the stone front reaches the chin.
+    const zipTab = 0.075;
+    const yoke: [number, number][] = [
+      [0, 0.47], [0.2, 0.455], [C / 4, 0.4], [front - 0.2, 0.425], [front - zipTab, 0.44], [front - zipTab, 0.585],
+      [front + zipTab, 0.585], [front + zipTab, 0.44], [front + 0.2, 0.425], [(3 * C) / 4, 0.4], [C - 0.2, 0.455], [C, 0.47],
+    ];
+    fill(hex(o.yoke), [...yoke, [C, v1], [0, v1]]);
+    line(yokeSeam, 2.5 * px, yoke);
+    // Collar band in the yoke colour, the hem band a touch darker stone; a seam along each.
+    g.fillStyle = shade(o.yoke, 0.9);
     g.fillRect(0, 0.585, C, v1 - 0.585);
+    line(yokeSeam, 2 * px, [[0, 0.585], [C, 0.585]]);
+    g.fillStyle = shade(o.jacket, 0.88);
+    g.fillRect(0, v0, C, 0.016 - v0);
     line(seam, 2 * px, [[0, 0.016], [C, 0.016]]);
-    line(seam, 2 * px, [[0, 0.585], [C, 0.585]]);
-    // Yoke: across the back and the chest, dipping toward the centre front.
-    line(seam, 2.5 * px, [[0, 0.44], [front - 0.18, 0.44], [front - 0.06, 0.41], [front + 0.06, 0.41], [front + 0.18, 0.44], [C, 0.44]]);
-    line(stitch, 1 * px, [[0, 0.432], [front - 0.18, 0.432], [front - 0.06, 0.402], [front + 0.06, 0.402], [front + 0.18, 0.432], [C, 0.432]]);
-    // Side seams, under the arms.
-    for (const u of [C / 4, (3 * C) / 4]) line(seam, 2 * px, [[u, v0], [u, 0.47]]);
-    // Placket: a darker strip down the centre front, the zip down its middle.
-    g.fillStyle = shade(o.jacket, 0.8);
-    g.fillRect(front - 0.022, v0, 0.044, 0.585 - v0);
-    line(seam, 1.5 * px, [[front - 0.022, v0], [front - 0.022, 0.585]]);
-    line(seam, 1.5 * px, [[front + 0.022, v0], [front + 0.022, 0.585]]);
-    line(hex(o.trim), 3.5 * px, [[front, v0], [front, v1]]);
-    // Chest pocket zip, on the front leg's side, angled.
-    line('#5d626a', 3 * px, [[front - 0.07, 0.36], [front - 0.17, 0.33]]);
-    // Hand-warmer welts either side, slanting out toward the hem.
-    for (const s of [-1, 1]) line(seam, 3 * px, [[front + s * 0.1, 0.22], [front + s * 0.15, 0.07]]);
+    // Side seams, under the arms, up to the yoke.
+    for (const u of [C / 4, (3 * C) / 4]) line(seam, 2 * px, [[u, v0], [u, 0.4]]);
+    // The zip: stone tape the whole way up, through the collar.
+    line(shade(o.jacket, 0.8), 5 * px, [[front, v0], [front, v1]]);
+    line(shade(o.jacket, 0.5), 1.2 * px, [[front, v0], [front, v1]]);
+    // Chest pocket on the front leg's side: a near-vertical zip under the yoke, and a big
+    // angled flap below it.
+    line(shade(o.jacket, 0.78), 4 * px, [[front - 0.1, 0.43], [front - 0.115, 0.26]]);
+    line(shade(o.jacket, 0.45), 1.2 * px, [[front - 0.1, 0.43], [front - 0.115, 0.26]]);
+    const flap: [number, number][] = [[front - 0.035, 0.255], [front - 0.19, 0.255], [front - 0.19, 0.19], [front - 0.12, 0.165], [front - 0.035, 0.19]];
+    fill(shade(o.jacket, 0.95), flap);
+    line(seam, 2 * px, [...flap, flap[0] ?? [0, 0]]);
   });
   const folds = foldMaps(f, jacketFolds(), 0.022);
   cavity(colour, folds.height);
@@ -897,50 +947,47 @@ const jacketLook = (() => {
 })();
 
 /**
- * Sleeve: a seam down the back of the arm, a cuff band at the wrist `len` m down it, and a tape
- * down the outside of the arm from the shoulder to the cuff. The outside is a quarter of the way
- * round on the back arm and three quarters on the front arm (`side` +1), the sleeve being turned
- * from hanging up to hanging down.
+ * Sleeve, from your reference: burgundy, with a stone panel down the underside of the arm from
+ * the armpit (where it meets the body's stone side) to a stone cuff `len` m down it. The
+ * underside is three quarters of the way round on the back arm and a quarter on the front arm
+ * (`side` +1), the sleeve being turned from hanging up to hanging down.
  */
 function sleeveMap(upper: number, len: number, side: number): Look {
   const o = OUTFIT;
-  const f: Frame = { circ: SLEEVE_CIRC, v: SLEEVE_V, px: 640 };
+  const C = SLEEVE_CIRC;
+  const f: Frame = { circ: C, v: SLEEVE_V, px: 640 };
   const colour = paint(f, (g, px) => {
     const [v0, v1] = SLEEVE_V;
+    const seam = shade(o.yoke, 0.6);
+    g.fillStyle = hex(o.yoke);
+    g.fillRect(0, v0, C, v1 - v0);
+    const stroke = (color: string, width: number, pts: [number, number][]): void => {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.beginPath();
+      pts.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
+      g.stroke();
+    };
+    // Underarm panel: widest at the armpit, narrowing to the cuff.
+    const mid = C * (side > 0 ? 0.25 : 0.75);
+    const top = 0.075; // m half-width at the armpit
+    const low = 0.035; // m half-width at the cuff
+    const panel: [number, number][] = [[mid - top, v0], [mid + top, v0], [mid + low, len - 0.05], [mid - low, len - 0.05]];
     g.fillStyle = hex(o.jacket);
-    g.fillRect(0, v0, SLEEVE_CIRC, v1 - v0);
-    g.strokeStyle = shade(o.jacket, 0.55);
-    g.lineWidth = 2 * px;
     g.beginPath();
-    g.moveTo(0.001, v0);
-    g.lineTo(0.001, v1);
-    g.stroke();
-    // Tape down the outside: off-white, black edges, a black zigzag along it.
-    const mid = SLEEVE_CIRC * (side > 0 ? 0.75 : 0.25);
-    const w = o.tapeWidth;
-    g.fillStyle = hex(o.tape);
-    g.fillRect(mid - w / 2, v0, w, len - 0.05 - v0);
-    g.fillStyle = hex(o.trim);
-    g.fillRect(mid - w / 2, v0, 1.5 * px, len - 0.05 - v0);
-    g.fillRect(mid + w / 2 - 1.5 * px, v0, 1.5 * px, len - 0.05 - v0);
-    g.strokeStyle = hex(o.trim);
-    g.lineWidth = 2.5 * px;
-    g.beginPath();
-    const zig = w * 0.6; // m per tooth along the arm
-    for (let v = v0, k = 0; v < len - 0.05; v += zig / 2, k++) {
-      const u = mid + (k % 2 === 0 ? -1 : 1) * w * 0.26;
-      if (k === 0) g.moveTo(u, v);
-      else g.lineTo(u, v);
-    }
-    g.stroke();
-    // Cuff band in the trim, over the glove: from a little short of the sleeve's end.
-    g.fillStyle = hex(o.trim);
-    g.fillRect(0, len - 0.05, SLEEVE_CIRC, 0.06);
-    g.strokeStyle = shade(o.jacket, 0.5);
-    g.beginPath();
-    g.moveTo(0, len - 0.05);
-    g.lineTo(SLEEVE_CIRC, len - 0.05);
-    g.stroke();
+    panel.forEach(([u, v], i) => (i === 0 ? g.moveTo(u, v) : g.lineTo(u, v)));
+    g.closePath();
+    g.fill();
+    stroke(seam, 2 * px, [[mid - top, v0], [mid - low, len - 0.05]]);
+    stroke(seam, 2 * px, [[mid + top, v0], [mid + low, len - 0.05]]);
+    // Stone cuff, and its adjuster tab on the outside.
+    g.fillStyle = hex(o.jacket);
+    g.fillRect(0, len - 0.05, C, 0.06);
+    stroke(shade(o.jacket, 0.62), 2 * px, [[0, len - 0.05], [C, len - 0.05]]);
+    const out = C * (side > 0 ? 0.75 : 0.25);
+    g.fillStyle = shade(o.jacket, 0.9);
+    g.fillRect(out - 0.03, len - 0.04, 0.06, 0.035);
+    stroke(shade(o.jacket, 0.6), 1.5 * px, [[out - 0.03, len - 0.04], [out + 0.03, len - 0.04], [out + 0.03, len - 0.005], [out - 0.03, len - 0.005], [out - 0.03, len - 0.04]]);
   });
   const folds = foldMaps(f, sleeveFolds(upper, len), 0.014);
   cavity(colour, folds.height);
@@ -1290,7 +1337,7 @@ export function dress(
   // the goggles, the goggles on, the hood up (or the beanie).
   hang(seg.head, blob(c.face, 0, 0, 0, 0.095, 0.11, 0.095));
   hang(seg.head, mask());
-  hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 48, 0) : beanie());
+  hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 48, 0, true, OUTFIT.hoodBrim) : beanie());
   hang(seg.head, goggles());
 
   for (const piece of pieces) piece.traverse((o) => (o.castShadow = true));

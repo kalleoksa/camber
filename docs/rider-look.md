@@ -28,9 +28,10 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
 - Silhouette from your references:
   - Plain sand, wide straight-leg pant with a soft break over the boot (camo on an olive
     ground is still there behind `OUTFIT.pantsCamo`).
-  - Cropped 90s shell, muted teal with black bands and cuffs, an off-white zigzag tape down
-    the outside of each sleeve (was black: it hid the folds and seams, and the tape shows arm
-    position and spin direction from a distance).
+  - Cropped 90s shell, colour-blocked from your reference: a stone body stepped up to the
+    chin beside the zip, a burgundy yoke, collar, sleeves and hood, stone cuffs and underarm
+    panels, a chest zip and an angled flap pocket. The hood has a stiffened brim
+    (`OUTFIT.hoodBrim`). (Was black, then teal with sleeve tape: black hid the folds and seams.)
   - Face covered (your lift photo): white-framed rose-lens goggles with a nose cutout, a black
     face mask up under them, the
     hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie
