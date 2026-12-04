@@ -37,7 +37,7 @@ export const OUTFIT = {
   hoodUp: true, // the hood over the head (and no beanie), or down on the back
   hoodBrim: 0.06, // m the stiffened peak stands out at the brow, long and flat as in the reference
   // Mitts, from your reference: rust shell, black leather palm, long gauntlet over the sleeve.
-  mitt: 0xb95b24,
+  mitt: 0x8c3f17, // burnt orange, a step darker than it looks on a swatch: the sun warms it
   palm: 0x17181b,
   // Goggles, from your reference: a matte white frame with a nose cutout, a big cylindrical
   // rose-mirror lens over it, white strap with black edges.
@@ -284,17 +284,70 @@ function pantCuff(side: number): THREE.Mesh {
 function mitten(thumb: 1 | -1): THREE.Group {
   const c = cloth();
   const g = new THREE.Group();
-  // Chunky shell, and the leather palm proud of it on the palm side.
-  g.add(blob(c.mitt, 0, 0.03, 0.004, 0.05, 0.068, 0.036));
-  g.add(blob(c.palm, 0, 0.026, -0.011, 0.046, 0.062, 0.03));
-  const t = blob(c.mitt, thumb * 0.045, 0.006, -0.015, 0.019, 0.036, 0.019);
+  // Boxy shell, knuckles across X and thick along Z. ringTube draws its rings across Z with depths
+  // along X, so the shell is turned a quarter about Y: its "front" is the back of the hand (+Z),
+  // its "back" the palm (−Z), and u = 0 is the middle of the palm.
+  const rings: Ring[] = [
+    [-0.012, 0.045, 0.03, 0.027],
+    [0.02, 0.05, 0.034, 0.03],
+    [0.05, 0.053, 0.035, 0.03],
+    [0.074, 0.051, 0.032, 0.027],
+    [0.09, 0.044, 0.027, 0.022],
+    [0.1, 0.031, 0.019, 0.015],
+    [0.106, 0.013, 0.008, 0.006],
+    [0.108, 0, 0, 0],
+  ];
+  const shell = new THREE.Mesh(ringTube(smoothRings(rings, 0.006), 2.6, MITT_CIRC, 32, () => [0, 1, 0, 0, 0, 0, 0, 0]), mittLook());
+  shell.rotation.y = Math.PI / 2;
+  g.add(shell);
+  // Thumb in black leather, angled off the palm side.
+  const t = blob(c.palm, thumb * 0.047, 0.012, -0.014, 0.019, 0.036, 0.019);
   t.rotation.z = -thumb * 0.45;
   g.add(t);
-  // Short cuff, up inside the sleeve: narrower than the sleeve's end (OUTFIT.cuff).
+  // Undercuff, up inside the sleeve: narrower than the sleeve's end (OUTFIT.cuff), with its wrist
+  // strap across the back.
   const p: Profile = [[0, -0.1], [0.062, -0.1], [0.066, -0.06], [0.064, -0.03], [0.054, -0.008], [0, -0.008]];
   g.add(tube(p, 1, c.mitt));
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.006), c.mitt);
+  strap.position.set(thumb * 0.008, -0.03, 0.066);
+  strap.rotation.z = thumb * 0.15;
+  g.add(strap);
   return g;
 }
+
+/** Mitt shell UVs: u in metres round `MITT_CIRC` from the middle of the palm, v in metres up from the wrist. */
+const MITT_CIRC = 0.3;
+const MITT_V: [number, number] = [-0.015, 0.11];
+
+/** The mitt's shell, from your reference: black leather palm wrapping over the fingertips, a diagonal zip pocket and seams on the back. */
+const mittLook = (() => {
+  let made: THREE.Material | null = null;
+  return (): THREE.Material => {
+    if (made) return made;
+    const o = OUTFIT;
+    const C = MITT_CIRC;
+    const f: Frame = { circ: C, v: MITT_V, px: 1600 };
+    const colour = paint(f, (g, px) => {
+      const [v0, v1] = MITT_V;
+      const { line, fill } = pen(g);
+      g.fillStyle = hex(o.mitt);
+      g.fillRect(0, v0, C, v1 - v0);
+      // Palm leather: the palm half from the wrist seam up, and over the tips onto the back.
+      for (const w of [0, C]) fill(hex(o.palm), [[w - C * 0.27, 0.0], [w + C * 0.27, 0.0], [w + C * 0.27, v1], [w - C * 0.27, v1]]);
+      fill(hex(o.palm), [[0, 0.094], [C, 0.094], [C, v1], [0, v1]]);
+      const seam = shade(o.mitt, 0.6);
+      line(seam, 2 * px, [[0, 0.0], [C, 0.0]]); // the wrist seam
+      // Back of the hand (u = C/2): a seam down from the knuckles and the diagonal zip pocket.
+      const b = C / 2;
+      line(seam, 2 * px, [[b + 0.02, 0.092], [b + 0.022, 0.06], [b + 0.035, 0.045]]);
+      line(hex(o.palm), 5 * px, [[b - 0.04, 0.022], [b + 0.03, 0.038]]); // zip tape
+      line(shade(o.palm, 2.5), 1 * px, [[b - 0.04, 0.022], [b + 0.03, 0.038]]); // teeth
+      fill(hex(o.palm), [[b + 0.026, 0.031], [b + 0.034, 0.033], [b + 0.032, 0.046], [b + 0.024, 0.044]]); // puller
+    });
+    made = fabric(0xffffff, { map: tubeTexture(colour, f, true), roughness: 0.75, sheen: 0.3 });
+    return made;
+  };
+})();
 
 /** Fraction up the spine of the mid-back joint the upper back curls on (rig.ts `spineCurl`). */
 export const SPINE_CURL_AT = 0.45;

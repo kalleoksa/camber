@@ -42,7 +42,8 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
     hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie
     is on instead). Up, it is two rigid shells: one on the head framing the goggles, one on
     the upper back so the hood still slopes onto it while the head turns inside.
-  - Oversized mitts.
+  - Oversized mitts from your reference: boxy burnt-orange shell, black leather palm, thumb and
+    fingertips, a diagonal zip on the back, an undercuff with a wrist strap (`mitten`, `mittLook`).
 - Fit numbers and palette are the `OUTFIT` const in `outfit.ts`, edited in code (Vite
   reloads). They aren't in Tweakpane yet.
 - `status → dressed` toggles the dressed view; `?look=bare` starts bare. The reach overlay
