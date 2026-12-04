@@ -97,9 +97,10 @@ export function stepAirborne(
     const s = along > 1 ? 1 : along < -1 ? -1 : along;
     const target = s >= 0 ? 1 + s * params.air.tuckGain : 1 + s * params.air.openGain;
     state.tuck += (target - state.tuck) * (1 - dm.exp(-params.air.tuckRate * dt));
-    // Not pointing toward the spin, the body opens up and the yaw is checked — how you spot
-    // the landing. The flip part is left to recoverCork, so this never doubles up on a flip.
-    // Holding toward keeps it; against opens the body as well, so it slows hardest.
+    // Not pointing toward the spin, the yaw is checked — how you spot the landing. Centred
+    // it slows over `air.checkRate`'s time, it doesn't stop dead; pushing against also opens
+    // the body (the tuck above), so that slows hardest. The flip part is left to recoverCork,
+    // so this never doubles up on a flip.
     if (params.air.centreCheck > 0 && s <= 0) {
       const r = state.spinRate;
       set(spinW, state.spinAxis.x * r, state.spinAxis.y * r * dm.exp(-params.air.checkRate * dt), state.spinAxis.z * r);

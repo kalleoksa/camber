@@ -239,7 +239,11 @@ welded together.
   to 2.3–3 s, so the measured cost of 50 ms of wind-up timing was ~130°, and clean and
   bailed landings alternated every 0.05 s down the `npm run airs` table. Now
   (`air.centreCheck`) a stick not pointing toward the spin checks its yaw at
-  `air.checkRate`, as model 0 did: hold to keep it, let go to spot. `air.spinTakeoff`
+  `air.checkRate`, as model 0 did: hold to keep it, let go to spot. Lowered 6 → 2.5 by
+  play: at 6 a centred stick stopped a spin dead, which read wrong; now it slows over
+  ~0.4 s (leftover ≈ rate / 2.5, ~90° off a full spin), and pushing against opens the body
+  to stop it. A floor under the check (a spin never fully stops) was tried and dropped:
+  carve yaw off a lip then never died out, and straight airs kept turning. `air.spinTakeoff`
   9 → 4 spans ~160–860° by wind-up on these kickers held to touchdown (the backcountry reference: 360–720
   on big jumps), and a clean landing is ~±0.12 s of release timing. `air.flipRate` 6 → 4.5:
   one flip in ~1.1 s held, still enough off a small hit with the tuck. `air.corkDeadzone`
@@ -251,6 +255,12 @@ welded together.
   (`rig.landReach`), the body lags any quick change in the board's tilt on the snow and
   bends at the hips over it (`rig.landFollow`), and the absorb folds the chest over the
   knees (`rig.landFold`).
+- **Slower, looser body (by play).** Grabs and tweaks read instant: `grab.reachTime`
+  0.18 → 0.3 s, `releaseTime` 0.14 → 0.22, `tweakRate` 10 → 4.5, `tweakRecover` 14 → 8,
+  `air.shiftyRate` 8 → 5, and the grab's board attitude eases in and out with the grip
+  (`grab.easeGrip`). The rig's springs come down and under-damp a little: chain stiffness
+  roughly halved, `chainDamping` 0.75 → 0.6, `airCrouchRate` 6 → 3.5, hip spring 250 →
+  180 at ζ 0.85. Slower tweak recovery makes a late release costlier at the landing.
 - **Levelling moves the whole rotation.** In flight the takeoff surface's up (`airUp`)
   is rotated toward the ground below at `air.levelRate`, and the board with it, as one
   rigid rotation. A full spin about any axis returns the board to its takeoff attitude, so

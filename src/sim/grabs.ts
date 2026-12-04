@@ -197,9 +197,12 @@ export function grabAttitude(id: number, grip: number, tweak: number, params: Pa
   const tr = s.tweakedRoll ? g[s.tweakedRoll] : br * gain;
   const ty = s.tweakedYaw ? g[s.tweakedYaw] : by;
   const max = g.tweakPitchMax;
-  const pitch = (bp + (tp - bp) * tweak) * grip;
+  // Eased, the board comes up and lets go without starting or stopping at full speed —
+  // grip itself ramps linearly, which read as mechanical.
+  const k = g.easeGrip > 0 ? grip * grip * (3 - 2 * grip) : grip;
+  const pitch = (bp + (tp - bp) * tweak) * k;
   attitude.pitch = Math.max(-max, Math.min(max, pitch));
-  attitude.roll = Math.max(-1, Math.min(1, (br + (tr - br) * tweak) * grip));
-  attitude.yaw = (by + (ty - by) * tweak) * grip;
+  attitude.roll = Math.max(-1, Math.min(1, (br + (tr - br) * tweak) * k));
+  attitude.yaw = (by + (ty - by) * tweak) * k;
   return attitude;
 }
