@@ -32,6 +32,14 @@ The area is one big park down the middle with natural terrain on both flanks, an
 
 Visible throughout: chairlift up the centre, red fencing on park edges, and blue lines marking every lip and coping.
 
+![Top of the area: halfpipe and XL jump line from the drone (video 0:35)](reference/glacier/01-overview-top-pipe-jump-line.jpg)
+
+![Middle: mini pipe and ice section (video 1:04)](reference/glacier/02-overview-mini-pipe-ice.jpg)
+
+![Lower park with the skate-bowl dish (video 1:34)](reference/glacier/03-overview-lower-park-bowl.jpg)
+
+![Backcountry peak on the far left (video 1:44)](reference/glacier/04-overview-backcountry-peak.jpg)
+
 ## Backcountry spawn run
 
 The run is about 50 s of riding: six features in a row, each landing feeding the next takeoff, with speed held from start to finish. It starts on its own small peak at the far left of the area, and the zone holds large and XL natural features with a few line choices; the designer takes the far-left line.
@@ -46,6 +54,8 @@ The run is about 50 s of riding: six features in a row, each landing feeding the
 | 5 | Banked jump to hip | Flattens out into a banked turn that kicks up to a hip; the run ends at the base | 68–75 km/h | ~2:37–2:47 |
 
 Tricks seen: FS/BS 180s and 360s, a double FS cork, an SW FS 1440, BS rodeos, with indy, melon and method grabs. Which trick went off which feature is approximate: the frames are 5 s apart.
+
+![Backcountry jump with spruce right beside the flight path, method at 99 km/h](reference/glacier/06-backcountry-trees-close.jpg)
 
 ## Peak spawn run
 
@@ -63,6 +73,10 @@ The second backcountry zone shows how to grade a line: XL jumps where the slope 
 
 The pattern to copy: size follows pitch. Big airs live where gravity gives the speed for free; the flat, treed bottom gets jibs and small hits that need little speed.
 
+![Peak spawn: first air straight off the rocky summit](reference/glacier/05-peak-spawn-summit-drop.jpg)
+
+![Peak spawn: run-up to the step-down at the bottom of the trees](reference/glacier/07-peak-spawn-step-down.jpg)
+
 ## Park runs
 
 The park runs mix plain, well-built features with a few odd ones; the designer calls that balance what makes a park good. The boardercross chapter (2:55–4:06) was skipped in the recording.
@@ -75,6 +89,12 @@ The park runs mix plain, well-built features with a few odd ones; the designer c
 | Bottom park, right | 7:45–9:00 | Tunnel jump into a quarterpipe, the skate-bowl section, up and over a hip, a step-up jump, through a rail tunnel and a gap out into the backcountry | 27–71 km/h |
 | XL jump line | 9:00–10:00 | High-speed rails on the halfpipe's side deck feed speed down; banked landing; first XL jump (triple cork) over a quarterpipe; next feature has two park takeoffs into one natural hip landing; last XL jump gaps over the boardercross into another natural hip landing and on into the right-side backcountry | 61–99 km/h |
 
+![Top park: ice tunnel opening straight onto the first rail](reference/glacier/08-ice-tunnel-rail.jpg)
+
+![Main glacier: air through the ice arch](reference/glacier/09-ice-arch.jpg)
+
+![Top park: halfpipe wall with coping line, double rodeo nosegrab](reference/glacier/10-halfpipe.jpg)
+
 ## Flow and path: crossing between park and backcountry
 
 A good line never dead-ends: every exit from one zone is a takeoff or a landing into the next. The designer names this his favourite part of the area.
@@ -86,6 +106,8 @@ A good line never dead-ends: every exit from one zone is a takeoff or a landing 
 - **Gaps over other lines.** The last XL jump flies over the boardercross; a quarterpipe gaps over the back of a takeoff. Lines cross in three dimensions, not only side by side.
 
 For camber this is the connection graph from the feature catalogue: tag every surface with its uses, and check that each zone's exits land somewhere rideable.
+
+![Bottom-right park: gap out of the park into the treed backcountry](reference/glacier/11-gap-out-to-backcountry.jpg)
 
 ## Riding style: jumps
 
@@ -101,6 +123,16 @@ What reads as style in the air is a held, tweaked grab and a rotation that's slo
 
 **For camber:** these are the anchor poses and driver ranges for milestone 4 (method, indy, melon, japan, stalefish, seatbelt, nose and tail grabs, each with a tweak range). Take stills from the video for any anchor you tune.
 
+![Approach: square and quiet into a big kicker at 59 km/h](reference/glacier/12-jump-approach.jpg)
+
+![Method, tweaked: board pulled up behind, base showing](reference/glacier/13-method-tweaked.jpg)
+
+![Double FS cork 360 indy: board overhead, knees pulled up](reference/glacier/14-double-cork-indy.jpg)
+
+![Landing: absorbed deep with a burst of spray](reference/glacier/15-landing-spray.jpg)
+
+![Frontflip indy off a small natural roll](reference/glacier/16-frontflip-indy.jpg)
+
 ## Riding style: rails and slides
 
 Rails are ridden slow and tall: 35–41 km/h on the bottom-park rails against 60–100 km/h on jumps, with the rider upright and arms out.
@@ -113,6 +145,14 @@ Rails are ridden slow and tall: 35–41 km/h on the bottom-park rails against 60
 - **Rail tunnels and an ice tunnel** put a rail inside a covered feature: the rider is framed by walls and roof while sliding.
 
 **For camber:** boardslide, noseslide and lipslide map to milestone 5's slide variants. Compare the poses in `poses.ts` (design.md: `backsideBoardslide` folded over the toes, `frontsideBoardslide` upright with shoulders opened) against these upright, arms-out stances. Rail capture already takes the slide angle from the board, so a 180 that is 90° through at contact becomes a boardslide; worth riding is a full 180 onto the rail into a switch noseslide, and a 180 or 360 off it.
+
+![Boardslide: board across, upright, arms spread](reference/glacier/17-boardslide.jpg)
+
+![Noseslide: weight over the nose, tail free, eyes on the rail's end](reference/glacier/18-noseslide.jpg)
+
+![Low boardslide on a wooden box, crouched with arms forward](reference/glacier/19-boardslide-low-wooden.jpg)
+
+![Rail on the halfpipe's side deck, feeding speed to the XL jumps](reference/glacier/20-pipe-deck-rail.jpg)
 
 ## Feature types in camber
 
