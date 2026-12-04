@@ -35,7 +35,7 @@ export const OUTFIT = {
   beanie: 0x5f7431, // olive, ribbed — slouchy, no cuff, pulled down over the ears
   beanieRibs: 56, // ribs round the head
   hoodUp: true, // the hood over the head (and no beanie), or down on the back
-  hoodBrim: 0.04, // m the stiffened peak stands out at the brow
+  hoodBrim: 0.06, // m the stiffened peak stands out at the brow, long and flat as in the reference
   // Mitts, from your reference: rust shell, black leather palm, long gauntlet over the sleeve.
   mitt: 0xb95b24,
   palm: 0x17181b,
@@ -583,15 +583,15 @@ function shell(rings: readonly HoodRing[], around: number, bend: number): { geom
 const HOOD_UP: HoodRing[] = [
   [-0.16, 0.098, 0.088, 0.094, 40, 0], // inside the collar
   [-0.11, 0.102, 0.092, 0.098, 40, 0],
-  [-0.068, 0.108, 0.098, 0.104, 42, 0], // the collar's top
-  [-0.035, 0.126, 0.114, 0.13, 50, 0.004],
-  [0, 0.142, 0.13, 0.148, 62, 0.01],
-  [0.035, 0.149, 0.138, 0.152, 68, 0.014], // widest, beside the lens
-  [0.07, 0.148, 0.14, 0.158, 62, 0.018],
-  [0.09, 0.143, 0.138, 0.158, 40, 0.02], // brow, over the goggle frame
-  [0.115, 0.134, 0.13, 0.152, 0, 0.022],
-  [0.145, 0.112, 0.11, 0.135, 0, 0.024],
-  [0.172, 0.074, 0.075, 0.098, 0, 0.026],
+  [-0.068, 0.108, 0.098, 0.115, 42, 0], // inside the storm collar
+  [-0.035, 0.126, 0.114, 0.15, 50, 0.004], // the back comes out over the collar
+  [0, 0.142, 0.13, 0.168, 62, 0.01],
+  [0.035, 0.149, 0.138, 0.176, 68, 0.014], // widest, beside the lens
+  [0.07, 0.148, 0.14, 0.18, 62, 0.018],
+  [0.09, 0.143, 0.138, 0.178, 40, 0.02], // brow, over the goggle frame
+  [0.115, 0.134, 0.13, 0.168, 0, 0.022],
+  [0.145, 0.112, 0.11, 0.148, 0, 0.024],
+  [0.172, 0.074, 0.075, 0.108, 0, 0.026],
   [0.188, 0.032, 0.034, 0.045, 0, 0.026],
   [0.193, 0, 0, 0, 0, 0.026],
 ];
@@ -608,6 +608,23 @@ const HOOD_DRAPE: HoodRing[] = [
   [0.635, 0.112, 0.086, 0.102, 0, 0],
   [0.67, 0.106, 0.084, 0.098, 0, 0], // inside the hood
 ];
+/**
+ * The storm collar, from your reference: a funnel standing up from the shoulders round the chin
+ * to just under the nose. On the upper back, so the head turns inside it; round enough that the
+ * face clears it at any turn. Heights from the head's centre.
+ */
+const STORM_COLLAR: HoodRing[] = [
+  [-0.125, 0.15, 0.112, 0.118, 0, 0], // inside the jacket's shoulders
+  [-0.1, 0.133, 0.121, 0.12, 0, 0],
+  [-0.06, 0.13, 0.128, 0.124, 0, 0],
+  [-0.025, 0.132, 0.133, 0.127, 0, 0],
+  [-0.012, 0.134, 0.135, 0.128, 0, 0], // its top, under the nose
+  [-0.017, 0.127, 0.128, 0.121, 0, 0], // turned in
+];
+function stormCollar(head: number): THREE.Mesh {
+  const rings = STORM_COLLAR.map(([y, ...r]): HoodRing => [head + y, ...r]);
+  return new THREE.Mesh(shell(smoothHood(rings, 0.008), 48, 0).geometry, cloth().hood);
+}
 const HOOD_RIM = 0.012; // m, the turned edge round the face opening
 
 /** A shell, with its opening's edge rolled unless `rim` is false. */
@@ -678,13 +695,17 @@ function coatAt(coat: THREE.BufferGeometry, y: number, z: number, side: 'front' 
  * Trims from the jacket reference, rigid on the bones they move with: the hood's drawcords out
  * of the collar front and the zip's puller (upper back), the hem's cord locks at each hip (skirt).
  */
-function coatTrims(coat: THREE.BufferGeometry, spine: number, upper: THREE.Object3D, skirt: THREE.Object3D): THREE.Object3D[] {
+function coatTrims(coat: THREE.BufferGeometry, spine: number, head: number, upper: THREE.Object3D, skirt: THREE.Object3D): THREE.Object3D[] {
   const k = spine / REST_SPINE;
   const out = new THREE.Vector3(-1, 0, 0);
   const pieces: THREE.Object3D[] = [];
   for (const side of [1, -1]) {
-    // From the collar's top either side of the zip, down over the yoke.
-    const pts = [0.6, 0.575, 0.55, 0.525].map((y, i) => coatAt(coat, y * k, side * (0.055 + 0.006 * i), 'front').addScaledVector(out, i === 0 ? 0.003 : 0.011));
+    // Out of the storm collar's front either side of the zip, down over it and the yoke.
+    const pts = [
+      new THREE.Vector3(-0.124, head - 0.03, side * 0.055),
+      new THREE.Vector3(-0.137, head - 0.065, side * 0.058),
+      ...[0.555, 0.53].map((y) => coatAt(coat, y * k, side * 0.064, 'front').addScaledVector(out, 0.011)),
+    ];
     const cord = drawcord(pts);
     upper.add(cord);
     pieces.push(cord);
@@ -694,10 +715,14 @@ function coatTrims(coat: THREE.BufferGeometry, spine: number, upper: THREE.Objec
     skirt.add(hem);
     pieces.push(hem);
   }
-  const top = coatAt(coat, 0.592 * k, 0, 'front');
+  // The zip up the storm collar's front, and its puller hanging from the top.
+  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.1, 0.007), cloth().toggle);
+  zip.position.set(-0.134, head - 0.065, 0);
+  zip.rotation.z = 0.12; // the collar flares a little toward its top
+  upper.add(zip);
+  pieces.push(zip);
   const puller = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.034, 0.011), cloth().toggle);
-  puller.position.copy(top).add(new THREE.Vector3(-0.006, -0.02, 0));
-  puller.rotation.z = -0.15; // hanging off the collar's slope
+  puller.position.set(-0.14, head - 0.035, 0);
   upper.add(puller);
   pieces.push(puller);
   return pieces;
@@ -713,8 +738,9 @@ const BRIM_DROOP = 0.25; // of its length, how far the peak tips down
 function visor(edge: readonly THREE.Vector3[], length: number, material: THREE.Material): THREE.Group {
   const top = edge.filter((p) => p.y > BRIM_FROM);
   const out = top.map((p) => {
-    const k = smooth(BRIM_FROM, BRIM_FULL, p.y) * length;
     const d = new THREE.Vector3(p.x, 0, p.z).normalize();
+    // A peak: full over the brow, none by the time the opening turns down the sides.
+    const k = smooth(BRIM_FROM, BRIM_FULL, p.y) * smooth(0.55, 0.95, -d.x) * length;
     return p.clone().addScaledVector(d, k).add(new THREE.Vector3(0, -k * BRIM_DROOP, 0));
   });
   const pos: number[] = [];
@@ -1460,7 +1486,7 @@ export type Outfit = {
 /** Hang the outfit on the rig's segments. Rest lengths come from the rig params at load. */
 export function dress(
   seg: Segments,
-  lengths: { thigh: number; shin: number; upperArm: number; forearm: number; spine: number; shoulderWidth: number },
+  lengths: { thigh: number; shin: number; upperArm: number; forearm: number; spine: number; neck: number; shoulderWidth: number },
 ): Outfit {
   const pieces: THREE.Object3D[] = [];
   const hang = (parent: THREE.Object3D, piece: THREE.Object3D): void => {
@@ -1504,7 +1530,7 @@ export function dress(
   upper.add(chestBone);
   const coat = jacket(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone });
   hang(seg.torso, coat);
-  pieces.push(...coatTrims(coat.geometry, lengths.spine, upper, skirtBone));
+  pieces.push(...coatTrims(coat.geometry, lengths.spine, lengths.spine + lengths.neck, upper, skirtBone));
 
   // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
   // root beside the arm segments, like the legs'.
@@ -1570,6 +1596,7 @@ export function dress(
   } else {
     const k = lengths.spine / REST_SPINE;
     hang(upper, rimmed(HOOD_DRAPE.map(([y, ...r]): HoodRing => [y * k, ...r]), 40, 0, false));
+    hang(upper, stormCollar(lengths.spine + lengths.neck));
   }
 
   // Head, covered as in your reference: the head volume in the mask's black, the mask up to

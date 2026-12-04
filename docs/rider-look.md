@@ -34,8 +34,9 @@ Decision taken: **procedural**. No mesh files, no modelling tool, no new depende
   - Cropped 90s shell, colour-blocked from your reference: a stone body stepped up to the
     chin beside the zip, a burgundy yoke, collar, sleeves and hood, stone cuffs and underarm
     panels, a chest zip and an angled flap pocket. The hood has a stiffened brim
-    (`OUTFIT.hoodBrim`) and centre-panel seams; pale drawcords with cord locks hang from the
-    collar, cord locks at the hem's sides, a zip puller (`coatTrims`). (Was black, then teal with sleeve tape: black hid the folds and seams.)
+    (`OUTFIT.hoodBrim`), a peak over the brow, and centre-panel seams; its back comes out over a
+    storm collar that stands up to the nose (`STORM_COLLAR`, on the upper back, so the head turns
+    inside it) with a zip up its front; pale drawcords with cord locks hang from the collar, cord locks at the hem's sides, a zip puller (`coatTrims`). (Was black, then teal with sleeve tape: black hid the folds and seams.)
   - Face covered (your lift photo): white-framed rose-lens goggles with a nose cutout, a black
     face mask up under them, the
     hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie
