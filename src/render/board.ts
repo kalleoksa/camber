@@ -216,11 +216,34 @@ function part(geometry: THREE.BufferGeometry, color: number, twoSided = false): 
   return mesh;
 }
 
-function blob(color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number): THREE.Mesh {
-  const mesh = part(new THREE.SphereGeometry(1, 16, 10), color);
-  mesh.position.set(x, y, z);
+/** Upper half of an ellipsoid standing on `y`: a boot upper sitting on its midsole. */
+function dome(color: number, x: number, y: number, sx: number, sy: number, sz: number): THREE.Mesh {
+  const mesh = part(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), color);
+  mesh.position.set(x, y, 0);
   mesh.scale.set(sx, sy, sz);
   return mesh;
+}
+/**
+ * A sole layer `len` × `width`, `depth` thick from `y` up: foot-shaped, wide round toe toward
+ * −X, narrower heel, edges rounded. Centred on the same x the boot's sole always was.
+ */
+function sole(len: number, width: number, y: number, depth: number, color: number): THREE.Mesh {
+  const cx = -0.025;
+  const L = len / 2;
+  const W = width / 2;
+  const s = new THREE.Shape();
+  s.moveTo(cx - L, 0);
+  s.quadraticCurveTo(cx - L, W, cx - L * 0.55, W);
+  s.lineTo(cx + L * 0.6, W * 0.86);
+  s.quadraticCurveTo(cx + L, W * 0.84, cx + L, 0);
+  s.quadraticCurveTo(cx + L, -W * 0.84, cx + L * 0.6, -W * 0.86);
+  s.lineTo(cx - L * 0.55, -W);
+  s.quadraticCurveTo(cx - L, -W, cx - L, 0);
+  const bevel = Math.min(0.004, depth / 3);
+  const geometry = new THREE.ExtrudeGeometry(s, { depth: depth - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 });
+  geometry.rotateX(-Math.PI / 2); // shape in XZ, extruded up
+  geometry.translate(0, y + bevel, 0);
+  return part(geometry, color);
 }
 
 /**
@@ -312,14 +335,13 @@ export function createBinding(angle: number, outside: 1 | -1): Binding {
 
   // Boot lower: outsole, midsole, the foot. Fixed in the binding.
   const soleBottom = deckTop + 0.018;
-  const outsole = part(new THREE.BoxGeometry(0.31, 0.014, 0.112), b.outsole);
-  outsole.position.set(-0.025, soleBottom + 0.007, 0);
-  g.add(outsole);
-  const midsole = part(new THREE.BoxGeometry(0.3, 0.022, 0.108), b.midsole);
-  midsole.position.set(-0.025, soleBottom + 0.025, 0);
-  g.add(midsole);
-  g.add(blob(b.boot, -0.085, soleBottom + 0.058, 0, 0.1, 0.045, 0.056)); // toe box
-  g.add(blob(b.boot, 0.035, soleBottom + 0.07, 0, 0.085, 0.06, 0.058)); // heel and instep
+  // The toe and sole are all of the boot that shows under the pant stack, so they carry the
+  // boot's shape: a foot-shaped sole, and uppers that sit on it rather than balls through it.
+  g.add(sole(0.31, 0.112, soleBottom, 0.014, b.outsole));
+  g.add(sole(0.3, 0.108, soleBottom + 0.014, 0.022, b.midsole));
+  const midsoleTop = soleBottom + 0.036;
+  g.add(dome(b.boot, -0.085, midsoleTop, 0.1, 0.06, 0.053)); // toe box
+  g.add(dome(b.boot, 0.035, midsoleTop, 0.085, 0.08, 0.056)); // heel and instep
 
   // Boot shaft and highback pivot at the ankle and follow the shin (rig.ts aims them).
   const shaft = new THREE.Group();
