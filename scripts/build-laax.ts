@@ -35,8 +35,8 @@ const LAAX = {
   around: { name: 'laax-around', checksum: '5bb0e6a6007bb92b' }, // the mountain round the park, ridden past its edges
   trees: { name: 'laax', checksum: 'd25074050e7d4b4c' }, // parks/trees/laax.json, solid; scripts/import-scenery.ts prints the checksum
   lifts: { name: 'laax', checksum: 'a5e8c0a2613f32dd' }, // parks/lifts/laax.json, pylons and stations solid; scripts/import-lifts.ts
-  length: 700, // m down the ground file
-  width: 360, // m across
+  length: 1340, // m down the fall line: the park's 700 on its own ground file, the backcountry below on `around`
+  width: 480, // m across: the ground file's whole width, so the backcountry glade's right bend is in it
   cell: 1, // m between heightfield nodes
   cruise: 17, // m/s the bot holds between features
   lines: [
@@ -84,6 +84,49 @@ const LAAX = {
         { at: 3, from: 60, size: 'M', kind: 'corner' },
         { at: 5, from: 55, size: 'M', kind: 'corner' },
         { at: 7, from: 60, size: 'M', kind: 'corner' },
+      ],
+    },
+    {
+      // Off the bottom of the tables into the mountain below the park: two booters on its own
+      // rolls, then down a real glade (trees 4–8 m either side) with small kickers where it is
+      // gentle — size follows pitch — and out onto the flat at its foot. docs/backcountry-reference.md.
+      name: 'backcountry',
+      points: [
+        [-75, -590], // on the last table's landing
+        [-80, -650],
+        [-79, -675], // lined up, 25 m out, on the bank's edge
+        [-24, -714], // over it, ~55° right: it falls that way, 30–35°
+        [-10, -745],
+        [85, -820], // lined up, 50 m out, on a bench above a roll to 33°
+        [100, -890],
+        [97, -905], // landed: cut right along the top of the trees
+        [120, -909],
+        [150, -911],
+        [152, -931], // down through the one gap in their band, 4–6 m either side
+        [164, -951],
+        [183, -971],
+        [193, -981],
+        [197, -991],
+        [205, -1001],
+        [207, -1011],
+        [209, -1031],
+        [209, -1041],
+        [207, -1051], // the glade
+        [207, -1121],
+        [200, -1131],
+        [190, -1141],
+        [189, -1171],
+        [182, -1191],
+        [152, -1251],
+        [152, -1281],
+        [155, -1291],
+        [155, -1320], // the flat at its foot
+      ],
+      spots: [
+        { at: 2, from: 28, size: 'L', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 5, from: 50, size: 'L', kind: 'booter', inputs: { height: 2.5 } },
+        { at: 19, from: 24, size: 'S' },
+        { at: 24, from: 10, size: 'M' },
       ],
     },
   ] as LineDef[],

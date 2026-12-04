@@ -273,9 +273,13 @@ function takeoffs(cfg: SlopeConfig): Array<KickerConfig | HipConfig> {
   return [...(cfg.kickers ?? []), ...(cfg.corners ?? [])];
 }
 
-/** Side markers every 20 m — a fixed reference for reading speed and turn shape. */
+/**
+ * Side markers every 20 m — a fixed reference for reading speed and turn shape. Not on real
+ * ground: its trees and lifts are the reference, and the poles would stand in its backcountry.
+ */
 function slopeMarkers(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
+  if (cfg.field?.dem) return group;
   const geometry = new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6);
   const material = new THREE.MeshStandardMaterial({ color: 0xe2582f, roughness: 0.7 });
   const contact = createContact();

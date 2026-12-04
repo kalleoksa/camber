@@ -91,13 +91,14 @@ export function buildField(cfg: FieldConfig): Field {
   const noise = noiseLattice(cfg);
   const half = cfg.width / 2;
   const dem = cfg.dem ? demField(cfg.dem) : undefined;
+  const around = dem && cfg.around ? demField(cfg.around) : undefined;
   const ds: FieldSample = { h: 0, dx: 0, dz: 0 };
 
   for (let j = 0; j < rows; j++) {
     const z = z0 - j * cell;
     for (let i = 0; i < cols; i++) {
       const x = x0 + i * cell;
-      let y = (dem ? sampleField(dem, x, z, ds).h : z * slope) + noise(x, z);
+      let y = (dem ? demHeight(dem, around, x, z, ds) : z * slope) + noise(x, z);
       // Banks: the zone's edges roll up so a run drifting wide is turned back in.
       const over = Math.abs(x) - (half - cfg.bankWidth);
       if (over > 0) {
@@ -128,6 +129,23 @@ export function buildField(cfg: FieldConfig): Field {
   for (const form of cfg.forms ?? []) addForm(h, cols, rows, x0, z0, cell, form);
   for (const trail of cfg.trails ?? []) addTrail(h, cols, rows, x0, z0, cell, trail);
   return { cols, rows, x0, z0, cell, h, ...(cfg.around ? { beyond: demField(cfg.around) } : {}) };
+}
+
+/**
+ * The real ground at a node. Where the grid runs past its own ground file, the coarser one round
+ * it (`around`) carries on, shifted to meet it at its edge and eased back to itself over BLEND m.
+ */
+function demHeight(dem: Field, around: Field | undefined, x: number, z: number, ds: FieldSample): number {
+  const xa = dem.x0 + dem.cell;
+  const xb = dem.x0 + (dem.cols - 2) * dem.cell;
+  const za = dem.z0 - dem.cell;
+  const zb = dem.z0 - (dem.rows - 2) * dem.cell;
+  const cx = Math.min(xb, Math.max(xa, x));
+  const cz = Math.min(za, Math.max(zb, z));
+  if (!around || (cx === x && cz === z)) return sampleField(dem, x, z, ds).h;
+  const off = sampleField(dem, cx, cz, ds).h - sampleField(around, cx, cz, ds).h;
+  const t = Math.min(1, Math.sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz)) / BLEND);
+  return sampleField(around, x, z, ds).h + off * (1 - t * t * (3 - 2 * t));
 }
 
 const FORM_STEP = 1; // m between points of a form's rounded path: short, so the height a node takes from the path changes smoothly on the inside of a bend
