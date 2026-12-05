@@ -5,7 +5,7 @@
     <!-- Headless outfit clip check, driven by scripts/clip-check.ts. -->
     <script type="module">
       import * as THREE from 'three';
-      import { blendToGrab, createRig, gripWeight, neutralDrivers } from '/src/render/rig.ts';
+      import { blendToGrab, createRig, gripWeight, legWeight, neutralDrivers } from '/src/render/rig.ts';
       import { ANCHORS } from '/src/render/poses.ts';
       import { params } from '/src/sim/params.ts';
 
@@ -93,7 +93,7 @@
         if (!a) continue;
         let hip = 0, deck = 0, at = 0;
         for (let b = 0; b <= 1.0001; b += 0.05) {
-          blendToGrab(d, crouch, a, b, gripWeight(b, params.grab.gripDelay));
+          blendToGrab(d, crouch, a, b, gripWeight(b, params.grab.gripDelay), legWeight(b, params.grab.legLead));
           const m = measure(d);
           if (m.hip > hip) { hip = m.hip; at = b; }
           if (m.deck > deck) deck = m.deck;

@@ -232,6 +232,50 @@ welded together.
   to contact overspins. `air.takeoffWindow` (0.1 s) lets a stick that arrives just after
   the trigger still count as the wind-up; it only ever strengthens the spin. Both new
   params at 0 restore the old coast.
+- **Spin model 1, checked again; rates for real-scale air (2026-12).** Counter-rotation
+  (`air.spinModel` 1) had dropped the centred check: the stick only tucked or opened, so a
+  spin coasted at its takeoff rate to the ground and how far it went was decided by the
+  wind-up alone. Rates were still the ones set for 0.7 s airs while the parks had grown
+  to 2.3–3 s, so the measured cost of 50 ms of wind-up timing was ~130°, and clean and
+  bailed landings alternated every 0.05 s down the `npm run airs` table. Now
+  (`air.centreCheck`) a stick not pointing toward the spin checks its yaw at
+  `air.checkRate`, as model 0 did: hold to keep it, let go to spot. Lowered 6 → 2.5 by
+  play: at 6 a centred stick stopped a spin dead, which read wrong; now it slows over
+  ~0.4 s (leftover ≈ rate / 2.5, ~90° off a full spin), and pushing against opens the body
+  to stop it. A floor under the check (a spin never fully stops) was tried and dropped:
+  carve yaw off a lip then never died out, and straight airs kept turning. `air.spinTakeoff`
+  9 → 4 spans ~160–860° by wind-up on these kickers held to touchdown (the backcountry reference: 360–720
+  on big jumps), and a clean landing is ~±0.12 s of release timing. `air.flipRate` 6 → 4.5:
+  one flip in ~1.1 s held, still enough off a small hit with the tuck. `air.corkDeadzone`
+  0.5 → 0.25: the 0.5 came from one stick, where Y was the tail press; on two sticks it
+  dropped corks thrown at a shallow diagonal 0.2 s after the pop.
+- **Legs take up the last of the tilt.** RT held coming down (`compress`) lets the legs
+  bring the board onto the slope by up to `land.legReach` before the roll test reads it.
+  Render-side, the legs reach for the snow over the last `rig.openTime`
+  (`rig.landReach`), the body lags any quick change in the board's tilt on the snow and
+  bends at the hips over it (`rig.landFollow`), and the absorb folds the chest over the
+  knees (`rig.landFold`).
+- **Slower, looser body (by play).** Grabs and tweaks read instant: `grab.reachTime`
+  0.18 → 0.3 s, `releaseTime` 0.14 → 0.22, `tweakRate` 10 → 4.5, `tweakRecover` 14 → 8,
+  `air.shiftyRate` 8 → 5, and the grab's board attitude eases in and out with the grip
+  (`grab.easeGrip`). The rig's springs come down and under-damp a little: chain stiffness
+  roughly halved, `chainDamping` 0.75 → 0.6, `airCrouchRate` 6 → 3.5, hip spring 250 →
+  180 at ζ 0.85. Slower tweak recovery makes a late release costlier at the landing.
+- **Counter-rotation kept, its send forgiven (by play).** Spins were missed in play. A full
+  wind-up now sends a full spin however the flick is timed (`air.windFull`: spin = flick +
+  (1 − flick) × wind-up × send). The old sum made the flick half of it, so sending a moment
+  before letting go of RT cost a third. Letting the stick go to centre at the pop, inside
+  `releaseBand` on the wind-up side, sends `centreSend` 0.6 of it: the shoulders unwinding
+  on their own. Before, that sent nothing, or a sliver of pre-rotation. Held past the band
+  through the pop it is still the slow pre-rotation. `air.loadToward` 1 loads the way of
+  the spin instead; tried, and kept off by play.
+  A centred stick in the air checks yaw at `centreShare` 0.15 of `checkRate`; yaw under
+  `centreFull` 0.5 rad/s, a carve's leftover, still checks at the whole rate. The old check
+  ate half a spin: a 0.4 s wind-up centred after the pop came round 120°, now ~320°.
+  A cork let go of while the board is still more than `corkRightMax` over keeps its flip
+  (`corkCarry`). Stripping it there froze the board on its side, and every let-go cork bailed.
+  Crouched, the left stick still carves: `windSteer` 0.2 → 0.6. It is the upper body, so it
+  loads the spin as it turns; the right stick stays the feet (skid, press, shifty).
 - **Levelling moves the whole rotation.** In flight the takeoff surface's up (`airUp`)
   is rotated toward the ground below at `air.levelRate`, and the board with it, as one
   rigid rotation. A full spin about any axis returns the board to its takeoff attitude, so

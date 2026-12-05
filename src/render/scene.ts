@@ -6,14 +6,14 @@ import type { LandingRead, RiderMode, RiderState } from '../sim/state.ts';
 import type { HipConfig, KickerConfig, SlopeConfig, Terrain } from '../sim/terrain.ts';
 import { createContact } from '../sim/terrain.ts';
 import { length, vec3, type Vec3 } from '../sim/vec3.ts';
-import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
+import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
-import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
+import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
 import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
@@ -25,6 +25,7 @@ import { TICK_DT } from '../core/loop.ts';
  * lag rather than spin.
  */
 const MAX_FRAME_DT = 1 / 30;
+const LEG_SET: ReadonlySet<keyof RigDrivers> = new Set(LEG_KEYS);
 
 export type RiderView = {
   position: Vec3;
@@ -173,6 +174,8 @@ export type SceneView = {
   strain: { front: number; back: number };
   /** How far each hand falls short of its grab point, m. 0 when it reaches. */
   shortfall: { front: number; back: number };
+  /** Joint positions in the rider's frame (rig.ts). A diagnostic for scripts/grab-path.ts. */
+  joints: RigJoints;
   /** Solved elbow positions in the rider's frame, as rig.ts reports them. A diagnostic. */
   elbowAt: { front: THREE.Vector3; back: THREE.Vector3 };
   /** Hip-to-foot distance per leg. The knee angle it implies is what boardPitch tunes. */
@@ -879,7 +882,9 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     base.headYaw = view.switchRide ? -r.rideHeadYaw : r.rideHeadYaw;
 
     // Body leads, hand commits later — the grab path stays reachable the whole way (rig.ts).
+    // Within the body the legs lead: the knees pull the board up, then the chest folds to it.
     const bodyWeight = smoothstep(view.grip);
+    const legWeight = smoothstep(legGrip(view.grip, params));
     const handWeight = gripWeight(view.grip, params.grab.gripDelay);
     // Stick model 2 names its grab: that anchor's pose exactly, hand where it was authored.
     const named = params.grab.stickModel >= 2 ? GRABS[view.grabId]?.name : undefined;
@@ -888,7 +893,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     else grabBody(body, view.grabEdge, view.grabT, view.tweak);
     // A switch grab: the regular grab's pose (and hands, below) mirrored nose-for-tail.
     if (view.grabSwitch) mirrorDrivers(body);
-    for (const k of BODY_KEYS) drivers[k] = base[k] + (body[k] - base[k]) * bodyWeight;
+    for (const k of BODY_KEYS) drivers[k] = base[k] + (body[k] - base[k]) * (LEG_SET.has(k) ? legWeight : bodyWeight);
     // The gripping arm's drivers were authored for a hand on the board, where they only steer
     // the elbow; as a free arm they fling the hand out wide. So that arm stays in the riding
     // pose until the hand commits and moves into the grab with it, elbow the short way round.
@@ -940,6 +945,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.headYaw += secondary.head;
     drivers.hipX += secondary.swayX;
     drivers.hipZ += secondary.swayZ;
+    // The body lags the board's tilt on the snow and folds over the knees on a landing,
+    // bending at the hips (secondary.ts, stepLanding).
+    drivers.hipRoll += secondary.landNose;
+    drivers.pelvisPitch += secondary.landHeel;
+    drivers.spineBend += secondary.landFold;
     // Carving posture (two-stick spec §8): legs and torso shape the turn apart. Heelside you
     // sit toward the heel and fold the chest forward over the toes; toeside the knees drive
     // at the snow while the hips stay over the board and the chest stays tall. The torso
@@ -1060,6 +1070,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     rider: rig.root,
     drivers,
     strain: rig.strain,
+    joints: rig.joints,
     shortfall: rig.shortfall,
     legSpan: rig.legSpan,
     elbowAt: rig.elbowAt,

@@ -55,7 +55,7 @@ const LAAX = {
       // ~30° landing below, so between them the landing is long. (Booters, a takeoff only, stood
       // at the deck's edge and sent a fast rider over the table's landing onto the next deck.)
       spots: [
-        { at: 1, from: 13, size: 'M' },
+        { at: 1, from: 32, size: 'M' }, // set forward from 13: from there every air came down on the flat deck short of the table's landing
         { at: 1, from: 113, size: 'M' },
         { at: 1, from: 205, size: 'M' },
         { at: 1, from: 313, size: 'M' },

@@ -132,6 +132,15 @@ export function nearestSpotFront(edge: number, t: number): boolean {
 }
 
 /**
+ * The legs' share of the grip: the knees pull the board up ahead of the reach, so they (and
+ * the board's attitude with them) are fully in by `grab.legLead` of it. 1 or 0: all in step.
+ */
+export function legGrip(grip: number, params: Params): number {
+  const l = params.grab.legLead;
+  return l > 0 && l < 1 ? Math.min(1, grip / l) : grip;
+}
+
+/**
  * Written by `boardAttitude`. `roll` is 0..1 of `grab.tweakRollMax`, like the rig driver.
  * `yaw` (rad about board up) turns the whole rider and board together while the grab is
  * held — a method's back to the landing — and is judged at touchdown like a held shifty.
@@ -150,6 +159,7 @@ export function boardAttitude(edge: number, t: number, grip: number, tweak: numb
   let roll = 0;
   let yaw = 0;
   const gain = 1 + params.grab.tweakGain;
+  grip = legGrip(grip, params);
   for (let i = 0; i < SPOTS_LEGACY; i++) {
     const s = SPOTS[i];
     if (!s) continue;
@@ -197,9 +207,13 @@ export function grabAttitude(id: number, grip: number, tweak: number, params: Pa
   const tr = s.tweakedRoll ? g[s.tweakedRoll] : br * gain;
   const ty = s.tweakedYaw ? g[s.tweakedYaw] : by;
   const max = g.tweakPitchMax;
-  const pitch = (bp + (tp - bp) * tweak) * grip;
+  // Eased, the board comes up and lets go without starting or stopping at full speed —
+  // grip itself ramps linearly, which read as mechanical.
+  const lg = legGrip(grip, params);
+  const k = g.easeGrip > 0 ? lg * lg * (3 - 2 * lg) : lg;
+  const pitch = (bp + (tp - bp) * tweak) * k;
   attitude.pitch = Math.max(-max, Math.min(max, pitch));
-  attitude.roll = Math.max(-1, Math.min(1, (br + (tr - br) * tweak) * grip));
-  attitude.yaw = (by + (ty - by) * tweak) * grip;
+  attitude.roll = Math.max(-1, Math.min(1, (br + (tr - br) * tweak) * k));
+  attitude.yaw = (by + (ty - by) * tweak) * k;
   return attitude;
 }

@@ -1,0 +1,312 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>camber — grab path check</title>
+    <style>body { margin: 0; background: #fff; }</style>
+  </head>
+  <body>
+    <!--
+      Headless grab-path check, driven by scripts/grab-path.ts (`npm run grabs`).
+
+      Rides the real game path, not the pose blend: the sim ticks with a bumper and the right
+      stick held, Secondary steps, interpolateRider builds the view and the scene drives the rig
+      exactly as in play. Per tick it reads the joints and measures:
+
+        overlap   limbs and torso as capsules (dressed radii), the deepest pair, m
+        knee      how far each knee points off its foot's toe direction, deg (past ~45° no knee bends so)
+        elbow     how far the upper arm has had to twist to put the elbow where it is, deg,
+                  from the arm hanging with the elbow behind (past ~±100° no shoulder turns so)
+        legs      hip-to-foot over leg length (1 = straight): board up while the body isn't
+        reach     shoulder-to-hand over arm length, gripping hand
+
+      Each grab regular and switch, plain and tweaked, through reach, hold and release.
+      ?sheet=1 also renders a contact sheet of every regular plain grab's reach.
+    -->
+    <script type="module">
+      import * as THREE from 'three';
+      import { PARK } from '/src/park/park.ts';
+      import { createContact, createSlope } from '/src/sim/terrain.ts';
+      import { params } from '/src/sim/params.ts';
+      import { tick } from '/src/sim/rider.ts';
+      import { createRiderState } from '/src/sim/state.ts';
+      import { neutralInput } from '/src/input/snapshot.ts';
+      import { GRABS } from '/src/sim/grabs.ts';
+      import { ANCHORS } from '/src/render/poses.ts';
+      import { blendDrivers, copyDrivers, neutralDrivers } from '/src/render/rig.ts';
+      import { createScene, interpolateRider } from '/src/render/scene.ts';
+      import { createSecondary, stepSecondary } from '/src/render/secondary.ts';
+      import { TICK_DT } from '/src/core/loop.ts';
+
+      const q = new URLSearchParams(location.search);
+      const SHEET = q.get('sheet') === '1' || q.get('sheet') === 'switch';
+      const SHEET_SW = q.get('sheet') === 'switch';
+      const W = 260, H = 260;
+      const camera = new THREE.PerspectiveCamera(38, W / H, 0.05, 200);
+      const terrain = createSlope(PARK);
+      const sv = createScene(PARK, terrain, camera);
+      sv.renderer.setPixelRatio(1);
+      sv.renderer.setSize(W, H);
+      sv.setDressed(true);
+      sv.setStage(true);
+      sv.updateLight(camera, params);
+      const boardObj = sv.rider.children[0]; // rig.board, the root's first child
+
+      // Stick model 2 slots, clockwise from the nose in eighths (src/sim/grabs.ts).
+      const FRONT = ['nosegrab', null, 'mute', null, 'seatbelt', 'chickenSalad', 'melon', 'method'];
+      const BACK = ['crail', null, 'indy', null, 'tailgrab', null, 'stalefish', 'roastBeef'];
+      const inputFor = (name, m) => {
+        let front = true, i = FRONT.indexOf(name);
+        if (i < 0) { front = false; i = BACK.indexOf(name); }
+        const a = (i * Math.PI) / 4;
+        return { front, rx: Math.sin(a) * m, ry: Math.cos(a) * m };
+      };
+
+      // Dressed radii, m: the outfit is bulky, the bare segments thinner.
+      const R = { thigh: 0.09, shin: 0.075, upper: 0.06, fore: 0.055, hand: 0.05, low: 0.14, chest: 0.15, head: 0.12 };
+      const J = sv.joints, E = sv.elbowAt;
+      const segs = () => ({
+        thighF: [J.hipF, J.kneeF, R.thigh], shinF: [J.kneeF, J.footF, R.shin],
+        thighB: [J.hipB, J.kneeB, R.thigh], shinB: [J.kneeB, J.footB, R.shin],
+        upperF: [J.shoulderF, E.front, R.upper], foreF: [E.front, J.handF, R.fore],
+        upperB: [J.shoulderB, E.back, R.upper], foreB: [E.back, J.handB, R.fore],
+        low: [J.hip, J.midBack, R.low], chest: [J.midBack, J.chest, R.chest], head: [J.head, J.head, R.head],
+      });
+      // Pairs that may not touch. Joined segments (upper arm–chest, thigh–pelvis) are left out.
+      const PAIRS = [];
+      for (const a of ['upperF', 'foreF', 'upperB', 'foreB']) for (const l of ['thighF', 'shinF', 'thighB', 'shinB']) PAIRS.push([a, l]);
+      for (const a of ['foreF', 'foreB']) for (const t of ['low', 'chest', 'head']) PAIRS.push([a, t]);
+      for (const l of ['thighF', 'thighB', 'shinF', 'shinB']) for (const t of ['chest', 'head']) PAIRS.push([l, t]);
+      PAIRS.push(['shinF', 'low'], ['shinB', 'low'], ['thighF', 'thighB'], ['shinF', 'shinB'], ['foreF', 'foreB']);
+
+      // Closest distance between segments p1q1 and p2q2.
+      const d1 = new THREE.Vector3(), d2 = new THREE.Vector3(), r0 = new THREE.Vector3(), c1 = new THREE.Vector3(), c2 = new THREE.Vector3();
+      function segDist(p1, q1, p2, q2) {
+        d1.subVectors(q1, p1); d2.subVectors(q2, p2); r0.subVectors(p1, p2);
+        const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r0);
+        let s = 0, t = 0;
+        if (a <= 1e-9 && e <= 1e-9) return p1.distanceTo(p2);
+        if (a <= 1e-9) t = Math.min(1, Math.max(0, f / e));
+        else {
+          const c = d1.dot(r0);
+          if (e <= 1e-9) s = Math.min(1, Math.max(0, -c / a));
+          else {
+            const b = d1.dot(d2), den = a * e - b * b;
+            s = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
+            t = (b * s + f) / e;
+            if (t < 0) { t = 0; s = Math.min(1, Math.max(0, -c / a)); }
+            else if (t > 1) { t = 1; s = Math.min(1, Math.max(0, (b - c) / a)); }
+          }
+        }
+        c1.copy(p1).addScaledVector(d1, s); c2.copy(p2).addScaledVector(d2, t);
+        return c1.distanceTo(c2);
+      }
+
+      // Joint directions. Bend direction: from the root→end chord out to the middle joint.
+      const v = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), fwd = new THREE.Vector3();
+      const qa = new THREE.Quaternion(), down = new THREE.Vector3(0, -1, 0);
+      function bendDir(out, root, mid, end) {
+        v.subVectors(end, root).normalize();
+        out.subVectors(mid, root);
+        out.addScaledVector(v, -out.dot(v));
+        return out.lengthSq() > 1e-8 ? out.normalize() : null;
+      }
+      const angleAbout = (a, b, axis) => Math.atan2(w.crossVectors(a, b).dot(axis), a.dot(b)) * 180 / Math.PI;
+      const kneeDir = new THREE.Vector3(), toe = new THREE.Vector3(), elbowDir = new THREE.Vector3(), neutralBack = new THREE.Vector3(), armAxis = new THREE.Vector3();
+      function knee(hip, k, foot) {
+        if (!bendDir(kneeDir, hip, k, foot)) return 0;
+        // The foot points to the toe side (board −X), within the binding angles.
+        toe.set(-1, 0, 0).applyQuaternion(boardObj.quaternion);
+        v.subVectors(foot, hip).normalize();
+        toe.addScaledVector(v, -toe.dot(v)).normalize();
+        return Math.abs(angleAbout(toe, kneeDir, v));
+      }
+      function elbow(shoulder, el, hand) {
+        // Chest frame: up the spine, side to the front shoulder, forward to the toe side.
+        up.subVectors(J.chest, J.midBack).normalize();
+        side.subVectors(J.shoulderF, J.shoulderB).normalize();
+        fwd.crossVectors(up, side).negate().normalize();
+        if (!bendDir(elbowDir, shoulder, el, hand)) return 0;
+        // Shortest arc from hanging (down the spine) to the upper arm, applied to the elbow
+        // behind: where the elbow points with no twist of the upper arm.
+        armAxis.subVectors(el, shoulder).normalize();
+        w.copy(up).negate();
+        qa.setFromUnitVectors(w, armAxis);
+        neutralBack.copy(fwd).negate().applyQuaternion(qa);
+        neutralBack.addScaledVector(armAxis, -neutralBack.dot(armAxis)).normalize();
+        // Bend under ~25° hasn't a direction worth judging.
+        const bend = Math.acos(Math.min(1, w.subVectors(hand, el).normalize().dot(armAxis))) * 180 / Math.PI;
+        return bend < 25 ? 0 : angleAbout(neutralBack, elbowDir, armAxis);
+      }
+
+      // Through the board: an arm crossing the deck inside its outline, or a mitt sunk into it,
+      // rather than wrapping the edge. Board frame (board-local X across, Y up, Z along); depth is
+      // how far inside the edge, m.
+      const EDGE = 0.145, DECK = 0.02, inv = new THREE.Matrix4(), pa = new THREE.Vector3(), pb = new THREE.Vector3();
+      function through(a, b) {
+        pa.copy(a).applyMatrix4(inv); pb.copy(b).applyMatrix4(inv);
+        const ya = pa.y - DECK, yb = pb.y - DECK;
+        if (ya * yb >= 0) return 0;
+        const k = ya / (ya - yb), x = pa.x + (pb.x - pa.x) * k, z = pa.z + (pb.z - pa.z) * k;
+        return Math.abs(z) < 0.78 ? Math.max(0, EDGE - Math.abs(x)) : 0;
+      }
+      // The mitt as a 4 cm ball against the drawn deck (half-width ~0.14 m, 13 mm thick): how far
+      // it overlaps past the edge. A hand wrapping the edge overlaps a little (fingers round it).
+      function sunk(h) {
+        pa.copy(h).applyMatrix4(inv);
+        return Math.abs(pa.y - DECK) < 0.047 && Math.abs(pa.z) < 0.8 ? Math.max(0, 0.14 + 0.04 - Math.abs(pa.x)) : 0;
+      }
+      function boardHit() {
+        boardObj.updateMatrix();
+        inv.copy(boardObj.matrix).invert();
+        let d = 0, arm = '';
+        for (const [n, s, e, h] of [['F', J.shoulderF, E.front, J.handF], ['B', J.shoulderB, E.back, J.handB]]) {
+          const x = Math.max(through(s, e), through(e, h), sunk(h));
+          if (x > d) { d = x; arm = n; }
+        }
+        return [d, arm];
+      }
+
+      function measure() {
+        const s = segs();
+        let depth = 0, pair = '';
+        for (const [a, b] of PAIRS) {
+          const A = s[a], B = s[b];
+          const pen = A[2] + B[2] - segDist(A[0], A[1], B[0], B[1]);
+          if (pen > depth) { depth = pen; pair = `${a}×${b}`; }
+        }
+        const leg = params.rig.thigh + params.rig.shin;
+        const eF = elbow(J.shoulderF, E.front, J.handF), eB = elbow(J.shoulderB, E.back, J.handB);
+        return {
+          depth, pair,
+          knee: Math.max(knee(J.hipF, J.kneeF, J.footF), knee(J.hipB, J.kneeB, J.footB)),
+          elbow: Math.abs(eF) > Math.abs(eB) ? eF : eB,
+          elbowArm: Math.abs(eF) > Math.abs(eB) ? 'F' : 'B',
+          legs: Math.max(sv.legSpan.front, sv.legSpan.back) / leg,
+          reach: Math.max(sv.strain.front, sv.strain.back),
+          board: boardHit()[0], boardArm: boardHit()[1],
+        };
+      }
+
+      // Camera on the toe side, a little toward the nose and above, aimed at the hips: level with
+      // the world, so a grab that turns or tips the rider stays in frame.
+      const look = new THREE.Vector3(), toeDir = new THREE.Vector3(), noseDir = new THREE.Vector3();
+      function shot() {
+        sv.rider.updateMatrixWorld(true);
+        look.copy(J.hip).applyMatrix4(sv.rider.matrixWorld);
+        toeDir.set(-1, 0, 0).applyQuaternion(sv.rider.quaternion).setY(0).normalize();
+        noseDir.set(0, 0, 1).applyQuaternion(sv.rider.quaternion).setY(0).normalize();
+        camera.position.copy(look).addScaledVector(toeDir, 3.2).addScaledVector(noseDir, 1.0);
+        camera.position.y += 1.1;
+        camera.up.set(0, 1, 0);
+        camera.lookAt(look);
+        sv.draw(camera, params);
+        return sv.renderer.domElement.toDataURL('image/png');
+      }
+
+      function run(name, sw, tweak, shots) {
+        const st = createRiderState({ position: { x: 0, y: terrain.sample(0, -60, createContact()).height + 400, z: -60 }, heading: Math.PI });
+        st.switchRide = sw;
+        const sec = createSecondary();
+        const { front, rx, ry } = name ? inputFor(name, tweak ? 1 : 0.5) : { front: true, rx: 0, ry: 0 };
+        const HOLD_FROM = 0.3, RELEASE_AT = 1.3, END = 2.0;
+        const rows = { reach: null, hold: null, release: null };
+        let lastGrip = 0;
+        const frames = [];
+        const marks = shots ? [0.1, 0.3, 0.5, 0.7, 0.85, 1] : [];
+        for (let t = 0; t < END; t += TICK_DT) {
+          const inp = neutralInput();
+          if (name && t >= HOLD_FROM && t < RELEASE_AT) { inp.lb = front; inp.rb = !front; inp.rx = rx; inp.ry = ry; }
+          tick(st, inp, params, terrain, TICK_DT);
+          stepSecondary(sec, st, params, TICK_DT);
+          sv.updateRider(interpolateRider(st, st, 1), params, false, sec, TICK_DT);
+          sv.rider.updateMatrixWorld(true);
+          if (t < HOLD_FROM) continue;
+          const m = measure();
+          m.grip = st.grip;
+          const phase = t >= RELEASE_AT ? 'release' : st.grip >= 1 ? 'hold' : 'reach';
+          const r = rows[phase];
+          if (!r) rows[phase] = { ...m, at: m.grip, kneeAt: m.grip, elbowAt: m.grip, legsAt: m.grip, boardAt: m.grip };
+          else {
+            if (m.depth > r.depth) { r.depth = m.depth; r.pair = m.pair; r.at = m.grip; }
+            if (m.knee > r.knee) { r.knee = m.knee; r.kneeAt = m.grip; }
+            if (Math.abs(m.elbow) > Math.abs(r.elbow)) { r.elbow = m.elbow; r.elbowArm = m.elbowArm; r.elbowAt = m.grip; }
+            if (m.legs > r.legs) { r.legs = m.legs; r.legsAt = m.grip; }
+            if (m.reach > r.reach) r.reach = m.reach;
+            if (m.board > r.board) { r.board = m.board; r.boardArm = m.boardArm; r.boardAt = m.grip; }
+          }
+          if (phase === 'reach' || (phase === 'hold' && lastGrip < 1)) {
+            while (marks.length && st.grip >= marks[0] - 1e-6) { marks.shift(); frames.push(shot()); }
+          }
+          lastGrip = st.grip;
+        }
+        return { rows, frames };
+      }
+
+      // Riding pose, nothing held: the baseline the arms and legs sit at.
+      const base = run(null, false, false, false);
+      const out = [];
+      const sheet = [];
+      for (const name of GRABS.map((g) => g.name)) {
+        for (const sw of [false, true]) for (const tw of [false, true]) {
+          const shots = SHEET && sw === SHEET_SW && !tw;
+          const { rows, frames } = run(name, sw, tw, shots);
+          out.push({ name, sw, tw, rows });
+          if (shots) sheet.push({ name, frames });
+        }
+      }
+      window.__base = base.rows;
+
+      // Every authored anchor in pose mode — the rail poses (press, slides, blunts) and the grabs'
+      // end poses — held, and on a straight blend from the riding pose into it, as the rail code
+      // blends toward them (scene.ts blendToward).
+      const still = createRiderState({ position: { x: 0, y: 500, z: -60 }, heading: Math.PI });
+      const stillSec = createSecondary();
+      const riding = neutralDrivers(), d = neutralDrivers();
+      const poses = [];
+      for (const [name, a] of Object.entries(ANCHORS)) {
+        let peak = null;
+        for (let b = 0; b <= 1.0001; b += 0.05) {
+          blendDrivers(d, riding, a, b);
+          copyDrivers(sv.drivers, d);
+          sv.updateRider(interpolateRider(still, still, 1), params, true, stillSec, TICK_DT);
+          sv.rider.updateMatrixWorld(true);
+          const m = measure();
+          m.grip = b;
+          if (!peak) peak = { ...m, at: b, kneeAt: b, elbowAt: b, legsAt: b, boardAt: b };
+          else {
+            if (m.depth > peak.depth) { peak.depth = m.depth; peak.pair = m.pair; peak.at = b; }
+            if (m.knee > peak.knee) { peak.knee = m.knee; peak.kneeAt = b; }
+            if (Math.abs(m.elbow) > Math.abs(peak.elbow)) { peak.elbow = m.elbow; peak.elbowArm = m.elbowArm; peak.elbowAt = b; }
+            if (m.legs > peak.legs) { peak.legs = m.legs; peak.legsAt = b; }
+            if (m.reach > peak.reach) peak.reach = m.reach;
+            if (m.board > peak.board) { peak.board = m.board; peak.boardArm = m.boardArm; peak.boardAt = b; }
+          }
+          if (b > 0.999) poses.push({ name, held: { ...m, at: 1 }, path: peak });
+        }
+      }
+      window.__poses = poses;
+      window.__rows = out;
+      if (SHEET) {
+        const cols = 6, cv = document.createElement('canvas');
+        cv.width = cols * W; cv.height = sheet.length * H;
+        const g = cv.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+        for (let r = 0; r < sheet.length; r++) {
+          for (let c = 0; c < sheet[r].frames.length; c++) {
+            const img = new Image();
+            img.src = sheet[r].frames[c];
+            await img.decode();
+            g.drawImage(img, c * W, r * H);
+          }
+          g.fillStyle = '#111'; g.font = '16px monospace';
+          g.fillText(sheet[r].name, 8, r * H + 20);
+        }
+        g.font = '13px monospace';
+        ['grip .1', '.3', '.5', '.7', '.85', '1'].forEach((l, c) => g.fillText(l, c * W + 8, cv.height - 8));
+        window.__sheet = cv.toDataURL('image/png');
+      }
+      window.__done = true;
+    </script>
+  </body>
+</html>
