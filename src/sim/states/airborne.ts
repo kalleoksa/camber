@@ -96,7 +96,12 @@ export function stepAirborne(
     // With side flips, X also reads about the board's length: toward a side flip it tucks it.
     // Against a spin or a nose/tail flip that part is perpendicular and drops out of the dot.
     stickRotation(stickW, -input.lx * params.air.spinTakeoff, input.ly, state, params, sideFlipsOn(params) ? input.lx : 0);
-    const norm = Math.max(params.air.spinTakeoff, params.air.flipRate, 1e-6);
+    // Full stick toward the rotation is a full tuck. A side flip's scale is the flip's own,
+    // so it reaches it; the rest keep the older, larger scale they were tuned on.
+    const ax = state.spinAxis;
+    const norm = ax.z !== 0
+      ? Math.max(Math.sqrt((ax.x * params.air.flipRate) ** 2 + (ax.y * params.air.spinTakeoff) ** 2 + (ax.z * params.air.flipRate) ** 2), 1e-6)
+      : Math.max(params.air.spinTakeoff, params.air.flipRate, 1e-6);
     const along = state.spinRate === 0 ? 0 : (dot(stickW, state.spinAxis) * (state.spinRate > 0 ? 1 : -1)) / norm;
     const s = along > 1 ? 1 : along < -1 ? -1 : along;
     const target = s >= 0 ? 1 + s * params.air.tuckGain : 1 + s * params.air.openGain;
@@ -256,19 +261,21 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
   const flips = params.air.flipRate > 0;
   if (rate <= 0 || state.popWindow > 0) return;
   const dead = params.air.corkDeadzone;
-  // The off-axis part lives in X under the flip rule (and a side flip's in Z, held by stick
-  // X), in Z under the older one (held by stick Y).
-  const pitchFree = flips && state.spinAxis.x !== 0 && Math.abs(input.ly) <= dead;
-  const rollFree = flips && state.spinAxis.z !== 0 && Math.abs(input.lx) <= dead;
-  if (flips ? !pitchFree && !rollFree : state.spinAxis.z === 0 || Math.abs(input.ly) > dead) return;
+  // The off-axis part lives in X under the flip rule, in Z under the older one. A side flip
+  // (Z under the flip rule) is never unwound or righted: thrown, it is angular momentum, and
+  // letting go of the stick only opens the body up and slows it (stepAirborne's tuck). It
+  // has to come round on its own, and the landing test judges where it got to.
+  if (flips ? state.spinAxis.x === 0 : state.spinAxis.z === 0) return;
+  if (Math.abs(input.ly) > dead) return;
   const k = 1 - dm.exp(-rate * dt);
   if (flips) {
     // Only the flip part unwinds; the spin part is left exactly as it was, so letting go
     // mid-flip can't turn the flip's momentum into yaw nobody asked for.
     set(spinW, state.spinAxis.x * state.spinRate, state.spinAxis.y * state.spinRate, state.spinAxis.z * state.spinRate);
-    if (pitchFree) spinW.x *= 1 - k;
-    if (rollFree) spinW.z *= 1 - k;
+    spinW.x *= 1 - k;
     setRotation(state, spinW, params);
+    // A diagonal's side part is a side flip: no righting toward the ground while it turns.
+    if (state.spinAxis.z !== 0) return;
     // Opening up only rights a board that is already coming round: within
     // `air.corkRightMax` of the ground below. Past that the flip has to finish on its own
     // momentum — otherwise any flip, let go upside down, would land itself.

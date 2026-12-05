@@ -17,7 +17,7 @@ const lineX = all[0]?.x ?? 0;
 const kickers = all.filter((k) => Math.abs(k.x - lineX) < 1).sort((a, b) => b.z - a.z);
 const lipZ = (k: (typeof kickers)[number]) => k.z - (k.lipHeight / (1 - Math.cos(k.lipAngle))) * Math.sin(k.lipAngle);
 
-function ride(kickerIndex: number, lx: number, ly: number, holdS: number) {
+function ride(kickerIndex: number, lx: number, ly: number, holdS: number, open = 0) {
   const s = createRiderState({ position: { x: lineX, y: t.sample(lineX, 0, createContact()).height + 1.5, z: 0 }, heading: Math.PI });
   const reader = createTrickReader();
   let ki = 0;
@@ -37,6 +37,8 @@ function ride(kickerIndex: number, lx: number, ly: number, holdS: number) {
         if (toLip <= 0.03 && toLip > -0.2) (inp.lx = lx), (inp.ly = ly);
       }
     } else if (s.mode === 'airborne' && air >= 0 && ki === kickerIndex && air < holdS) (inp.lx = lx), (inp.ly = ly);
+    // Then open up against it (stick the other way) by `open`, to slow it for the landing.
+    else if (s.mode === 'airborne' && air >= 0 && ki === kickerIndex) inp.lx = -Math.sign(lx) * open;
     const was = s.mode;
     tick(s, inp, params, t, TICK_DT);
     const e = reader.step(s, TICK_DT, params);
@@ -71,3 +73,86 @@ for (const k of [1, 2]) {
 console.log("\nBackflip sweep:"); for (const hold of [0.6,0.7,0.8,0.9,1.0,1.1]) console.log(`hold ${hold.toFixed(1)}  `, ride(1, 0, -1, hold));
 console.log('\nHold sweep, wildcat on kicker 1 — where a single comes round to land:');
 for (const hold of [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2]) console.log(`hold ${hold.toFixed(1)}  `, ride(1, -1, 0, hold));
+
+console.log('\nWildcat on kicker 1, thrown and held for 0.3 s, then opened up by this much — slowing it to come round once:');
+for (const open of [0, 0.3, 0.5, 0.7, 1]) console.log(`open ${open.toFixed(1)}  `, ride(1, -1, 0, 0.3, open));
+console.log('\nSame on kicker 0:');
+for (const open of [0, 0.3, 0.5, 0.7, 1]) console.log(`open ${open.toFixed(1)}  `, ride(0, -1, 0, 0.3, open));
+
+console.log('\nFlick strength (held 0.3 s, then centred) — a lighter throw for a single:');
+for (const k of [0, 1]) for (const lx of [0.35, 0.4, 0.45, 0.5, 0.55, 0.6]) console.log(`kicker ${k} flick ${lx.toFixed(2)}  `, ride(k, -lx, 0, 0.3, 0));
+
+/**
+ * A rider spotting the landing: from the air left and the turn left to the next whole flip,
+ * tuck (stick toward the flip) to speed up or open (against) to slow down. What a player
+ * does by eye; if this can't land singles and doubles, neither can they.
+ */
+const probeContact = createContact();
+function rideSpotting(kickerIndex: number, flick: number) {
+  const s = createRiderState({ position: { x: lineX, y: t.sample(lineX, 0, createContact()).height + 1.5, z: 0 }, heading: Math.PI });
+  const reader = createTrickReader();
+  let ki = 0;
+  let air = -1;
+  let name = '';
+  let goal = 0;
+  const g = params.world.gravity;
+  for (let i = 0; i < 120 * 120 && ki <= kickerIndex; i++) {
+    const inp = neutralInput();
+    const k = kickers[ki];
+    if (!k) break;
+    const lip = lipZ(k);
+    if (s.mode === 'grounded' && air < 0) {
+      inp.lx = Math.max(-0.3, Math.min(0.3, (s.position.x - lineX) * 0.3));
+      const toLip = (s.position.z - lip) / Math.max(1, -s.velocity.z);
+      if (ki === kickerIndex) {
+        if (toLip < params.pop.chargeTime + 0.05 && toLip > 0.03) (inp.lx = 0), (inp.rt = 1);
+        if (toLip <= 0.03 && toLip > -0.2) inp.lx = flick;
+      }
+    } else if (s.mode === 'airborne' && air >= 0 && ki === kickerIndex) {
+      if (air < params.air.flickWindow) inp.lx = flick;
+      else {
+        // Air left, flat-ground ballistic from here; turn left to the next whole flip.
+        // Trace the flight down to the snow, as a rider looking at the landing sees it.
+        let left = 0;
+        for (; left < 5; left += 0.02) {
+          const x = s.position.x + s.velocity.x * left;
+          const z = s.position.z + s.velocity.z * left;
+          const y = s.position.y + s.velocity.y * left - 0.5 * g * left * left;
+          if (y <= t.sample(x, z, probeContact).height) break;
+        }
+        const done = s.airYaw;
+        // Commit to the whole number of flips nearest what the throw would give untouched.
+        if (goal === 0) goal = Math.max(1, Math.round((done + Math.abs(s.spinRate) * left) / (2 * Math.PI)));
+        const target = goal * 2 * Math.PI;
+        const want = (target - done) / Math.max(left, 0.05);
+        const now = Math.abs(s.spinRate) * s.tuck;
+        const toward = Math.sign(flick);
+        // Faster wanted: tuck in proportion; slower: open in proportion.
+        const e = Math.max(-1, Math.min(1, (want - now) / Math.max(Math.abs(s.spinRate), 1e-3) * 2));
+        inp.lx = toward * e;
+      }
+    }
+    const was = s.mode;
+    tick(s, inp, params, t, TICK_DT);
+    const e = reader.step(s, TICK_DT, params);
+    if (e && ki === kickerIndex && air >= 0) name = describe(e);
+    if (was !== 'airborne' && s.mode === 'airborne' && air < 0 && s.position.z < lip + 3) air = 0;
+    else if (air >= 0 && s.mode === 'airborne') air += TICK_DT;
+    else if (air >= 0) {
+      if (ki === kickerIndex) {
+        for (let j = 0; j < 120; j++) {
+          tick(s, neutralInput(), params, t, TICK_DT);
+          const e2 = reader.step(s, TICK_DT, params);
+          if (e2) name = describe(e2);
+        }
+        return `air ${air.toFixed(2)}s  → ${name || '(none)'}  [${s.mode}]`;
+      }
+      air = -1;
+      ki++;
+    }
+  }
+  return `never reached the kicker [${s.mode}]`;
+}
+
+console.log('\nSpotting the landing (tuck / open by the air left), by flick strength:');
+for (const k of [0, 1]) for (const f of [0.4, 0.5, 0.6, 0.8, 1]) for (const d of [-1, 1]) console.log(`kicker ${k} flick ${(d * f).toFixed(1).padStart(4)}  `, rideSpotting(k, d * f));

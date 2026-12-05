@@ -83,6 +83,7 @@ export function createTrickReader(): TrickReader {
   let spin = 0; // rad about world up, signed
   let flip = 0; // rad about the board's width, signed
   let roll = 0; // rad about the board's length, + head over the toes
+  let yaw = 0; // rad about board up — the spin as the board feels it
   let switchAtTakeoff = false;
   let popLead = 0; // the press the pop went off, + the leading end (nollie), − the trailing end (ollie)
   const grabTime = new Map<string, number>();
@@ -109,6 +110,7 @@ export function createTrickReader(): TrickReader {
     spin = 0;
     flip = 0;
     roll = 0;
+    yaw = 0;
     switchAtTakeoff = state.switchRide;
     // popStance is board frame; riding switch the tail leads.
     popLead = state.switchRide ? -state.popStance : state.popStance;
@@ -117,23 +119,26 @@ export function createTrickReader(): TrickReader {
   }
 
   function airName(): string {
-    const spinDeg = (Math.abs(spin) * 180) / Math.PI;
+    // A side flip's axis runs along the board, tipped by the lip's pitch, so turning about it
+    // sweeps world up round without the board spinning at all: read its spin about board up.
+    const sideFlip = Math.abs(roll) > Math.abs(flip);
+    const spinDeg = (Math.abs(sideFlip ? yaw : spin) * 180) / Math.PI;
     const turns = spinDeg >= 120 ? Math.round(spinDeg / 180) * 180 : 0;
     // The flip is whichever of nose/tail and side turned further; a diagonal is named by it.
-    const sideLed = Math.abs(roll) > Math.abs(flip);
+    const sideLed = sideFlip;
     const over = sideLed ? roll : flip;
     const flips = Math.round(Math.abs(over) / (2 * Math.PI) + 0.08);
     // Riding switch the tail leads, so a backflip is the other way about the board's width.
     // A side flip is named by the body, so switch doesn't change it.
     const back = sideLed ? roll < 0 : (flip < 0) !== switchAtTakeoff;
-    const side = (spin > 0) !== switchAtTakeoff ? 'fs' : 'bs';
+    const side = ((sideFlip ? yaw : spin) > 0) !== switchAtTakeoff ? 'fs' : 'bs';
     const parts: string[] = [];
     if (switchAtTakeoff) parts.push('switch');
     const times = flips > 1 ? `${flips === 2 ? 'double' : 'triple'} ` : '';
     if (flips > 0 && turns >= 180) {
       // Off axis: the larger rotation leads. Spin-led is a cork whichever way the flip goes;
       // flip-led is a rodeo off a backflip, a misty off a frontflip.
-      const kind = Math.abs(spin) >= Math.abs(over) ? 'cork' : back ? 'rodeo' : 'misty';
+      const kind = Math.abs(sideFlip ? yaw : spin) >= Math.abs(over) ? 'cork' : back ? 'rodeo' : 'misty';
       parts.push(`${side} ${times}${kind} ${turns}`);
     } else if (flips > 0) parts.push(`${times}${sideLed ? (back ? 'wildcat' : 'tamedog') : back ? 'backflip' : 'frontflip'}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);
@@ -233,12 +238,14 @@ export function createTrickReader(): TrickReader {
         const ww = q.w * iw - q.x * ix - q.y * iy - q.z * iz;
         const lx = iw * q.x + ix * q.w + iy * q.z - iz * q.y;
         const lz = iw * q.z + iz * q.w + ix * q.y - iy * q.x;
+        const ly = iw * q.y + iy * q.w + iz * q.x - ix * q.z;
         const lw = iw * q.w - ix * q.x - iy * q.y - iz * q.z;
         const sw = ww < 0 ? -1 : 1; // shortest way round
         const sl = lw < 0 ? -1 : 1;
         spin += 2 * sw * wy; // small-angle: angle·axis ≈ 2·vector part
         flip += 2 * sl * lx;
         roll += 2 * sl * lz;
+        yaw += 2 * sl * ly;
         if (state.grip > 0.8) {
           // Stick model 2 names its grab outright; before it, the nearest pose to the hand.
           const name = state.grabId >= 0 ? (GRAB_LABELS[state.grabId] ?? '') : nearestGrab(state.grabEdge, state.grabT);

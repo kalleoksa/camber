@@ -467,18 +467,20 @@ export const params = {
     tallFold: 0.15, // rad the chest straightens standing tall
     tuckArmSwing: 0.45, // rad the arms come forward at full tuck
     tuckElbow: 0.7, // rad more elbow bend at full tuck — arms pulled in
-    // Side flips, drawn: the body shape at a full-rate side flip, less as it slows.
+    // Side flips, drawn. The shape follows the sim's tuck — a ball turns fast, a layout slow —
+    // with which way over on top. Full at a full-rate side flip, less as it slows.
     flipShapeRate: 6.0, // 1/s the shape comes on after the pop and lets go after touchdown
-    wildcatStretch: 0.2, // m the hips rise off the board — legs long, the body opened out
-    wildcatArch: 0.45, // rad the chest opens back toward the heels at the hips
-    wildcatCurl: 1.0, // rad the upper back un-rounds and arches — the air slouch undone and past it
-    wildcatHead: 1.0, // rad the head goes back, looking over it for the landing
-    wildcatArms: 2.6, // rad the arms swing up — π is straight overhead
-    tamedogTuck: 0.18, // m the hips come down — knees up
-    tamedogFold: 0.5, // rad the chest folds toward the toes at the hips
-    tamedogCurl: 0.35, // rad the upper back rounds over
+    flipTuckDrop: 0.25, // m the hips come down fully tucked — knees up to the chest
+    flipTuckFold: 0.45, // rad the chest folds over the knees fully tucked
+    flipTuckArms: 0.8, // rad the arms come forward, reaching for the shins, fully tucked
+    flipOpenStretch: 0.2, // m the hips rise fully opened out — legs long
+    flipOpenArms: 2.4, // rad the arms swing up fully opened out — π is straight overhead
+    wildcatArch: 0.3, // rad the chest opens back toward the heels at the hips
+    wildcatCurl: 0.7, // rad the upper back un-rounds and arches
+    wildcatHead: 0.8, // rad the head goes back, looking over it for the landing
+    tamedogFold: 0.3, // rad the chest folds toward the toes at the hips
+    tamedogCurl: 0.3, // rad the upper back rounds over
     tamedogHead: 0.4, // rad the chin comes in
-    tamedogArms: 0.6, // rad the arms come forward
     // Ollie / nollie, drawn: the board loaded onto the pressed end while crouching, then the
     // other end snapping up off the pop.
     popLoadPitch: 0.12, // rad the board tips onto the pressed end at full press and full crouch
