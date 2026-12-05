@@ -715,6 +715,13 @@ export function solveTwoBone(
 export type Rig = {
   root: THREE.Group;
   board: THREE.Group;
+  /**
+   * Per arm: its elbow pole was mirrored by the gripping rule (−pole) while the arm may
+   * still be free. The free-arm bend then needs π more to be the true mirror (π − pole), so
+   * one pole number mirrors right in both roles all the way through a switch grab's reach.
+   * Set by the scene per frame; pose mode leaves it off.
+   */
+  poleFlip: { front: boolean; back: boolean };
   /** Shoulder-to-hand distance over arm reach. Above 1 means the arm is coming up short. */
   strain: { front: number; back: number };
   /**
@@ -921,6 +928,7 @@ export function createRig(): Rig {
     shortfall,
     legSpan,
     elbowAt,
+    poleFlip: { front: false, back: false },
     torsoAxis,
     joints,
     showReach(on: boolean): void {
@@ -1093,7 +1101,8 @@ export function createRig(): Rig {
         const poleAngle = front ? d.frontElbowPole : d.backElbowPole;
 
         // Free arm: pure FK, so both hands are placeable joint by joint and independently.
-        solveArmFK(elbow, hand, shoulder, chestQuat, swing, outward, flex, poleAngle, side, r);
+        const fkPole = (front ? rig.poleFlip.front : rig.poleFlip.back) ? poleAngle + Math.PI : poleAngle;
+        solveArmFK(elbow, hand, shoulder, chestQuat, swing, outward, flex, fkPole, side, r);
         // Where the shoulder drivers aimed the elbow. Keep it — the grip solve needs it.
         elbowAim.subVectors(elbow, shoulder);
 

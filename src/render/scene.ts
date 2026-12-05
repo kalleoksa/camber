@@ -825,6 +825,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
    * sim tick (secondary.ts), never a per-frame integration (§7.6).
    */
   const pressScratch = neutralDrivers();
+  const baseMirror = neutralDrivers();
   const slideScratch = neutralDrivers();
   /** Blend the body keys toward a pose; elbow poles the short way round, since they wrap. */
   const blendToward = (out: RigDrivers, to: RigDrivers, w: number): void => {
@@ -832,6 +833,17 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       let d = to[k] - out[k];
       if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
       out[k] += d * w;
+    }
+  };
+
+  // Riding pose to grab pose: legs on their ramp, the rest on the body's; elbow poles the
+  // short way round — mirrored, a riding pole at +π against a grab's near −π swept the
+  // elbow through a whole turn.
+  const blendGrab = (from: RigDrivers, to: RigDrivers, legs: number, rest: number): void => {
+    for (const k of BODY_KEYS) {
+      let d = to[k] - from[k];
+      if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
+      drivers[k] = from[k] + d * (LEG_SET.has(k) ? legs : rest);
     }
   };
 
@@ -891,14 +903,33 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     const anchor = named ? ANCHORS[named] : undefined;
     if (named && anchor) namedGrabBody(body, named, view.tweak);
     else grabBody(body, view.grabEdge, view.grabT, view.tweak);
-    // A switch grab: the regular grab's pose (and hands, below) mirrored nose-for-tail.
-    if (view.grabSwitch) mirrorDrivers(body);
-    for (const k of BODY_KEYS) drivers[k] = base[k] + (body[k] - base[k]) * (LEG_SET.has(k) ? legWeight : bodyWeight);
     // The gripping arm's drivers were authored for a hand on the board, where they only steer
     // the elbow; as a free arm they fling the hand out wide. So that arm stays in the riding
     // pose until the hand commits and moves into the grab with it, elbow the short way round.
-    const frontReaches = view.grabFront !== view.grabSwitch;
-    armToward(frontReaches, base, body, handWeight);
+    if (!view.grabSwitch) {
+      blendGrab(base, body, legWeight, bodyWeight);
+      armToward(view.grabFront, base, body, handWeight);
+    } else {
+      // A switch grab is the regular grab mirrored nose-for-tail — the whole way in, not just
+      // its end pose. So the blend runs in the regular grab's frame (the riding pose mirrored
+      // into it) and the result is mirrored back, carrying the grip it is drawn with: the
+      // mirror turns a gripping arm's elbow pole differently from a free arm's. Mirroring only
+      // the grab pose, grip-less, broke the held elbow the wrong way on every switch grab, and
+      // blending two differently-mirrored poles swung it backward on the way in.
+      copyDrivers(baseMirror, base);
+      baseMirror.frontGrip = 0;
+      baseMirror.backGrip = 0;
+      mirrorDrivers(baseMirror);
+      blendGrab(baseMirror, body, legWeight, bodyWeight);
+      armToward(view.grabFront, baseMirror, body, handWeight);
+      // The gripping arm mirrors by the gripping rule throughout; the rig turns its free-arm
+      // bend by π to match (Rig.poleFlip). Grips are set for real further down.
+      drivers.frontGrip = view.grabFront ? 1 : 0;
+      drivers.backGrip = view.grabFront ? 0 : 1;
+      mirrorDrivers(drivers);
+    }
+    rig.poleFlip.front = view.grabSwitch && !view.grabFront;
+    rig.poleFlip.back = view.grabSwitch && view.grabFront;
     if (trick) {
       // Slide poses (poses.ts): across the rail toward the toes is the backside
       // boardslide (open), toward the heels the frontside (blind) — travel in board frame is (sin slide, ·, cos slide)
