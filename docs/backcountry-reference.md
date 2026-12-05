@@ -154,6 +154,48 @@ Rails are ridden slow and tall: 35–41 km/h on the bottom-park rails against 60
 
 ![Rail on the halfpipe's side deck, feeding speed to the XL jumps](reference/glacier/20-pipe-deck-rail.jpg)
 
+## Riding style: flips (wildcat and tamedog)
+
+The game never uses the words. Its HUD says **BACKFLIP** and **FRONTFLIP**, but every flip in both recordings is a wildcat or a tamedog. The board turns end over end about its toe–heel axis and stays parallel to the riding line, and the rider's shoulders stay square to it. That is a sideways-facing flip, back over the tail (wildcat) or forward over the nose (tamedog). It is not the heel-edge backflip, where the board rolls along its length. Proof in the frames: the board's length sweeps through vertical in the picture, and at every inversion it sits above the rider, full length.
+
+| Flip | Where | Speed | Air | Rotation | Average rate |
+|---|---|---|---|---|---|
+| Wildcat double, indy | Recording 1, 2:40, backcountry cliff jump | 76 km/h | 2.65 s | 720° | ~270°/s (4.7 rad/s), even: 1.35 s and 1.3 s per turn |
+| Wildcat, indy | Recording 2, 2:04, small hit | 43 km/h | 2.1 s | 360° | ~360°/s for the first half, ~110°/s on the last quarter |
+| Tamedog, switch, indy | Recording 2, 1:12, park kicker | ~83 km/h | ~2.9 s | 360° | ~190°/s over the 1.9 s it rotates |
+| Tamedog double, pipe | Recording 2, 3:00, halfpipe | 57 km/h | ~2.3 s | 720° | ~310°/s, tight tuck |
+
+Times are recording time. Rates are read off 10 fps frames, so they are good to about ±10%.
+
+**Rider form**
+
+- **Takeoff (wildcat):** both arms go up and back at the lip, the same cue real coaching gives ("lead elbow up and back"). The rotation is already about 60° by the time the board leaves the lip, so the flip starts at the lip, not in the air.
+- **Through the flip:** indy grab with knees pulled to the chest. At each inversion the board is full length above the rider and the shoulders stay square to it.
+- **Tamedog style:** open and slow. The rider holds the indy upright for about 0.4 s off the lip, rotates, then lets go and throws the trailing arm straight out from about three-quarters round.
+- **Spotting:** the rider opens 0.3–0.5 s before touchdown with the board already underneath, lands with legs long, then absorbs.
+
+**Physics**
+
+- **Tuck sets the rate.** The single wildcat spins about 2.7× faster tucked than open. That is conservation of angular momentum. For a flip about the toe–heel axis, a standing rider plus board is long in the plane of rotation: roughly 20–23 kg·m² extended against about 7 tucked, a factor of about 3. A flat spin about the vertical axis changes much less, about 1.3×, because the board's 1.55 m length stays in the spin plane either way.
+- **The tamedog's late start fits that.** It leaves the lip with a slow rotation while long, and the rate jumps when the rider tucks. No torque is needed mid-air.
+- **The game is loose in places.** The HUD briefly relabels the single wildcat "FS CORK 180" mid-air, finishes the double as "DOUBLE FS CORK 180", and accepts the single's landing with a hand dragging. The pipe double ends as "DOUBLE FS RODEO 180" because it needs a half-turn to come back down the wall, so use it for the tuck only.
+
+**For camber:**
+
+- **Axis already matches.** Camber's flip turns about the board's toe–heel axis, nose up and over toward the tail (design.md, `stickRotation` in `grounded.ts`), so camber's backflip is already a wildcat and its frontflip a tamedog. The comment on `air.flipRate` in `params.ts` still says "about the board's long axis" and is out of date.
+- **Rate is on the fast side.** `air.flipRate` is 6 rad/s, up to 7.5 with `pop.flipAssist`, which is faster than every flip here except the pipe double. At real gravity that is about 1 s for a single, which is right for real-size kickers. If flips read snappy rather than floaty against this reference, this is the param to try.
+- **Tuck is too weak for flips.** The grab tuck (`air.tuckMultiplier` 1.25, `air.extendMultiplier` 0.85, about 1.5×) applies the same to spins and flips. The reference and the physics both put flips at about 2.5–3×. Without that, the tamedog's slow start, then tuck, then open to spot can't happen. A separate flip tuck factor would be a new param; judge it by feel.
+
+Frames below, labelled with recording time and rough rotation.
+
+![Wildcat double indy off the backcountry cliff jump, 76 km/h: arms up at the lip, board end over end, full length above the rider at each inversion](reference/glacier/21-wildcat-double-indy.jpg)
+
+![Wildcat indy off a small hit, 43 km/h: fast while tucked, slows once opened, landed with a hand drag](reference/glacier/22-wildcat-single-indy.jpg)
+
+![Switch tamedog indy off a park kicker: upright grab off the lip, then the flip, trailing arm thrown out from three-quarters round](reference/glacier/23-tamedog-switch-indy.jpg)
+
+![Double frontflip in the halfpipe: tight tuck indy, ends as a double rodeo 180 to come back down the wall](reference/glacier/24-tamedog-pipe-double.jpg)
+
 ## Feature types in camber
 
 Camber can already build almost every feature in the run from existing generators; the real gaps are trees, tunnels, a closed bowl, a twisted rail and an ice surface. Status below is from `docs/obstacles-plan.md` and `src/sim/terrain.ts` as of today.
