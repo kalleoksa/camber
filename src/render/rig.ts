@@ -284,17 +284,20 @@ const TIP_TAPER = 0.15;
  * The taper only bites over the outer 15%, so every grab between the bindings — indy, mute,
  * melon, method, stalefish, japan — sits at exactly the width it did before.
  */
-export function edgePoint(out: THREE.Vector3, edge: number, t: number): THREE.Vector3 {
+export function edgePoint(out: THREE.Vector3, edge: number, t: number, gripOut = 0): THREE.Vector3 {
   const fromTip = Math.min(t, 1 - t);
   const taper = Math.min(Math.max(fromTip / TIP_TAPER, 0), 1);
   // Over the same outer 15% the point runs on out to the drawn board's tip and up its kick,
   // so a nose or tail grab holds the actual end of the board — the 1.55 m grab board stopped
   // 9 cm short of the 1.62 m one drawn. Between the bindings nothing moves.
   const z0 = (t * 2 - 1) * (GRAB_HALF - 0.06);
-  const tip = t >= 0.5 ? NOSE_END - TIP_HOLD : TAIL_END + TIP_HOLD;
+  // `gripOut` (the hand target only) pushes the point past the edge and the tip, so the mitt
+  // wraps the board instead of sitting half inside it. The pivots keep the board's own point.
+  const hold = TIP_HOLD - gripOut;
+  const tip = t >= 0.5 ? NOSE_END - hold : TAIL_END + hold;
   const z = z0 + (1 - taper) * (tip - z0);
   // state.edge is + for toe, and the toe side is board-local −X.
-  out.set(-edge * EDGE_X * taper, 0.035 + (1 - taper) * rise(z), z);
+  out.set(-edge * (EDGE_X + gripOut) * taper, 0.035 + (1 - taper) * rise(z), z);
   return out;
 }
 
@@ -854,7 +857,7 @@ export function createRig(): Rig {
         const g = front ? d.frontGrip : d.backGrip;
         if (g > 0) {
           // Gripping: the hand is pulled to the grab point and the elbow solves to suit.
-          edgePoint(grab, front ? d.frontHandEdge : d.backHandEdge, front ? d.frontHandT : d.backHandT);
+          edgePoint(grab, front ? d.frontHandEdge : d.backHandEdge, front ? d.frontHandT : d.backHandT, params.grab.gripOut);
           grab.applyQuaternion(board.quaternion).add(board.position);
           fkHand.copy(hand);
           hand.lerp(grab, Math.min(g, 1));

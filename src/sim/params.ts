@@ -347,6 +347,7 @@ export const params = {
      * single grab is invalid somewhere in the middle.
      */
     gripDelay: 0.75,
+    gripOut: 0.04, // m the hand's grab point sits past the edge (and past the tip hold), so the mitt wraps the edge rather than sinking into the deck. Render only
     /**
      * Reach above this tints the arm amber in pose mode; above 1.0 it goes red.
      *
