@@ -100,7 +100,7 @@ export const OUTFIT = {
   jacketHem: 0.03, // m below the hips the band ends — the first rings above, kept in step
   // The lower body rides up on the thighs: tilted until the band clears the top of each thigh
   // where it leaves the band's outline, by this much. A crouch's thighs came up through it.
-  hemClear: 0.015, // m
+  hemClear: 0.02, // m
   sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
   elbow: 0.074, // m radius

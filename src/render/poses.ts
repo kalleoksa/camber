@@ -316,7 +316,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
    * fall out of the hand target, and the trailing arm is up and out as the counterweight.
    */
   melon: pose({
-    hipX: 0.145, // was 0.05, then 0.1; with kneeSplay, the back trouser cuff out from under the deck (npm run clip)
+    hipX: 0.155, // was 0.05, then 0.1, 0.145; with kneeSplay, the back trouser cuff out from under the deck (npm run clip)
     hipY: -0.65, // was −0.55: with hipX, the hand reaches the board (in play it was 8% short) and the knee stays above the deck
     hipZ: -0.29,
     hipYaw: -0.59,
