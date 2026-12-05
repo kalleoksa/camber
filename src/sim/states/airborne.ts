@@ -95,19 +95,12 @@ export function stepAirborne(
     // (against), which speeds the same rotation up or slows it — never starts or reverses it.
     // With side flips, X also reads about the board's length: toward a side flip it tucks it.
     // Against a spin or a nose/tail flip that part is perpendicular and drops out of the dot.
-    stickRotation(stickW, -input.lx * params.air.spinTakeoff, input.ly, state, params, sideFlipsOn(params) ? input.lx : 0);
-    // Full stick toward the rotation is a full tuck. A side flip's scale is the flip's own,
-    // so it reaches it; the rest keep the older, larger scale they were tuned on.
+    let s = stickAlong(state, input, params);
     const ax = state.spinAxis;
-    const norm = ax.z !== 0
-      ? Math.max(Math.sqrt((ax.x * params.air.flipRate) ** 2 + (ax.y * params.air.spinTakeoff) ** 2 + (ax.z * params.air.flipRate) ** 2), 1e-6)
-      : Math.max(params.air.spinTakeoff, params.air.flipRate, 1e-6);
-    const along = state.spinRate === 0 ? 0 : (dot(stickW, state.spinAxis) * (state.spinRate > 0 ? 1 : -1)) / norm;
-    let s = along;
-    // A side flip's body shapes itself through the rotation as a rider's does: laid out off
-    // the lip, tucked over the top, opening again as it comes round. Same momentum, so it is
+    // A flip's body shapes itself through the rotation as a rider's does: laid out off the
+    // lip, tucked over the top, opening again as it comes round. Same momentum, so it is
     // slow–fast–slow, and the slow end is where the landing is spotted. The stick adds on top.
-    if (ax.x === 0 && ax.z !== 0 && params.air.flipSpot > 0) {
+    if (((ax.x === 0 && ax.z !== 0) || momentumFlip(state, params)) && params.air.flipSpot > 0) {
       axisY(boardUp, state.spinFrame);
       s += params.air.flipSpot * -dot(boardUp, state.groundNormal);
     }
@@ -265,12 +258,51 @@ function levelBoard(state: RiderState, params: Params, dt: number): void {
  * as holding X keeps the spin; centring it swings the body-fixed spin axis back to board
  * up and rights the board toward the ground below, the spin itself untouched.
  */
+/** A flip with no spin in it, under the momentum rule: wildcat, tamedog, barrel roll, or the diagonal between. */
+function momentumFlip(state: RiderState, params: Params): boolean {
+  const ax = state.spinAxis;
+  return params.air.flipMomentum > 0 && params.air.flipRate > 0 && ax.y === 0 && (ax.x !== 0 || ax.z !== 0);
+}
+
+/**
+ * Spin model 1: the stick read against the rotation already turning, −1 (fully against,
+ * opening out) .. +1 (fully toward, tucking in). Full stick toward a flip is a full tuck: a
+ * side or momentum flip is scaled by the flip's own rate, so it reaches it; the rest keep
+ * the older, larger scale they were tuned on.
+ */
+function stickAlong(state: RiderState, input: InputSnapshot, params: Params): number {
+  if (state.spinRate === 0) return 0;
+  // With side flips, X also reads about the board's length: toward a side flip it tucks it.
+  // Against a spin or a nose/tail flip that part is perpendicular and drops out of the dot.
+  stickRotation(stickW, -input.lx * params.air.spinTakeoff, input.ly, state, params, sideFlipsOn(params) ? input.lx : 0);
+  const ax = state.spinAxis;
+  const norm = ax.z !== 0 || momentumFlip(state, params)
+    ? Math.max(Math.sqrt((ax.x * params.air.flipRate) ** 2 + (ax.y * params.air.spinTakeoff) ** 2 + (ax.z * params.air.flipRate) ** 2), 1e-6)
+    : Math.max(params.air.spinTakeoff, params.air.flipRate, 1e-6);
+  const along = (dot(stickW, ax) * (state.spinRate > 0 ? 1 : -1)) / norm;
+  return along > 1 ? 1 : along < -1 ? -1 : along;
+}
+
 function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt: number): void {
   const rate = params.air.corkRecover;
   const flips = params.air.flipRate > 0;
   if (rate <= 0 || state.popWindow > 0) return;
   const dead = params.air.corkDeadzone;
   const k = 1 - dm.exp(-rate * dt);
+  if (momentumFlip(state, params)) {
+    // A flip keeps its momentum wherever it is — let go upside down and it carries on
+    // round. Only once it is coming round (board within `air.corkRightMax` of the ground)
+    // does letting go spot the landing: the flip unwinds and the board rights. Stick still
+    // held toward the flip tucks straight through the window into the next one.
+    if (stickAlong(state, input, params) > params.air.corkDeadzone1) return;
+    axisY(boardUp, state.spinFrame);
+    if (dot(boardUp, state.groundNormal) < dm.cos(params.air.corkRightMax)) return;
+    set(spinW, state.spinAxis.x * state.spinRate, 0, state.spinAxis.z * state.spinRate);
+    scale(spinW, 1 - k);
+    setRotation(state, spinW, params);
+    levelBoardUp(state, rate, dt);
+    return;
+  }
   if (flips && state.spinAxis.x === 0) {
     if (state.spinAxis.z === 0) return;
     // A side flip keeps its momentum wherever it is — let go upside down and it carries on

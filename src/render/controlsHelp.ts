@@ -43,7 +43,7 @@ const TWO_STICK: [string, string, string][] = [
   ['Wind up a spin', 'While crouching, left stick against the spin', 'A / D'],
   ['Send the spin', 'At the pop, left stick toward the spin', 'A / D'],
   ['Slow spin (big jumps)', 'Hold the left stick the way of the spin through the crouch and the pop — let go of R2 only. Diagonal: slow cork', 'hold A / D through Space'],
-  ['Wildcat / tamedog', 'At the pop, flick the left stick ↑ / ↓ (a flick — a held tuck pops straight)', 'W / S'],
+  ['Wildcat / tamedog', 'At the pop, flick the left stick ↑ / ↓ (a flick — a held tuck pops straight). Hold toward it to keep flipping; let go as it comes round to spot the landing', 'W / S'],
   ['Barrel roll (heels / toes)', 'Crouch with the left stick centred, then flick it ← / → at the pop — over the heels or toes. Hold toward it to keep flipping; let go as it comes round and you spot the landing', 'A / D at the pop'],
   ['Cork', 'At the pop, flick the left stick diagonally', 'W/S + A/D'],
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],

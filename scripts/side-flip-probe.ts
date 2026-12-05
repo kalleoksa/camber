@@ -88,7 +88,7 @@ for (const k of [0, 1]) for (const lx of [0.35, 0.4, 0.45, 0.5, 0.55, 0.6]) cons
  * does by eye; if this can't land singles and doubles, neither can they.
  */
 const probeContact = createContact();
-function rideSpotting(kickerIndex: number, flick: number) {
+function rideSpotting(kickerIndex: number, flick: number, onY = false) {
   const s = createRiderState({ position: { x: lineX, y: t.sample(lineX, 0, createContact()).height + 1.5, z: 0 }, heading: Math.PI });
   const reader = createTrickReader();
   let ki = 0;
@@ -106,10 +106,10 @@ function rideSpotting(kickerIndex: number, flick: number) {
       const toLip = (s.position.z - lip) / Math.max(1, -s.velocity.z);
       if (ki === kickerIndex) {
         if (toLip < params.pop.chargeTime + 0.05 && toLip > 0.03) (inp.lx = 0), (inp.rt = 1);
-        if (toLip <= 0.03 && toLip > -0.2) inp.lx = flick;
+        if (toLip <= 0.03 && toLip > -0.2) onY ? (inp.ly = flick) : (inp.lx = flick);
       }
     } else if (s.mode === 'airborne' && air >= 0 && ki === kickerIndex) {
-      if (air < params.air.flickWindow) inp.lx = flick;
+      if (air < params.air.flickWindow) onY ? (inp.ly = flick) : (inp.lx = flick);
       else {
         // Air left, flat-ground ballistic from here; turn left to the next whole flip.
         // Trace the flight down to the snow, as a rider looking at the landing sees it.
@@ -125,7 +125,9 @@ function rideSpotting(kickerIndex: number, flick: number) {
         if (goal === 0) goal = Math.max(1, Math.round((done + Math.abs(s.spinRate) * left) / (2 * Math.PI)));
         // Hold toward the flip through the windows before the last; let go once the last
         // rotation is past upside down, and the catch window spots the landing.
-        inp.lx = done < (goal - 0.5) * 2 * Math.PI ? Math.sign(flick) : 0;
+        const hold = done < (goal - 0.5) * 2 * Math.PI ? Math.sign(flick) : 0;
+        if (onY) inp.ly = hold;
+        else inp.lx = hold;
       }
     }
     const was = s.mode;
@@ -152,3 +154,6 @@ function rideSpotting(kickerIndex: number, flick: number) {
 
 console.log('\nSpotting the landing (hold through, let go on the last rotation), by flick strength:');
 for (const k of [0, 1]) for (const f of [0.4, 0.5, 0.6, 0.8, 1]) for (const d of [-1, 1]) console.log(`kicker ${k} flick ${(d * f).toFixed(1).padStart(4)}  `, rideSpotting(k, d * f));
+
+console.log('\nWildcat / tamedog, spotting the landing (stick Y), by flick strength:');
+for (const k of [0, 1]) for (const f of [0.6, 0.8, 1]) for (const d of [-1, 1]) console.log(`kicker ${k} flick ${(d * f).toFixed(1).padStart(4)}  `, rideSpotting(k, d * f, true));

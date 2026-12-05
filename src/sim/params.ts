@@ -82,7 +82,7 @@ export const params = {
     spinMax: 9.0, // rad/s cap
     axisTiltMax: 1.1, // rad, max cork axis lerp
     corkRightMax: 1.0, // rad (was 1.2, lowered by play), board within this of the ground below is righted when you open up; further, it isn't
-    flipRate: 6.0, // rad/s about the board's toe–heel axis at full stick Y, end over end — back over the tail is a wildcat, over the nose a tamedog. Also a side flip's rate. 0 = older rule, no flips
+    flipRate: 4.7, // rad/s (was 6, the reference wildcat double averages 4.7) about the board's toe–heel axis at full stick Y, end over end — back over the tail is a wildcat, over the nose a tamedog. Also a side flip's rate. 0 = older rule, no flips
     // Two sticks, spin model 1: with nothing wound up, a flick of left stick X at the pop is a
     // flip about the board's length toward that side — over the heels a barrel roll, over the toes
     // a toeside barrel roll. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
@@ -126,6 +126,7 @@ export const params = {
     corkDeadzone1: 0.25, // model 1: |stick Y| at the pop below which it isn't a cork — lower than corkDeadzone, since pointing at the spin is already the intent
     tuckGain: 0.35, // spin × (1 + this) fully tucked
     openGain: 0.75, // spin × (1 − this) fully opened — the check: arms out, upper body counter-rotating against the board
+    flipMomentum: 1, // 1: a flip with no spin in it (wildcat, tamedog, barrel roll, backflip) keeps its momentum and is only caught once coming round, as the side flip was. 0: older rule, centring Y unwinds a wildcat anywhere
     flipSpot: 0.4, // stick-equivalent the body takes on its own through a side flip: open (−this) upright, tucked (+this) inverted — slow off the lip, fast over the top, slow again coming round to spot the landing. 0 = off
     tuckRate: 7.0, // 1/s the body tucks or opens toward what the stick asks
     // Two sticks: pre-rotation, the slow spin. Wound up and still held the same way through the
