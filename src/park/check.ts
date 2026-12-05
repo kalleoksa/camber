@@ -140,7 +140,9 @@ export function checkLines(layout: Layout, t: Terrain, params: Params, opt: Chec
         if (time < 0.4) inp.lx = 0;
         // Rails are taken at their design speed: scrub to it on the way in (kickers: never brake).
         const near = (f.kind === 'rail' || opt.brake === true) && toGo > 0 && toGo < (opt.brake ? 70 : 40) && time > 0.4;
-        const top = near ? (f.meta?.speed?.[1] ?? 99) - 1 : (opt.cruise ?? 99);
+        // Its design speed is at the lip: scrub to what still climbs a ramp to it at top − 1.
+        const climb = near && f.kind !== 'rail' ? Math.max(0, t.sample(tg.x, tg.z, c).height - s.position.y) : 0;
+        const top = near ? Math.sqrt(((f.meta?.speed?.[1] ?? 99) - 1) ** 2 + 2 * params.world.gravity * climb) : (opt.cruise ?? 99);
         if (speed > top) {
           // The speed check: LT on one stick, the right stick's skid on two (LT does nothing there).
           const scrub = Math.min(1, (speed - top) * 0.8);
