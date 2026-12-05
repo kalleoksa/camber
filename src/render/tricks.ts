@@ -13,10 +13,11 @@ import { ANCHORS } from './poses.ts';
  * Airs: spin is the board's actual rotation about world up, rounded to 180s; frontside
  * when the chest opens toward the direction of travel (positive about board up riding
  * nose first, negative riding switch). Flips are rotation about the board's width —
- * negative is a backflip riding regular, positive riding switch. Side flips are about its
- * length, named by the body: over the toes a tamedog, over the heels a wildcat. Both at once is a cork. The grab is the
- * one held longest, named by the nearest grab pose. A flip with spin is a cork when the spin
- * leads, a rodeo when a backflip does, a misty when a frontflip does.
+ * end over end: back over the tail of travel a wildcat, forward over the nose a tamedog
+ * (negative riding regular, positive riding switch). Side flips are about its length, named
+ * by the body: over the heels a backflip, over the toes a frontflip. Both at once is a cork.
+ * The grab is the one held longest, named by the nearest grab pose. A flip with spin is a
+ * cork when the spin leads, a rodeo when a backward flip does, a misty when a forward one does.
  *
  * Rails: the slide held longest; across the rail travelling toward the heels is frontside
  * (blind), toward the toes backside. Which end of the board crossed the rail getting on
@@ -128,7 +129,7 @@ export function createTrickReader(): TrickReader {
     const sideLed = sideFlip;
     const over = sideLed ? roll : flip;
     const flips = Math.round(Math.abs(over) / (2 * Math.PI) + 0.08);
-    // Riding switch the tail leads, so a backflip is the other way about the board's width.
+    // Riding switch the tail leads, so a wildcat is the other way about the board's width.
     // A side flip is named by the body, so switch doesn't change it.
     const back = sideLed ? roll < 0 : (flip < 0) !== switchAtTakeoff;
     const side = ((sideFlip ? yaw : spin) > 0) !== switchAtTakeoff ? 'fs' : 'bs';
@@ -137,10 +138,10 @@ export function createTrickReader(): TrickReader {
     const times = flips > 1 ? `${flips === 2 ? 'double' : 'triple'} ` : '';
     if (flips > 0 && turns >= 180) {
       // Off axis: the larger rotation leads. Spin-led is a cork whichever way the flip goes;
-      // flip-led is a rodeo off a backflip, a misty off a frontflip.
+      // flip-led is a rodeo off a backward flip, a misty off a forward one.
       const kind = Math.abs(sideFlip ? yaw : spin) >= Math.abs(over) ? 'cork' : back ? 'rodeo' : 'misty';
       parts.push(`${side} ${times}${kind} ${turns}`);
-    } else if (flips > 0) parts.push(`${times}${sideLed ? (back ? 'wildcat' : 'tamedog') : back ? 'backflip' : 'frontflip'}`);
+    } else if (flips > 0) parts.push(`${times}${sideLed ? (back ? 'backflip' : 'frontflip') : back ? 'wildcat' : 'tamedog'}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);
     let grab = '';
     let held = MIN_GRAB;

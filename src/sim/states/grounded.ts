@@ -463,8 +463,8 @@ export function stickRotation(out: Vec3, yawRate: number, ly: number, state: Rid
   const flip = params.air.spinModel > 0 ? corkStick1(ly, params) : corkStick(ly, params);
   // Side flip (`lx`, only when `sideFlipsOn`): about the board's length, the head going over
   // the side of travel the stick points to. + about +Z takes board up toward −X, the toes:
-  // riding regular the toes are on the right, so right is a tamedog; riding switch the
-  // heels are, so the same right is a wildcat.
+  // riding regular the toes are on the right, so right is a frontflip; riding switch the
+  // heels are, so the same right is a backflip.
   const side = lx === 0 ? 0 : corkStick1(lx, params) * params.air.flipRate * dir;
   return set(out, flip * params.air.flipRate * dir, yawRate, side);
 }

@@ -82,12 +82,12 @@ export const params = {
     spinMax: 9.0, // rad/s cap
     axisTiltMax: 1.1, // rad, max cork axis lerp
     corkRightMax: 1.0, // rad (was 1.2, lowered by play), board within this of the ground below is righted when you open up; further, it isn't
-    flipRate: 6.0, // rad/s about the board's long axis at full stick Y — back is a backflip. 0 = older rule, no flips
+    flipRate: 6.0, // rad/s about the board's toe–heel axis at full stick Y, end over end — back over the tail is a wildcat, over the nose a tamedog. Also a side flip's rate. 0 = older rule, no flips
     // Two sticks, spin model 1: with nothing wound up, a flick of left stick X at the pop is a
-    // flip about the board's length toward that side — over the toes a tamedog, over the heels
-    // a wildcat. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
+    // flip about the board's length toward that side — over the heels a backflip, over the toes
+    // a frontflip. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
     sideFlips: 1,
-    switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back is still a backflip
+    switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back over the trailing end is still a wildcat
     corkDeadzone: 0.5, // |stick Y| below this at takeoff is a flat spin — Y is also the tail press
     corkRecover: 6.0, // 1/s (was 4, raised by play), coming out of a cork once stick Y is centred: axis back to flat, board righted
     spinTakeoff: 9.0, // rad/s at full whip on takeoff — overspins a full pop on purpose; centre to check
@@ -476,12 +476,12 @@ export const params = {
     flipTuckArms: 0.8, // rad the arms come forward, reaching for the shins, fully tucked
     flipOpenStretch: 0.2, // m the hips rise fully opened out — legs long
     flipOpenArms: 2.4, // rad the arms swing up fully opened out — π is straight overhead
-    wildcatArch: 0.3, // rad the chest opens back toward the heels at the hips
-    wildcatCurl: 0.7, // rad the upper back un-rounds and arches
-    wildcatHead: 0.8, // rad the head goes back, looking over it for the landing
-    tamedogFold: 0.3, // rad the chest folds toward the toes at the hips
-    tamedogCurl: 0.3, // rad the upper back rounds over
-    tamedogHead: 0.4, // rad the chin comes in
+    heelFlipArch: 0.3, // rad the chest opens back toward the heels at the hips
+    heelFlipCurl: 0.7, // rad the upper back un-rounds and arches
+    heelFlipHead: 0.8, // rad the head goes back, looking over it for the landing
+    toeFlipFold: 0.3, // rad the chest folds toward the toes at the hips
+    toeFlipCurl: 0.3, // rad the upper back rounds over
+    toeFlipHead: 0.4, // rad the chin comes in
     // Ollie / nollie, drawn: the board loaded onto the pressed end while crouching, then the
     // other end snapping up off the pop.
     popLoadPitch: 0.12, // rad the board tips onto the pressed end at full press and full crouch
