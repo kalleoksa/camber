@@ -160,23 +160,31 @@ export function stepAirborne(
 
   // Only an axis off board up moves the base; skipped exactly on a flat spin, where it would
   // add nothing but rounding.
-  const com = state.spinAxis.x !== 0 || state.spinAxis.z !== 0 ? params.air.comHeight : 0;
-  if (com > 0) axisY(upBefore, state.spinFrame);
+  const flipping = params.air.comHeight > 0 && (state.spinAxis.x !== 0 || state.spinAxis.z !== 0);
+  let comBefore = 0;
+  if (flipping) {
+    axisY(upBefore, state.spinFrame);
+    comBefore = state.com > 0 ? state.com : bodyCom(state, params);
+  }
 
   // Body-fixed axis, so this is a local-space rotation. Never snapped, never quantized.
   setFromAxisAngle(spin, state.spinAxis, rate * dt);
   multiply(state.spinFrame, state.spinFrame, spin);
   normalizeQuat(state.spinFrame);
-  if (com > 0) {
-    // The rider turns about the centre of mass, `air.comHeight` up the board from its base —
-    // not about the base, which swung the body round the board in a flip. `position` stays
-    // the board's base, so it moves by however much the rotation swung the base round.
+  if (flipping) {
+    // The rider turns about the centre of mass, up the board from its base by however the
+    // body is shaped — not about the base, which swung the body round the board in a flip.
+    // `position` stays the board's base, so it moves by however much the rotation swung the
+    // base round, and by however much tucking or opening moved the board under the body.
     // Levelling (below) is the legs moving the board, left about the base as it was.
+    const com = bodyCom(state, params);
     axisY(upAfter, state.spinFrame);
-    p.x += (upBefore.x - upAfter.x) * com;
-    p.y += (upBefore.y - upAfter.y) * com;
-    p.z += (upBefore.z - upAfter.z) * com;
-  }
+    const dc = comBefore - com;
+    p.x += (upBefore.x - upAfter.x) * com + upBefore.x * dc;
+    p.y += (upBefore.y - upAfter.y) * com + upBefore.y * dc;
+    p.z += (upBefore.z - upAfter.z) * com + upBefore.z * dc;
+    state.com = com;
+  } else state.com = 0;
   state.airYaw += Math.abs(rate) * dt;
 
   v.y -= params.world.gravity * dt;
@@ -199,7 +207,7 @@ export function stepAirborne(
     // could make, a quarter pipe's included, is still the board's.
     axisY(upAfter, state.spinFrame);
     const square = dot(upAfter, contact.normal);
-    if (square < 0 && upAfter.y < 0 && contact.surface === 'snow' && state.clearance + (square - 1) * params.air.comHeight <= 0) {
+    if (square < 0 && upAfter.y < 0 && contact.surface === 'snow' && state.clearance + (square - 1) * (params.air.bodyReach > 0 ? params.air.bodyReach : params.air.comHeight) <= 0) {
       land(state, params, contact.normal, false, contact.groomed);
       return;
     }
@@ -258,6 +266,16 @@ function levelBoard(state: RiderState, params: Params, dt: number): void {
  * as holding X keeps the spin; centring it swings the body-fixed spin axis back to board
  * up and rights the board toward the ground below, the spin itself untouched.
  */
+/** m up the board to the centre of mass: neutral `air.comHeight`, higher opened out, lower tucked or holding a grab. */
+function bodyCom(state: RiderState, params: Params): number {
+  const a = params.air;
+  const model = a.spinModel > 0;
+  const open = model && state.tuck < 1 ? Math.min(1, (1 - state.tuck) / Math.max(a.openGain, 1e-3)) : 0;
+  const tucked = model && state.tuck > 1 ? Math.min(1, (state.tuck - 1) / Math.max(a.tuckGain, 1e-3)) : 0;
+  const shape = a.comHeight + open * a.comOpenRise - tucked * a.comTuckDrop;
+  return shape + (a.comHeight - a.comGrabDrop - shape) * state.grip;
+}
+
 /** A flip with no spin in it, under the momentum rule: wildcat, tamedog, barrel roll, or the diagonal between. */
 function momentumFlip(state: RiderState, params: Params): boolean {
   const ax = state.spinAxis;
@@ -300,7 +318,16 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
     set(spinW, state.spinAxis.x * state.spinRate, 0, state.spinAxis.z * state.spinRate);
     scale(spinW, 1 - k);
     setRotation(state, spinW, params);
+    // Spotting the landing is still the body turning, so it turns about the centre of mass.
+    const com = state.com;
+    if (com > 0) axisY(upBefore, state.spinFrame);
     levelBoardUp(state, rate, dt);
+    if (com > 0) {
+      axisY(upAfter, state.spinFrame);
+      state.position.x += (upBefore.x - upAfter.x) * com;
+      state.position.y += (upBefore.y - upAfter.y) * com;
+      state.position.z += (upBefore.z - upAfter.z) * com;
+    }
     return;
   }
   if (flips && state.spinAxis.x === 0) {

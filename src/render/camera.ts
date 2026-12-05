@@ -40,11 +40,12 @@ export function createChaseCamera(params: Params): ChaseCamera {
     // base as it would be square to the ground below, which is where the body is. On the snow
     // board up is the ground normal and this is the base itself.
     const q = view.spinFrame;
+    const com = view.com > 0 ? view.com : p.air.comHeight;
     boardUp.set(0, 1, 0).applyQuaternion(spin.set(q.x, q.y, q.z, q.w));
     anchor
       .set(view.position.x, view.position.y, view.position.z)
-      .addScaledVector(boardUp, p.air.comHeight)
-      .addScaledVector(up, -p.air.comHeight);
+      .addScaledVector(boardUp, com)
+      .addScaledVector(up, -com);
     const f = speedFeel(view, p);
     target
       .copy(anchor)

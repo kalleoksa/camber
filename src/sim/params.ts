@@ -69,7 +69,11 @@ export const params = {
   },
   air: {
     detachClearance: 0.12, // m
-    comHeight: 0.85, // m up the board from its base to the rider's centre of mass, which the air rotates about — a flip turns round the hips, not the board. 0 = older rule, about the base
+    comHeight: 0.65, // m (was 0.85) up the board from its base to the rider's centre of mass in an air — knees a little up — which a flip turns about, not the board. 0 = older rule, about the base
+    comOpenRise: 0.3, // m the centre of mass rises opened right out (legs long, arms up) — the pivot follows the body's shape
+    comTuckDrop: 0.25, // m it comes down fully tucked: knees to the chest, the body a ball close to the board
+    comGrabDrop: 0.15, // m it comes down holding a grab, the board pulled up to the hand
+    bodyReach: 0.85, // m from the board to the far side of the body, upside down — the head or back reaching the snow first is contact
     detachSpeed: 1.5, // m/s of velocity into the air off the new surface normal — a lip launches you
     levelRate: 3.0, // 1/s, board pitch/roll brought round to the ground below in flight. 0 = off
     levelWhole: 1, // 1: level the whole rotation (corks land too). 0: older board-up rule, fades on corks
