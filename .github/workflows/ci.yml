@@ -16,3 +16,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run check-math
       - run: npm run determinism
+      - run: npm run flow
+      - run: npm run ridge
