@@ -100,7 +100,8 @@ export function stepAirborne(
     // A flip's body shapes itself through the rotation as a rider's does: laid out off the
     // lip, tucked over the top, opening again as it comes round. Same momentum, so it is
     // slow–fast–slow, and the slow end is where the landing is spotted. The stick adds on top.
-    if (((ax.x === 0 && ax.z !== 0) || momentumFlip(state, params)) && params.air.flipSpot > 0) {
+    const cork = params.air.corkSpot > 0 && ax.y !== 0 && (ax.x !== 0 || ax.z !== 0);
+    if (((ax.x === 0 && ax.z !== 0) || momentumFlip(state, params) || cork) && params.air.flipSpot > 0) {
       axisY(boardUp, state.spinFrame);
       s += params.air.flipSpot * -dot(boardUp, state.groundNormal);
     }

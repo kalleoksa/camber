@@ -41,7 +41,7 @@ export type RiderView = {
   airPitch: number; // rad of board poke under the body in the air, nose up +
   flipRoll: number; // rad/s about the board's length in the air (a side flip), + head over the toes
   com: number; // m up the board to the centre of mass a flip turns about; 0 when not flipping
-  flipPitch: number; // rad/s end over end in the air (wildcat / tamedog), only with no spin in it
+  flipPitch: number; // rad/s end over end in the air (wildcat / tamedog, or a cork's flip part)
   tuck: number; // spin model 1: the body's tuck in the air, × on the rotation — above 1 tucked, below opened out
   compress: number;
   scrub: number;
@@ -139,7 +139,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.popStance = cur.popStance;
   view.airPitch = prev.airPitch + (cur.airPitch - prev.airPitch) * alpha;
   view.flipRoll = cur.mode === 'airborne' ? cur.spinAxis.z * cur.spinRate : 0;
-  view.flipPitch = cur.mode === 'airborne' && cur.spinAxis.y === 0 ? cur.spinAxis.x * cur.spinRate : 0;
+  view.flipPitch = cur.mode === 'airborne' ? cur.spinAxis.x * cur.spinRate : 0;
   view.tuck = prev.tuck + (cur.tuck - prev.tuck) * alpha;
   view.com = prev.com > 0 && cur.com > 0 ? prev.com + (cur.com - prev.com) * alpha : cur.com;
   view.airTime = cur.mode === prev.mode ? prev.airTime + (cur.airTime - prev.airTime) * alpha : cur.airTime;
