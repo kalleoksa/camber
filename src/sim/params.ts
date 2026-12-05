@@ -84,8 +84,8 @@ export const params = {
     corkRightMax: 1.0, // rad (was 1.2, lowered by play), board within this of the ground below is righted when you open up; further, it isn't
     flipRate: 6.0, // rad/s about the board's toe–heel axis at full stick Y, end over end — back over the tail is a wildcat, over the nose a tamedog. Also a side flip's rate. 0 = older rule, no flips
     // Two sticks, spin model 1: with nothing wound up, a flick of left stick X at the pop is a
-    // flip about the board's length toward that side — over the heels a backflip, over the toes
-    // a frontflip. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
+    // flip about the board's length toward that side — over the heels a barrel roll, over the toes
+    // a toeside barrel roll. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
     sideFlips: 1,
     switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back over the trailing end is still a wildcat
     corkDeadzone: 0.5, // |stick Y| below this at takeoff is a flat spin — Y is also the tail press

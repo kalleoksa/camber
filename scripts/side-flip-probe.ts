@@ -70,8 +70,8 @@ for (const k of [1, 2]) {
   }
 }
 
-console.log("\nBackflip sweep:"); for (const hold of [0.6,0.7,0.8,0.9,1.0,1.1]) console.log(`hold ${hold.toFixed(1)}  `, ride(1, 0, -1, hold));
-console.log('\nHold sweep, backflip on kicker 1 — where a single comes round to land:');
+console.log("\nWildcat sweep:"); for (const hold of [0.6,0.7,0.8,0.9,1.0,1.1]) console.log(`hold ${hold.toFixed(1)}  `, ride(1, 0, -1, hold));
+console.log('\nHold sweep, barrel roll on kicker 1 — where a single comes round to land:');
 for (const hold of [0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2]) console.log(`hold ${hold.toFixed(1)}  `, ride(1, -1, 0, hold));
 
 console.log('\nWildcat on kicker 1, thrown and held for 0.3 s, then opened up by this much — slowing it to come round once:');

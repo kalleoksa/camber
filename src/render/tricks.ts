@@ -14,8 +14,9 @@ import { ANCHORS } from './poses.ts';
  * when the chest opens toward the direction of travel (positive about board up riding
  * nose first, negative riding switch). Flips are rotation about the board's width —
  * end over end: back over the tail of travel a wildcat, forward over the nose a tamedog
- * (negative riding regular, positive riding switch). Side flips are about its length, named
- * by the body: over the heels a backflip, over the toes a frontflip. Both at once is a cork.
+ * (negative riding regular, positive riding switch). Side flips are about its length: over
+ * the heels a barrel roll, over the toes a toeside barrel roll. Between the two — over the
+ * tail and toward the heels — is the everyday backflip, or frontflip the other way.
  * The grab is the one held longest, named by the nearest grab pose. A flip with spin is a
  * cork when the spin leads, a rodeo when a backward flip does, a misty when a forward one does.
  *
@@ -132,6 +133,11 @@ export function createTrickReader(): TrickReader {
     // Riding switch the tail leads, so a wildcat is the other way about the board's width.
     // A side flip is named by the body, so switch doesn't change it.
     const back = sideLed ? roll < 0 : (flip < 0) !== switchAtTakeoff;
+    // Off the pure axes by more than ~20° it's the diagonal: a backflip or frontflip, by
+    // which way over the nose/tail it went.
+    const diagonal = Math.min(Math.abs(roll), Math.abs(flip)) > Math.max(Math.abs(roll), Math.abs(flip)) * 0.36;
+    const backward = (flip < 0) !== switchAtTakeoff;
+    const flipName = diagonal ? (backward ? 'backflip' : 'frontflip') : sideLed ? (back ? 'barrel roll' : 'toeside barrel roll') : back ? 'wildcat' : 'tamedog';
     const side = ((sideFlip ? yaw : spin) > 0) !== switchAtTakeoff ? 'fs' : 'bs';
     const parts: string[] = [];
     if (switchAtTakeoff) parts.push('switch');
@@ -141,7 +147,7 @@ export function createTrickReader(): TrickReader {
       // flip-led is a rodeo off a backward flip, a misty off a forward one.
       const kind = Math.abs(sideFlip ? yaw : spin) >= Math.abs(over) ? 'cork' : back ? 'rodeo' : 'misty';
       parts.push(`${side} ${times}${kind} ${turns}`);
-    } else if (flips > 0) parts.push(`${times}${sideLed ? (back ? 'backflip' : 'frontflip') : back ? 'wildcat' : 'tamedog'}`);
+    } else if (flips > 0) parts.push(`${times}${flipName}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);
     let grab = '';
     let held = MIN_GRAB;

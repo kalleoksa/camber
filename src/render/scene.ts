@@ -796,7 +796,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const railAxis = new THREE.Vector3();
   const tumbleAxis = new THREE.Vector3(1, 0.3, 0).normalize();
   let tumbleAngle = 0;
-  let flipShape = 0; // −1 backflip (heels) .. +1 frontflip (toes), the side flip's body shape, eased in and out
+  let flipShape = 0; // −1 barrel roll over the heels .. +1 over the toes, the side flip's body shape, eased in and out
   // Touchdown: the board is drawn from its air attitude onto the slope over a short blend
   // instead of jumping there in one tick. Render only — the sim judged the landing at contact.
   const landOffset = new THREE.Quaternion();
@@ -962,8 +962,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold;
     // Side flip, drawn. The shape is the rotation speed, as it is in the sim: tucked (stick
     // toward the flip) is a ball and turns fast, opened out (against) is long and turns slow.
-    // On top, which way over: a backflip arches back with the head thrown back looking for the
-    // landing, a frontflip folds toward the toes, chin in. A grab takes over from all of it.
+    // On top, which way over: a heelside roll arches back with the head thrown back looking for the
+    // landing, a toeside roll folds toward the toes, chin in. A grab takes over from all of it.
     const side = flipShape * (1 - view.grip);
     const flipping = Math.abs(side);
     const wild = Math.max(0, -side);

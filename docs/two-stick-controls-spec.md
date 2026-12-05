@@ -90,8 +90,8 @@ a rotation vector, as now: X spin, Y flip, a diagonal a cork, longer air a doubl
 
 **Side flips (left stick X, a flick, nothing wound up).** `air.sideFlips`. Charged with X
 centred, an X flick at the pop is a flip about the board's length toward that side of travel:
-over the heels a backflip, over the toes a frontflip (the end-over-end flips on Y are the
-wildcat and tamedog — see `docs/backcountry-reference.md`). Wound up, X is the spin as above, so the
+over the heels a barrel roll, over the toes a toeside barrel roll (the end-over-end flips on
+Y are the wildcat and tamedog; a diagonal between them is a backflip or frontflip — see `docs/backcountry-reference.md`). Wound up, X is the spin as above, so the
 flick-only small spin is gone — a short wind-up or pre-rotation replaces it. Thrown, a side
 flip is angular momentum: let go upside down and it carries on round. Once it is coming round
 (board within `air.corkRightMax` of the ground), a centred or opening stick spots the landing —
