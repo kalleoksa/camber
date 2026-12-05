@@ -6,14 +6,14 @@ import type { LandingRead, RiderMode, RiderState } from '../sim/state.ts';
 import type { HipConfig, KickerConfig, SlopeConfig, Terrain } from '../sim/terrain.ts';
 import { createContact } from '../sim/terrain.ts';
 import { length, vec3, type Vec3 } from '../sim/vec3.ts';
-import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
+import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
-import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
+import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
 import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
@@ -25,6 +25,7 @@ import { TICK_DT } from '../core/loop.ts';
  * lag rather than spin.
  */
 const MAX_FRAME_DT = 1 / 30;
+const LEG_SET: ReadonlySet<keyof RigDrivers> = new Set(LEG_KEYS);
 
 export type RiderView = {
   position: Vec3;
@@ -185,6 +186,8 @@ export type SceneView = {
   strain: { front: number; back: number };
   /** How far each hand falls short of its grab point, m. 0 when it reaches. */
   shortfall: { front: number; back: number };
+  /** Joint positions in the rider's frame (rig.ts). A diagnostic for scripts/grab-path.ts. */
+  joints: RigJoints;
   /** Solved elbow positions in the rider's frame, as rig.ts reports them. A diagnostic. */
   elbowAt: { front: THREE.Vector3; back: THREE.Vector3 };
   /** Hip-to-foot distance per leg. The knee angle it implies is what boardPitch tunes. */
@@ -836,6 +839,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
    * sim tick (secondary.ts), never a per-frame integration (§7.6).
    */
   const pressScratch = neutralDrivers();
+  const baseMirror = neutralDrivers();
   const slideScratch = neutralDrivers();
   /** Blend the body keys toward a pose; elbow poles the short way round, since they wrap. */
   const blendToward = (out: RigDrivers, to: RigDrivers, w: number): void => {
@@ -843,6 +847,17 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       let d = to[k] - out[k];
       if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
       out[k] += d * w;
+    }
+  };
+
+  // Riding pose to grab pose: legs on their ramp, the rest on the body's; elbow poles the
+  // short way round — mirrored, a riding pole at +π against a grab's near −π swept the
+  // elbow through a whole turn.
+  const blendGrab = (from: RigDrivers, to: RigDrivers, legs: number, rest: number): void => {
+    for (const k of BODY_KEYS) {
+      let d = to[k] - from[k];
+      if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
+      drivers[k] = from[k] + d * (LEG_SET.has(k) ? legs : rest);
     }
   };
 
@@ -893,21 +908,42 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     base.headYaw = view.switchRide ? -r.rideHeadYaw : r.rideHeadYaw;
 
     // Body leads, hand commits later — the grab path stays reachable the whole way (rig.ts).
+    // Within the body the legs lead: the knees pull the board up, then the chest folds to it.
     const bodyWeight = smoothstep(view.grip);
+    const legWeight = smoothstep(legGrip(view.grip, params));
     const handWeight = gripWeight(view.grip, params.grab.gripDelay);
     // Stick model 2 names its grab: that anchor's pose exactly, hand where it was authored.
     const named = params.grab.stickModel >= 2 ? GRABS[view.grabId]?.name : undefined;
     const anchor = named ? ANCHORS[named] : undefined;
     if (named && anchor) namedGrabBody(body, named, view.tweak);
     else grabBody(body, view.grabEdge, view.grabT, view.tweak);
-    // A switch grab: the regular grab's pose (and hands, below) mirrored nose-for-tail.
-    if (view.grabSwitch) mirrorDrivers(body);
-    for (const k of BODY_KEYS) drivers[k] = base[k] + (body[k] - base[k]) * bodyWeight;
     // The gripping arm's drivers were authored for a hand on the board, where they only steer
     // the elbow; as a free arm they fling the hand out wide. So that arm stays in the riding
     // pose until the hand commits and moves into the grab with it, elbow the short way round.
-    const frontReaches = view.grabFront !== view.grabSwitch;
-    armToward(frontReaches, base, body, handWeight);
+    if (!view.grabSwitch) {
+      blendGrab(base, body, legWeight, bodyWeight);
+      armToward(view.grabFront, base, body, handWeight);
+    } else {
+      // A switch grab is the regular grab mirrored nose-for-tail — the whole way in, not just
+      // its end pose. So the blend runs in the regular grab's frame (the riding pose mirrored
+      // into it) and the result is mirrored back, carrying the grip it is drawn with: the
+      // mirror turns a gripping arm's elbow pole differently from a free arm's. Mirroring only
+      // the grab pose, grip-less, broke the held elbow the wrong way on every switch grab, and
+      // blending two differently-mirrored poles swung it backward on the way in.
+      copyDrivers(baseMirror, base);
+      baseMirror.frontGrip = 0;
+      baseMirror.backGrip = 0;
+      mirrorDrivers(baseMirror);
+      blendGrab(baseMirror, body, legWeight, bodyWeight);
+      armToward(view.grabFront, baseMirror, body, handWeight);
+      // The gripping arm mirrors by the gripping rule throughout; the rig turns its free-arm
+      // bend by π to match (Rig.poleFlip). Grips are set for real further down.
+      drivers.frontGrip = view.grabFront ? 1 : 0;
+      drivers.backGrip = view.grabFront ? 0 : 1;
+      mirrorDrivers(drivers);
+    }
+    rig.poleFlip.front = view.grabSwitch && !view.grabFront;
+    rig.poleFlip.back = view.grabSwitch && view.grabFront;
     if (trick) {
       // Slide poses (poses.ts): across the rail toward the toes is the backside
       // boardslide (open), toward the heels the frontside (blind) — travel in board frame is (sin slide, ·, cos slide)
@@ -954,6 +990,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.headYaw += secondary.head;
     drivers.hipX += secondary.swayX;
     drivers.hipZ += secondary.swayZ;
+    // The body lags the board's tilt on the snow and folds over the knees on a landing,
+    // bending at the hips (secondary.ts, stepLanding).
+    drivers.hipRoll += secondary.landNose;
+    drivers.pelvisPitch += secondary.landHeel;
+    drivers.spineBend += secondary.landFold;
     // Carving posture (two-stick spec §8): legs and torso shape the turn apart. Heelside you
     // sit toward the heel and fold the chest forward over the toes; toeside the knees drive
     // at the snow while the hips stay over the board and the chest stays tall. The torso
@@ -1094,6 +1135,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     rider: rig.root,
     drivers,
     strain: rig.strain,
+    joints: rig.joints,
     shortfall: rig.shortfall,
     legSpan: rig.legSpan,
     elbowAt: rig.elbowAt,

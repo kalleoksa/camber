@@ -83,7 +83,7 @@ export function stepAirborne(
     // still held, or being let go — not a send. Without this, letting go of the held stick
     // after the pop read as a flick the other way and reversed the slow spin.
     const a = params.air;
-    const holding = params.input.scheme > 0 && a.preRotateGain > 0 && a.spinModel > 0 && Math.abs(state.windUp) > a.flickMin && input.lx * state.windUp >= 0;
+    const holding = params.input.scheme > 0 && a.preRotateGain > 0 && a.spinModel > 0 && a.loadToward <= 0 && Math.abs(state.windUp) > a.flickMin && input.lx * state.windUp >= 0;
     if (!holding && asked > Math.abs(state.spinRate)) setTakeoffSpin(state, input, params);
   } else if (!state.spinArmed && params.air.spinModel <= 0) {
     // coast
@@ -96,6 +96,8 @@ export function stepAirborne(
     // With side flips, X also reads about the board's length: toward a side flip it tucks it.
     // Against a spin or a nose/tail flip that part is perpendicular and drops out of the dot.
     let s = stickAlong(state, input, params);
+    // The yaw check below reads the stick alone, not the shape the body takes on its own.
+    const stick = s > 1 ? 1 : s < -1 ? -1 : s;
     const ax = state.spinAxis;
     // A flip's body shapes itself through the rotation as a rider's does: laid out off the
     // lip, tucked over the top, opening again as it comes round. Same momentum, so it is
@@ -109,6 +111,20 @@ export function stepAirborne(
     else if (s < -1) s = -1;
     const target = s >= 0 ? 1 + s * params.air.tuckGain : 1 + s * params.air.openGain;
     state.tuck += (target - state.tuck) * (1 - dm.exp(-params.air.tuckRate * dt));
+    // Not pointing toward the spin, the yaw is checked — how you spot the landing. Centred
+    // it slows over `air.checkRate`'s time, it doesn't stop dead; pushing against also opens
+    // the body (the tuck above), so that slows hardest. The flip part is left to recoverCork,
+    // so this never doubles up on a flip.
+    // Centred checks at `centreShare` of the rate, so a spin you let go of still mostly comes round.
+    if (params.air.centreCheck > 0 && stick <= 0) {
+      const r = state.spinRate;
+      // Small yaw (a carve carried off the lip) still checks at the whole rate.
+      const yaw = Math.abs(state.spinAxis.y * r);
+      const share = Math.max(params.air.centreShare, Math.min(1, params.air.centreFull / Math.max(yaw, 1e-6)));
+      const k = params.air.checkRate * (share + (1 - share) * -stick);
+      set(spinW, state.spinAxis.x * r, state.spinAxis.y * r * dm.exp(-k * dt), state.spinAxis.z * r);
+      setRotation(state, spinW, params);
+    }
   } else if (flips && (input.lx !== 0 || corkStick(input.ly, params) !== 0)) {
     // The stick read against the axis already turning: held, it holds the rotation — spin,
     // flip or the cork between — and eased, it slows it. It cannot swing the axis mid-air.
@@ -364,6 +380,10 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
   if (!flips && state.spinAxis.z === 0) return;
   if (Math.abs(input.ly) > dead) return;
   if (flips) {
+    // Still far over, the cork carries on: rotation about its tilted axis brings the board
+    // back round, and stripping the flip here would freeze it on its side.
+    axisY(boardUp, state.spinFrame);
+    if (params.air.corkCarry > 0 && dot(boardUp, state.groundNormal) < dm.cos(params.air.corkRightMax)) return;
     // Only the flip part unwinds; the spin part is left exactly as it was, so letting go
     // mid-flip can't turn the flip's momentum into yaw nobody asked for.
     set(spinW, state.spinAxis.x * state.spinRate, state.spinAxis.y * state.spinRate, state.spinAxis.z * state.spinRate);
@@ -418,8 +438,11 @@ function updateGrab(state: RiderState, input: InputSnapshot, params: Params, dt:
   let tweakTarget = 0;
 
   if (g.stickModel >= 2) {
-    // LB is the left hand and RB the right, always — riding regular that is front and back,
-    // and riding switch nothing mirrors. The stick picks where the hand goes; the grab is
+    // LB is the leading hand and RB the trailing one. Took off switch, the same bumper and
+    // stick is the switch version of the grab (`grab.switchGrabs`): mirrored nose-for-tail,
+    // the other physical hand — a switch method, not a regular grab reached the wrong way.
+    // (At 0, the older rule: LB the left hand always, nothing mirrored.) The stick picks
+    // where the hand goes; the grab is
     // fixed when the hand reaches and held until either is let go, so sweeping the stick
     // mid-grab only changes the tweak. Both bumpers: not yet anything (two-hand grabs).
     const hand = input.lb !== input.rb;
@@ -430,7 +453,7 @@ function updateGrab(state: RiderState, input: InputSnapshot, params: Params, dt:
       const spot = GRABS[state.grabId];
       state.grabEdge = spot ? spot.edge : 0;
       state.grabT = spot ? spot.t : 0.5;
-      state.grabSwitch = false;
+      state.grabSwitch = g.switchGrabs > 0 && state.switchRide;
     }
     // Let go with one hand and grab with the other: a different grab, picked fresh.
     if (held && state.grabHeld && input.lb !== state.grabFront) state.grabHeld = false;
@@ -539,7 +562,10 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   // Flying into a wall fast enough sticks: the board is slaved to the face, so only the
   // heading angle is judged — the roll test would bail every ollie onto a wall.
   const wall = onWall && n.y < dm.cos(params.wall.minAngle) && courseSpeed >= params.wall.minSpeed;
-  const phi = wall ? 0 : dm.acos(Math.min(1, Math.max(-1, dot(boardUp, n))));
+  // Legs bent for it (RT held, `compress`) bring the board onto the slope by up to
+  // `land.legReach` — knees and hips take up the tilt the body can't rotate away in the air.
+  const tilt = dm.acos(Math.min(1, Math.max(-1, dot(boardUp, n))));
+  const phi = wall ? 0 : Math.max(0, tilt - params.land.legReach * state.compress);
 
   // Impact: how hard you came down, judged apart from the angles. Absorbing (RT held,
   // `compress`) raises both limits. Flying onto a wall is an entry, not a landing.

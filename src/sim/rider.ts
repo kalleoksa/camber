@@ -83,8 +83,14 @@ export function tick(
   if (params.air.spinModel > 0) {
     const onSnow = state.mode !== 'airborne' && state.mode !== 'bailed';
     if (onSnow && input.rt > params.pop.trigger) {
-      // Only ever builds: easing off or crossing over to flick keeps what is loaded.
+      // Only ever builds: easing off or crossing over to flick keeps what is loaded —
+      // unless the stick stays over long enough that it isn't a flick but a change of mind.
+      // `spinRef` lags the stick (`air.spinRefRate`), so it only passes `air.windSwitch` on
+      // the other side after the stick has been held there (~0.3 s at 0.5); then the wind-up
+      // drops and loads again the new way. A send flicked just before letting go of RT never
+      // gets that far.
       const step = dt / Math.max(params.air.windTime, 1e-3);
+      if (state.windUp * state.spinRef < 0 && Math.abs(state.spinRef) > params.air.windSwitch) state.windUp = 0;
       const w = state.windUp;
       if (input.lx * w >= 0 && Math.abs(input.lx) > Math.abs(w)) {
         state.windUp = w < input.lx ? Math.min(input.lx, w + step) : Math.max(input.lx, w - step);

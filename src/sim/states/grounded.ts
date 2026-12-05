@@ -398,16 +398,27 @@ export function takeoffSpinRate(state: RiderState, input: InputSnapshot, params:
     const w = state.windUp;
     let amount: number;
     let way: number;
-    if (a.windAdds > 0) {
+    if (a.loadToward > 0 && Math.abs(w) > a.flickMin) {
+      // Loaded the way of the spin: RT let go sends it all, unless the stick is pushed back
+      // against it at the pop — as far as it is pushed, that much is held back.
+      const against = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      // A flick on further the same way still counts, so a short load never spins less than none.
+      const travel = (input.lx - state.spinRef) * (w > 0 ? 1 : -1);
+      amount = Math.max(Math.abs(w) * (1 - against), Math.min(1, Math.max(0, travel) * 0.5) * a.flickGain);
+      way = w;
+    } else if (a.windAdds > 0) {
       // The wind-up adds to the flick rather than replacing it: a send with no wind-up is the
       // flick's share of the spin, each bit of wind-up adds the rest on top, up to the full
       // rate. Replacing it made a short wind-up spin *less* than none — flick 0.5, then 0.15
       // the moment the wind-up passed `flickMin`.
       const travel = input.lx - state.spinRef;
       const flick = Math.min(1, Math.abs(travel) * 0.5) * a.flickGain;
-      const send = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      // Toward the spin, as far as it points; let go to centre (or nearly, on the wind-up side),
+      // `centreSend` of it — what the shoulders give back unwinding on their own.
+      const toward = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      const send = Math.abs(input.lx) < a.releaseBand ? a.centreSend + (1 - a.centreSend) * toward : toward;
       const wound = w !== 0 && send > 0;
-      amount = flick + Math.abs(w) * send * (1 - a.flickGain);
+      amount = a.windFull > 0 ? flick + (1 - flick) * Math.abs(w) * send : flick + Math.abs(w) * send * (1 - a.flickGain);
       way = wound ? -w : travel;
     } else if (Math.abs(w) > a.flickMin) {
       amount = Math.abs(w) * Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
@@ -525,6 +536,10 @@ export function setRotation(state: RiderState, w: Vec3, params: Params): void {
  */
 export function popFlipStick(state: RiderState, input: InputSnapshot, params: Params): number {
   if (params.input.scheme <= 0) return input.ly;
+  // A spin loaded the way it goes: the cork is where Y points at the pop, held or pushed late
+  // — the X of the stick is the spin, so Y is no longer the tuck into the lip.
+  const a = params.air;
+  if (a.spinModel > 0 && a.loadToward > 0 && Math.abs(state.windUp) > a.flickMin) return input.ly;
   const d = input.ly - state.flipRef;
   if (d * input.ly <= 0) return 0;
   const m = Math.min(Math.abs(d), Math.abs(input.ly), 1);
@@ -550,8 +565,8 @@ export function addSpin(state: RiderState, yawRate: number, params: Params): voi
 function preRotation(out: Vec3, state: RiderState, input: InputSnapshot, params: Params): boolean {
   const a = params.air;
   const w = state.windUp;
-  if (params.input.scheme <= 0 || a.preRotateGain <= 0 || a.spinModel <= 0) return false;
-  if (Math.abs(w) <= a.flickMin || input.lx * w <= 0) return false;
+  if (params.input.scheme <= 0 || a.preRotateGain <= 0 || a.spinModel <= 0 || a.loadToward > 0) return false;
+  if (Math.abs(w) <= a.flickMin || input.lx * w <= 0 || Math.abs(input.lx) < a.releaseBand) return false;
   const held = Math.min(1, Math.abs(input.lx) / Math.max(a.fullStick, 1e-3));
   const amount = Math.abs(w) * held * a.preRotateGain;
   const dir = a.switchFlips > 0 && state.switchRide ? -1 : 1;
@@ -624,6 +639,12 @@ export function rideOff(state: RiderState, input: InputSnapshot, params: Params,
   // the lip, the takeoff releases it — a slow spin set off the edge. Also what makes RT let
   // go a moment after the lip, rather than on it, still spin.
   if (preRotation(rotation, state, input, params)) setRotation(state, rotation, params);
+  // Loaded the way of the spin, rolling off the lip with RT still held sends it as a pop would.
+  const a = params.air;
+  if (a.spinModel > 0 && a.loadToward > 0 && params.input.scheme > 0 && Math.abs(state.windUp) > a.flickMin) {
+    state.popWindow = a.flickWindow;
+    setTakeoffSpin(state, input, params);
+  }
 }
 
 const travel = vec3();

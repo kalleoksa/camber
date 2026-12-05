@@ -1,7 +1,7 @@
 import { createHasher, type Hasher } from '../sim/hash.ts';
 import type { Params } from '../sim/params.ts';
 import * as dm from '../sim/dmath.ts';
-import { quat, rotate } from '../sim/quat.ts';
+import { axisY, quat, rotate } from '../sim/quat.ts';
 import type { RiderState } from '../sim/state.ts';
 import { vec3 } from '../sim/vec3.ts';
 
@@ -72,7 +72,24 @@ export type Secondary = {
   lookHold: number; // s left of the hold after touchdown
   ridingLook: number; // rad, the riding look `head` was measured from last tick
   inAir: number; // 0..1, eased airborne — fades out the ground-only body shifts (presses)
+  // Body lag on the snow (stepLanding): the body keeps its attitude as the board's tilt
+  // changes under it — touchdown, a lip — bent at the hips, then springs back. Board frame:
+  // toward the nose (about board X, drawn as hip roll), toward the heel (about board Z,
+  // drawn as pelvis pitch). Not in the hash: new fields there would change every take's.
+  landNose: number;
+  landNoseVel: number;
+  landHeel: number;
+  landHeelVel: number;
+  landFold: number; // rad, chest folded over the knees by the landing's absorb
+  landFoldVel: number;
+  hasUp: number; // 1 once lastUp holds a board up
+  lastUpX: number; // board up, world, last tick
+  lastUpY: number;
+  lastUpZ: number;
 };
+
+const LAND_KEYS = ['landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
+type LandKey = (typeof LAND_KEYS)[number];
 
 const CLOTH_KEYS = [
   'skirtX',
@@ -154,6 +171,16 @@ export function createSecondary(): Secondary {
     lookSign: 0,
     lookHold: 0,
     ridingLook: 0,
+    landNose: 0,
+    landNoseVel: 0,
+    landHeel: 0,
+    landHeelVel: 0,
+    landFold: 0,
+    landFoldVel: 0,
+    hasUp: 0,
+    lastUpX: 0,
+    lastUpY: 1,
+    lastUpZ: 0,
   };
 }
 
@@ -166,6 +193,8 @@ export function resetSecondary(sec: Secondary): void {
   sec.head = 0;
   sec.headVel = 0;
   for (let i = 0; i < CLOTH_KEYS.length; i++) sec[CLOTH_KEYS[i] as ClothKey] = 0;
+  for (let i = 0; i < LAND_KEYS.length; i++) sec[LAND_KEYS[i] as LandKey] = 0;
+  sec.lastUpY = 1;
 }
 
 export function copySecondary(dst: Secondary, src: Secondary): void {
@@ -177,6 +206,10 @@ export function copySecondary(dst: Secondary, src: Secondary): void {
   dst.headVel = src.headVel;
   for (let i = 0; i < CLOTH_KEYS.length; i++) {
     const k = CLOTH_KEYS[i] as ClothKey;
+    dst[k] = src[k];
+  }
+  for (let i = 0; i < LAND_KEYS.length; i++) {
+    const k = LAND_KEYS[i] as LandKey;
     dst[k] = src[k];
   }
 }
@@ -205,7 +238,12 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   // A grab takes over its own pose, so the crouch hands over to it as the grip comes on.
   // Opening to check a spin (spin model 1) straightens the body out of it: legs long, back up.
   const opening = params.air.spinModel > 0 && state.tuck < 1 ? Math.min(1, (1 - state.tuck) / Math.max(params.air.openGain, 1e-3)) : 0;
-  const compact = state.mode === 'airborne' ? (1 - state.grip) * (1 - opening) : 0;
+  // Coming down, inside `openTime` of touchdown, the legs reach for the snow: the compact
+  // air lets out by `landReach`, so the knees have travel left to absorb with.
+  const fall = -state.velocity.y;
+  const landing = state.mode === 'airborne' && fall > 0 && state.clearance < fall * r.openTime;
+  const reach = landing ? r.landReach : 0;
+  const compact = state.mode === 'airborne' ? (1 - state.grip) * (1 - opening) * (1 - reach) : 0;
   const easeAir = 1 - dm.exp(-params.rig.airCrouchRate * dt);
   sec.airCrouch += (compact - sec.airCrouch) * easeAir;
   sec.inAir += ((state.mode === 'airborne' ? 1 : 0) - sec.inAir) * easeAir;
@@ -245,9 +283,7 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const spinFraction = Math.max(-1, Math.min(1, yawRate / params.air.spinTakeoff));
   // Spin model 1 has a real wind-up: draw that (loaded against the spin, so negated into the
   // spin's sign); model 0 has only the carve held through the charge.
-  const wind = !grounded ? 0 : params.air.spinModel > 0 ? clamp(-state.windUp, 1) : clamp(state.edge * state.compress, 1);
-  const fall = -state.velocity.y;
-  const landing = airborne && fall > 0 && state.clearance < fall * r.openTime;
+  const wind = !grounded ? 0 : params.air.spinModel > 0 ? clamp(params.air.loadToward > 0 ? state.windUp : -state.windUp, 1) : clamp(state.edge * state.compress, 1);
   const lip = airborne && state.airTime < r.lipSpreadTime;
   const square = landing ? 1 : 0;
   // Shoulders lead a carve: the heading's rate, from the last tick's heading.
@@ -312,8 +348,47 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   sec.hipYawVel += (kh * (hipYawTarget - sec.hipYaw) - ch * sec.hipYawVel) * dt;
   sec.hipYaw += sec.hipYawVel * dt;
 
+  stepLanding(sec, state, params, absorb, dt);
   stepCloth(sec, state, params, dt);
   stepLoose(sec, state, params, dt);
+}
+
+const upScratch = vec3();
+
+/**
+ * The body doesn't turn with every change of the board's tilt. Riding, the sim sets the
+ * board on the snow tick by tick — flat on the slope at touchdown, tipped over a lip or a
+ * knuckle — and the rider arrives at the attitude they had, the hips and knees taking up
+ * the difference before the body comes back over the board. In the air the body turns with
+ * the board: a cork is the whole rider. Each snow tick reads last tick's board up in the
+ * new board frame and keeps `landFollow` of that turn; a damped spring brings it back.
+ * The absorb folds the chest over the knees too: the landing's hip drop, bent at the hips.
+ */
+function stepLanding(sec: Secondary, state: RiderState, params: Params, absorb: number, dt: number): void {
+  const r = params.rig;
+  const snow = state.mode === 'grounded' || state.mode === 'walled';
+  if (snow && sec.hasUp > 0 && r.landFollow > 0) {
+    upScratch.x = sec.lastUpX;
+    upScratch.y = sec.lastUpY;
+    upScratch.z = sec.lastUpZ;
+    rotate(upScratch, inverseOf(state.spinFrame), upScratch);
+    const max = r.landFollowMax;
+    sec.landNose = clamp(sec.landNose + dm.atan2(upScratch.z, upScratch.y) * r.landFollow, max);
+    sec.landHeel = clamp(sec.landHeel + dm.atan2(upScratch.x, upScratch.y) * r.landFollow, max);
+  }
+  axisY(upScratch, state.spinFrame);
+  sec.lastUpX = upScratch.x;
+  sec.lastUpY = upScratch.y;
+  sec.lastUpZ = upScratch.z;
+  sec.hasUp = 1;
+  const k = r.landStiffness;
+  const c = 2 * r.chainDamping * Math.sqrt(k);
+  sec.landNoseVel += (-k * sec.landNose - c * sec.landNoseVel) * dt;
+  sec.landNose += sec.landNoseVel * dt;
+  sec.landHeelVel += (-k * sec.landHeel - c * sec.landHeelVel) * dt;
+  sec.landHeel += sec.landHeelVel * dt;
+  sec.landFoldVel += (k * (absorb * r.landFold - sec.landFold) - c * sec.landFoldVel) * dt;
+  sec.landFold += sec.landFoldVel * dt;
 }
 
 function wrapPi(a: number): number {

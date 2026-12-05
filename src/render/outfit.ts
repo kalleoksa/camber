@@ -98,6 +98,9 @@ export const OUTFIT = {
   ] as [number, number, number, number][],
   jacketSquare: 2.6, // cross-section superellipse: 2 is an ellipse, higher is boxier
   jacketHem: 0.03, // m below the hips the band ends — the first rings above, kept in step
+  // The lower body rides up on the thighs: tilted until the band clears the top of each thigh
+  // where it leaves the band's outline, by this much. A crouch's thighs came up through it.
+  hemClear: 0.02, // m
   sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
   elbow: 0.074, // m radius
@@ -232,6 +235,85 @@ function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE
 const legUp = new THREE.Vector3();
 const legDown = new THREE.Vector3();
 const legBend = new THREE.Quaternion();
+const hemInv = new THREE.Quaternion();
+const hemHip = new THREE.Vector3();
+const hemDir = new THREE.Vector3();
+const hemAt = new THREE.Vector3();
+const hemAxis = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Where a point sits against the band's outline in plan: 1 on it, more outside (ringTube's superellipse). */
+function outsideBand(x: number, z: number): number {
+  const band = OUTFIT.jacketRings[1] ?? [0, 1, 1, 1];
+  const e = OUTFIT.jacketSquare;
+  return Math.abs(x / (x < 0 ? band[2] : band[3])) ** e + Math.abs(z / band[1]) ** e;
+}
+
+/** Offsets across the leg, of its radius: the axis first (it sets the radius), then each side. */
+const HEM_SIDES = [0, 0.7, -0.7] as const;
+
+/** m down a line in plan from (x0, z0) to where it leaves the band's outline; −1 if it doesn't within `len`. */
+function bandExit(x0: number, z0: number, dx: number, dz: number, len: number): number {
+  if (outsideBand(x0, z0) > 1 || outsideBand(x0 + len * dx, z0 + len * dz) <= 1) return -1;
+  let lo = 0;
+  let hi = len;
+  for (let k = 0; k < 12; k++) {
+    const m = (lo + hi) / 2;
+    if (outsideBand(x0 + m * dx, z0 + m * dz) > 1) hi = m;
+    else lo = m;
+  }
+  return hi;
+}
+
+/**
+ * Tilt the jacket's lower body up over one thigh. In the pelvis frame (the jacket's rest frame):
+ * where the thigh's axis leaves the band's outline in plan, the top of the baggy pant leg there
+ * against the bottom of the band is how far that side of the hem has to come up. It hinges on
+ * the far side, so the hem rides up where the thigh pushes and stays where it doesn't. A thigh
+ * that hangs inside the outline tilts nothing.
+ */
+function poseHem(hem: THREE.Object3D, thigh: THREE.Object3D, pelvis: THREE.Object3D, thighLen: number): void {
+  const o = OUTFIT;
+  const band = o.jacketRings[1] ?? [0, 0, 0, 0];
+  hem.position.set(0, 0, 0);
+  hem.quaternion.identity();
+  hemInv.copy(pelvis.quaternion).invert();
+  hemHip.subVectors(thigh.position, pelvis.position).applyQuaternion(hemInv);
+  hemDir.set(0, 1, 0).applyQuaternion(thigh.quaternion).applyQuaternion(hemInv);
+  const flat = Math.hypot(hemDir.x, hemDir.z);
+  if (flat < 0.1) return;
+  const ex = hemDir.x / flat;
+  const ez = hemDir.z / flat;
+  const span = 2 * Math.max(band[1], band[2], band[3]);
+  // The axis, then a line down each side of the leg: a side leaves the outline somewhere else,
+  // nearer the hinge, where the same tilt lifts the hem less. The steepest tilt any needs wins.
+  let angle = 0;
+  let r = o.thighTop;
+  for (const side of HEM_SIDES) {
+    const x0 = hemHip.x - ez * side * r;
+    const z0 = hemHip.z + ex * side * r;
+    const s = bandExit(x0, z0, hemDir.x, hemDir.z, thighLen);
+    if (s < 0) continue;
+    if (side === 0) {
+      // The pant leg's radius that far down (pantLeg's profile), for the side lines too.
+      const f = s / thighLen;
+      r = f < 0.12 ? o.thighTop * (1 + (0.1 * f) / 0.12) : f < 0.35 ? o.thighTop * 1.1 + (o.thighFull - o.thighTop * 1.1) * ((f - 0.12) / 0.23) : o.thighFull;
+    }
+    // The top of the leg's section in a vertical plane: a tube leaning by `dir` stands
+    // r / |dir in plan| tall over its axis there, less off to the side.
+    const top = hemHip.y + s * hemDir.y + Math.sqrt(1 - side * side) * Math.min(r / flat, 2 * r);
+    const lift = top + o.hemClear - band[0];
+    // Lever from the hinge, across the far side of the band, to where this line leaves.
+    const lever = (x0 + s * hemDir.x) * ex + (z0 + s * hemDir.z) * ez + span / 2;
+    if (lift > 0 && lever > 0) angle = Math.max(angle, Math.atan2(lift, lever));
+  }
+  if (angle <= 0) return;
+  hemAt.set(ex, 0, ez);
+  hemAxis.crossVectors(hemAt, UP);
+  hem.quaternion.setFromAxisAngle(hemAxis, angle);
+  hemAt.multiplyScalar(-span / 2).setY(band[0]);
+  hem.position.copy(hemAt).applyQuaternion(hem.quaternion).negate().add(hemAt);
+}
 
 /** m the cuff sits back (+X) of the ankle point: the boot shaft's own offset in board.ts. */
 const CUFF_BACK = 0.015;
@@ -474,7 +556,7 @@ function skinned(geometry: THREE.BufferGeometry, material: THREE.Material, bones
 }
 
 /** The jacket's bones, as `jacket` binds them. */
-type JacketBones = { skirt: THREE.Bone; torso: THREE.Bone; chest: THREE.Bone };
+type JacketBones = { skirt: THREE.Bone; torso: THREE.Bone; chest: THREE.Bone; hems: [THREE.Bone, THREE.Bone] };
 
 /**
  * The jacket, hem to collar, one skinned shell. It folds between the lower spine and the upper
@@ -487,16 +569,20 @@ function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
   const mid = spine * SPINE_CURL_AT;
   const rings = smoothRings(o.jacketRings.map(([y, w, f, b]): Ring => [y > 0 ? y * k : y, w, f, b]), 0.012);
   const look = jacketLook();
-  const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, 72, (_x, y): Weights => {
+  const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, 72, (_x, y, z): Weights => {
+    // The lower body rides up on the thighs (bones 3 and 4, each tilting its own side, front leg
+    // on +Z), less and less up to the chest, so the cloth bunches rather than shears.
+    const h = 1 - smooth(0.04, 0.3, y);
+    const f = smooth(-0.04, 0.04, z);
     if (y >= 0.15) {
       const t = smooth(mid - 0.06, mid + 0.06, y);
-      return [1, 1 - t, 2, t, 0, 0, 0, 0];
+      return [1, (1 - t) * (1 - h), 2, t * (1 - h), 3, h * f, 4, h * (1 - f)];
     }
     const t = smooth(0.04, 0.14, y); // skirt → lower spine
-    return [0, 1 - t, 1, t, 0, 0, 0, 0];
+    return [0, (1 - t) * (1 - h), 1, t * (1 - h), 3, h * f, 4, h * (1 - f)];
   }, look.bump);
   const id = (): THREE.Matrix4 => new THREE.Matrix4();
-  return skinned(geometry, cloth().jacket, [b.skirt, b.torso, b.chest], [id(), id(), id()]);
+  return skinned(geometry, cloth().jacket, [b.skirt, b.torso, b.chest, b.hems[0], b.hems[1]], [id(), id(), id(), id(), id()]);
 }
 
 /**
@@ -750,9 +836,9 @@ function coatAt(coat: THREE.BufferGeometry, y: number, z: number, side: 'front' 
 
 /**
  * Trims from the jacket reference, rigid on the bones they move with: the hood's drawcords out
- * of the collar front and the zip's puller (upper back), the hem's cord locks at each hip (skirt).
+ * of the collar front and the zip's puller (upper back), the hem's cord locks at each hip (its side's hem bone).
  */
-function coatTrims(coat: THREE.BufferGeometry, spine: number, head: number, upper: THREE.Object3D, skirt: THREE.Object3D): THREE.Object3D[] {
+function coatTrims(coat: THREE.BufferGeometry, spine: number, head: number, upper: THREE.Object3D, hems: readonly THREE.Object3D[]): THREE.Object3D[] {
   const k = spine / REST_SPINE;
   const out = new THREE.Vector3(-1, 0, 0);
   const pieces: THREE.Object3D[] = [];
@@ -769,7 +855,7 @@ function coatTrims(coat: THREE.BufferGeometry, spine: number, head: number, uppe
     // A short loop out of the hem's side, its lock hanging below.
     const at = coatAt(coat, -0.02, side, 'side');
     const hem = drawcord([at.clone().add(new THREE.Vector3(0, 0, side * 0.004)), at.clone().add(new THREE.Vector3(-0.004, -0.02, side * 0.012)), at.clone().add(new THREE.Vector3(-0.006, -0.04, side * 0.014))]);
-    skirt.add(hem);
+    hems[side > 0 ? 0 : 1]?.add(hem); // the hem bone that side's band is skinned to
     pieces.push(hem);
   }
   // The zip up the storm collar's front, and its puller hanging from the top.
@@ -1585,9 +1671,12 @@ export function dress(
   seg.chest.add(upper);
   const chestBone = new THREE.Bone();
   upper.add(chestBone);
-  const coat = jacket(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone });
+  // One per hip, under the skirt so the cloth spring still swings them; posed from the thighs.
+  const hems: [THREE.Bone, THREE.Bone] = [new THREE.Bone(), new THREE.Bone()];
+  skirtBone.add(...hems);
+  const coat = jacket(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone, hems });
   hang(seg.torso, coat);
-  pieces.push(...coatTrims(coat.geometry, lengths.spine, lengths.spine + lengths.neck, upper, skirtBone));
+  pieces.push(...coatTrims(coat.geometry, lengths.spine, lengths.spine + lengths.neck, upper, hems));
 
   // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
   // root beside the arm segments, like the legs'.
@@ -1617,6 +1706,8 @@ export function dress(
       legDown.set(0, 1, 0).applyQuaternion(s.quaternion);
       legBend.setFromUnitVectors(legUp, legDown);
       leg.shin.quaternion.copy(legBend).multiply(t.quaternion);
+      const hem = hems[i];
+      if (hem) poseHem(hem, t, seg.pelvis, lengths.thigh);
     }
     // Sleeves the same way, from the upper back down: the shoulder is the chest's frame turned
     // from the rest hang onto the upper arm, the elbow that bent onto the forearm. No twist
