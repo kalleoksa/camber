@@ -13,7 +13,7 @@ import { createLight } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
-import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
+import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
 import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
@@ -173,6 +173,8 @@ export type SceneView = {
   strain: { front: number; back: number };
   /** How far each hand falls short of its grab point, m. 0 when it reaches. */
   shortfall: { front: number; back: number };
+  /** Joint positions in the rider's frame (rig.ts). A diagnostic for scripts/grab-path.ts. */
+  joints: RigJoints;
   /** Solved elbow positions in the rider's frame, as rig.ts reports them. A diagnostic. */
   elbowAt: { front: THREE.Vector3; back: THREE.Vector3 };
   /** Hip-to-foot distance per leg. The knee angle it implies is what boardPitch tunes. */
@@ -1065,6 +1067,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     rider: rig.root,
     drivers,
     strain: rig.strain,
+    joints: rig.joints,
     shortfall: rig.shortfall,
     legSpan: rig.legSpan,
     elbowAt: rig.elbowAt,

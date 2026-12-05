@@ -510,6 +510,8 @@ export type Rig = {
   elbowAt: { front: THREE.Vector3; back: THREE.Vector3 };
   /** Spine direction, hips to shoulders. The frame board attitude should be measured in. */
   torsoAxis: THREE.Vector3;
+  /** Joint positions in the root's frame after `apply`: a diagnostic for the grab-path check (scripts/grab-path.ts). */
+  joints: RigJoints;
   /** Foot separation the leg solve produced. A diagnostic — the board is derived from it. */
   readonly stance: number;
   apply(drivers: RigDrivers, params: Params): void;
@@ -525,6 +527,11 @@ export type Rig = {
   /** Outfit pieces the clip check measures (scripts/clip-check.ts). */
   fit: Outfit['fit'];
 };
+
+export type RigJoints = Record<
+  'hip' | 'hipF' | 'hipB' | 'kneeF' | 'kneeB' | 'footF' | 'footB' | 'midBack' | 'chest' | 'head' | 'shoulderF' | 'shoulderB' | 'handF' | 'handB',
+  THREE.Vector3
+>;
 
 const pivotAt = new THREE.Vector3();
 const pivotMoved = new THREE.Vector3();
@@ -666,6 +673,11 @@ export function createRig(): Rig {
   const legSpan = { front: 0, back: 0 };
   const elbowAt = { front: new THREE.Vector3(), back: new THREE.Vector3() };
   const torsoAxis = new THREE.Vector3(0, 1, 0);
+  const v3 = (): THREE.Vector3 => new THREE.Vector3();
+  const joints: RigJoints = {
+    hip: v3(), hipF: v3(), hipB: v3(), kneeF: v3(), kneeB: v3(), footF: v3(), footB: v3(), midBack: v3(),
+    chest: v3(), head: v3(), shoulderF: v3(), shoulderB: v3(), handF: v3(), handB: v3(),
+  };
   const kneeF = new THREE.Vector3();
   const kneeB = new THREE.Vector3();
   const boardLong = new THREE.Vector3();
@@ -680,6 +692,7 @@ export function createRig(): Rig {
     legSpan,
     elbowAt,
     torsoAxis,
+    joints,
     showReach(on: boolean): void {
       reachOverlay = on;
       if (!on) {
@@ -870,6 +883,7 @@ export function createRig(): Rig {
         }
 
         (front ? elbowAt.front : elbowAt.back).copy(elbow);
+        (front ? joints.shoulderF : joints.shoulderB).copy(shoulder);
         placeBone(front ? armLU : armRU, shoulder, elbow, r.upperArm);
         placeBone(front ? armLL : armRL, elbow, hand, r.forearm);
         // The mitt rides the end of the forearm, not the target, so a hand that cannot
@@ -920,6 +934,18 @@ export function createRig(): Rig {
       placeBone(thighR, hipR, kneeB, r.thigh);
       placeBone(shinR, kneeB, footB, r.shin);
       outfit.pose();
+      joints.hip.copy(hipCentre);
+      joints.hipF.copy(hipL);
+      joints.hipB.copy(hipR);
+      joints.kneeF.copy(kneeF);
+      joints.kneeB.copy(kneeB);
+      joints.footF.copy(footF);
+      joints.footB.copy(footB);
+      joints.midBack.copy(midBack);
+      joints.chest.copy(chestPos);
+      joints.head.copy(head.position);
+      joints.handF.copy(mittF.position);
+      joints.handB.copy(mittB.position);
       // Boot shafts follow the shins, in the board's frame.
       tmpQuat.copy(board.quaternion).invert();
       aimShaft(bindF, dir.subVectors(kneeF, footF).applyQuaternion(tmpQuat));

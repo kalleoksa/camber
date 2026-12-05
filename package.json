@@ -14,6 +14,7 @@
     "spin": "node scripts/spin-probe.ts",
     "gate": "node scripts/pose-gate.ts",
     "clip": "node scripts/clip-check.ts",
+    "grabs": "node scripts/grab-path.ts",
     "airs": "node scripts/air-table.ts",
     "lanes": "node scripts/lanes.ts",
     "gen-check": "node scripts/gen-check.ts",
