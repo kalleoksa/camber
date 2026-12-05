@@ -276,12 +276,12 @@ export const ANCHORS: Record<string, RigDrivers> = {
   mute: pose({
     // Hips, fold and curl set by grab-path search (npm run grabs): the chest folded at the
     // hips sat 13 cm into the back thigh; it rounds at the upper back instead.
-    hipX: 0.145,
+    hipX: 0.205,
     hipY: -0.65,
     hipZ: 0.065,
     hipYaw: -0.07,
-    pelvisPitch: -0.055,
-    hipRoll: -0.495,
+    pelvisPitch: 0.095,
+    hipRoll: -0.195, // was −0.495: the front trouser cuff sat 3 cm under the deck (npm run clip)
     spineBend: 0.14,
     spineSide: -0.1,
     spineTwist: -0.4,
@@ -316,7 +316,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
    * fall out of the hand target, and the trailing arm is up and out as the counterweight.
    */
   melon: pose({
-    hipX: 0.1, // was 0.05
+    hipX: 0.145, // was 0.05, then 0.1; with kneeSplay, the back trouser cuff out from under the deck (npm run clip)
     hipY: -0.65, // was −0.55: with hipX, the hand reaches the board (in play it was 8% short) and the knee stays above the deck
     hipZ: -0.29,
     hipYaw: -0.59,
@@ -336,7 +336,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     tweakRoll: 0.35,
     headYaw: 0.79,
     headPitch: 0,
-    kneeSplay: 0.72,
+    kneeSplay: 0.61,
     stanceScale: 1,
     frontShoulderSwing: -0.6,
     frontShoulderOut: -1,
