@@ -47,6 +47,11 @@ export type Secondary = {
   lastVy: number;
   lastVz: number;
   lastHeading: number;
+  // Balance: rad the body tips toward the board's heel (+X, so − is toward the toes) to stand
+  // along what it feels as up — gravity plus the board's own acceleration. Sprung, so it lags
+  // and swings through a turn change like a body, not a hinge.
+  lean: number;
+  leanVel: number;
   armX: number; // rad, arms swung toward the heel (+) or toe
   armXVel: number;
   armZ: number; // rad, arms out along the board toward the nose (+)
@@ -98,6 +103,8 @@ const CLOTH_KEYS = [
   'swayXVel',
   'swayZ',
   'swayZVel',
+  'lean',
+  'leanVel',
   'armYaw',
   'armYawVel',
   'armOpen',
@@ -143,6 +150,8 @@ export function createSecondary(): Secondary {
     swayXVel: 0,
     swayZ: 0,
     swayZVel: 0,
+    lean: 0,
+    leanVel: 0,
     armYaw: 0,
     armYawVel: 0,
     armOpen: 0,
@@ -321,6 +330,8 @@ function wrapPi(a: number): number {
 }
 
 const accel = vec3();
+const gravityUp = vec3();
+const felt = vec3();
 
 /**
  * Loose body. The board's acceleration, into the board frame and smoothed, pushes the
@@ -345,6 +356,25 @@ function stepLoose(sec: Secondary, state: RiderState, params: Params, dt: number
     sec.accY += (local.y - sec.accY) * k;
     sec.accZ += (local.z - sec.accZ) * k;
   }
+  // Balance on the snow: the felt up is the smoothed acceleration plus gravity's reaction,
+  // seen from the board. Gravity is world up, so in the board frame it is the inverse
+  // rotation of (0, g, 0). A carve's load tips it into the turn, a traverse tips it uphill
+  // off the slope's normal (stand plumb, board edged in), a brake tips it back against the stop.
+  // Snow only: a wallride's lean is the wall's own (gravity is scaled there), drawn as before.
+  let leanTarget = 0;
+  if (state.mode === 'grounded' && state.panelIndex < 0 && !fresh) {
+    gravityUp.x = 0;
+    gravityUp.y = params.world.gravity;
+    gravityUp.z = 0;
+    rotate(felt, inverseOf(state.spinFrame), gravityUp);
+    const fx = felt.x + sec.accX;
+    const fy = felt.y + sec.accY;
+    leanTarget = clamp(dm.atan2(fx, Math.max(fy, 1e-3)), r.leanMax);
+  }
+  const kl = r.leanRate * r.leanRate;
+  const cl = 2 * r.leanDamping * r.leanRate;
+  sec.leanVel += (kl * (leanTarget - sec.lean) - cl * sec.leanVel) * dt;
+  sec.lean += sec.leanVel * dt;
   sec.lastVx = v.x;
   sec.lastVy = v.y;
   sec.lastVz = v.z;

@@ -17,7 +17,10 @@ export function createSkid(): Skid {
   return {
     apply(view, params, dt) {
       const r = params.rig;
-      const on = view.mode === 'grounded' && view.speed > 2 && r.skidYaw > 0;
+      // With the sim's skid on (two sticks, `ground.skidAngle`), the board's swing is real and
+      // only the one-stick brake is still drawn here.
+      const simSkid = params.input.scheme > 0 && params.ground.skidAngle > 0;
+      const on = view.mode === 'grounded' && view.speed > 2 && r.skidYaw > 0 && !simSkid;
       // Two sticks: the right stick's skid, signed — pushed toward the toes, the tail goes
       // toward the toes (a frontside shift, on the heels). LT has no side; it takes the edge's.
       const two = params.input.scheme > 0;

@@ -43,6 +43,9 @@ export function tick(
   const steer = winding ? params.air.windSteer : 1;
   state.edge = dampScalar(state.edge, input.lx * dir * steer, params.ground.edgeResponse, dt);
   const onSnow = state.mode === 'grounded' || state.mode === 'walled';
+  // The speed check's swing is the board against its line on the snow; off it there is no
+  // line, so it lets go without turning the board.
+  if (!onSnow) state.skidOffset = 0;
   if (!two) {
     state.stance = dampScalar(state.stance, input.ly * dir, params.ground.stanceResponse, dt);
   } else {

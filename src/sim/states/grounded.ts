@@ -73,6 +73,19 @@ export function stepGrounded(
     const delta = wrapAngle(state.headingTarget - state.heading);
     state.heading = wrapAngle(state.heading + delta * (1 - dm.exp(-params.land.headingSnap * dt)));
   }
+  // The speed check (two sticks): right stick X swings the board off its line, as far as the
+  // posture lets it — a small tail push tucked, across neutral, nearly square stood back —
+  // and back in line as the stick lets go. The heading takes only the change, so the carve
+  // keeps steering underneath. Stick toward the toes pushes the trailing end that way: the
+  // leading end goes toward the heels, raising heading, riding either way round.
+  const skidModel = g.skidAngle > 0 && params.input.scheme > 0;
+  if (skidModel) {
+    const post = state.posture;
+    const reach = post > 0 ? g.skidAngle + (g.skidTuckAngle - g.skidAngle) * post : g.skidAngle + (g.skidTallAngle - g.skidAngle) * -post;
+    const was = state.skidOffset;
+    state.skidOffset = dampScalar(was, state.brake * reach, g.skidRate, dt);
+    state.heading = wrapAngle(state.heading + state.skidOffset - was);
+  }
 
   // Wallride (§9): a face steeper than `wall.minAngle`, taken fast enough, is ridden with
   // gravity scaled down. Same ground model otherwise — the board is slaved to the wall, so a
@@ -165,6 +178,10 @@ export function stepGrounded(
   const skidding = state.skid !== 0 ? 1 : 0;
   grip *= 1 + (params.land.skidGrip - 1) * skidding;
   grip *= 1 + (params.powder.grip - 1) * powder;
+  // How far across the travel the board is (sin of the angle), and how much of a speed check
+  // is on: the brake is the board across, and its scrub is lost, not handed back to forward.
+  const across = speedBefore > 1e-6 ? Math.min(1, Math.abs(vl) / speedBefore) : 0;
+  const checking = skidModel ? Math.min(1, Math.abs(state.skidOffset) / Math.max(g.skidTuckAngle, 1e-3)) : 0;
   const vlAfter = vl * dm.exp(-Math.max(grip, 0) * dt);
   const scrubbed = Math.abs(vl) - Math.abs(vlAfter);
 
@@ -175,7 +192,7 @@ export function stepGrounded(
   const vfRotated = Math.sign(vf) * Math.sqrt(Math.max(0, speedBefore * speedBefore - vlAfter * vlAfter));
   // A butter is a pivot, not a carve: scrub is not handed back, so the board can come round
   // while the rider keeps travelling the way they were going.
-  vf += (vfRotated - vf) * g.carveHold * (1 - butter) * (1 - skidding);
+  vf += (vfRotated - vf) * g.carveHold * (1 - butter) * (1 - skidding) * (1 - checking);
   vl = vlAfter;
   state.scrub = scrubbed / dt;
 
@@ -186,7 +203,8 @@ export function stepGrounded(
     // Posture (two sticks): a tuck cuts the air drag, standing tall adds to it. 1 on one stick.
     const post = state.posture;
     const airDrag = post > 0 ? 1 + post * (g.tuckDrag - 1) : 1 - post * (g.tallDrag - 1);
-    const drag = (g.drag * speed * speed * airDrag + brake * g.brakeDecel + (walled ? params.wall.drag : 0) + friction) * dt;
+    const braking = skidModel ? g.skidBrake * across * checking : brake * g.brakeDecel;
+    const drag = (g.drag * speed * speed * airDrag + braking + (walled ? params.wall.drag : 0) + friction) * dt;
     const carveCost = g.edgeDrag * edgeMag * edgeGrip * scrubbed;
     const keep = Math.max(0, speed - drag - carveCost) / speed;
     vf *= keep;
@@ -205,6 +223,12 @@ export function stepGrounded(
   const post = state.posture;
   const postureYaw = post > 0 ? 1 + post * (g.tuckCarve - 1) : 1 - post * (g.tallCarve - 1);
   let yaw = state.edge * g.carveYaw * speedFactor(speed, g.speedFactorKnee) * (1 + stanceMag * g.stanceYawGain) * postureYaw;
+  // The load a carve can hold: past `carveGMax` g across the board the turn opens up rather
+  // than tightening with speed. ω·v is the load, so the cap on ω falls as speed rises.
+  if (g.carveGMax > 0 && speed > 1e-3) {
+    const cap = ((g.carveGMax * params.world.gravity) / speed) * postureYaw;
+    yaw = yaw > cap ? cap : yaw < -cap ? -cap : yaw;
+  }
   if (speed < g.pivotSpeed) {
     // Low-authority skid pivot so a stopped rider isn't stuck facing the wrong way.
     yaw += state.edge * g.pivotYaw * (1 - speed / g.pivotSpeed);

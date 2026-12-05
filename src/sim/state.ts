@@ -95,6 +95,8 @@ export type RiderState = {
   grabHeld: boolean;
   /** rad/s the board keeps turning on the snow after a landing — the spin carried into a skid. + raises heading. */
   skid: number;
+  /** Two sticks: rad the speed check's skid has swung the board off its line, eased toward the right stick. + raises heading. Applied to heading as it changes. */
+  skidOffset: number;
   /** A sketchy landing that was sketchy only for being under- or over-rotated: a counter-push on the right stick in the landing window saves it. */
   saveable: boolean;
   /** This landing was reverted (right stick flicked the way of the skid in the landing window). */
@@ -170,6 +172,7 @@ export function createRiderState(spawn: Spawn): RiderState {
     grabId: -1,
     grabHeld: false,
     skid: 0,
+    skidOffset: 0,
     saveable: false,
     reverted: false,
     stickArmed: false,
@@ -235,6 +238,7 @@ export function resetRiderState(state: RiderState): void {
   state.grabId = -1;
   state.grabHeld = false;
   state.skid = 0;
+  state.skidOffset = 0;
   state.saveable = false;
   state.reverted = false;
   state.stickArmed = false;
@@ -299,6 +303,7 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.grabId = src.grabId;
   dst.grabHeld = src.grabHeld;
   dst.skid = src.skid;
+  dst.skidOffset = src.skidOffset;
   dst.saveable = src.saveable;
   dst.reverted = src.reverted;
   dst.stickArmed = src.stickArmed;

@@ -43,12 +43,19 @@ Triggers and buttons:
 - **Left stick Y — posture, the speed control.**
   - Forward: tuck. Knees and chest down, drag × `ground.tuckDrag` (< 1), carve radius a
     little wider (`ground.tuckCarve`). This is how you carry speed into a feature.
-  - Back: stand tall. Drag × `ground.tallDrag` (> 1), carve tighter. A soft speed check
-    without skidding.
+  - Back: stand tall. Drag × `ground.tallDrag` (> 1), carve much tighter
+    (`ground.tallCarve`) — on an edge it is the sharp carve, hips dropped into the turn
+    (`rig.driveDrop`), not a stand. Flat, a soft speed check without skidding.
   - Analog both ways. Truth: you don't speed up by pushing a button, you stop losing it.
-- **Right stick X — skid.** The lower body kicks the tail out: grip drops, the board
-  swings across the direction of travel toward the stick side, speed bleeds through the
-  existing edge drag. Combined with left stick back it is a hard stop. Replaces LT brake.
+- **Right stick X — skid.** The lower body kicks the tail out: grip drops and the board
+  swings off its line toward the stick side, in the sim (`state.skidOffset`), by how far the
+  posture lets it — `ground.skidTuckAngle` tucked (a small check that keeps the speed),
+  `skidAngle` neutral (scrubs and turns), `skidTallAngle` stood back (nearly square: the
+  straight brake). The brake is the board across the travel (`ground.skidBrake` × how far
+  across) and its scrub isn't handed back to forward speed. The board comes back in line as
+  the stick lets go. Replaces LT brake. See `docs/carving-plan.md`.
+- **Carve load.** A carve's turn rate is capped at `ground.carveGMax` g across the board, so
+  fast carves open into long arcs instead of tightening with speed.
 - **Right stick Y — press.** Weight toward the nose (up) or tail (down). Becomes `stance`,
   which today comes from left stick Y. Past `butter.press` it is a butter (§5).
 

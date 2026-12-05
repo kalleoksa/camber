@@ -31,13 +31,26 @@ export const params = {
     edgeDrag: 0.35, // fraction of scrubbed speed lost outright at full edge
     stanceYawGain: 0.55, // extra yaw authority at full nose/tail press
     stanceGripLoss: 0.35, // grip lost at full press
-    brakeDecel: 9.0, // m/s² at full LT
+    brakeDecel: 9.0, // m/s² at full LT — with skidAngle on, at the board square across the travel
     brakeGripLoss: 0.7, // grip lost at full LT — the scrub half of brake/scrub
+    // A carve's turn rate is capped at this many g across the board (yaw ≤ g·this/speed, scaled
+    // by posture like the yaw). Below ~45 km/h a full edge never reaches it; above, carves open
+    // into long arcs instead of pulling 2 g. 0: older rule, no cap
+    carveGMax: 1.3,
+    // Two sticks: the skid turns the board in the sim. Right stick X swings it this far off its
+    // line, by posture — and back in line as the stick lets go. The brake is the board across
+    // the travel (brakeDecel × how far across), so the straight brake falls out of it.
+    // 0: older rule, a flat brake with the yaw only drawn
+    skidAngle: 0.9, // rad off the line at full right stick, posture neutral — a skid that scrubs and turns
+    skidTuckAngle: 0.3, // rad tucked (left stick forward) — the small speed check
+    skidTallAngle: 1.35, // rad stood back (left stick back) — the straight brake, nearly square across
+    skidRate: 6.0, // 1/s the board swings out and back
+    skidBrake: 8.0, // m/s² of brake with the board square across the travel, scaled by how far across it is; the scrub the grip takes adds to it
     // Two sticks: left stick Y is posture on the snow. Forward tucks, back stands tall.
     tuckDrag: 0.6, // × air drag at full tuck — you don't speed up, you stop losing it
     tallDrag: 2.0, // × air drag standing tall — a soft speed check without skidding
-    tuckCarve: 0.85, // × carve yaw at full tuck — a wider turn
-    tallCarve: 1.15, // × carve yaw standing tall — a tighter one
+    tuckCarve: 0.8, // × carve yaw at full tuck — the long, fast carve (was 0.85)
+    tallCarve: 1.4, // × carve yaw stood back — the sharp carve, hips down into it (was 1.15)
     normalSmoothing: 12.0, // 1/s, board-to-terrain alignment rate
     edgeResponse: 9.0, // 1/s, stick-to-edge-angle rate
     stanceResponse: 9.0, // 1/s, stick-to-stance rate — weight shifts, it isn't an edge
@@ -379,7 +392,15 @@ export const params = {
     landBlendSketchy: 0.2, // s after a sketchy one
     terrainAbsorb: 0.012, // m the hips drop per m/s² the board is pushed up (transitions, a landing ramp's bottom); rise over knuckles and rollers
     terrainAbsorbMax: 0.16, // m either way
-    edgeRoll: 0.55, // rad of board tip at full edge, drawn only
+    edgeRoll: 0.2, // rad of board tip at full edge stick, drawn only, on top of the balance lean (was 0.55, all of it)
+    // Balance (drawn): the rider stands along the felt up — gravity plus the board's own
+    // acceleration — so a carve leans by its load, a traverse stands plumb with the board edged
+    // into the hill, a brake leans back against the stop. Sprung, so turns change like a body.
+    leanGain: 1.0, // × the balance angle drawn. 0: older look, the edge stick's roll only
+    leanRate: 7.0, // rad/s natural rate of the lean spring — lower is a looser, later body
+    leanDamping: 0.75, // ζ of it — under 1 swings a little through the edge change
+    leanMax: 1.05, // rad (60°), the most the rider and board tip
+    edgeLift: 1.0, // × half the waist × sin(tip) the board is lifted, so it rides on its low edge rather than through the snow
     absorbPerImpact: 0.022, // m of extra hip drop per m/s of landing impact
     edgeHipShift: 0.1, // m of hip lean toward the edge at full edge
     stanceHipShift: 0.14, // m of hip travel toward nose/tail at full press
@@ -447,14 +468,14 @@ export const params = {
     // Carving posture (docs/two-stick-controls-spec.md §8). Driven by the load across the
     // board — the smoothed board-frame acceleration the loose body already reads — so legs
     // and torso shape the turn apart, and a set edge at walking speed carries no posture.
-    carveLoadFull: 0.25, // g across the board at which the posture is full — the sim's hardest carves pull 0.2–0.3 g
-    carveCrouch: 0.12, // m the hips drop at full load; the load passes zero between turns, so you rise there
+    carveLoadFull: 0.7, // g across the board at which the posture is full (was 0.25: every turn was a full-load pose; real carves pull 0.5–1.3 g)
+    carveCrouch: 0.2, // m the hips drop at full load; the load passes zero between turns, so you rise there
     crossUnderSpeed: 14.0, // m/s above which the hips stop rising between turns — the legs swing under a low body
     crossUnderFade: 4.0, // m/s over which that comes in
     crossUnderHold: 0.7, // fraction of the full-load crouch held between turns at speed
     angulation: 0.35, // rad the torso tips back toward the outside at full load — legs in, chest over the edge
     heelSit: 0.08, // m the hips move toward the heel edge on a heelside turn — sitting into it
-    heelSitDrop: 0.06, // m of extra hip drop on a heelside turn
+    heelSitDrop: 0.1, // m of extra hip drop on a heelside turn
     heelArms: 0.35, // rad both arms come forward on a heelside turn, counterweight to the sit
     toeKneeDrive: 0.35, // rad the knees turn toward the toes on a toeside turn (kneeSplay down) — driven at the snow
     toeHipBack: 0.03, // m the hips stay toward the heel on a toeside turn, over the board while the knees go in
@@ -466,6 +487,9 @@ export const params = {
     tuckFold: 0.35, // rad the chest folds over the knees at full tuck
     tallRise: 0.05, // m the hips come up standing tall
     tallFold: 0.15, // rad the chest straightens standing tall
+    driveDrop: 0.14, // m the hips drop stood back in a fully loaded carve — the sharp carve, laid into the turn
+    driveFold: 0.25, // rad the chest folds over the knees doing it on the heels
+    skidCounter: 0.8, // fraction of the skid's swing the upper body turns back against it, shoulders furthest — staying on the line
     tuckArmSwing: 0.45, // rad the arms come forward at full tuck
     tuckElbow: 0.7, // rad more elbow bend at full tuck — arms pulled in
     // Side flips, drawn. The shape follows the sim's tuck — a ball turns fast, a layout slow —

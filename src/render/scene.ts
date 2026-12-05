@@ -15,8 +15,12 @@ import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from '.
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
+import { BOARD } from './board.ts';
 import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
+
+/** Half the board's waist: rolled onto an edge, the board is lifted by this × sin(roll). */
+const BOARD_WAIST_HALF = BOARD.waist / 2;
 
 /**
  * The hip spring moved to `secondary.ts` and is stepped on the sim tick, which is what makes
@@ -44,6 +48,7 @@ export type RiderView = {
   compress: number;
   scrub: number;
   brake: number;
+  skidOffset: number; // rad the speed check has swung the board off its line (sim)
   shiftPivot: number; // 0 an air shifty about the board's centre, 1 a speed check's tail pushed round the front binding
   speed: number;
   mode: RiderMode;
@@ -91,6 +96,7 @@ const view: RiderView = {
   compress: 0,
   scrub: 0,
   brake: 0,
+  skidOffset: 0,
   shiftPivot: 0,
   speed: 0,
   mode: 'airborne',
@@ -140,6 +146,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.compress = prev.compress + (cur.compress - prev.compress) * alpha;
   view.scrub = cur.scrub;
   view.brake = cur.brake;
+  view.skidOffset = prev.skidOffset + (cur.skidOffset - prev.skidOffset) * alpha;
   view.shiftPivot = 0;
   view.speed = length(cur.velocity);
   view.time = (prev.tick + (cur.tick - prev.tick) * alpha) * TICK_DT;
@@ -796,6 +803,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const railAxis = new THREE.Vector3();
   const tumbleAxis = new THREE.Vector3(1, 0.3, 0).normalize();
   let tumbleAngle = 0;
+  const edgeUp = new THREE.Vector3();
   let flipShape = 0; // −1 barrel roll over the heels .. +1 over the toes, the side flip's body shape, eased in and out
   // Touchdown: the board is drawn from its air attitude onto the slope over a short blend
   // instead of jumping there in one tick. Render only — the sim judged the landing at contact.
@@ -958,8 +966,19 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.hipX += heel * r.heelSit + toe * r.toeHipBack;
     drivers.spineBend += load * r.angulation;
     drivers.kneeSplay -= toe * r.toeKneeDrive;
-    // Posture: the tuck folds the chest over the knees, standing tall straightens it.
-    drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold;
+    // Posture: the tuck folds the chest over the knees, standing tall straightens it. Stood
+    // back in a loaded carve is the sharp carve instead: the hips drop and the body lays into
+    // the turn, folded over on the heels, knees driven on the toes — standing tall fades out.
+    const back = Math.max(0, -view.posture);
+    const drive = back * Math.abs(load);
+    drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold * (1 - Math.abs(load));
+    drivers.hipY -= drive * r.driveDrop;
+    drivers.spineBend += back * heel * r.driveFold;
+    drivers.kneeSplay -= back * toe * r.toeKneeDrive;
+    // The speed check: the board swings off the line under a body that stays on it, so the
+    // hips and shoulders turn back against the skid, the shoulders furthest.
+    drivers.hipYaw -= view.skidOffset * r.skidCounter * 0.4;
+    drivers.spineTwist -= view.skidOffset * r.skidCounter * 0.6;
     // Side flip, drawn. The shape is the rotation speed, as it is in the sim: tucked (stick
     // toward the flip) is a ball and turns fast, opened out (against) is long and turns slow.
     // On top, which way over: a heelside roll arches back with the head thrown back looking for the
@@ -1123,9 +1142,16 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
       // Edge roll is cosmetic and only means anything on snow.
       if ((view.mode === 'grounded' || view.mode === 'walled') && !view.onPanel) {
-        // Local +X is the heel side (design §1), so a toe edge tips −X down.
-        roll.setFromAxisAngle(zAxis, view.edge * params.rig.edgeRoll);
+        // Local +X is the heel side (design §1), so a toe edge tips −X down. The body stands
+        // along the felt up (secondary lean, + toward the heel), board and all; the edge
+        // stick adds a little of its own. Rolled about the board's middle, the low edge would
+        // sink into the snow, so the board is lifted onto it.
+        const r = params.rig;
+        const tip = Math.max(-r.leanMax, Math.min(r.leanMax, view.edge * r.edgeRoll - secondary.lean * r.leanGain));
+        roll.setFromAxisAngle(zAxis, tip);
         rig.root.quaternion.multiply(roll);
+        edgeUp.set(0, 1, 0).applyQuaternion(rig.root.quaternion);
+        rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(tip)) * BOARD_WAIST_HALF * r.edgeLift);
       }
       if (view.mode === 'railed') {
         // Tip the whole rider about the rail toward the side the lean is falling to —
