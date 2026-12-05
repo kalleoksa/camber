@@ -283,6 +283,12 @@ function momentumFlip(state: RiderState, params: Params): boolean {
   return params.air.flipMomentum > 0 && params.air.flipRate > 0 && ax.y === 0 && (ax.x !== 0 || ax.z !== 0);
 }
 
+/** A cork, rodeo or misty under the momentum rule: a flip part (X or Z) with spin in it. */
+function momentumCork(state: RiderState, params: Params): boolean {
+  const ax = state.spinAxis;
+  return params.air.corkMomentum > 0 && params.air.flipRate > 0 && ax.y !== 0 && (ax.x !== 0 || ax.z !== 0);
+}
+
 /**
  * Spin model 1: the stick read against the rotation already turning, −1 (fully against,
  * opening out) .. +1 (fully toward, tucking in). Full stick toward a flip is a full tuck: a
@@ -308,7 +314,8 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
   if (rate <= 0 || state.popWindow > 0) return;
   const dead = params.air.corkDeadzone;
   const k = 1 - dm.exp(-rate * dt);
-  if (momentumFlip(state, params)) {
+  const cork = momentumCork(state, params);
+  if (cork || momentumFlip(state, params)) {
     // A flip keeps its momentum wherever it is — let go upside down and it carries on
     // round. Only once it is coming round (board within `air.corkRightMax` of the ground)
     // does letting go spot the landing: the flip unwinds and the board rights. Stick still
@@ -316,8 +323,14 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
     if (stickAlong(state, input, params) > params.air.corkDeadzone1) return;
     axisY(boardUp, state.spinFrame);
     if (dot(boardUp, state.groundNormal) < dm.cos(params.air.corkRightMax)) return;
-    set(spinW, state.spinAxis.x * state.spinRate, 0, state.spinAxis.z * state.spinRate);
-    scale(spinW, 1 - k);
+    // Coming round, not going out: just off the lip a slow flip (and every cork, whose board
+    // up leaves upright slowly) is still in the window, and catching it there would unwind
+    // the flip before it had gone round at all.
+    rotate(spinWorld, state.spinFrame, state.spinAxis);
+    cross(levelAxis, spinWorld, boardUp);
+    if (dot(levelAxis, state.groundNormal) * state.spinRate < 0) return;
+    // Only the flip part unwinds: a cork's spin carries on round, as a flat spin, untouched.
+    set(spinW, state.spinAxis.x * state.spinRate * (1 - k), state.spinAxis.y * state.spinRate, state.spinAxis.z * state.spinRate * (1 - k));
     setRotation(state, spinW, params);
     // Spotting the landing is still the body turning, so it turns about the centre of mass.
     const com = state.com;

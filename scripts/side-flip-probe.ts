@@ -160,7 +160,7 @@ for (const k of [0, 1]) for (const f of [0.6, 0.8, 1]) for (const d of [-1, 1]) 
 
 // Edge tilt: carve on an edge into the lip, charge with the stick centred, flick Y at the pop
 // and hold it to the last rotation. Prints the edge the pop saw and what it became.
-function rideEdge(kickerIndex: number, carve: number, ly: number, wind = 0) {
+function rideEdge(kickerIndex: number, carve: number, ly: number, wind = 0, letGo = false) {
   const s = createRiderState({ position: { x: lineX, y: t.sample(lineX, 0, createContact()).height + 1.5, z: 0 }, heading: Math.PI });
   const reader = createTrickReader();
   let ki = 0;
@@ -182,7 +182,7 @@ function rideEdge(kickerIndex: number, carve: number, ly: number, wind = 0) {
       }
     } else if (s.mode === 'airborne' && air >= 0 && ki === kickerIndex) {
       if (air < params.air.flickWindow) (inp.ly = ly), (inp.lx = -wind);
-      else inp.ly = wind === 0 ? (s.airYaw < 1.5 * Math.PI ? Math.sign(ly) : 0) : ly;
+      else inp.ly = wind === 0 ? (s.airYaw < 1.5 * Math.PI ? Math.sign(ly) : 0) : letGo ? 0 : ly;
     }
     const was = s.mode;
     const edge = s.edge;
@@ -216,3 +216,6 @@ for (const carve of [0, 0.5, 1, -0.5, -1]) for (const ly of [-1, 1]) console.log
 
 console.log('\nEdge tilt with a wind-up — straight approach, wound during the charge, sent with a Y flick:');
 for (const wind of [1, -1, 0.6, -0.6]) for (const ly of [-1, 1]) console.log(`kicker 0 wind ${String(wind).padStart(4)} ly ${String(ly).padStart(2)}  `, rideEdge(0, 0, ly, wind));
+
+console.log('\nCorks let go after the flick — the flip part carries on, caught coming round:');
+for (const wind of [1, -1, 0.6, -0.6]) for (const ly of [-1, 1]) console.log(`kicker 0 wind ${String(wind).padStart(4)} ly ${String(ly).padStart(2)}  `, rideEdge(0, 0, ly, wind, true));

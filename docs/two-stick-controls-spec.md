@@ -123,8 +123,7 @@ other way. That falls out of adding the pop's pitch to the flip; no special case
 | Toward the spin | Tuck — arms in | × up to `1 + air.tuckGain` |
 | Centred | Neutral | Checked toward rest at `air.checkRate` |
 | Against the spin | Open — arms out, counter-rotating | × down to `1 − air.openGain` |
-| Y held | Keeps the cork axis | Centring Y comes out of a cork (`air.corkRecover`) |
-| Toward a flip | Tucks through | A flip with no spin (wildcat, tamedog, barrel roll, backflip) keeps its momentum; let go as it comes round (within `air.corkRightMax`) and the landing is spotted (`air.flipMomentum`) |
+| Toward a flip | Tucks through | A flip or cork keeps its momentum (`air.corkMomentum` for corks); let go as it comes round (within `air.corkRightMax`) and the landing is spotted (`air.flipMomentum`) |
 
 **Slow spins: pre-rotation.** A big jump gives 1.5–2 s of air, so a 360 needs a third of
 the rate a park kicker does. A whip can't hit that reliably: the smallest flick is already
