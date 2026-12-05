@@ -413,9 +413,12 @@ export function takeoffSpinRate(state: RiderState, input: InputSnapshot, params:
       // the moment the wind-up passed `flickMin`.
       const travel = input.lx - state.spinRef;
       const flick = Math.min(1, Math.abs(travel) * 0.5) * a.flickGain;
-      const send = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      // Toward the spin, as far as it points; let go to centre (or nearly, on the wind-up side),
+      // `centreSend` of it — what the shoulders give back unwinding on their own.
+      const toward = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      const send = Math.abs(input.lx) < a.releaseBand ? a.centreSend + (1 - a.centreSend) * toward : toward;
       const wound = w !== 0 && send > 0;
-      amount = flick + Math.abs(w) * send * (1 - a.flickGain);
+      amount = a.windFull > 0 ? flick + (1 - flick) * Math.abs(w) * send : flick + Math.abs(w) * send * (1 - a.flickGain);
       way = wound ? -w : travel;
     } else if (Math.abs(w) > a.flickMin) {
       amount = Math.abs(w) * Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
@@ -526,7 +529,7 @@ function preRotation(out: Vec3, state: RiderState, input: InputSnapshot, params:
   const a = params.air;
   const w = state.windUp;
   if (params.input.scheme <= 0 || a.preRotateGain <= 0 || a.spinModel <= 0 || a.loadToward > 0) return false;
-  if (Math.abs(w) <= a.flickMin || input.lx * w <= 0) return false;
+  if (Math.abs(w) <= a.flickMin || input.lx * w <= 0 || Math.abs(input.lx) < a.releaseBand) return false;
   const held = Math.min(1, Math.abs(input.lx) / Math.max(a.fullStick, 1e-3));
   const amount = Math.abs(w) * held * a.preRotateGain;
   const dir = a.switchFlips > 0 && state.switchRide ? -1 : 1;

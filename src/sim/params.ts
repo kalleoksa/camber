@@ -115,7 +115,7 @@ export const params = {
     // whatever the stick does then; pushed back against at the pop cancels it. Stick Y at the
     // pop (or `flickWindow` after) corks it. 0: counter-rotation, as above — load against and
     // point toward at the pop to send; held the same way through the pop is the slow pre-rotation.
-    loadToward: 1,
+    loadToward: 0,
     windTime: 0.5, // s of stick held while charging to a full wind-up: a short hold is a 360, a full one a 1080
     windRelease: 8.0, // 1/s the wind-up unloads once RT is let go on the snow without popping
     windLandReset: 1, // 1: touching down clears the wind-up, so the next spin can load either way. 0: older rule — it only unloads with RT off, never to zero, and the sign it had blocks loading the other way
@@ -123,6 +123,9 @@ export const params = {
     windSteer: 0.2, // fraction of stick X that still edges the board while winding up — the rest loads the upper body, so the board holds its line
     flickGain: 0.5, // fraction of spinTakeoff a flick gives with no wind-up — stick travel across the last ~0.2 s
     windAdds: 1, // 1: wind-up adds to the flick's spin (continuous); 0: replaces it past flickMin (a short wind-up spun less than none)
+    windFull: 1, // 1: a full wind-up sent sends the full spin whatever the flick — spin = flick + (1 − flick) × wind-up × send, so sending a moment before letting go of RT no longer halves it. 0: older sum, the flick was half the spin
+    centreSend: 0.6, // fraction of the wind-up sent when the stick is let go to centre at the pop rather than pointed toward the spin — the shoulders unwinding on their own
+    releaseBand: 0.35, // |stick| on the wind-up side below which it counts as let go (centreSend), not held through the pop (slow pre-rotation)
     flickMin: 0.15, // wind-up (0..1) below which there is none, and a flick alone sets the spin
     flickWindow: 0.2, // s after the pop a flick still counts (model 1)
     fullStick: 0.7, // model 1: stick deflection that counts as full, on each axis — a diagonal (a cork) reaches ~0.7 on both

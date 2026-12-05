@@ -261,17 +261,19 @@ welded together.
   (`grab.easeGrip`). The rig's springs come down and under-damp a little: chain stiffness
   roughly halved, `chainDamping` 0.75 → 0.6, `airCrouchRate` 6 → 3.5, hip spring 250 →
   180 at ζ 0.85. Slower tweak recovery makes a late release costlier at the landing.
-- **Load the way you spin (by play, `air.loadToward`).** Counter-rotation (load against,
-  point toward at the pop) missed spins in play: let the stick come back with RT and the
-  send read as nothing, or as a flick the wrong way. Now RT plus the stick loads the spin
-  the way it goes, and letting go of RT sends all of it, whatever the stick does then.
-  Pushed back against at the pop it is held back. Stick Y at the pop (or `flickWindow`
-  after) is the cork; there is no separate slow pre-rotation. A centred stick in the air
-  checks yaw at `centreShare` 0.15 of `checkRate` (yaw under `centreFull` 0.5 rad/s, a
-  carve's leftover, still at the whole rate). The old check ate half a spin: a 0.4 s load
-  let go after the pop came round 120°, now 283°. A cork let go of while the board is still
-  more than `corkRightMax` over keeps its flip (`corkCarry`). Stripping it there froze the
-  board on its side, and every let-go cork bailed.
+- **Counter-rotation kept, its send forgiven (by play).** Spins were missed in play. A full
+  wind-up now sends a full spin however the flick is timed (`air.windFull`: spin = flick +
+  (1 − flick) × wind-up × send). The old sum made the flick half of it, so sending a moment
+  before letting go of RT cost a third. Letting the stick go to centre at the pop, inside
+  `releaseBand` on the wind-up side, sends `centreSend` 0.6 of it: the shoulders unwinding
+  on their own. Before, that sent nothing, or a sliver of pre-rotation. Held past the band
+  through the pop it is still the slow pre-rotation. `air.loadToward` 1 loads the way of
+  the spin instead; tried, and kept off by play.
+  A centred stick in the air checks yaw at `centreShare` 0.15 of `checkRate`; yaw under
+  `centreFull` 0.5 rad/s, a carve's leftover, still checks at the whole rate. The old check
+  ate half a spin: a 0.4 s wind-up centred after the pop came round 120°, now ~320°.
+  A cork let go of while the board is still more than `corkRightMax` over keeps its flip
+  (`corkCarry`). Stripping it there froze the board on its side, and every let-go cork bailed.
 - **Levelling moves the whole rotation.** In flight the takeoff surface's up (`airUp`)
   is rotated toward the ground below at `air.levelRate`, and the board with it, as one
   rigid rotation. A full spin about any axis returns the board to its takeoff attitude, so
