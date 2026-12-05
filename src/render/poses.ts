@@ -160,6 +160,8 @@ export const ANCHORS: Record<string, RigDrivers> = {
    * nose, front hand reaching toward it, back arm out toward the tail for balance. A tail
    * press is this mirrored.
    */
+  // Rail arms: ShoulderOut is negative for out-to-the-side. These three were seeded with
+  // positive Out, which draws the arm across the body — both forearms sat in the chest.
   press: pose({
     hipY: -0.18,
     pelvisPitch: 0.2,
@@ -167,13 +169,13 @@ export const ANCHORS: Record<string, RigDrivers> = {
     spineSide: 0.35,
     headYaw: 0.9,
     kneeSplay: 0.55,
-    frontShoulderSwing: 0.7,
-    frontShoulderOut: 0.8,
-    frontElbow: 0.2,
+    frontShoulderSwing: 0.3,
+    frontShoulderOut: -1,
+    frontElbow: 0.35,
     frontElbowPole: -3.1,
-    backShoulderSwing: 0.2,
-    backShoulderOut: 0.7,
-    backElbow: 0.5,
+    backShoulderSwing: 0.3,
+    backShoulderOut: -1,
+    backElbow: 0.35,
     backElbowPole: -0.2,
   }),
 
@@ -192,13 +194,13 @@ export const ANCHORS: Record<string, RigDrivers> = {
     headYaw: 0.9,
     headPitch: 0.15,
     kneeSplay: 0.5,
-    frontShoulderSwing: 0.5,
-    frontShoulderOut: 0.6,
+    frontShoulderSwing: 0.35,
+    frontShoulderOut: -1.1,
     frontElbow: 0.35,
     frontElbowPole: -3.1,
-    backShoulderSwing: 0.3,
-    backShoulderOut: 0.9,
-    backElbow: 0.4,
+    backShoulderSwing: 0.2,
+    backShoulderOut: -1.1,
+    backElbow: 0.35,
     backElbowPole: -0.2,
   }),
 
@@ -214,13 +216,13 @@ export const ANCHORS: Record<string, RigDrivers> = {
     spineSide: 0.45,
     headYaw: 0.95,
     kneeSplay: 0.6,
-    frontShoulderSwing: 0.85,
-    frontShoulderOut: 0.9,
-    frontElbow: 0.15,
+    frontShoulderSwing: 0.5,
+    frontShoulderOut: -0.7,
+    frontElbow: 0.2,
     frontElbowPole: -3.1,
-    backShoulderSwing: 0.1,
-    backShoulderOut: 0.5,
-    backElbow: 0.6,
+    backShoulderSwing: -0.2,
+    backShoulderOut: -1.2,
+    backElbow: 0.35,
     backElbowPole: -0.2,
   }),
 
