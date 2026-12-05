@@ -243,9 +243,28 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const fall = -state.velocity.y;
   const landing = state.mode === 'airborne' && fall > 0 && state.clearance < fall * r.openTime;
   const reach = landing ? r.landReach : 0;
-  const compact = state.mode === 'airborne' ? (1 - state.grip) * (1 - opening) * (1 - reach) : 0;
+  const airborne0 = state.mode === 'airborne';
+  // A flip's own shapes (scene.ts) take over while it turns, so the pop and suck-up give way.
+  const ax = state.spinAxis;
+  const flip = airborne0 && params.air.flipRate > 0 ? Math.min(1, (Math.sqrt(ax.x * ax.x + ax.z * ax.z) * Math.abs(state.spinRate)) / params.air.flipRate) : 0;
+  // Pop extension: just off the snow the legs drive long, by how fast the rider rises off
+  // the surface left — the pop's own speed, so a kicker's launch alone doesn't count.
+  const v0 = state.velocity;
+  const rise = v0.x * state.airUp.x + v0.y * state.airUp.y + v0.z * state.airUp.z;
+  const extending = airborne0 && r.popExtend + r.popArms > 0 && state.airTime < r.popExtendTime;
+  const ext = extending ? Math.min(1, Math.max(0, rise / Math.max(r.popExtendSpeed, 1e-3))) * (1 - state.grip) * (1 - flip) : 0;
+  // Suck-up: once extended, the knees come up — deepest climbing and over the top, back to the
+  // air crouch on the way down. It replaces the crouch's slow ease rather than adding to it.
+  let shape = 1;
+  if (r.suckUp > 0 && airborne0) {
+    if (extending) shape = 0;
+    else if (fall < r.suckUpFall) shape = 1 + (r.suckUp / Math.max(r.airCrouch, 1e-3) - 1) * (1 - flip);
+  }
+  const compact = airborne0 ? (1 - state.grip) * (1 - opening) * (1 - reach) * shape : 0;
+  // The reach for the landing lets out at its own rate, quick enough to show inside openTime.
+  const rate = landing && r.landReachRate > 0 ? r.landReachRate : r.suckUp > 0 && airborne0 ? r.suckUpRate : params.rig.airCrouchRate;
+  sec.airCrouch += (compact - sec.airCrouch) * (1 - dm.exp(-rate * dt));
   const easeAir = 1 - dm.exp(-params.rig.airCrouchRate * dt);
-  sec.airCrouch += (compact - sec.airCrouch) * easeAir;
   sec.inAir += ((state.mode === 'airborne' ? 1 : 0) - sec.inAir) * easeAir;
   // On snow the legs soak up the terrain: pushed up into a transition the hips sink, over
   // a knuckle or roller they rise. `accY` is the board-up acceleration (stepLoose, last tick).
@@ -263,7 +282,7 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   }
   // Posture (two sticks): tucked the hips drop, stood tall they come up. 0 on one stick.
   const posture = state.posture > 0 ? -state.posture * r.tuckDrop : -state.posture * r.tallRise;
-  const target = -state.compress * params.rig.crouchDepth - absorb - terrain - sec.airCrouch * params.rig.airCrouch - carveDrop + posture;
+  const target = -state.compress * params.rig.crouchDepth - absorb - terrain - sec.airCrouch * params.rig.airCrouch + ext * r.popExtend - carveDrop + posture;
   const k = params.rig.hipStiffness;
   const acc = k * (target - sec.hipY) - 2 * params.rig.hipDamping * Math.sqrt(k) * sec.hipVel;
   sec.hipVel += acc * dt;
@@ -335,7 +354,7 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const a = params.air;
   const tuck = airborne && a.spinModel > 0 ? state.tuck : 1;
   const opened = tuck < 1 ? ((1 - tuck) / Math.max(a.openGain, 1e-3)) * r.armSpread : -((tuck - 1) / Math.max(a.tuckGain, 1e-3)) * r.armTuck;
-  const armOpenTarget = lip || landing ? Math.max(r.armSpread, opened) : opened;
+  const armOpenTarget = (lip || landing ? Math.max(r.armSpread, opened) : opened) + ext * r.popArms;
   const hipYawTarget = wind * r.hipWind + (airborne ? spinFraction * r.hipLead * (1 - square) : 0);
   const ka = r.armChainStiffness;
   const ca = 2 * r.chainDamping * Math.sqrt(ka);

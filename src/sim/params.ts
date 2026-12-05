@@ -469,6 +469,15 @@ export const params = {
     airFold: 0.15, // rad of extra fold at the hips
     airCrouchRate: 3.5, // 1/s (was 6) it comes on after takeoff and goes as a grab takes over
     landReach: 0.6, // 0..1 of the air crouch let out over the last openTime before touchdown — legs reach for the snow, so the absorb has somewhere to go. 0: older rule, lands compact
+    landReachRate: 10.0, // 1/s the legs let out for the landing — quick enough to show inside openTime. 0: older rule, at airCrouchRate (3.5/s only got ~65% of the way there)
+    // Pop and suck-up (render only): legs drive long off the lip, then pull up toward the chest.
+    popExtend: 0.12, // m the hips rise off the board at a full pop — the legs straightening. 0: off
+    popArms: 0.5, // rad the arms come up and out with it
+    popExtendTime: 0.15, // s after leaving the snow the extension lasts
+    popExtendSpeed: 3.0, // m/s rising off the surface left (the pop's own speed, not the kicker's) for the full extension — a big charge opens more
+    suckUp: 0.32, // m the hips come toward the board while climbing and over the top — the knees to the chest. Replaces airCrouch's depth there; airCrouch is held on the way down. 0: older rule, the air crouch alone
+    suckUpRate: 6.0, // 1/s the suck-up comes on after the extension and eases back to airCrouch past the top
+    suckUpFall: 2.0, // m/s of falling past the top the suck-up holds until — about 0.2 s
     landFollow: 0.7, // 0..1 of a change in the board's tilt on the snow (touchdown onto the slope, a lip, a knuckle) the body doesn't take at once: it bends at the hips over the board, then comes back. 0: off, the body turns rigidly with the board
     landFollowMax: 0.5, // rad cap on that bend, each axis
     landFold: 1.8, // rad of fold at the hips per m of landing absorb (absorbPerImpact): the chest comes over the knees. 0: off
