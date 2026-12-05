@@ -261,13 +261,26 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
   const flips = params.air.flipRate > 0;
   if (rate <= 0 || state.popWindow > 0) return;
   const dead = params.air.corkDeadzone;
-  // The off-axis part lives in X under the flip rule, in Z under the older one. A side flip
-  // (Z under the flip rule) is never unwound or righted: thrown, it is angular momentum, and
-  // letting go of the stick only opens the body up and slows it (stepAirborne's tuck). It
-  // has to come round on its own, and the landing test judges where it got to.
-  if (flips ? state.spinAxis.x === 0 : state.spinAxis.z === 0) return;
-  if (Math.abs(input.ly) > dead) return;
   const k = 1 - dm.exp(-rate * dt);
+  if (flips && state.spinAxis.x === 0) {
+    if (state.spinAxis.z === 0) return;
+    // A side flip keeps its momentum wherever it is — let go upside down and it carries on
+    // round. Only once it is coming round (board within `air.corkRightMax` of the ground)
+    // does letting go spot the landing: the flip unwinds and the board rights. Stick still
+    // held toward the flip tucks straight through the window into the next one.
+    const dir = params.air.switchFlips > 0 && state.switchRide ? -1 : 1;
+    if (Math.abs(input.lx) > params.air.corkDeadzone1 && input.lx * dir * state.spinAxis.z * state.spinRate > 0) return;
+    axisY(boardUp, state.spinFrame);
+    if (dot(boardUp, state.groundNormal) < dm.cos(params.air.corkRightMax)) return;
+    set(spinW, state.spinAxis.x * state.spinRate, state.spinAxis.y * state.spinRate, state.spinAxis.z * state.spinRate);
+    spinW.z *= 1 - k;
+    setRotation(state, spinW, params);
+    levelBoardUp(state, rate, dt);
+    return;
+  }
+  // The off-axis part lives in X under the flip rule, in Z under the older one.
+  if (!flips && state.spinAxis.z === 0) return;
+  if (Math.abs(input.ly) > dead) return;
   if (flips) {
     // Only the flip part unwinds; the spin part is left exactly as it was, so letting go
     // mid-flip can't turn the flip's momentum into yaw nobody asked for.

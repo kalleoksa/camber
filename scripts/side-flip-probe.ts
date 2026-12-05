@@ -123,13 +123,9 @@ function rideSpotting(kickerIndex: number, flick: number) {
         const done = s.airYaw;
         // Commit to the whole number of flips nearest what the throw would give untouched.
         if (goal === 0) goal = Math.max(1, Math.round((done + Math.abs(s.spinRate) * left) / (2 * Math.PI)));
-        const target = goal * 2 * Math.PI;
-        const want = (target - done) / Math.max(left, 0.05);
-        const now = Math.abs(s.spinRate) * s.tuck;
-        const toward = Math.sign(flick);
-        // Faster wanted: tuck in proportion; slower: open in proportion.
-        const e = Math.max(-1, Math.min(1, (want - now) / Math.max(Math.abs(s.spinRate), 1e-3) * 2));
-        inp.lx = toward * e;
+        // Hold toward the flip through the windows before the last; let go once the last
+        // rotation is past upside down, and the catch window spots the landing.
+        inp.lx = done < (goal - 0.5) * 2 * Math.PI ? Math.sign(flick) : 0;
       }
     }
     const was = s.mode;
@@ -154,5 +150,5 @@ function rideSpotting(kickerIndex: number, flick: number) {
   return `never reached the kicker [${s.mode}]`;
 }
 
-console.log('\nSpotting the landing (tuck / open by the air left), by flick strength:');
+console.log('\nSpotting the landing (hold through, let go on the last rotation), by flick strength:');
 for (const k of [0, 1]) for (const f of [0.4, 0.5, 0.6, 0.8, 1]) for (const d of [-1, 1]) console.log(`kicker ${k} flick ${(d * f).toFixed(1).padStart(4)}  `, rideSpotting(k, d * f));
