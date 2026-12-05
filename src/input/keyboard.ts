@@ -4,7 +4,7 @@ import type { InputSnapshot } from './snapshot.ts';
  * Keyboard as a second pad, merged into the same snapshot so the sim, recorder and replays
  * can't tell them apart.
  *
- *   A / D        left stick X — carve, spin
+ *   A / D        left stick X — carve, spin; tapped at the pop with nothing wound up, a side flip
  *   W / S        left stick Y — one stick: nose / tail press, flips. Two sticks: tuck /
  *                stand tall, flip flicks
  *   Q / E        LB / RB — left / right hand; alone, shifty (one stick) and rail slide

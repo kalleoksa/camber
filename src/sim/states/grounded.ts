@@ -455,13 +455,50 @@ function corkStick1(ly: number, params: Params): number {
  * roll.) A diagonal mixes the two, its tilt falling out of the ratio. One vector, so spin,
  * flip and everything off-axis between are one rule, not four.
  */
-export function stickRotation(out: Vec3, yawRate: number, ly: number, state: RiderState, params: Params): Vec3 {
+export function stickRotation(out: Vec3, yawRate: number, ly: number, state: RiderState, params: Params, lx = 0): Vec3 {
   // Riding switch the tail leads, so the same flip about +X is the other way over relative
   // to travel: mirror it, as the stance stick is mirrored on the ground.
   const dir = params.air.switchFlips > 0 && state.switchRide ? -1 : 1;
   // Model 1: full at `fullStick`, past a lower deadzone, so a diagonal at the pop is a full cork.
   const flip = params.air.spinModel > 0 ? corkStick1(ly, params) : corkStick(ly, params);
-  return set(out, flip * params.air.flipRate * dir, yawRate, 0);
+  // Side flip (`lx`, only when `sideFlipsOn`): about the board's length, the head going over
+  // the side of travel the stick points to. + about +Z takes board up toward −X, the toes:
+  // riding regular the toes are on the right, so right is a tamedog; riding switch the
+  // heels are, so the same right is a wildcat.
+  const side = lx === 0 ? 0 : corkStick1(lx, params) * params.air.flipRate * dir;
+  return set(out, flip * params.air.flipRate * dir, yawRate, side);
+}
+
+/** Two sticks, spin model 1, flips on, `air.sideFlips` 1: stick X can ask for a side flip. */
+export function sideFlipsOn(params: Params): boolean {
+  const a = params.air;
+  return a.sideFlips > 0 && params.input.scheme > 0 && a.spinModel > 0 && a.flipRate > 0;
+}
+
+/**
+ * Stick X as a side flip reads it at the pop: a flick with nothing wound up. Wound up, X is
+ * the spin (counter-rotation) and this is 0; a steady carve has no travel and is 0 too.
+ * Measured against `spinRef` like the spin's flick, never more than where the stick points.
+ */
+function popSideStick(state: RiderState, input: InputSnapshot): number {
+  const d = input.lx - state.spinRef;
+  if (d * input.lx <= 0) return 0;
+  const m = Math.min(Math.abs(d), Math.abs(input.lx), 1);
+  return d < 0 ? -m : m;
+}
+
+/** No wind-up past `air.flickMin`: stick X at the pop is a side flip, not a spin. */
+function sideFlipPop(state: RiderState, params: Params): boolean {
+  return sideFlipsOn(params) && Math.abs(state.windUp) <= params.air.flickMin;
+}
+
+/**
+ * The rotation the sticks ask for at the pop, before the pop's own pitch: spin, flip, side
+ * flip. Also what the takeoff window measures a late stick against.
+ */
+export function takeoffAsk(out: Vec3, state: RiderState, input: InputSnapshot, params: Params): Vec3 {
+  if (sideFlipPop(state, params)) return stickRotation(out, 0, popFlipStick(state, input, params), state, params, popSideStick(state, input));
+  return stickRotation(out, takeoffSpinRate(state, input, params), popFlipStick(state, input, params), state, params);
 }
 
 /**
@@ -533,7 +570,7 @@ export function setTakeoffSpin(state: RiderState, input: InputSnapshot, params: 
       setRotation(state, rotation, params);
       return;
     }
-    stickRotation(rotation, takeoffSpinRate(state, input, params), popFlipStick(state, input, params), state, params);
+    takeoffAsk(rotation, state, input, params);
     // Two sticks: the pop's pitch goes into a flip — off the tail the nose comes up, so a
     // backflip comes round faster; off the nose, a frontflip. Board frame, so no switch mirror.
     if (params.input.scheme > 0 && rotation.x !== 0) rotation.x += state.stance * params.pop.flipAssist * params.air.flipRate;

@@ -13,7 +13,8 @@ import { ANCHORS } from './poses.ts';
  * Airs: spin is the board's actual rotation about world up, rounded to 180s; frontside
  * when the chest opens toward the direction of travel (positive about board up riding
  * nose first, negative riding switch). Flips are rotation about the board's width —
- * negative is a backflip riding regular, positive riding switch. Both at once is a cork. The grab is the
+ * negative is a backflip riding regular, positive riding switch. Side flips are about its
+ * length, named by the body: over the toes a tamedog, over the heels a wildcat. Both at once is a cork. The grab is the
  * one held longest, named by the nearest grab pose. A flip with spin is a cork when the spin
  * leads, a rodeo when a backflip does, a misty when a frontflip does.
  *
@@ -81,6 +82,7 @@ export function createTrickReader(): TrickReader {
   let airTime = 0;
   let spin = 0; // rad about world up, signed
   let flip = 0; // rad about the board's width, signed
+  let roll = 0; // rad about the board's length, + head over the toes
   let switchAtTakeoff = false;
   let popLead = 0; // the press the pop went off, + the leading end (nollie), − the trailing end (ollie)
   const grabTime = new Map<string, number>();
@@ -106,6 +108,7 @@ export function createTrickReader(): TrickReader {
     airTime = 0;
     spin = 0;
     flip = 0;
+    roll = 0;
     switchAtTakeoff = state.switchRide;
     // popStance is board frame; riding switch the tail leads.
     popLead = state.switchRide ? -state.popStance : state.popStance;
@@ -116,7 +119,13 @@ export function createTrickReader(): TrickReader {
   function airName(): string {
     const spinDeg = (Math.abs(spin) * 180) / Math.PI;
     const turns = spinDeg >= 120 ? Math.round(spinDeg / 180) * 180 : 0;
-    const flips = Math.round(Math.abs(flip) / (2 * Math.PI) + 0.08);
+    // The flip is whichever of nose/tail and side turned further; a diagonal is named by it.
+    const sideLed = Math.abs(roll) > Math.abs(flip);
+    const over = sideLed ? roll : flip;
+    const flips = Math.round(Math.abs(over) / (2 * Math.PI) + 0.08);
+    // Riding switch the tail leads, so a backflip is the other way about the board's width.
+    // A side flip is named by the body, so switch doesn't change it.
+    const back = sideLed ? roll < 0 : (flip < 0) !== switchAtTakeoff;
     const side = (spin > 0) !== switchAtTakeoff ? 'fs' : 'bs';
     const parts: string[] = [];
     if (switchAtTakeoff) parts.push('switch');
@@ -124,11 +133,9 @@ export function createTrickReader(): TrickReader {
     if (flips > 0 && turns >= 180) {
       // Off axis: the larger rotation leads. Spin-led is a cork whichever way the flip goes;
       // flip-led is a rodeo off a backflip, a misty off a frontflip.
-      const kind = Math.abs(spin) >= Math.abs(flip) ? 'cork' : (flip < 0) !== switchAtTakeoff ? 'rodeo' : 'misty';
+      const kind = Math.abs(spin) >= Math.abs(over) ? 'cork' : back ? 'rodeo' : 'misty';
       parts.push(`${side} ${times}${kind} ${turns}`);
-    }
-    // Riding switch the tail leads, so a backflip is the other way about the board's width.
-    else if (flips > 0) parts.push(`${times}${(flip < 0) !== switchAtTakeoff ? 'backflip' : 'frontflip'}`);
+    } else if (flips > 0) parts.push(`${times}${sideLed ? (back ? 'wildcat' : 'tamedog') : back ? 'backflip' : 'frontflip'}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);
     let grab = '';
     let held = MIN_GRAB;
@@ -225,11 +232,13 @@ export function createTrickReader(): TrickReader {
         const wy = q.w * iy - q.x * iz + q.y * iw + q.z * ix;
         const ww = q.w * iw - q.x * ix - q.y * iy - q.z * iz;
         const lx = iw * q.x + ix * q.w + iy * q.z - iz * q.y;
+        const lz = iw * q.z + iz * q.w + ix * q.y - iy * q.x;
         const lw = iw * q.w - ix * q.x - iy * q.y - iz * q.z;
         const sw = ww < 0 ? -1 : 1; // shortest way round
         const sl = lw < 0 ? -1 : 1;
         spin += 2 * sw * wy; // small-angle: angle·axis ≈ 2·vector part
         flip += 2 * sl * lx;
+        roll += 2 * sl * lz;
         if (state.grip > 0.8) {
           // Stick model 2 names its grab outright; before it, the nearest pose to the hand.
           const name = state.grabId >= 0 ? (GRAB_LABELS[state.grabId] ?? '') : nearestGrab(state.grabEdge, state.grabT);

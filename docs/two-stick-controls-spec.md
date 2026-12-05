@@ -88,6 +88,13 @@ pop. Because left stick Y is now also the tuck, flips read **stick travel in the
 A held tuck pops straight; a flick back at the pop is a backflip. The stick at the pop is
 a rotation vector, as now: X spin, Y flip, a diagonal a cork, longer air a double.
 
+**Side flips (left stick X, a flick, nothing wound up).** `air.sideFlips`. Charged with X
+centred, an X flick at the pop is a flip about the board's length toward that side of travel:
+over the toes a tamedog, over the heels a wildcat. Wound up, X is the spin as above, so the
+flick-only small spin is gone — a short wind-up or pre-rotation replaces it. Held X keeps the
+side flip and tucks it; centred, it unwinds (`air.corkRecover`), as Y does for a flip. A
+diagonal flick unwound is an off-axis flip with no spin.
+
 **Lower body adds to it.** An ollie pitches the nose up and a nollie pitches it down
 (§3), so a backflip off an ollie, or a frontflip off a nollie, comes round faster than the
 other way. That falls out of adding the pop's pitch to the flip; no special case.

@@ -5,7 +5,7 @@ import { axisY, axisZ, multiply, normalizeQuat, quat, rotate, setFromAxisAngle, 
 import type { RiderState } from '../state.ts';
 import { tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
-import { corkStick, popFlipStick, setRotation, setTakeoffSpin, stickRotation, takeoffSpinRate } from './grounded.ts';
+import { corkStick, setRotation, setTakeoffSpin, sideFlipsOn, stickRotation, takeoffAsk, takeoffSpinRate } from './grounded.ts';
 import { createContact, type Terrain } from '../terrain.ts';
 import {
   addScaled,
@@ -75,7 +75,7 @@ export function stepAirborne(
     // is not taken back. Read as a whip, same as the pop itself.
     state.popWindow = Math.max(0, state.popWindow - dt);
     const asked = flips
-      ? length(stickRotation(stickW, takeoffSpinRate(state, input, params), popFlipStick(state, input, params), state, params))
+      ? length(takeoffAsk(stickW, state, input, params))
       : Math.abs(takeoffSpinRate(state, input, params));
     // Pre-rotation (two sticks): a wound stick that hasn't crossed to the other side is
     // still held, or being let go — not a send. Without this, letting go of the held stick
@@ -91,7 +91,9 @@ export function stepAirborne(
     // Spin model 1: the rotation is what the takeoff gave it. The stick, read against the
     // axis already turning, only tucks the body in (toward the spin) or opens it out
     // (against), which speeds the same rotation up or slows it — never starts or reverses it.
-    stickRotation(stickW, -input.lx * params.air.spinTakeoff, input.ly, state, params);
+    // With side flips, X also reads about the board's length: toward a side flip it tucks it.
+    // Against a spin or a nose/tail flip that part is perpendicular and drops out of the dot.
+    stickRotation(stickW, -input.lx * params.air.spinTakeoff, input.ly, state, params, sideFlipsOn(params) ? input.lx : 0);
     const norm = Math.max(params.air.spinTakeoff, params.air.flipRate, 1e-6);
     const along = state.spinRate === 0 ? 0 : (dot(stickW, state.spinAxis) * (state.spinRate > 0 ? 1 : -1)) / norm;
     const s = along > 1 ? 1 : along < -1 ? -1 : along;
@@ -222,15 +224,20 @@ function levelBoard(state: RiderState, params: Params, dt: number): void {
 function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt: number): void {
   const rate = params.air.corkRecover;
   const flips = params.air.flipRate > 0;
-  // The off-axis part lives in X under the flip rule, in Z under the older one.
-  if (rate <= 0 || state.popWindow > 0 || (flips ? state.spinAxis.x : state.spinAxis.z) === 0) return;
-  if (Math.abs(input.ly) > params.air.corkDeadzone) return;
+  if (rate <= 0 || state.popWindow > 0) return;
+  const dead = params.air.corkDeadzone;
+  // The off-axis part lives in X under the flip rule (and a side flip's in Z, held by stick
+  // X), in Z under the older one (held by stick Y).
+  const pitchFree = flips && state.spinAxis.x !== 0 && Math.abs(input.ly) <= dead;
+  const rollFree = flips && state.spinAxis.z !== 0 && Math.abs(input.lx) <= dead;
+  if (flips ? !pitchFree && !rollFree : state.spinAxis.z === 0 || Math.abs(input.ly) > dead) return;
   const k = 1 - dm.exp(-rate * dt);
   if (flips) {
     // Only the flip part unwinds; the spin part is left exactly as it was, so letting go
     // mid-flip can't turn the flip's momentum into yaw nobody asked for.
     set(spinW, state.spinAxis.x * state.spinRate, state.spinAxis.y * state.spinRate, state.spinAxis.z * state.spinRate);
-    spinW.x *= 1 - k;
+    if (pitchFree) spinW.x *= 1 - k;
+    if (rollFree) spinW.z *= 1 - k;
     setRotation(state, spinW, params);
     // Opening up only rights a board that is already coming round: within
     // `air.corkRightMax` of the ground below. Past that the flip has to finish on its own

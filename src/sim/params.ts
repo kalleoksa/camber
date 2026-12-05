@@ -82,6 +82,10 @@ export const params = {
     axisTiltMax: 1.1, // rad, max cork axis lerp
     corkRightMax: 1.0, // rad (was 1.2, lowered by play), board within this of the ground below is righted when you open up; further, it isn't
     flipRate: 6.0, // rad/s about the board's long axis at full stick Y — back is a backflip. 0 = older rule, no flips
+    // Two sticks, spin model 1: with nothing wound up, a flick of left stick X at the pop is a
+    // flip about the board's length toward that side — over the toes a tamedog, over the heels
+    // a wildcat. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
+    sideFlips: 1,
     switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back is still a backflip
     corkDeadzone: 0.5, // |stick Y| below this at takeoff is a flat spin — Y is also the tail press
     corkRecover: 6.0, // 1/s (was 4, raised by play), coming out of a cork once stick Y is centred: axis back to flat, board righted
