@@ -69,6 +69,7 @@ export const params = {
   },
   air: {
     detachClearance: 0.12, // m
+    comHeight: 0.85, // m up the board from its base to the rider's centre of mass, which the air rotates about — a flip turns round the hips, not the board. 0 = older rule, about the base
     detachSpeed: 1.5, // m/s of velocity into the air off the new surface normal — a lip launches you
     levelRate: 3.0, // 1/s, board pitch/roll brought round to the ground below in flight. 0 = off
     levelWhole: 1, // 1: level the whole rotation (corks land too). 0: older board-up rule, fades on corks
@@ -466,6 +467,18 @@ export const params = {
     tallFold: 0.15, // rad the chest straightens standing tall
     tuckArmSwing: 0.45, // rad the arms come forward at full tuck
     tuckElbow: 0.7, // rad more elbow bend at full tuck — arms pulled in
+    // Side flips, drawn: the body shape at a full-rate side flip, less as it slows.
+    flipShapeRate: 6.0, // 1/s the shape comes on after the pop and lets go after touchdown
+    wildcatStretch: 0.2, // m the hips rise off the board — legs long, the body opened out
+    wildcatArch: 0.45, // rad the chest opens back toward the heels at the hips
+    wildcatCurl: 1.0, // rad the upper back un-rounds and arches — the air slouch undone and past it
+    wildcatHead: 1.0, // rad the head goes back, looking over it for the landing
+    wildcatArms: 2.6, // rad the arms swing up — π is straight overhead
+    tamedogTuck: 0.18, // m the hips come down — knees up
+    tamedogFold: 0.5, // rad the chest folds toward the toes at the hips
+    tamedogCurl: 0.35, // rad the upper back rounds over
+    tamedogHead: 0.4, // rad the chin comes in
+    tamedogArms: 0.6, // rad the arms come forward
     // Ollie / nollie, drawn: the board loaded onto the pressed end while crouching, then the
     // other end snapping up off the pop.
     popLoadPitch: 0.12, // rad the board tips onto the pressed end at full press and full crouch

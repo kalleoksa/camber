@@ -45,6 +45,8 @@ const spinW = vec3();
 const levelQ = quat();
 const composed = quat();
 const grabForward = vec3();
+const upBefore = vec3();
+const upAfter = vec3();
 
 export function stepAirborne(
   state: RiderState,
@@ -149,10 +151,25 @@ export function stepAirborne(
   const tuck = params.air.spinModel > 0 ? state.tuck : 1;
   const rate = state.spinRate * (1 + (body - 1) * state.grip) * tuck;
 
+  // Only an axis off board up moves the base; skipped exactly on a flat spin, where it would
+  // add nothing but rounding.
+  const com = state.spinAxis.x !== 0 || state.spinAxis.z !== 0 ? params.air.comHeight : 0;
+  if (com > 0) axisY(upBefore, state.spinFrame);
+
   // Body-fixed axis, so this is a local-space rotation. Never snapped, never quantized.
   setFromAxisAngle(spin, state.spinAxis, rate * dt);
   multiply(state.spinFrame, state.spinFrame, spin);
   normalizeQuat(state.spinFrame);
+  if (com > 0) {
+    // The rider turns about the centre of mass, `air.comHeight` up the board from its base —
+    // not about the base, which swung the body round the board in a flip. `position` stays
+    // the board's base, so it moves by however much the rotation swung the base round.
+    // Levelling (below) is the legs moving the board, left about the base as it was.
+    axisY(upAfter, state.spinFrame);
+    p.x += (upBefore.x - upAfter.x) * com;
+    p.y += (upBefore.y - upAfter.y) * com;
+    p.z += (upBefore.z - upAfter.z) * com;
+  }
   state.airYaw += Math.abs(rate) * dt;
 
   v.y -= params.world.gravity * dt;
@@ -167,6 +184,19 @@ export function stepAirborne(
   damp(state.groundNormal, contact.normal, params.ground.normalSmoothing, dt);
   levelBoard(state, params, dt);
   recoverCork(state, input, params, dt);
+
+  if (params.air.comHeight > 0 && state.clearance > 0) {
+    // Upside down the body is below the board: the body reaching the snow first is contact
+    // too, and the landing test judges it (on the head, a bail). Only upside down — past
+    // side-on to the ground below and to the sky, over plain snow — so every landing the board
+    // could make, a quarter pipe's included, is still the board's.
+    axisY(upAfter, state.spinFrame);
+    const square = dot(upAfter, contact.normal);
+    if (square < 0 && upAfter.y < 0 && contact.surface === 'snow' && state.clearance + (square - 1) * params.air.comHeight <= 0) {
+      land(state, params, contact.normal, false, contact.groomed);
+      return;
+    }
+  }
 
   if (state.clearance > 0) return;
 

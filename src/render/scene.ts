@@ -39,6 +39,7 @@ export type RiderView = {
   popStance: number; // the press the last pop went off: − ollie, + nollie, 0 not popped
   airTime: number; // s since leaving the snow
   airPitch: number; // rad of board poke under the body in the air, nose up +
+  flipRoll: number; // rad/s about the board's length in the air (a side flip), + head over the toes
   compress: number;
   scrub: number;
   brake: number;
@@ -84,6 +85,7 @@ const view: RiderView = {
   popStance: 0,
   airTime: 0,
   airPitch: 0,
+  flipRoll: 0,
   compress: 0,
   scrub: 0,
   brake: 0,
@@ -130,6 +132,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.onPanel = cur.panelIndex >= 0;
   view.popStance = cur.popStance;
   view.airPitch = prev.airPitch + (cur.airPitch - prev.airPitch) * alpha;
+  view.flipRoll = cur.mode === 'airborne' ? cur.spinAxis.z * cur.spinRate : 0;
   view.airTime = cur.mode === prev.mode ? prev.airTime + (cur.airTime - prev.airTime) * alpha : cur.airTime;
   view.compress = prev.compress + (cur.compress - prev.compress) * alpha;
   view.scrub = cur.scrub;
@@ -790,6 +793,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const railAxis = new THREE.Vector3();
   const tumbleAxis = new THREE.Vector3(1, 0.3, 0).normalize();
   let tumbleAngle = 0;
+  let flipShape = 0; // −1 wildcat .. +1 tamedog, the side flip's body shape, eased in and out
   // Touchdown: the board is drawn from its air attitude onto the slope over a short blend
   // instead of jumping there in one tick. Render only — the sim judged the landing at contact.
   const landOffset = new THREE.Quaternion();
@@ -953,6 +957,16 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.kneeSplay -= toe * r.toeKneeDrive;
     // Posture: the tuck folds the chest over the knees, standing tall straightens it.
     drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold;
+    // Side flip, drawn. A wildcat opens the body out: legs long, back arched, head thrown back
+    // looking over it for the landing, arms up and back. A tamedog folds toward the toes:
+    // chest over the knees, chin in, knees up. A grab takes over from it.
+    const side = flipShape * (1 - view.grip);
+    const wild = Math.max(0, -side);
+    const tame = Math.max(0, side);
+    drivers.hipY += wild * r.wildcatStretch - tame * r.tamedogTuck;
+    drivers.spineBend += tame * r.tamedogFold - wild * r.wildcatArch;
+    drivers.spineCurl += tame * r.tamedogCurl - wild * r.wildcatCurl;
+    drivers.headPitch += wild * r.wildcatHead - tame * r.tamedogHead;
 
     const front = view.grabFront;
     const handEdge = anchor ? (front ? anchor.frontHandEdge : anchor.backHandEdge) : view.grabEdge;
@@ -1004,6 +1018,10 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.backShoulderSwing += tucked * r.tuckArmSwing * bg;
     drivers.frontElbow += tucked * r.tuckElbow * fg;
     drivers.backElbow += tucked * r.tuckElbow * bg;
+    // Side flip arms (`side` above): up over the head on a wildcat, forward on a tamedog.
+    const flipArms = Math.max(0, -side) * r.wildcatArms + Math.max(0, side) * r.tamedogArms;
+    drivers.frontShoulderSwing += flipArms * fg;
+    drivers.backShoulderSwing += flipArms * bg;
     // Carving arms: forward as counterweight to a heelside sit; past `handDragLoad` the
     // trailing hand reaches toward the snow inside the turn — behind on the heel side, out
     // over the toes on the toe side — and the lead arm lifts against it. + Swing is toward
@@ -1072,6 +1090,10 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         view.mode === 'bailed'
           ? tumbleAngle + Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate * frameDt
           : 0;
+      // How far into a side flip's shape the body is: the roll rate against a full flip's,
+      // eased so it comes on after the pop and lets go after touchdown rather than snapping.
+      const flipTarget = view.mode === 'airborne' ? Math.max(-1, Math.min(1, view.flipRoll / Math.max(params.air.flipRate, 1e-6))) : 0;
+      flipShape = poseMode ? 0 : flipShape + (flipTarget - flipShape) * (1 - Math.exp(-params.rig.flipShapeRate * frameDt));
 
       // The sim owns board orientation — grounded it is slaved to the terrain, airborne
       // it carries angular momentum. Render just reads it.
