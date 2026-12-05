@@ -23,6 +23,7 @@ export type FieldConfig = {
   around?: DemRef; // real ground past the grid's edges, so a rider leaving the zone rides on (dem.ts); without it the ground runs on flat
   trees?: DemRef; // real trees standing on it, solid (trees.ts)
   lifts?: DemRef; // real lifts, their pylons and stations solid (lifts.ts)
+  untracked?: boolean; // true: no piste anywhere, the whole ground is untracked powder — a backcountry zone
 };
 
 /**

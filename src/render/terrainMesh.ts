@@ -37,8 +37,8 @@ const RUN_OUT = 20; // m of terrain above the start (z > 0)
 // Rock by slope, on the real ground under the features. The ground is softened for snow cover,
 // so a real cliff comes through at ~40°; ridden faces (landings up to ~35°) stay snow, as snow
 // holds there.
-const ROCK_FROM = 37; // °, where snow starts giving way to rock
-const ROCK_TO = 45; // °, all rock
+const ROCK_FROM = 40; // °, where snow starts giving way to rock — a couloir's 37–40° floor holds snow
+const ROCK_TO = 48; // °, all rock
 const ROCK_NOISE = 4; // ° the rock line wanders by, so it breaks up instead of following a contour
 const ROCK_PATCH = 9; // m, the size of that wander
 
@@ -91,8 +91,9 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
   // What the snow is like, per vertex (the `ground` attribute: rock, groomed), from the real
   // ground under the features — a kicker's face is snow however steep. Generated ground is all
   // groomed piste; on real ground, the park's own ground file is groomed and the mountain round
-  // it untracked, and its steep faces show rock.
+  // it untracked (a backcountry zone: all of it), and its steep faces show rock.
   const dem = cfg.field?.dem ? demField(cfg.field.dem) : undefined;
+  const untracked = cfg.field?.untracked === true;
   const ds: FieldSample = { h: 0, dx: 0, dz: 0 };
   const outside = (f: Field, x: number, z: number): number => {
     const dx = Math.max(f.x0 + f.cell - x, x - (f.x0 + (f.cols - 2) * f.cell), 0);
@@ -109,7 +110,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     const s = sampleField(off > 0 && around ? around : dem, x, z, ds);
     const slope = (Math.atan(Math.hypot(s.dx, s.dz)) * 180) / Math.PI + noise(x, z) * ROCK_NOISE;
     out[k * 2] = THREE.MathUtils.smoothstep(slope, ROCK_FROM, ROCK_TO);
-    out[k * 2 + 1] = around ? groomedAt(dem, x, z) : 1; // as the sim rides it
+    out[k * 2 + 1] = untracked ? 0 : around ? groomedAt(dem, x, z) : 1; // as the sim rides it
   };
   for (let z0 = zTop; z0 > zBottom; z0 -= CHUNK) {
     for (let x0 = xStart; x0 < xEnd; x0 += CHUNK) {
