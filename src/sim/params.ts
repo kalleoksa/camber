@@ -382,6 +382,7 @@ export const params = {
     armRadius: 0.058, // m, sleeve
     thighRadius: 0.09, // m, trouser at the thigh
     shinRadius: 0.075, // m, trouser at the shin
+    hipsRadius: 0.14, // m, jacket at the hips and lower back — the forearm only
     shin: 0.44, // m
     upperArm: 0.33, // m
     forearm: 0.33, // m, to the grip rather than the wrist — 0.66 total, adult shoulder-to-grip

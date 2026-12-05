@@ -258,7 +258,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     frontElbow: 0.51,
     frontElbowPole: -2.7,
     backShoulderSwing: 0.77,
-    backShoulderOut: -0.14,
+    backShoulderOut: -0.09,
     backElbow: 0.37,
     backElbowPole: -3.1,
     shifty: -0.34,

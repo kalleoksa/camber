@@ -154,7 +154,9 @@
       // it overlaps past the edge. A hand wrapping the edge overlaps a little (fingers round it).
       function sunk(h) {
         pa.copy(h).applyMatrix4(inv);
-        return Math.abs(pa.y - DECK) < 0.047 && Math.abs(pa.z) < 0.8 ? Math.max(0, 0.14 + 0.04 - Math.abs(pa.x)) : 0;
+        // The least move out — up off the face or past the edge — not always the edge: a mitt
+        // grazing the top mid-board is a few mm in, not 18 cm.
+        return Math.abs(pa.z) < 0.8 ? Math.max(0, Math.min(0.047 - Math.abs(pa.y - DECK), 0.14 + 0.04 - Math.abs(pa.x))) : 0;
       }
       function boardHit() {
         boardObj.updateMatrix();

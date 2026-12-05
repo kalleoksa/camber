@@ -474,7 +474,7 @@ function solveArmFK(
  * Analytic two-bone IK, law of cosines (§7.5). Twenty lines, no CCD, no FABRIK. Writes
  * the middle joint into `outJoint`; the chain reaches as far as it can and no further.
  */
-type LegSeg = readonly [THREE.Vector3, THREE.Vector3, 'thighRadius' | 'shinRadius'];
+type LegSeg = readonly [THREE.Vector3, THREE.Vector3, 'thighRadius' | 'shinRadius' | 'hipsRadius'];
 const onArm = new THREE.Vector3();
 const onLeg = new THREE.Vector3();
 const segU = new THREE.Vector3();
@@ -518,7 +518,8 @@ function closestSegments(p1: THREE.Vector3, q1: THREE.Vector3, p2: THREE.Vector3
 }
 
 /**
- * Keeps the arm out of the legs and the board. Where the upper arm or forearm sinks into a thigh or shin
+ * Keeps the arm out of the legs, the hips and the board. Where the upper arm or forearm sinks into a thigh or shin
+ * (the forearm also into the lower torso)
  * (dressed radii, `rig.*Radius`), the elbow and the hand are pushed out along the contact
  * normal and the arm re-solved, a few passes. So a hand on its way to the board goes round a knee instead
  * of through it. The elbow is free and goes the whole way; the hand only by what it isn't
@@ -545,6 +546,8 @@ function clearArm(legSegs: readonly LegSeg[], board: THREE.Object3D, chestQuat: 
         elbowPush.addScaledVector(segW.subVectors(onArm, onLeg), k * (1 - s));
         handPush.addScaledVector(segW, k);
       }
+      // The upper arm hangs from the torso: only the forearm is kept out of it.
+      if (radius === 'hipsRadius') continue;
       d = closestSegments(shoulder, elbow, p, q);
       if (d < need && d > 1e-6) {
         const s = onArm.distanceTo(shoulder) / Math.max(shoulder.distanceTo(elbow), 1e-6);
@@ -569,7 +572,13 @@ function clearArm(legSegs: readonly LegSeg[], board: THREE.Object3D, chestQuat: 
           outOfDeck(boardPush, locE, locH);
           handPush.add(boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear));
         } else if (inDeck(locH)) {
-          boardPush.set(DECK_HALF_W + DECK_CLEAR - Math.abs(locH.x), 0, 0).multiplyScalar(locH.x >= 0 ? 1 : -1);
+          // The least move out: off the face it is resting on, or past the edge. Always the
+          // edge sent a mitt grazing the deck mid-board 15 cm sideways, and one a millimetre
+          // higher not at all — the hand jumped between the two on the way in and out.
+          const up = DECK_HAND_Y - Math.abs(locH.y - DECK_Y);
+          const side = DECK_HALF_W + DECK_CLEAR - Math.abs(locH.x);
+          if (up <= side) boardPush.set(0, locH.y >= DECK_Y ? up : -up, 0);
+          else boardPush.set(locH.x >= 0 ? side : -side, 0, 0);
           handPush.add(boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear));
         }
       }
@@ -639,6 +648,8 @@ const DECK_Y = 0.02;
 const DECK_HALF_W = 0.14;
 const DECK_HALF_L = 0.78;
 const DECK_CLEAR = 0.04;
+/** m, mitt centre to the deck's mid-plane: the mitt's 4 cm plus half the 13 mm deck. */
+const DECK_HAND_Y = 0.047;
 function localOf(out: THREE.Vector3, p: THREE.Vector3, board: THREE.Object3D): void {
   out.subVectors(p, board.position).applyQuaternion(boardInv);
 }
@@ -652,7 +663,7 @@ function deckCross(a: THREE.Vector3, b: THREE.Vector3): boolean {
 }
 /** A hand point sunk in the deck, short of wrapping its edge. */
 function inDeck(p: THREE.Vector3): boolean {
-  return Math.abs(p.y - DECK_Y) < DECK_CLEAR && Math.abs(p.x) < DECK_HALF_W + DECK_CLEAR && Math.abs(p.z) < DECK_HALF_L;
+  return Math.abs(p.y - DECK_Y) < DECK_HAND_Y && Math.abs(p.x) < DECK_HALF_W + DECK_CLEAR && Math.abs(p.z) < DECK_HALF_L;
 }
 /**
  * Board-local push for `b`, the lower end of a segment from `a` through the deck, that takes
@@ -916,6 +927,8 @@ export function createRig(): Rig {
     [kneeF, footF, 'shinRadius'],
     [hipR, kneeB, 'thighRadius'],
     [kneeB, footB, 'shinRadius'],
+    // Lower torso: a hand reaching down between the knees goes round the belly, not through it.
+    [hipCentre, midBack, 'hipsRadius'],
   ];
   const boardLong = new THREE.Vector3();
   let effectiveStance = 0;
