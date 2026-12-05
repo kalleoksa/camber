@@ -548,7 +548,7 @@ function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
     // The lower body rides up on the thighs (bones 3 and 4, each tilting its own side, front leg
     // on +Z), less and less up to the chest, so the cloth bunches rather than shears.
     const h = 1 - smooth(0.02, 0.26, y);
-    const f = smooth(-0.08, 0.08, z);
+    const f = smooth(-0.04, 0.04, z);
     if (y >= 0.15) {
       const t = smooth(mid - 0.06, mid + 0.06, y);
       return [1, (1 - t) * (1 - h), 2, t * (1 - h), 3, h * f, 4, h * (1 - f)];
