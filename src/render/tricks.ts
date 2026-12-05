@@ -129,13 +129,15 @@ export function createTrickReader(): TrickReader {
     // The flip is whichever of nose/tail and side turned further; a diagonal is named by it.
     const sideLed = sideFlip;
     const over = sideLed ? roll : flip;
-    const flips = Math.round(Math.abs(over) / (2 * Math.PI) + 0.08);
+    // Off the pure axes by more than ~20° it's the diagonal: a backflip or frontflip, by
+    // which way over the nose/tail it went. Its axis sits between the two, so the flip is
+    // the whole angle about it, not the leading part — a 45° double would count as a single.
+    const diagonal = Math.min(Math.abs(roll), Math.abs(flip)) > Math.max(Math.abs(roll), Math.abs(flip)) * 0.36;
+    const turned = diagonal ? Math.hypot(roll, flip) : Math.abs(over);
+    const flips = Math.round(turned / (2 * Math.PI) + 0.08);
     // Riding switch the tail leads, so a wildcat is the other way about the board's width.
     // A side flip is named by the body, so switch doesn't change it.
     const back = sideLed ? roll < 0 : (flip < 0) !== switchAtTakeoff;
-    // Off the pure axes by more than ~20° it's the diagonal: a backflip or frontflip, by
-    // which way over the nose/tail it went.
-    const diagonal = Math.min(Math.abs(roll), Math.abs(flip)) > Math.max(Math.abs(roll), Math.abs(flip)) * 0.36;
     const backward = (flip < 0) !== switchAtTakeoff;
     const flipName = diagonal ? (backward ? 'backflip' : 'frontflip') : sideLed ? (back ? 'barrel roll' : 'toeside barrel roll') : back ? 'wildcat' : 'tamedog';
     const side = ((sideFlip ? yaw : spin) > 0) !== switchAtTakeoff ? 'fs' : 'bs';
@@ -145,7 +147,7 @@ export function createTrickReader(): TrickReader {
     if (flips > 0 && turns >= 180) {
       // Off axis: the larger rotation leads. Spin-led is a cork whichever way the flip goes;
       // flip-led is a rodeo off a backward flip, a misty off a forward one.
-      const kind = Math.abs(sideFlip ? yaw : spin) >= Math.abs(over) ? 'cork' : back ? 'rodeo' : 'misty';
+      const kind = Math.abs(sideFlip ? yaw : spin) >= turned ? 'cork' : back ? 'rodeo' : 'misty';
       parts.push(`${side} ${times}${kind} ${turns}`);
     } else if (flips > 0) parts.push(`${times}${flipName}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);
