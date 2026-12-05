@@ -126,6 +126,9 @@ export const params = {
     corkDeadzone1: 0.25, // model 1: |stick Y| at the pop below which it isn't a cork — lower than corkDeadzone, since pointing at the spin is already the intent
     tuckGain: 0.35, // spin × (1 + this) fully tucked
     openGain: 0.75, // spin × (1 − this) fully opened — the check: arms out, upper body counter-rotating against the board
+    edgeTilt: 0.6, // rad a nose/tail flip tilts over the edge it popped off at full edge — heels or toes. 0 = off, flips go straight over the nose or tail whatever the edge
+    edgeTiltDead: 0.1, // |edge| at the pop below which the flip stays straight. Winding up only edges at air.windSteer, so the edge at the pop is mostly the carve into the lip
+    edgeTiltFull: 0.3, // |edge| at the pop for the full air.edgeTilt — a carve held into the load
     flipMomentum: 1, // 1: a flip with no spin in it (wildcat, tamedog, barrel roll, backflip) keeps its momentum and is only caught once coming round, as the side flip was. 0: older rule, centring Y unwinds a wildcat anywhere
     flipSpot: 0.4, // stick-equivalent the body takes on its own through a side flip: open (−this) upright, tucked (+this) inverted — slow off the lip, fast over the top, slow again coming round to spot the landing. 0 = off
     tuckRate: 7.0, // 1/s the body tucks or opens toward what the stick asks

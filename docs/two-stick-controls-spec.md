@@ -88,6 +88,14 @@ pop. Because left stick Y is now also the tuck, flips read **stick travel in the
 A held tuck pops straight; a flick back at the pop is a backflip. The stick at the pop is
 a rotation vector, as now: X spin, Y flip, a diagonal a cork, longer air a double.
 
+**Edge tilt (`air.edgeTilt`).** A nose/tail flip popped off a set edge tilts over it — the
+heels off the heel edge, the toes off the toe edge — by how hard the edge was set
+(`air.edgeTiltDead` .. `air.edgeTiltFull`). Winding up only edges at `air.windSteer`, so the
+edge at the pop is mostly the carve into the lip, plus a little from the wind-up's side: a
+backside wind-up leans on the heels, a frontside one on the toes. A cork off the heels
+leans toward a backside rodeo, off the toes toward a misty; a straight wildcat off a hard
+heel edge becomes the laid-out backflip. No flick, no tilt: a carved spin stays flat.
+
 **Side flips (left stick X, a flick, nothing wound up).** `air.sideFlips`. Charged with X
 centred, an X flick at the pop is a flip about the board's length toward that side of travel:
 over the heels a barrel roll, over the toes a toeside barrel roll (the end-over-end flips on

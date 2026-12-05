@@ -147,7 +147,7 @@ export function createTrickReader(): TrickReader {
     if (flips > 0 && turns >= 180) {
       // Off axis: the larger rotation leads. Spin-led is a cork whichever way the flip goes;
       // flip-led is a rodeo off a backward flip, a misty off a forward one.
-      const kind = Math.abs(sideFlip ? yaw : spin) >= turned ? 'cork' : back ? 'rodeo' : 'misty';
+      const kind = Math.abs(sideFlip ? yaw : spin) >= turned ? 'cork' : (diagonal ? backward : back) ? 'rodeo' : 'misty';
       parts.push(`${side} ${times}${kind} ${turns}`);
     } else if (flips > 0) parts.push(`${times}${flipName}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);

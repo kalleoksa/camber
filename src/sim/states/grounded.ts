@@ -574,6 +574,20 @@ export function setTakeoffSpin(state: RiderState, input: InputSnapshot, params: 
     // Two sticks: the pop's pitch goes into a flip — off the tail the nose comes up, so a
     // backflip comes round faster; off the nose, a frontflip. Board frame, so no switch mirror.
     if (params.input.scheme > 0 && rotation.x !== 0) rotation.x += state.stance * params.pop.flipAssist * params.air.flipRate;
+    // Off a set edge a nose/tail flip tilts over it — over the heels off the heel edge, the
+    // toes off the toe edge — by how hard the edge is set: a wildcat becomes the laid-out
+    // backflip, a cork off the heels a backside rodeo. Only an asked flip: a carved spin
+    // with no flick stays flat. Board frame (+Z takes board up toward the toes).
+    if (params.air.edgeTilt > 0 && rotation.x !== 0) {
+      const a = params.air;
+      const f = Math.min(1, Math.max(0, (Math.abs(state.popEdge) - a.edgeTiltDead) / Math.max(a.edgeTiltFull - a.edgeTiltDead, 1e-6)));
+      if (f > 0) {
+        const t = f * a.edgeTilt;
+        const px = rotation.x;
+        rotation.x = px * dm.cos(t);
+        rotation.z += Math.abs(px) * dm.sin(t) * (state.popEdge < 0 ? -1 : 1);
+      }
+    }
     setRotation(state, rotation, params);
     return;
   }

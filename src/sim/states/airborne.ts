@@ -326,10 +326,14 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
     // Only the flip part unwinds; the spin part is left exactly as it was, so letting go
     // mid-flip can't turn the flip's momentum into yaw nobody asked for.
     set(spinW, state.spinAxis.x * state.spinRate, state.spinAxis.y * state.spinRate, state.spinAxis.z * state.spinRate);
+    // A cork tilted over the edge it popped off (a rodeo off the heels, a misty off the toes)
+    // comes out of its tilt with its flip; otherwise it would be left rolling with the spin.
+    const tiltedCork = params.air.edgeTilt > 0 && state.spinAxis.y !== 0;
     spinW.x *= 1 - k;
+    if (tiltedCork) spinW.z *= 1 - k;
     setRotation(state, spinW, params);
     // A diagonal's side part is a side flip: no righting toward the ground while it turns.
-    if (state.spinAxis.z !== 0) return;
+    if (!tiltedCork && state.spinAxis.z !== 0) return;
     // Opening up only rights a board that is already coming round: within
     // `air.corkRightMax` of the ground below. Past that the flip has to finish on its own
     // momentum — otherwise any flip, let go upside down, would land itself.
