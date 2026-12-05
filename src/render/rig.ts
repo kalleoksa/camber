@@ -225,6 +225,14 @@ export function blendDrivers(out: RigDrivers, from: RigDrivers, to: RigDrivers, 
   }
 }
 
+/** Grab drivers that come in on the legs' ramp (`grab.legLead`): crouch, hips, knees, board. */
+export const LEG_KEYS: readonly (keyof RigDrivers)[] = ['hipX', 'hipY', 'hipZ', 'hipYaw', 'hipRoll', 'pelvisPitch', 'kneeSplay', 'stanceScale', 'boardPitch', 'tweakRoll'];
+
+/** Legs' weight for a grab blend at raw (uneased) progress `x`, legs fully in by `lead`. */
+export function legWeight(x: number, lead: number): number {
+  return smoothstep(lead > 0 && lead < 1 ? x / lead : x);
+}
+
 /** Ease so the extremes settle instead of arriving at full speed. */
 export function smoothstep(t: number): number {
   const x = Math.min(Math.max(t, 0), 1);
@@ -242,6 +250,10 @@ export function smoothstep(t: number): number {
  *
  * Delaying the grip fixes it because it is also what actually happens: you get your body
  * where it needs to be, and only then does the hand close on the board.
+ *
+ * Within the body the legs lead (`legs`, from `grab.legLead`): the knees pull the board up
+ * to the hand, then the chest folds to it. With the board coming up early the hand can
+ * commit early too, which is what lets `gripDelay` sit low without over-reaching.
  */
 export function blendToGrab(
   out: RigDrivers,
@@ -249,8 +261,10 @@ export function blendToGrab(
   to: RigDrivers,
   body: number,
   grip: number,
+  legs = body,
 ): void {
   blendDrivers(out, from, to, body);
+  for (const k of LEG_KEYS) out[k] = from[k] + (to[k] - from[k]) * legs;
   out.frontGrip = from.frontGrip + (to.frontGrip - from.frontGrip) * grip;
   out.backGrip = from.backGrip + (to.backGrip - from.backGrip) * grip;
 }

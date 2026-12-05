@@ -342,11 +342,13 @@ export const params = {
      * shallower crouch than any grab and the halfway body is further from the board than
      * either end. Raise it if an arm still snaps on the way in.
      *
-     * 0.75 is measured, not guessed: it is the lowest value at which all eight grabs stay
-     * under reach 1.0 across the whole path. At 0.65 melon still peaks at 1.01, and at 0 every
-     * single grab is invalid somewhere in the middle.
+     * Measured with `legLead` (npm run grabs): 0.75 was the floor with the body in one piece.
+     * With the knees bringing the board up first, 0.3 keeps every grab at reach ≤ 1.01 and the
+     * hand stops hanging while the board rises into it — knee twist on the way in went from
+     * 268 to 80 summed degrees over 60, limb overlap down ~13%.
      */
-    gripDelay: 0.75,
+    gripDelay: 0.3,
+    legLead: 0.65, // 0..1 of the reach by which the knees have pulled the board up — legs and board attitude lead, torso and hand follow. 1: all in step
     gripOut: 0.04, // m the hand's grab point sits past the edge (and past the tip hold), so the mitt wraps the edge rather than sinking into the deck. Render only
     /**
      * Reach above this tints the arm amber in pose mode; above 1.0 it goes red.

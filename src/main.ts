@@ -22,6 +22,7 @@ import {
   blendToGrab,
   copyDrivers,
   gripWeight,
+  legWeight,
   neutralDrivers,
   smoothstep,
   type RigDrivers,
@@ -295,18 +296,19 @@ function previewTotal(): number {
   return Math.max(g.reachTime + g.holdTime + g.releaseTime, 1e-3);
 }
 
-/** Envelope position → body blend weight. Ramp in, flat, ramp out. */
-function previewWeight(phase: number): number {
+/** Envelope position → raw grip, 0..1: ramp in, flat, ramp out — as the sim moves it. */
+function previewGrip(phase: number): number {
   const g = params.grab;
   const t = phase * previewTotal();
-  if (t < g.reachTime) return smoothstep(t / Math.max(g.reachTime, 1e-3));
+  if (t < g.reachTime) return t / Math.max(g.reachTime, 1e-3);
   if (t < g.reachTime + g.holdTime) return 1;
-  return 1 - smoothstep((t - g.reachTime - g.holdTime) / Math.max(g.releaseTime, 1e-3));
+  return 1 - Math.min(1, (t - g.reachTime - g.holdTime) / Math.max(g.releaseTime, 1e-3));
 }
 
 function applyPreview(): void {
-  const body = previewWeight(preview.phase);
-  blendToGrab(view.drivers, previewBase, previewTarget, body, gripWeight(body, params.grab.gripDelay));
+  const grip = previewGrip(preview.phase);
+  const body = smoothstep(grip);
+  blendToGrab(view.drivers, previewBase, previewTarget, body, gripWeight(body, params.grab.gripDelay), legWeight(grip, params.grab.legLead));
 }
 
 function startPreview(): void {
