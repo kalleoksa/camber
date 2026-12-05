@@ -283,7 +283,7 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const spinFraction = Math.max(-1, Math.min(1, yawRate / params.air.spinTakeoff));
   // Spin model 1 has a real wind-up: draw that (loaded against the spin, so negated into the
   // spin's sign); model 0 has only the carve held through the charge.
-  const wind = !grounded ? 0 : params.air.spinModel > 0 ? clamp(-state.windUp, 1) : clamp(state.edge * state.compress, 1);
+  const wind = !grounded ? 0 : params.air.spinModel > 0 ? clamp(params.air.loadToward > 0 ? state.windUp : -state.windUp, 1) : clamp(state.edge * state.compress, 1);
   const lip = airborne && state.airTime < r.lipSpreadTime;
   const square = landing ? 1 : 0;
   // Shoulders lead a carve: the heading's rate, from the last tick's heading.

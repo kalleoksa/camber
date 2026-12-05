@@ -81,7 +81,7 @@ export function stepAirborne(
     // still held, or being let go — not a send. Without this, letting go of the held stick
     // after the pop read as a flick the other way and reversed the slow spin.
     const a = params.air;
-    const holding = params.input.scheme > 0 && a.preRotateGain > 0 && a.spinModel > 0 && Math.abs(state.windUp) > a.flickMin && input.lx * state.windUp >= 0;
+    const holding = params.input.scheme > 0 && a.preRotateGain > 0 && a.spinModel > 0 && a.loadToward <= 0 && Math.abs(state.windUp) > a.flickMin && input.lx * state.windUp >= 0;
     if (!holding && asked > Math.abs(state.spinRate)) setTakeoffSpin(state, input, params);
   } else if (!state.spinArmed && params.air.spinModel <= 0) {
     // coast
@@ -101,9 +101,14 @@ export function stepAirborne(
     // it slows over `air.checkRate`'s time, it doesn't stop dead; pushing against also opens
     // the body (the tuck above), so that slows hardest. The flip part is left to recoverCork,
     // so this never doubles up on a flip.
+    // Centred checks at `centreShare` of the rate, so a spin you let go of still mostly comes round.
     if (params.air.centreCheck > 0 && s <= 0) {
       const r = state.spinRate;
-      set(spinW, state.spinAxis.x * r, state.spinAxis.y * r * dm.exp(-params.air.checkRate * dt), state.spinAxis.z * r);
+      // Small yaw (a carve carried off the lip) still checks at the whole rate.
+      const yaw = Math.abs(state.spinAxis.y * r);
+      const share = Math.max(params.air.centreShare, Math.min(1, params.air.centreFull / Math.max(yaw, 1e-6)));
+      const k = params.air.checkRate * (share + (1 - share) * -s);
+      set(spinW, state.spinAxis.x * r, state.spinAxis.y * r * dm.exp(-k * dt), state.spinAxis.z * r);
       setRotation(state, spinW, params);
     }
   } else if (flips && (input.lx !== 0 || corkStick(input.ly, params) !== 0)) {
@@ -236,6 +241,10 @@ function recoverCork(state: RiderState, input: InputSnapshot, params: Params, dt
   if (Math.abs(input.ly) > params.air.corkDeadzone) return;
   const k = 1 - dm.exp(-rate * dt);
   if (flips) {
+    // Still far over, the cork carries on: rotation about its tilted axis brings the board
+    // back round, and stripping the flip here would freeze it on its side.
+    axisY(boardUp, state.spinFrame);
+    if (params.air.corkCarry > 0 && dot(boardUp, state.groundNormal) < dm.cos(params.air.corkRightMax)) return;
     // Only the flip part unwinds; the spin part is left exactly as it was, so letting go
     // mid-flip can't turn the flip's momentum into yaw nobody asked for.
     set(spinW, state.spinAxis.x * state.spinRate, state.spinAxis.y * state.spinRate, state.spinAxis.z * state.spinRate);

@@ -84,6 +84,7 @@ export const params = {
     flipRate: 4.5, // rad/s about the board's lateral axis at full stick Y — back is a backflip. 0 = older rule, no flips. Was 6, set for 0.7 s airs: one flip in ~1.1 s held, quicker tucked off an ollie, so a small hit still flips; on a big jump you let go to open up
     switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back is still a backflip
     corkDeadzone: 0.25, // |stick Y| below which a cork comes out in the air (and, one stick, a flat spin at takeoff). Was 0.5, from one stick where Y was also the tail press; it dropped corks thrown at a shallow diagonal
+    corkCarry: 1, // 1: a cork let go of while the board is further than corkRightMax from the ground keeps its flip and carries round until it is back within it; 0: older rule, the flip part was stripped at once and left the board stuck on its side
     corkRecover: 6.0, // 1/s (was 4, raised by play), coming out of a cork once stick Y is centred: axis back to flat, board righted
     spinTakeoff: 4.0, // rad/s at full whip on takeoff. Was 9, set for 0.7 s airs; real-scale kickers give 2.3–3 s, where 4 spans ~160–860° by wind-up held to touchdown
     takeoffWindow: 0.1, // s after a pop the stick still sets spin at full authority — 0 = trigger tick only
@@ -110,6 +111,11 @@ export const params = {
     // air the rotation is fixed: keep pointing to tuck and speed it up, push against it to
     // open up and slow it.
     spinModel: 1,
+    // 1: load the way you will spin — RT held, stick that way — and letting RT go sends it,
+    // whatever the stick does then; pushed back against at the pop cancels it. Stick Y at the
+    // pop (or `flickWindow` after) corks it. 0: counter-rotation, as above — load against and
+    // point toward at the pop to send; held the same way through the pop is the slow pre-rotation.
+    loadToward: 1,
     windTime: 0.5, // s of stick held while charging to a full wind-up: a short hold is a 360, a full one a 1080
     windRelease: 8.0, // 1/s the wind-up unloads once RT is let go on the snow without popping
     windLandReset: 1, // 1: touching down clears the wind-up, so the next spin can load either way. 0: older rule — it only unloads with RT off, never to zero, and the sign it had blocks loading the other way
@@ -123,6 +129,8 @@ export const params = {
     corkDeadzone1: 0.25, // model 1: |stick Y| at the pop below which it isn't a cork — lower than corkDeadzone, since pointing at the spin is already the intent
     tuckGain: 0.7, // spin × (1 + this) fully tucked (was 0.35, raised by play: big spins come from holding the tuck)
     openGain: 0.75, // spin × (1 − this) fully opened — the check: arms out, upper body counter-rotating against the board
+    centreShare: 0.15, // fraction of checkRate a centred stick checks the yaw at (centreCheck); pushed fully against, the whole rate. 1: older rule, centred checked hard and ate half a spin
+    centreFull: 0.5, // rad/s: yaw below this is checked at the whole rate even centred — a carve's leftover turn on a straight air — above it the share fades in as centreFull / rate
     tuckRate: 7.0, // 1/s the body tucks or opens toward what the stick asks
     // Two sticks: pre-rotation, the slow spin. Wound up and still held the same way through the
     // pop (only RT let go) spins that way at wind-up × held stick × this, of spinTakeoff —

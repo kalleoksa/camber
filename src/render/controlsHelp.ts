@@ -30,6 +30,26 @@ const ONE_STICK: [string, string, string][] = [
   ['This sheet', 'Touchpad', 'H'],
 ];
 
+/**
+ * `air.loadToward`: the spin loads the way it goes, so these rows read differently; a row
+ * mapped to null is dropped (the slow pre-rotation is gone — the load is the spin).
+ */
+const LOAD_TOWARD: Record<string, [string, string, string] | null> = {
+  'Wind up a spin': ['Load a spin', 'While crouching, left stick the way you want to spin — longer is more', 'A / D'],
+  'Send the spin': ['Send the spin', 'Let go of R2 / RT — the stick can stay or come back. Pushed the other way at the pop: no spin', 'Space'],
+  'Slow spin (big jumps)': null,
+  Cork: ['Cork', 'Spin loaded: at the pop (or just after) push the left stick ↑ / ↓ too. Let go and it carries round', 'W/S + A/D'],
+};
+const rowsFor = (rows: [string, string, string][]): [string, string, string][] =>
+  params.air.spinModel > 0 && params.air.loadToward > 0
+    ? rows.flatMap((r) => {
+        const k = r[0];
+        if (!(k in LOAD_TOWARD)) return [r];
+        const sub = LOAD_TOWARD[k];
+        return sub ? [sub] : [];
+      })
+    : rows;
+
 /** Two sticks (input.scheme 1): left is the upper body, right the lower body. */
 const TWO_STICK: [string, string, string][] = [
   ['Carve', 'Left stick ← →', 'A / D'],
@@ -125,7 +145,7 @@ export function createControlsHelp(onChange: (open: boolean) => void, onEdit: ()
     open = !open;
     // Built on open, so it shows the mapping the sim is on (input.scheme is on the panel).
     const rows = sheet.querySelector('#controls-rows');
-    if (open && rows) rows.innerHTML = table(['', 'Gamepad', 'Keyboard'], params.input.scheme > 0 ? TWO_STICK : ONE_STICK);
+    if (open && rows) rows.innerHTML = table(['', 'Gamepad', 'Keyboard'], rowsFor(params.input.scheme > 0 ? TWO_STICK : ONE_STICK));
     sheet.style.display = open ? 'block' : 'none';
     onChange(open);
   };
