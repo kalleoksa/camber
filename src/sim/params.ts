@@ -120,7 +120,7 @@ export const params = {
     windRelease: 8.0, // 1/s the wind-up unloads once RT is let go on the snow without popping
     windLandReset: 1, // 1: touching down clears the wind-up, so the next spin can load either way. 0: older rule — it only unloads with RT off, never to zero, and the sign it had blocks loading the other way
     windSwitch: 0.5, // the lagged stick (spinRef) past this on the other side of a wind-up switches it to that side — held over ~0.3 s, not a send flick. Above 1: never, the older rule
-    windSteer: 0.2, // fraction of stick X that still edges the board while winding up — the rest loads the upper body, so the board holds its line
+    windSteer: 0.6, // fraction of stick X that still edges the board while winding up (was 0.2, raised by play: you can still carve crouched, the stick loading the upper body as it goes) — the rest loads the upper body
     flickGain: 0.5, // fraction of spinTakeoff a flick gives with no wind-up — stick travel across the last ~0.2 s
     windAdds: 1, // 1: wind-up adds to the flick's spin (continuous); 0: replaces it past flickMin (a short wind-up spun less than none)
     windFull: 1, // 1: a full wind-up sent sends the full spin whatever the flick — spin = flick + (1 − flick) × wind-up × send, so sending a moment before letting go of RT no longer halves it. 0: older sum, the flick was half the spin

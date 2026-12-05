@@ -274,6 +274,8 @@ welded together.
   ate half a spin: a 0.4 s wind-up centred after the pop came round 120°, now ~320°.
   A cork let go of while the board is still more than `corkRightMax` over keeps its flip
   (`corkCarry`). Stripping it there froze the board on its side, and every let-go cork bailed.
+  Crouched, the left stick still carves: `windSteer` 0.2 → 0.6. It is the upper body, so it
+  loads the spin as it turns; the right stick stays the feet (skid, press, shifty).
 - **Levelling moves the whole rotation.** In flight the takeoff surface's up (`airUp`)
   is rotated toward the ground below at `air.levelRate`, and the board with it, as one
   rigid rotation. A full spin about any axis returns the board to its takeoff attitude, so
