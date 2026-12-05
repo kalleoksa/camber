@@ -93,7 +93,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     pelvisPitch: 0.42,
     hipRoll: 0.37,
     spineBend: 0.77,
-    spineSide: -0.365, // was −0.59: the chest leant into the back thigh 5 cm (npm run grabs)
+    spineSide: -0.265, // was −0.59: the chest leant into the back thigh 5 cm (npm run grabs)
     spineTwist: 0.08,
     frontHandEdge: -0.8,
     frontHandT: 0.74,
@@ -166,7 +166,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     hipY: -0.18,
     pelvisPitch: 0.2,
     spineBend: 0.45,
-    spineSide: 0.35,
+    spineSide: 0.275, // was 0.35: the chest leant into the front thigh 2 cm (npm run grabs)
     headYaw: 0.9,
     kneeSplay: 0.55,
     frontShoulderSwing: 0.3,
@@ -213,7 +213,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     hipY: -0.24,
     pelvisPitch: 0.25,
     spineBend: 0.55,
-    spineSide: 0.45,
+    spineSide: 0.275, // was 0.45: the chest leant into the front thigh 3 cm (npm run grabs)
     headYaw: 0.95,
     kneeSplay: 0.6,
     frontShoulderSwing: 0.5,

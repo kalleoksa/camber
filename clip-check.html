@@ -13,39 +13,50 @@
       rig.setDressed(true);
       const scene = new THREE.Scene();
       scene.add(rig.root);
-      // The jacket, posed: every vertex where skinning puts it, and its ring's centre.
+      // The jacket, posed: every vertex where skinning puts it.
       const coat = rig.fit.jacket;
       const coatPos = coat.geometry.getAttribute('position');
       const COLS = coat.geometry.userData.cols; // ringTube: round, plus the seam column
-      const rings = coatPos.count / COLS;
+      const index = coat.geometry.getIndex();
       const posed = Array.from({ length: coatPos.count }, () => new THREE.Vector3());
-      const centres = Array.from({ length: rings }, () => new THREE.Vector3());
       const restY = (i) => coatPos.getY(i);
+      const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
       function poseCoat() {
         for (let i = 0; i < coatPos.count; i++) coat.getVertexPosition(i, posed[i]).applyMatrix4(coat.matrixWorld);
-        for (let r = 0; r < rings; r++) {
-          centres[r].set(0, 0, 0);
-          for (let j = 0; j < COLS - 1; j++) centres[r].add(posed[r * COLS + j]);
-          centres[r].multiplyScalar(1 / (COLS - 1));
-        }
       }
-      // How far a point stands out through the jacket: against its nearest jacket vertex, outward
-      // from that vertex's ring centre. Only below the waist, and not past the hem's edge.
-      const u = new THREE.Vector3();
-      function poke(v) {
-        let best = Infinity, at = -1;
-        for (let i = 0; i < coatPos.count; i++) {
-          if (restY(i) > 0.12) continue;
-          const d = posed[i].distanceToSquared(v);
-          if (d < best) { best = d; at = i; }
+      // How far a thigh point stands out through the jacket: from the hip joint out to it, where
+      // that line passes through the cloth above the band, how far past. A leg leaving under the
+      // hem crosses nothing. (Nearest-vertex depth read a thigh out in front, under a lifted hem,
+      // as poking through.)
+      const tris = [];
+      for (let f = 0; f < index.count; f += 3) {
+        const a = index.getX(f), b = index.getX(f + 1), c = index.getX(f + 2);
+        if (Math.min(Math.floor(a / COLS), Math.floor(b / COLS), Math.floor(c / COLS)) < 3) continue; // the band's edge
+        if (Math.max(restY(a), restY(b), restY(c)) > 0.3) continue;
+        tris.push(a, b, c);
+      }
+      const dir = new THREE.Vector3(), pv = new THREE.Vector3(), tv = new THREE.Vector3(), qv = new THREE.Vector3();
+      function poke(hip, v) {
+        dir.subVectors(v, hip);
+        const len = dir.length();
+        dir.multiplyScalar(1 / len);
+        let first = Infinity;
+        for (let k = 0; k < tris.length; k += 3) {
+          const p0 = posed[tris[k]], p1 = posed[tris[k + 1]], p2 = posed[tris[k + 2]];
+          e1.subVectors(p1, p0); e2.subVectors(p2, p0);
+          pv.crossVectors(dir, e2);
+          const det = e1.dot(pv);
+          if (Math.abs(det) < 1e-9) continue;
+          tv.subVectors(hip, p0);
+          const uu = tv.dot(pv) / det;
+          if (uu < 0 || uu > 1) continue;
+          qv.crossVectors(tv, e1);
+          const vv = dir.dot(qv) / det;
+          if (vv < 0 || uu + vv > 1) continue;
+          const t = e2.dot(qv) / det;
+          if (t > 0 && t < first) first = t;
         }
-        const ring = Math.floor(at / COLS);
-        if (ring < 2) return 0; // nearest the hem edge: the leg is leaving from under it
-        const c = centres[ring];
-        u.subVectors(posed[at], c);
-        const r = u.length();
-        u.multiplyScalar(1 / r);
-        return v.clone().sub(c).dot(u) - r;
+        return first < len ? len - first : 0;
       }
       const DECK_TOP = 0.028; // board local: base 0.015 + thickness 0.013
       const v = new THREE.Vector3();
@@ -57,13 +68,14 @@
         poseCoat();
         let hip = 0;
         for (const t of rig.fit.thighs) {
+          const hipAt = t.skeleton.bones[0].getWorldPosition(new THREE.Vector3());
           const pos = t.geometry.getAttribute('position');
           for (let i = 0; i < pos.count; i += 2) {
             // The upper thigh, hip to past mid-thigh: in a wide stance it is the sides of the
             // thigh that poke out, not just its top. The leg is built in metres from the hip.
             if (pos.getY(i) > 0.6 * params.rig.thigh) continue;
             t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld);
-            const over = poke(v);
+            const over = poke(hipAt, v);
             if (over > hip) hip = over;
           }
         }
