@@ -126,6 +126,7 @@ export const params = {
     corkDeadzone1: 0.25, // model 1: |stick Y| at the pop below which it isn't a cork — lower than corkDeadzone, since pointing at the spin is already the intent
     tuckGain: 0.35, // spin × (1 + this) fully tucked
     openGain: 0.75, // spin × (1 − this) fully opened — the check: arms out, upper body counter-rotating against the board
+    flipSpot: 0.4, // stick-equivalent the body takes on its own through a side flip: open (−this) upright, tucked (+this) inverted — slow off the lip, fast over the top, slow again coming round to spot the landing. 0 = off
     tuckRate: 7.0, // 1/s the body tucks or opens toward what the stick asks
     // Two sticks: pre-rotation, the slow spin. Wound up and still held the same way through the
     // pop (only RT let go) spins that way at wind-up × held stick × this, of spinTakeoff —

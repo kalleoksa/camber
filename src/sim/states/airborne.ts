@@ -103,7 +103,16 @@ export function stepAirborne(
       ? Math.max(Math.sqrt((ax.x * params.air.flipRate) ** 2 + (ax.y * params.air.spinTakeoff) ** 2 + (ax.z * params.air.flipRate) ** 2), 1e-6)
       : Math.max(params.air.spinTakeoff, params.air.flipRate, 1e-6);
     const along = state.spinRate === 0 ? 0 : (dot(stickW, state.spinAxis) * (state.spinRate > 0 ? 1 : -1)) / norm;
-    const s = along > 1 ? 1 : along < -1 ? -1 : along;
+    let s = along;
+    // A side flip's body shapes itself through the rotation as a rider's does: laid out off
+    // the lip, tucked over the top, opening again as it comes round. Same momentum, so it is
+    // slow–fast–slow, and the slow end is where the landing is spotted. The stick adds on top.
+    if (ax.x === 0 && ax.z !== 0 && params.air.flipSpot > 0) {
+      axisY(boardUp, state.spinFrame);
+      s += params.air.flipSpot * -dot(boardUp, state.groundNormal);
+    }
+    if (s > 1) s = 1;
+    else if (s < -1) s = -1;
     const target = s >= 0 ? 1 + s * params.air.tuckGain : 1 + s * params.air.openGain;
     state.tuck += (target - state.tuck) * (1 - dm.exp(-params.air.tuckRate * dt));
   } else if (flips && (input.lx !== 0 || corkStick(input.ly, params) !== 0)) {
