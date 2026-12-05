@@ -243,6 +243,42 @@
         return { rows, frames };
       }
 
+      // For tuning an anchor from a script: run one grab with some of its anchor's drivers
+      // overridden, then put them back. `?idle=1` skips the full sweep below.
+      window.__evalGrab = (name, over, sw = false, tw = false, anchor = name) => {
+        const a = ANCHORS[anchor], was = {};
+        for (const [k, v] of Object.entries(over)) { was[k] = a[k]; a[k] = v; }
+        const r = run(name, sw, tw, false).rows;
+        Object.assign(a, was);
+        return r;
+      };
+      // The anchor itself in pose mode, overrides applied: reach, overlaps, and how far a knee
+      // sits below the deck (board-local, inside the outline; trouser radius at the knee).
+      const kneeLoc = new THREE.Vector3();
+      window.__evalPose = (name, over) => {
+        const st = createRiderState({ position: { x: 0, y: 500, z: -60 }, heading: Math.PI });
+        const d = neutralDrivers();
+        copyDrivers(d, ANCHORS[name]);
+        Object.assign(d, over);
+        copyDrivers(sv.drivers, d);
+        sv.updateRider(interpolateRider(st, st, 1), params, true, createSecondary(), TICK_DT);
+        sv.rider.updateMatrixWorld(true);
+        const m = measure();
+        boardObj.updateMatrix();
+        inv.copy(boardObj.matrix).invert();
+        let deck = 0;
+        for (const [a, b] of [[J.hipF, J.kneeF], [J.kneeF, J.footF], [J.hipB, J.kneeB], [J.kneeB, J.footB]]) {
+          // Not the lowest 15 cm of the shin: that's the boot, in its binding, on the deck.
+          const to = b === J.footF || b === J.footB ? 0.65 : 1;
+          for (let t = 0; t <= to + 1e-6; t += 0.1) {
+            kneeLoc.copy(a).lerp(b, t).applyMatrix4(inv);
+            if (Math.abs(kneeLoc.x) < 0.15 && Math.abs(kneeLoc.z) < 0.8) deck = Math.max(deck, 0.028 + 0.075 - kneeLoc.y);
+          }
+        }
+        return { ...m, deck };
+      };
+      if (q.get('idle') === '1') { window.__done = true; throw new Error('idle'); }
+
       // Riding pose, nothing held: the baseline the arms and legs sit at.
       const base = run(null, false, false, false);
       const out = [];
