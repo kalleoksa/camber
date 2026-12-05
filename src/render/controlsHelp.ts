@@ -19,7 +19,7 @@ const ONE_STICK: [string, string, string][] = [
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],
   ['Flip', 'At the pop, left stick ↑ / ↓', 'W / S'],
   ['Shifty', 'L1 / R1 alone, in the air', 'Q / E'],
-  ['Grab', 'Hold L1 (left hand) or R1 (right hand) + right stick', 'Q / E + arrows'],
+  ['Grab', 'Hold L1 (front hand) or R1 (back hand) + right stick', 'Q / E + arrows'],
   ['Tweak', 'Push the right stick all the way', '+ Shift'],
   ['Revert', 'Right after landing, flick the right stick the way you were spinning', '← / →'],
   ['Save a sketchy landing', 'Right after landing, push the right stick the way that lines the board up', '← / →'],
@@ -48,7 +48,7 @@ const TWO_STICK: [string, string, string][] = [
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],
   ['Shifty', 'Right stick ← → in the air, no bumper', '← / →'],
   ['Nose / tail poke', 'Right stick ↑ ↓ in the air, no bumper — bring it back before you land', '↑ / ↓'],
-  ['Grab', 'Hold L1 (left hand) or R1 (right hand) + right stick', 'Q / E + arrows'],
+  ['Grab', 'Hold L1 (front hand) or R1 (back hand) + right stick', 'Q / E + arrows'],
   ['Tweak', 'Push the right stick all the way', '+ Shift'],
   ['Revert', 'Right after landing, flick the right stick the way you were spinning', '← / →'],
   ['Save a sketchy landing', 'Right after landing, push the right stick the way that lines the board up', '← / →'],
@@ -115,7 +115,7 @@ export function createControlsHelp(onChange: (open: boolean) => void, onEdit: ()
     <div id="controls-rows"></div>
     <h2>Grabs — L1 / R1 + right stick</h2>
     ${table(['Stick', 'L1 · left (front) hand', 'R1 · right (back) hand'], GRABS)}
-    <p class="hint">Riding switch nothing mirrors: same buttons, same grab. Click, H, Esc or the touchpad to close.</p>
+    <p class="hint">Riding switch, same buttons give the switch grab (a switch method off the method input). Click, H, Esc or the touchpad to close.</p>
     <p><button id="controls-edit">Edit this park</button> <span class="hint">Tab switches between editing and riding once it's open.</span></p>
   </div>`;
   document.body.appendChild(sheet);

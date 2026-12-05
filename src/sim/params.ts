@@ -258,6 +258,7 @@ export const params = {
    */
   grab: {
     commit: 0.35, // right-stick magnitude past which the hand goes for the board
+    switchGrabs: 1, // stick model 2: took off switch, a bumper grab is the switch version — LB the leading hand, mirrored nose-for-tail, so the method input is a switch method. 0: older rule, LB the left hand always, nothing mirrored
     switchMirror: 2, // 2: a grab after a switch takeoff is the switch version — same stick, same named grab, mirrored. 1: judged by travel as the hand goes (mirrors mid-spin)
     stickModel: 2, // 2: LB (left/front hand) or RB (right/back hand) held + stick direction picks a named grab, never mirrored riding switch. 1: stick alone, sideways is indy/melon. 0: stick alone, linear
     stickBand: 0.2, // rad either side of sideways that is still the edge's main grab (stick model 1)

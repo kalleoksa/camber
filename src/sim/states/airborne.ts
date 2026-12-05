@@ -284,8 +284,11 @@ function updateGrab(state: RiderState, input: InputSnapshot, params: Params, dt:
   let tweakTarget = 0;
 
   if (g.stickModel >= 2) {
-    // LB is the left hand and RB the right, always — riding regular that is front and back,
-    // and riding switch nothing mirrors. The stick picks where the hand goes; the grab is
+    // LB is the leading hand and RB the trailing one. Took off switch, the same bumper and
+    // stick is the switch version of the grab (`grab.switchGrabs`): mirrored nose-for-tail,
+    // the other physical hand — a switch method, not a regular grab reached the wrong way.
+    // (At 0, the older rule: LB the left hand always, nothing mirrored.) The stick picks
+    // where the hand goes; the grab is
     // fixed when the hand reaches and held until either is let go, so sweeping the stick
     // mid-grab only changes the tweak. Both bumpers: not yet anything (two-hand grabs).
     const hand = input.lb !== input.rb;
@@ -296,7 +299,7 @@ function updateGrab(state: RiderState, input: InputSnapshot, params: Params, dt:
       const spot = GRABS[state.grabId];
       state.grabEdge = spot ? spot.edge : 0;
       state.grabT = spot ? spot.t : 0.5;
-      state.grabSwitch = false;
+      state.grabSwitch = g.switchGrabs > 0 && state.switchRide;
     }
     // Let go with one hand and grab with the other: a different grab, picked fresh.
     if (held && state.grabHeld && input.lb !== state.grabFront) state.grabHeld = false;
