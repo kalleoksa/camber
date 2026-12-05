@@ -472,7 +472,8 @@ export const params = {
     landReachRate: 10.0, // 1/s the legs let out for the landing — quick enough to show inside openTime. 0: older rule, at airCrouchRate (3.5/s only got ~65% of the way there)
     // Pop and suck-up (render only): legs drive long off the lip, then pull up toward the chest.
     popExtend: 0.12, // m the hips rise off the board at a full pop — the legs straightening. 0: off
-    popArms: 0.5, // rad the arms come up and out with it
+    popArms: 0.35, // rad the arms come up and out with it — the spread off the lip (replaces lipSpreadTime's step)
+    popArmsTime: 0.4, // s the arms swell up and settle back over
     popExtendTime: 0.15, // s after leaving the snow the extension lasts
     popExtendSpeed: 3.0, // m/s rising off the surface left (the pop's own speed, not the kicker's) for the full extension — a big charge opens more
     suckUp: 0.32, // m the hips come toward the board while climbing and over the top — the knees to the chest. Replaces airCrouch's depth there; airCrouch is held on the way down. 0: older rule, the air crouch alone
@@ -540,6 +541,7 @@ export const params = {
     popLoadPitch: 0.12, // rad the board tips onto the pressed end at full press and full crouch
     popPitch: 0.35, // rad (~20°) of nose-up (ollie) or tail-up (nollie) at the peak of the snap, full press
     popPitchTime: 0.35, // s the snap takes, up and back level
+    tipRate: 20.0, // 1/s the drawn press tip eases at — the butter or load on the snow into the pop's snap, without a jump at takeoff. 0: older rule, instant
   },
   // Cloth (9c): springs on the fixed tick in render/secondary.ts, so replay reproduces
   // them; they change the spring hash, not the sim. Angles in rad, rates in rad/s.

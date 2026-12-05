@@ -4,6 +4,7 @@ import * as dm from '../sim/dmath.ts';
 import { axisY, quat, rotate } from '../sim/quat.ts';
 import type { RiderState } from '../sim/state.ts';
 import { vec3 } from '../sim/vec3.ts';
+import { butterAmount } from '../sim/states/grounded.ts';
 
 /**
  * Render-owned secondary motion: the springs that lag behind sim state (design §7.6).
@@ -63,6 +64,7 @@ export type Secondary = {
   hipYaw: number; // rad, the hips; the shoulders' `twist` is measured from the board too
   hipYawVel: number;
   airCrouch: number; // 0..1, the compact no-grab air: knees up, back rounded
+  tip: number; // (not hashed) rad of drawn board pitch from the press: a butter or a loaded ollie/nollie on the snow, the pop's snap in the air. Eased, so takeoff doesn't jump between them
   /**
    * Spin landings: which shoulder the head goes over, relative to the board — +1 the nose,
    * −1 the tail, 0 the riding look. Set by the spin's direction, held `rig.landLookHold`
@@ -88,7 +90,7 @@ export type Secondary = {
   lastUpZ: number;
 };
 
-const LAND_KEYS = ['landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
+const LAND_KEYS = ['tip', 'landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
 type LandKey = (typeof LAND_KEYS)[number];
 
 const CLOTH_KEYS = [
@@ -167,6 +169,7 @@ export function createSecondary(): Secondary {
     hipYaw: 0,
     hipYawVel: 0,
     airCrouch: 0,
+    tip: 0,
     inAir: 0,
     lookSign: 0,
     lookHold: 0,
@@ -252,7 +255,11 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const v0 = state.velocity;
   const rise = v0.x * state.airUp.x + v0.y * state.airUp.y + v0.z * state.airUp.z;
   const extending = airborne0 && r.popExtend + r.popArms > 0 && state.airTime < r.popExtendTime;
-  const ext = extending ? Math.min(1, Math.max(0, rise / Math.max(r.popExtendSpeed, 1e-3))) * (1 - state.grip) * (1 - flip) : 0;
+  const popped = Math.min(1, Math.max(0, rise / Math.max(r.popExtendSpeed, 1e-3))) * (1 - state.grip) * (1 - flip);
+  const ext = extending ? popped : 0;
+  // The arms come up and out on a smooth swell over `popArmsTime`, not a step: stepped, the
+  // stiff arm springs snapped up and back.
+  const armsUp = airborne0 && r.popArms > 0 && state.airTime < r.popArmsTime ? popped * dm.sin((Math.PI * state.airTime) / Math.max(r.popArmsTime, 1e-3)) : 0;
   // Suck-up: once extended, the knees come up — deepest climbing and over the top, back to the
   // air crouch on the way down. It replaces the crouch's slow ease rather than adding to it.
   let shape = 1;
@@ -354,7 +361,9 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const a = params.air;
   const tuck = airborne && a.spinModel > 0 ? state.tuck : 1;
   const opened = tuck < 1 ? ((1 - tuck) / Math.max(a.openGain, 1e-3)) * r.armSpread : -((tuck - 1) / Math.max(a.tuckGain, 1e-3)) * r.armTuck;
-  const armOpenTarget = (lip || landing ? Math.max(r.armSpread, opened) : opened) + ext * r.popArms;
+  // With the pop's arms on, they are the spread off the lip; the older stepped spread is dropped.
+  const spread = (lip && r.popArms <= 0) || landing;
+  const armOpenTarget = (spread ? Math.max(r.armSpread, opened) : opened) + armsUp * r.popArms;
   const hipYawTarget = wind * r.hipWind + (airborne ? spinFraction * r.hipLead * (1 - square) : 0);
   const ka = r.armChainStiffness;
   const ca = 2 * r.chainDamping * Math.sqrt(ka);
@@ -366,6 +375,20 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const ch = 2 * r.chainDamping * Math.sqrt(kh);
   sec.hipYawVel += (kh * (hipYawTarget - sec.hipYaw) - ch * sec.hipYawVel) * dt;
   sec.hipYaw += sec.hipYawVel * dt;
+
+  // The board tipped by the press (scene.ts draws it). On the snow: a butter onto its end, or
+  // the ollie/nollie loading onto it under RT. In the air: nose up off the tail (tail up off
+  // the nose) then level, over `popPitchTime`. Below butter.maxSpeed a full press is a butter,
+  // so an ollie left the snow tipped 0.2 rad and the snap started from 0: eased, it carries.
+  const speed = Math.sqrt(state.velocity.x * state.velocity.x + state.velocity.y * state.velocity.y + state.velocity.z * state.velocity.z);
+  const butter = grounded ? butterAmount(state.stance, speed, params) : 0;
+  let tipTarget = 0;
+  if (butter > 0) tipTarget = -Math.sign(state.stance) * butter * params.butter.pitch;
+  else if (grounded) tipTarget = -state.stance * state.compress * r.popLoadPitch;
+  else if (airborne && state.popStance !== 0 && state.airTime < r.popPitchTime) {
+    tipTarget = -state.popStance * r.popPitch * dm.sin((Math.PI * state.airTime) / r.popPitchTime) * (1 - state.grip);
+  }
+  sec.tip = r.tipRate > 0 ? sec.tip + (tipTarget - sec.tip) * (1 - dm.exp(-r.tipRate * dt)) : tipTarget;
 
   stepLanding(sec, state, params, absorb, dt);
   stepCloth(sec, state, params, dt);
@@ -543,6 +566,12 @@ export function sampleSecondary(out: Secondary, prev: Secondary, cur: Secondary,
     const k = CLOTH_KEYS[i] as ClothKey;
     out[k] = prev[k] + (cur[k] - prev[k]) * alpha;
   }
+  // Drawn, so interpolated; not hashed (recorded takes carry the spring hashes). The landing
+  // bend was left out of this, so the drawn rig never showed it.
+  out.tip = prev.tip + (cur.tip - prev.tip) * alpha;
+  out.landNose = prev.landNose + (cur.landNose - prev.landNose) * alpha;
+  out.landHeel = prev.landHeel + (cur.landHeel - prev.landHeel) * alpha;
+  out.landFold = prev.landFold + (cur.landFold - prev.landFold) * alpha;
 }
 
 // Reused so hashing per tick doesn't allocate a closure (invariant 7).

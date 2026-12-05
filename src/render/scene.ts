@@ -1096,7 +1096,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // A butter tips the board onto the pressed end: nose press is nose down.
     const butter = grounded ? butterAmount(view.stance, view.speed, params) : 0;
     const butterTip = butter > 0 ? Math.sign(view.stance) : 0;
-    drivers.boardPitch = (view.grabSwitch ? -a.pitch : a.pitch) - butterTip * butter * params.butter.pitch;
+    drivers.boardPitch = view.grabSwitch ? -a.pitch : a.pitch;
     pinZ = butterTip * BOARD_HALF;
     // Ollie and nollie, drawn: crouching on a press the board tips onto that end, and just
     // after the pop the other end snaps up — nose up off the tail, tail up off the nose —
@@ -1104,15 +1104,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // sim's board, and the snap is gone `rig.popPitchTime` into the air.
     // The poke (two sticks, right stick Y in the air): the board the landing test judges.
     drivers.boardPitch += view.airPitch;
-    let popTip = 0;
-    if (grounded && butter === 0) popTip = -view.stance * view.compress * r.popLoadPitch;
-    else if (view.mode === 'airborne' && view.popStance !== 0 && view.airTime < r.popPitchTime) {
-      // A grab coming on takes the board's attitude over, pivoting on the hand.
-      popTip = -view.popStance * r.popPitch * Math.sin((Math.PI * view.airTime) / r.popPitchTime) * (1 - view.grip);
-    }
+    // The butter and the pop's tip, one eased value (secondary.ts), so takeoff carries the
+    // press into the snap. A grab coming on takes the board's attitude over, pivoting on the hand.
+    const popTip = trick ? 0 : secondary.tip;
     if (popTip !== 0) {
       drivers.boardPitch += popTip;
-      if (view.grip === 0) pinZ = popTip > 0 ? -BOARD_HALF : BOARD_HALF;
+      if (butter === 0 && view.grip === 0) pinZ = popTip > 0 ? -BOARD_HALF : BOARD_HALF;
     }
     if (trick) {
       // A press tips the board onto its contact point: nose press, nose down.
