@@ -26,18 +26,21 @@
     <script type="module">
       import * as THREE from 'three';
       import { PARK } from '/src/park/park.ts';
-      import { createSlope } from '/src/sim/terrain.ts';
+      import { createContact, createSlope } from '/src/sim/terrain.ts';
       import { params } from '/src/sim/params.ts';
       import { tick } from '/src/sim/rider.ts';
       import { createRiderState } from '/src/sim/state.ts';
       import { neutralInput } from '/src/input/snapshot.ts';
       import { GRABS } from '/src/sim/grabs.ts';
+      import { ANCHORS } from '/src/render/poses.ts';
+      import { blendDrivers, copyDrivers, neutralDrivers } from '/src/render/rig.ts';
       import { createScene, interpolateRider } from '/src/render/scene.ts';
       import { createSecondary, stepSecondary } from '/src/render/secondary.ts';
       import { TICK_DT } from '/src/core/loop.ts';
 
       const q = new URLSearchParams(location.search);
-      const SHEET = q.get('sheet') === '1';
+      const SHEET = q.get('sheet') === '1' || q.get('sheet') === 'switch';
+      const SHEET_SW = q.get('sheet') === 'switch';
       const W = 260, H = 260;
       const camera = new THREE.PerspectiveCamera(38, W / H, 0.05, 200);
       const terrain = createSlope(PARK);
@@ -136,6 +139,34 @@
         return bend < 25 ? 0 : angleAbout(neutralBack, elbowDir, armAxis);
       }
 
+      // Through the board: an arm crossing the deck inside its outline, or a mitt sunk into it,
+      // rather than wrapping the edge. Board frame (board-local X across, Y up, Z along); depth is
+      // how far inside the edge, m.
+      const EDGE = 0.145, DECK = 0.02, inv = new THREE.Matrix4(), pa = new THREE.Vector3(), pb = new THREE.Vector3();
+      function through(a, b) {
+        pa.copy(a).applyMatrix4(inv); pb.copy(b).applyMatrix4(inv);
+        const ya = pa.y - DECK, yb = pb.y - DECK;
+        if (ya * yb >= 0) return 0;
+        const k = ya / (ya - yb), x = pa.x + (pb.x - pa.x) * k, z = pa.z + (pb.z - pa.z) * k;
+        return Math.abs(z) < 0.78 ? Math.max(0, EDGE - Math.abs(x)) : 0;
+      }
+      // The mitt as a 4 cm ball against the drawn deck (half-width ~0.14 m, 13 mm thick): how far
+      // it overlaps past the edge. A hand wrapping the edge overlaps a little (fingers round it).
+      function sunk(h) {
+        pa.copy(h).applyMatrix4(inv);
+        return Math.abs(pa.y - DECK) < 0.047 && Math.abs(pa.z) < 0.8 ? Math.max(0, 0.14 + 0.04 - Math.abs(pa.x)) : 0;
+      }
+      function boardHit() {
+        boardObj.updateMatrix();
+        inv.copy(boardObj.matrix).invert();
+        let d = 0, arm = '';
+        for (const [n, s, e, h] of [['F', J.shoulderF, E.front, J.handF], ['B', J.shoulderB, E.back, J.handB]]) {
+          const x = Math.max(through(s, e), through(e, h), sunk(h));
+          if (x > d) { d = x; arm = n; }
+        }
+        return [d, arm];
+      }
+
       function measure() {
         const s = segs();
         let depth = 0, pair = '';
@@ -153,26 +184,31 @@
           elbowArm: Math.abs(eF) > Math.abs(eB) ? 'F' : 'B',
           legs: Math.max(sv.legSpan.front, sv.legSpan.back) / leg,
           reach: Math.max(sv.strain.front, sv.strain.back),
+          board: boardHit()[0], boardArm: boardHit()[1],
         };
       }
 
-      // Camera on the toe side, a little ahead and above, like the game's chase in the air.
-      const camLocal = new THREE.Vector3(-2.4, 0.9, 0.8), look = new THREE.Vector3();
+      // Camera on the toe side, a little toward the nose and above, aimed at the hips: level with
+      // the world, so a grab that turns or tips the rider stays in frame.
+      const look = new THREE.Vector3(), toeDir = new THREE.Vector3(), noseDir = new THREE.Vector3();
       function shot() {
         sv.rider.updateMatrixWorld(true);
-        look.set(0, 0.75, 0).applyMatrix4(sv.rider.matrixWorld);
-        camera.position.copy(camLocal).applyMatrix4(sv.rider.matrixWorld);
-        camera.up.set(0, 1, 0).applyQuaternion(sv.rider.quaternion);
+        look.copy(J.hip).applyMatrix4(sv.rider.matrixWorld);
+        toeDir.set(-1, 0, 0).applyQuaternion(sv.rider.quaternion).setY(0).normalize();
+        noseDir.set(0, 0, 1).applyQuaternion(sv.rider.quaternion).setY(0).normalize();
+        camera.position.copy(look).addScaledVector(toeDir, 3.2).addScaledVector(noseDir, 1.0);
+        camera.position.y += 1.1;
+        camera.up.set(0, 1, 0);
         camera.lookAt(look);
         sv.draw(camera, params);
         return sv.renderer.domElement.toDataURL('image/png');
       }
 
       function run(name, sw, tweak, shots) {
-        const st = createRiderState({ position: { x: 0, y: terrain.sample(0, -60, { height: 0 }).height + 400, z: -60 }, heading: Math.PI });
+        const st = createRiderState({ position: { x: 0, y: terrain.sample(0, -60, createContact()).height + 400, z: -60 }, heading: Math.PI });
         st.switchRide = sw;
         const sec = createSecondary();
-        const { front, rx, ry } = inputFor(name, tweak ? 1 : 0.5);
+        const { front, rx, ry } = name ? inputFor(name, tweak ? 1 : 0.5) : { front: true, rx: 0, ry: 0 };
         const HOLD_FROM = 0.3, RELEASE_AT = 1.3, END = 2.0;
         const rows = { reach: null, hold: null, release: null };
         let lastGrip = 0;
@@ -180,7 +216,7 @@
         const marks = shots ? [0.1, 0.3, 0.5, 0.7, 0.85, 1] : [];
         for (let t = 0; t < END; t += TICK_DT) {
           const inp = neutralInput();
-          if (t >= HOLD_FROM && t < RELEASE_AT) { inp.lb = front; inp.rb = !front; inp.rx = rx; inp.ry = ry; }
+          if (name && t >= HOLD_FROM && t < RELEASE_AT) { inp.lb = front; inp.rb = !front; inp.rx = rx; inp.ry = ry; }
           tick(st, inp, params, terrain, TICK_DT);
           stepSecondary(sec, st, params, TICK_DT);
           sv.updateRider(interpolateRider(st, st, 1), params, false, sec, TICK_DT);
@@ -190,13 +226,14 @@
           m.grip = st.grip;
           const phase = t >= RELEASE_AT ? 'release' : st.grip >= 1 ? 'hold' : 'reach';
           const r = rows[phase];
-          if (!r) rows[phase] = { ...m, at: m.grip, kneeAt: m.grip, elbowAt: m.grip, legsAt: m.grip };
+          if (!r) rows[phase] = { ...m, at: m.grip, kneeAt: m.grip, elbowAt: m.grip, legsAt: m.grip, boardAt: m.grip };
           else {
             if (m.depth > r.depth) { r.depth = m.depth; r.pair = m.pair; r.at = m.grip; }
             if (m.knee > r.knee) { r.knee = m.knee; r.kneeAt = m.grip; }
             if (Math.abs(m.elbow) > Math.abs(r.elbow)) { r.elbow = m.elbow; r.elbowArm = m.elbowArm; r.elbowAt = m.grip; }
             if (m.legs > r.legs) { r.legs = m.legs; r.legsAt = m.grip; }
             if (m.reach > r.reach) r.reach = m.reach;
+            if (m.board > r.board) { r.board = m.board; r.boardArm = m.boardArm; r.boardAt = m.grip; }
           }
           if (phase === 'reach' || (phase === 'hold' && lastGrip < 1)) {
             while (marks.length && st.grip >= marks[0] - 1e-6) { marks.shift(); frames.push(shot()); }
@@ -207,18 +244,48 @@
       }
 
       // Riding pose, nothing held: the baseline the arms and legs sit at.
-      const base = run('indy', false, false, false);
+      const base = run(null, false, false, false);
       const out = [];
       const sheet = [];
       for (const name of GRABS.map((g) => g.name)) {
         for (const sw of [false, true]) for (const tw of [false, true]) {
-          const shots = SHEET && !sw && !tw;
+          const shots = SHEET && sw === SHEET_SW && !tw;
           const { rows, frames } = run(name, sw, tw, shots);
           out.push({ name, sw, tw, rows });
           if (shots) sheet.push({ name, frames });
         }
       }
       window.__base = base.rows;
+
+      // Every authored anchor in pose mode — the rail poses (press, slides, blunts) and the grabs'
+      // end poses — held, and on a straight blend from the riding pose into it, as the rail code
+      // blends toward them (scene.ts blendToward).
+      const still = createRiderState({ position: { x: 0, y: 500, z: -60 }, heading: Math.PI });
+      const stillSec = createSecondary();
+      const riding = neutralDrivers(), d = neutralDrivers();
+      const poses = [];
+      for (const [name, a] of Object.entries(ANCHORS)) {
+        let peak = null;
+        for (let b = 0; b <= 1.0001; b += 0.05) {
+          blendDrivers(d, riding, a, b);
+          copyDrivers(sv.drivers, d);
+          sv.updateRider(interpolateRider(still, still, 1), params, true, stillSec, TICK_DT);
+          sv.rider.updateMatrixWorld(true);
+          const m = measure();
+          m.grip = b;
+          if (!peak) peak = { ...m, at: b, kneeAt: b, elbowAt: b, legsAt: b, boardAt: b };
+          else {
+            if (m.depth > peak.depth) { peak.depth = m.depth; peak.pair = m.pair; peak.at = b; }
+            if (m.knee > peak.knee) { peak.knee = m.knee; peak.kneeAt = b; }
+            if (Math.abs(m.elbow) > Math.abs(peak.elbow)) { peak.elbow = m.elbow; peak.elbowArm = m.elbowArm; peak.elbowAt = b; }
+            if (m.legs > peak.legs) { peak.legs = m.legs; peak.legsAt = b; }
+            if (m.reach > peak.reach) peak.reach = m.reach;
+            if (m.board > peak.board) { peak.board = m.board; peak.boardArm = m.boardArm; peak.boardAt = b; }
+          }
+          if (b > 0.999) poses.push({ name, held: { ...m, at: 1 }, path: peak });
+        }
+      }
+      window.__poses = poses;
       window.__rows = out;
       if (SHEET) {
         const cols = 6, cv = document.createElement('canvas');
