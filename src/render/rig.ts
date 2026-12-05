@@ -284,6 +284,8 @@ const EDGE_X = 0.145; // m, the edge the hand wraps
 
 /** Fraction of `t` at each end over which the two edge splines converge on the tip. */
 const TIP_TAPER = 0.15;
+/** Fraction of `t` at each end over which the edge offset closes onto the centre line. */
+const TIP_NARROW = 0.06;
 
 /**
  * A grab is a coordinate on the board, not one of eight buttons (§7.3). `edge` picks
@@ -296,11 +298,14 @@ const TIP_TAPER = 0.15;
  * approaches 0 or 1, which is what makes a tailgrab and a nosegrab expressible at all.
  *
  * The taper only bites over the outer 15%, so every grab between the bindings — indy, mute,
- * melon, method, stalefish, japan — sits at exactly the width it did before.
+ * melon, method, stalefish, japan — sits at exactly the width it did before. The width
+ * closes over the outer 6% only: the drawn board keeps its full width to within ~10 cm of
+ * the tip, and narrowing it over the whole 15% put a seatbelt's mitt inside the deck.
  */
 export function edgePoint(out: THREE.Vector3, edge: number, t: number, gripOut = 0): THREE.Vector3 {
   const fromTip = Math.min(t, 1 - t);
   const taper = Math.min(Math.max(fromTip / TIP_TAPER, 0), 1);
+  const narrow = Math.min(Math.max(fromTip / TIP_NARROW, 0), 1);
   // Over the same outer 15% the point runs on out to the drawn board's tip and up its kick,
   // so a nose or tail grab holds the actual end of the board — the 1.55 m grab board stopped
   // 9 cm short of the 1.62 m one drawn. Between the bindings nothing moves.
@@ -311,7 +316,7 @@ export function edgePoint(out: THREE.Vector3, edge: number, t: number, gripOut =
   const tip = t >= 0.5 ? NOSE_END - hold : TAIL_END + hold;
   const z = z0 + (1 - taper) * (tip - z0);
   // state.edge is + for toe, and the toe side is board-local −X.
-  out.set(-edge * (EDGE_X + gripOut) * taper, 0.035 + (1 - taper) * rise(z), z);
+  out.set(-edge * (EDGE_X + gripOut) * narrow, 0.035 + (1 - taper) * rise(z), z);
   return out;
 }
 

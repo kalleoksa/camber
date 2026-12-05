@@ -93,7 +93,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     pelvisPitch: 0.42,
     hipRoll: 0.37,
     spineBend: 0.77,
-    spineSide: -0.59,
+    spineSide: -0.365, // was −0.59: the chest leant into the back thigh 5 cm (npm run grabs)
     spineTwist: 0.08,
     frontHandEdge: -0.8,
     frontHandT: 0.74,
@@ -538,16 +538,16 @@ export const ANCHORS: Record<string, RigDrivers> = {
 // Stick model 2's own grabs. Authored; board attitude and turn match `grab.<name>Pitch/Roll/Yaw`.
 /** Front hand across the body to the toe edge at the tail. Authored (pose_10). */
 ANCHORS.seatbelt = pose({
-  hipX: 0.09,
+  hipX: 0.052,
   hipY: -0.67,
-  hipZ: 0.04,
+  hipZ: 0.09,
   hipYaw: -0.89,
-  pelvisPitch: -0.27,
+  pelvisPitch: -0.42,
   hipRoll: -0.63,
-  spineBend: 0.31,
+  spineBend: 0.235,
   spineSide: 0.02,
   spineTwist: -0.42,
-  spineCurl: -0.4,
+  spineCurl: -0.1, // was −0.4; with the four above and kneeSplay, the back thigh out of the chest
   frontHandEdge: 1,
   frontHandT: 0.12,
   backHandEdge: -0.24,
@@ -558,7 +558,7 @@ ANCHORS.seatbelt = pose({
   tweakRoll: -0.37,
   headYaw: 1.03,
   headPitch: 0.14,
-  kneeSplay: 0.6,
+  kneeSplay: 0.487,
   stanceScale: 1,
   frontShoulderSwing: -0.28,
   frontShoulderOut: -1,

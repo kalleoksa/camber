@@ -321,6 +321,8 @@ export const params = {
     seatbeltPitch: -0.52,
     seatbeltRoll: -0.37,
     seatbeltYaw: 0.82,
+    seatbeltTweakedPitch: -0.75, // rad at full push: its own, not tweakGain's double — −1.04 crossed the thighs
+    seatbeltTweakedRoll: -0.74, // of tweakRollMax at full push: tweakGain's double, which the legs take
     crailPitch: 0.82,
     crailRoll: -0.2,
     crailYaw: 0.66,

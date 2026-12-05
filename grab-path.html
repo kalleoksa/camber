@@ -247,6 +247,7 @@
 
       // For tuning an anchor from a script: run one grab with some of its anchor's drivers
       // overridden, then put them back. `?idle=1` skips the full sweep below.
+      window.__params = params; // for tuning grab attitude from a script
       window.__evalGrab = (name, over, sw = false, tw = false, anchor = name) => {
         const a = ANCHORS[anchor], was = {};
         for (const [k, v] of Object.entries(over)) { was[k] = a[k]; a[k] = v; }
@@ -279,22 +280,6 @@
         }
         return { ...m, deck };
       };
-      if (q.get('idle') === '1') { window.__done = true; throw new Error('idle'); }
-
-      // Riding pose, nothing held: the baseline the arms and legs sit at.
-      const base = run(null, false, false, false);
-      const out = [];
-      const sheet = [];
-      for (const name of GRABS.map((g) => g.name)) {
-        for (const sw of [false, true]) for (const tw of [false, true]) {
-          const shots = SHEET && sw === SHEET_SW && !tw;
-          const { rows, frames } = run(name, sw, tw, shots);
-          out.push({ name, sw, tw, rows });
-          if (shots) sheet.push({ name, frames });
-        }
-      }
-      window.__base = base.rows;
-
       // Every authored anchor in pose mode — the rail poses (press, slides, blunts) and the grabs'
       // end poses — held, and on a straight blend from the riding pose into it, as the rail code
       // blends toward them (scene.ts blendToward).
@@ -302,7 +287,7 @@
       const stillSec = createSecondary();
       const riding = neutralDrivers(), d = neutralDrivers();
       const poses = [];
-      for (const [name, a] of Object.entries(ANCHORS)) {
+      function posePath(name, a) {
         let peak = null;
         for (let b = 0; b <= 1.0001; b += 0.05) {
           blendDrivers(d, riding, a, b);
@@ -322,7 +307,30 @@
           }
           if (b > 0.999) poses.push({ name, held: { ...m, at: 1 }, path: peak });
         }
+        return peak;
       }
+      // For tuning from a script: one anchor's blend from the riding pose, overrides applied.
+      window.__evalPosePath = (name, over) => { const r = posePath(name, { ...ANCHORS[name], ...over }); poses.pop(); return r; };
+      if (q.get('idle') === '1') { window.__done = true; throw new Error('idle'); }
+
+      // Riding pose, nothing held: the baseline the arms and legs sit at.
+      const base = run(null, false, false, false);
+      const out = [];
+      const sheet = [];
+      for (const name of GRABS.map((g) => g.name)) {
+        for (const sw of [false, true]) for (const tw of [false, true]) {
+          const shots = SHEET && sw === SHEET_SW && !tw;
+          const { rows, frames } = run(name, sw, tw, shots);
+          out.push({ name, sw, tw, rows });
+          if (shots) sheet.push({ name, frames });
+        }
+      }
+      window.__base = base.rows;
+
+      // Back to plain regular riding first: the last run above (switch, tweaked) leaves its stance
+      // and tweak in the scene view, and pose mode was being measured mirrored.
+      run(null, false, false, false);
+      for (const [name, a] of Object.entries(ANCHORS)) posePath(name, a);
       window.__poses = poses;
       window.__rows = out;
       if (SHEET) {
