@@ -59,7 +59,7 @@ await browser.close();
 const cm = (m: number): string => (m * 100).toFixed(0).padStart(3);
 const fmt = (p: Peak | null): string =>
   p
-    ? `${cm(p.depth)}cm ${p.pair.padEnd(14)} @${p.at.toFixed(2)}  board ${p.board > 0 ? `${cm(p.board)}cm ${p.boardArm}` : '  —   '}  knee ${p.knee.toFixed(0).padStart(3)}°  elbow${p.elbowArm} ${p.elbow.toFixed(0).padStart(4)}°  legs ${p.legs.toFixed(2)}  reach ${p.reach.toFixed(2)}`
+    ? `${cm(p.depth)}cm ${p.pair.padEnd(14)} @${p.at.toFixed(2)}  board ${p.board > 0 ? `${cm(p.board)}cm ${p.boardArm}@${p.boardAt.toFixed(2)}` : '  —        '}  knee ${p.knee.toFixed(0).padStart(3)}°  elbow${p.elbowArm} ${p.elbow.toFixed(0).padStart(4)}°  legs ${p.legs.toFixed(2)}  reach ${p.reach.toFixed(2)}`
     : '—';
 console.log(`riding (nothing held): ${fmt(base.hold ?? base.reach ?? base.release)}`);
 console.log('grab           sw tw  phase    overlap (deepest pair, at grip)    joints / legs / reach');

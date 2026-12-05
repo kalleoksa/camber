@@ -375,6 +375,13 @@ export const params = {
     skidEdge: 0.5, // edge it shows at full skid, of full
     skidSpray: 0.6, // spray, as m/s² of scrub per m/s of speed at full skid
     thigh: 0.44, // m
+    // The arm kept off the legs (rig.ts clearLegs): dressed radii, and how much of the overlap is pushed out.
+    armClear: 1, // 0..1 of an arm–leg overlap pushed out, elbow fully, the hand by what it isn't yet gripping. 0: off
+    armTwistMax: 2.6, // rad (~150°) of upper-arm twist a push may not take the elbow past
+    armClearTurn: 0.8, // rad, the most the elbow may swing round a leg from where the arm put it
+    armRadius: 0.058, // m, sleeve
+    thighRadius: 0.09, // m, trouser at the thigh
+    shinRadius: 0.075, // m, trouser at the shin
     shin: 0.44, // m
     upperArm: 0.33, // m
     forearm: 0.33, // m, to the grip rather than the wrist — 0.66 total, adult shoulder-to-grip

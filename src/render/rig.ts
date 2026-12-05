@@ -474,6 +474,213 @@ function solveArmFK(
  * Analytic two-bone IK, law of cosines (§7.5). Twenty lines, no CCD, no FABRIK. Writes
  * the middle joint into `outJoint`; the chain reaches as far as it can and no further.
  */
+type LegSeg = readonly [THREE.Vector3, THREE.Vector3, 'thighRadius' | 'shinRadius'];
+const onArm = new THREE.Vector3();
+const onLeg = new THREE.Vector3();
+const segU = new THREE.Vector3();
+const segV = new THREE.Vector3();
+const segW = new THREE.Vector3();
+const elbowPush = new THREE.Vector3();
+const handPush = new THREE.Vector3();
+const clearPole = new THREE.Vector3();
+
+/** Closest points of segments p1q1 and p2q2 into `onArm` and `onLeg`; their distance. */
+function closestSegments(p1: THREE.Vector3, q1: THREE.Vector3, p2: THREE.Vector3, q2: THREE.Vector3): number {
+  segU.subVectors(q1, p1);
+  segV.subVectors(q2, p2);
+  segW.subVectors(p1, p2);
+  const a = segU.dot(segU);
+  const e = segV.dot(segV);
+  const f = segV.dot(segW);
+  let s = 0;
+  let t = 0;
+  if (a < 1e-9) t = e < 1e-9 ? 0 : Math.min(1, Math.max(0, f / e));
+  else {
+    const c = segU.dot(segW);
+    if (e < 1e-9) s = Math.min(1, Math.max(0, -c / a));
+    else {
+      const b = segU.dot(segV);
+      const den = a * e - b * b;
+      s = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) {
+        t = 0;
+        s = Math.min(1, Math.max(0, -c / a));
+      } else if (t > 1) {
+        t = 1;
+        s = Math.min(1, Math.max(0, (b - c) / a));
+      }
+    }
+  }
+  onArm.copy(p1).addScaledVector(segU, s);
+  onLeg.copy(p2).addScaledVector(segV, t);
+  return onArm.distanceTo(onLeg);
+}
+
+/**
+ * Keeps the arm out of the legs and the board. Where the upper arm or forearm sinks into a thigh or shin
+ * (dressed radii, `rig.*Radius`), the elbow and the hand are pushed out along the contact
+ * normal and the arm re-solved, a few passes. So a hand on its way to the board goes round a knee instead
+ * of through it. The elbow is free and goes the whole way; the hand only by what it isn't
+ * yet holding (1 − grip), so a held grab stays exactly on its point.
+ *
+ * The board: an arm segment crossing the deck inside its outline has its lower end moved out,
+ * up over the deck or out past the edge, whichever is nearer — a hand comes round the edge
+ * to a grab instead of up through the base. The same for a mitt sitting in the deck.
+ */
+function clearArm(legSegs: readonly LegSeg[], board: THREE.Object3D, chestQuat: THREE.Quaternion, shoulder: THREE.Vector3, elbow: THREE.Vector3, hand: THREE.Vector3, grip: number, r: Params['rig']): void {
+  bendOf(bend0, shoulder, elbow, hand);
+  const twistCap = Math.max(Math.abs(elbowTwist(chestQuat, shoulder, elbow, hand)), r.armTwistMax);
+  for (let pass = 0; pass < 8; pass++) {
+    elbowPush.set(0, 0, 0);
+    handPush.set(0, 0, 0);
+    for (const [p, q, radius] of legSegs) {
+      const need = r.armRadius + r[radius];
+      // Forearm: shared between the elbow and the hand by where along it the contact is.
+      let d = closestSegments(elbow, hand, p, q);
+      if (d < need && d > 1e-6) {
+        const s = onArm.distanceTo(elbow) / Math.max(elbow.distanceTo(hand), 1e-6);
+        const k = ((need - d) / d) * r.armClear;
+        // The hand goes the whole way, so a straight arm swings off the leg from the shoulder.
+        elbowPush.addScaledVector(segW.subVectors(onArm, onLeg), k * (1 - s));
+        handPush.addScaledVector(segW, k);
+      }
+      d = closestSegments(shoulder, elbow, p, q);
+      if (d < need && d > 1e-6) {
+        const s = onArm.distanceTo(shoulder) / Math.max(shoulder.distanceTo(elbow), 1e-6);
+        const k = ((need - d) / d) * r.armClear * s;
+        elbowPush.addScaledVector(segW.subVectors(onArm, onLeg), k);
+        handPush.addScaledVector(segW, k);
+      }
+    }
+    if (r.armClear > 0) {
+      boardInv.copy(board.quaternion).invert();
+      localOf(locS, shoulder, board);
+      localOf(locE, elbow, board);
+      localOf(locH, hand, board);
+      if (locS.y > DECK_Y) {
+        // Upper arm through the deck: the elbow out, the forearm carried with it.
+        if (deckCross(locS, locE)) {
+          outOfDeck(boardPush, locS, locE);
+          boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear);
+          elbowPush.add(boardPush);
+          handPush.add(boardPush);
+        } else if (deckCross(locE, locH)) {
+          outOfDeck(boardPush, locE, locH);
+          handPush.add(boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear));
+        } else if (inDeck(locH)) {
+          boardPush.set(DECK_HALF_W + DECK_CLEAR - Math.abs(locH.x), 0, 0).multiplyScalar(locH.x >= 0 ? 1 : -1);
+          handPush.add(boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear));
+        }
+      }
+    }
+    if (elbowPush.lengthSq() < 1e-8 && handPush.lengthSq() < 1e-8) return;
+    hand.addScaledVector(handPush, 1 - grip);
+    // Pushed, the hand still can't go further than the arm reaches.
+    segW.subVectors(hand, shoulder);
+    const reach = r.upperArm + r.forearm;
+    if (segW.length() > reach) hand.copy(shoulder).addScaledVector(segW, reach / segW.length());
+    clearPole.copy(elbow).add(elbowPush);
+    // The elbow may swing round the leg, never over to the other side of the arm: past
+    // `armClearTurn` from where it started it would be breaking backward.
+    bendOf(clearPole, shoulder, clearPole, hand);
+    const cos = clearPole.dot(bend0);
+    const max = Math.cos(r.armClearTurn);
+    if (bend0.lengthSq() > 0.5 && cos < max) {
+      // Rotate bend0 toward the pushed direction by exactly the limit, about the chord.
+      segU.subVectors(hand, shoulder).normalize();
+      segV.crossVectors(bend0, clearPole);
+      clearPole.copy(bend0).applyAxisAngle(segU, segV.dot(segU) >= 0 ? r.armClearTurn : -r.armClearTurn);
+    }
+    elbowWas.copy(elbow);
+    solveTwoBone(elbow, shoulder, hand, r.upperArm, r.forearm, clearPole);
+    // Never by twisting the upper arm past what a shoulder does (or further than it already
+    // was): then the elbow keeps its side and only the hand moves.
+    if (Math.abs(elbowTwist(chestQuat, shoulder, elbow, hand)) > twistCap) {
+      clearPole.subVectors(elbowWas, shoulder);
+      solveTwoBone(elbow, shoulder, hand, r.upperArm, r.forearm, clearPole);
+    }
+  }
+}
+
+const elbowWas = new THREE.Vector3();
+const twUp = new THREE.Vector3();
+const twAxis = new THREE.Vector3();
+const twBack = new THREE.Vector3();
+const twDir = new THREE.Vector3();
+const twQ = new THREE.Quaternion();
+/**
+ * rad the upper arm is twisted to put the elbow where it is: the elbow's bend direction
+ * against where it points with no twist (the hanging arm's, carried up the shortest arc), in
+ * the chest's frame. 0 for an arm too straight to have a bend direction. grab-path.html's
+ * elbow column, the same rule.
+ */
+function elbowTwist(chestQuat: THREE.Quaternion, shoulder: THREE.Vector3, elbow: THREE.Vector3, hand: THREE.Vector3): number {
+  twAxis.subVectors(elbow, shoulder).normalize();
+  twDir.subVectors(hand, elbow).normalize();
+  if (twDir.dot(twAxis) > Math.cos(0.44)) return 0;
+  twUp.set(0, -1, 0).applyQuaternion(chestQuat);
+  twQ.setFromUnitVectors(twUp, twAxis);
+  // Hanging, the elbow points back — away from the toe side, chest +X.
+  twBack.set(1, 0, 0).applyQuaternion(chestQuat).applyQuaternion(twQ);
+  twBack.addScaledVector(twAxis, -twBack.dot(twAxis)).normalize();
+  bendOf(twDir, shoulder, elbow, hand);
+  return Math.atan2(twUp.crossVectors(twBack, twDir).dot(twAxis), twBack.dot(twDir));
+}
+
+const bend0 = new THREE.Vector3();
+const locS = new THREE.Vector3();
+const locE = new THREE.Vector3();
+const locH = new THREE.Vector3();
+const boardPush = new THREE.Vector3();
+const boardInv = new THREE.Quaternion();
+/** The deck as the arm sees it, board-local m: top face, half-width, half-length, clearance. */
+const DECK_Y = 0.02;
+const DECK_HALF_W = 0.14;
+const DECK_HALF_L = 0.78;
+const DECK_CLEAR = 0.04;
+function localOf(out: THREE.Vector3, p: THREE.Vector3, board: THREE.Object3D): void {
+  out.subVectors(p, board.position).applyQuaternion(boardInv);
+}
+/** Segment a→b passes through the deck plane inside the board's outline. */
+function deckCross(a: THREE.Vector3, b: THREE.Vector3): boolean {
+  const ya = a.y - DECK_Y;
+  const yb = b.y - DECK_Y;
+  if (ya * yb >= 0) return false;
+  const k = ya / (ya - yb);
+  return Math.abs(a.x + (b.x - a.x) * k) < DECK_HALF_W && Math.abs(a.z + (b.z - a.z) * k) < DECK_HALF_L;
+}
+/** A hand point sunk in the deck, short of wrapping its edge. */
+function inDeck(p: THREE.Vector3): boolean {
+  return Math.abs(p.y - DECK_Y) < DECK_CLEAR && Math.abs(p.x) < DECK_HALF_W + DECK_CLEAR && Math.abs(p.z) < DECK_HALF_L;
+}
+/**
+ * Board-local push for `b`, the lower end of a segment from `a` through the deck, that takes
+ * it clear: lift `b` back over the deck, or slide it until the crossing passes outside the
+ * edge or the tip — whichever is the least move. A crossing a fraction `k` down the segment
+ * moves only `k` as far as `b` does.
+ */
+function outOfDeck(out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): void {
+  const ya = a.y - DECK_Y;
+  const k = Math.max(ya / (ya - (b.y - DECK_Y)), 0.2);
+  const cx = a.x + (b.x - a.x) * k;
+  const cz = a.z + (b.z - a.z) * k;
+  const up = DECK_Y + DECK_CLEAR - b.y;
+  const side = (DECK_HALF_W + DECK_CLEAR - Math.abs(cx)) / k;
+  const end = (DECK_HALF_L + DECK_CLEAR - Math.abs(cz)) / k;
+  if (up <= side && up <= end) out.set(0, up, 0);
+  else if (side <= end) out.set(cx >= 0 ? side : -side, 0, 0);
+  else out.set(0, 0, cz >= 0 ? end : -end);
+}
+/** Unit direction `mid` sits off the root→end chord (zero if on it), into `out`. */
+function bendOf(out: THREE.Vector3, root: THREE.Vector3, mid: THREE.Vector3, end: THREE.Vector3): void {
+  segU.subVectors(end, root).normalize();
+  out.subVectors(mid, root);
+  out.addScaledVector(segU, -out.dot(segU));
+  if (out.lengthSq() > 1e-10) out.normalize();
+  else out.set(0, 0, 0);
+}
+
 export function solveTwoBone(
   outJoint: THREE.Vector3,
   root: THREE.Vector3,
@@ -697,6 +904,12 @@ export function createRig(): Rig {
   };
   const kneeF = new THREE.Vector3();
   const kneeB = new THREE.Vector3();
+  const legSegs: readonly LegSeg[] = [
+    [hipL, kneeF, 'thighRadius'],
+    [kneeF, footF, 'shinRadius'],
+    [hipR, kneeB, 'thighRadius'],
+    [kneeB, footB, 'shinRadius'],
+  ];
   const boardLong = new THREE.Vector3();
   let effectiveStance = 0;
 
@@ -849,7 +1062,23 @@ export function createRig(): Rig {
       tmpQuat.setFromAxisAngle(zAxis, d.headPitch);
       head.quaternion.multiply(tmpQuat);
 
-      // 5. Arms. `reach` stays an output and a validity test: above 1.0 the hand cannot touch
+      // 5. Legs, hips to the bolted feet — before the arms, which keep clear of them. Knee bend emerges from where the pelvis ended
+      // up (§7.8); `kneeSplay` only picks which way it breaks — past π/2 the pole's X goes
+      // positive and the knees break backward toward the heel side, which a method needs.
+      legSpan.front = hipL.distanceTo(footF);
+      legSpan.back = hipR.distanceTo(footB);
+      // The knees point the board's way, not the body's: feet are bolted to the board, so a
+      // shifty turns the knees with it. Without this a 90° shifty pointed both knees along
+      // the board, into each other, and the legs crossed.
+      pole.set(-Math.cos(d.kneeSplay), 0, Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
+      solveTwoBone(kneeF, hipL, footF, r.thigh, r.shin, pole);
+      placeBone(thighL, hipL, kneeF, r.thigh);
+      placeBone(shinL, kneeF, footF, r.shin);
+      pole.set(-Math.cos(d.kneeSplay), 0, -Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
+      solveTwoBone(kneeB, hipR, footB, r.thigh, r.shin, pole);
+      placeBone(thighR, hipR, kneeB, r.thigh);
+      placeBone(shinR, kneeB, footB, r.shin);
+      // 6. Arms. `reach` stays an output and a validity test: above 1.0 the hand cannot touch
       // the grab point, and the IK clamps rather than stretching, so it shows as a gap.
       const armReach = r.upperArm + r.forearm;
       for (const side of [1, -1]) {
@@ -888,6 +1117,7 @@ export function createRig(): Rig {
           gripPole(pole, elbowAim, shoulder, fkHand, grab, hand, poleAngle, Math.min(g, 1));
           solveTwoBone(elbow, shoulder, hand, r.upperArm, r.forearm, pole);
         }
+        if (r.armClear > 0) clearArm(legSegs, board, chestQuat, shoulder, elbow, hand, Math.min(g, 1), r);
         const span = shoulder.distanceTo(hand);
         const need = span / armReach;
         const missing = g > 0 ? Math.max(span - armReach, 0) : 0;
@@ -934,22 +1164,6 @@ export function createRig(): Rig {
         tint(mitt, short ? SHORT : snug ? SNUG : MITT);
       }
 
-      // 6. Legs last, hips to the bolted feet. Knee bend emerges from where the pelvis ended
-      // up (§7.8); `kneeSplay` only picks which way it breaks — past π/2 the pole's X goes
-      // positive and the knees break backward toward the heel side, which a method needs.
-      legSpan.front = hipL.distanceTo(footF);
-      legSpan.back = hipR.distanceTo(footB);
-      // The knees point the board's way, not the body's: feet are bolted to the board, so a
-      // shifty turns the knees with it. Without this a 90° shifty pointed both knees along
-      // the board, into each other, and the legs crossed.
-      pole.set(-Math.cos(d.kneeSplay), 0, Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
-      solveTwoBone(kneeF, hipL, footF, r.thigh, r.shin, pole);
-      placeBone(thighL, hipL, kneeF, r.thigh);
-      placeBone(shinL, kneeF, footF, r.shin);
-      pole.set(-Math.cos(d.kneeSplay), 0, -Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
-      solveTwoBone(kneeB, hipR, footB, r.thigh, r.shin, pole);
-      placeBone(thighR, hipR, kneeB, r.thigh);
-      placeBone(shinR, kneeB, footB, r.shin);
       outfit.pose();
       joints.hip.copy(hipCentre);
       joints.hipF.copy(hipL);
