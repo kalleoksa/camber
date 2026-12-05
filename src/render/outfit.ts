@@ -572,7 +572,7 @@ function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
   const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, 72, (_x, y, z): Weights => {
     // The lower body rides up on the thighs (bones 3 and 4, each tilting its own side, front leg
     // on +Z), less and less up to the chest, so the cloth bunches rather than shears.
-    const h = 1 - smooth(0.02, 0.26, y);
+    const h = 1 - smooth(0.04, 0.3, y);
     const f = smooth(-0.04, 0.04, z);
     if (y >= 0.15) {
       const t = smooth(mid - 0.06, mid + 0.06, y);

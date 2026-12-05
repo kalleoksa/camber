@@ -231,16 +231,16 @@ export const ANCHORS: Record<string, RigDrivers> = {
 
   /** Back hand, toe edge, t ≈ 0.43. Authored. The easiest grab — the toe edge comes up to it. */
   indy: pose({
-    hipX: 0.155,
+    hipX: 0.202,
     hipY: -0.67, // was −0.6: the hand reaches the board, at rest and on the way in from the crouch
     hipZ: -0.11,
     hipYaw: 0.16,
-    pelvisPitch: 0.16,
-    hipRoll: -0.03,
+    pelvisPitch: 0.122,
+    hipRoll: 0.307, // was −0.03; with the twist, side lean, curl, hipX, pitch, splay and shifty, the thighs out of the chest, the back arm off the back thigh and the back shin off the belly (npm run grabs)
     spineBend: 0.32,
-    spineSide: -0.04,
-    spineTwist: 0.46,
-    spineCurl: 0.11,
+    spineSide: -0.24,
+    spineTwist: 0.702,
+    spineCurl: 0.185,
     frontHandEdge: -0.28,
     frontHandT: 0.34,
     backHandEdge: 1,
@@ -251,7 +251,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     tweakRoll: 0,
     headYaw: 0.18,
     headPitch: -0.07,
-    kneeSplay: 0.5,
+    kneeSplay: 0.463,
     stanceScale: 1.06,
     frontShoulderSwing: 0.33,
     frontShoulderOut: -0.56,
@@ -261,7 +261,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     backShoulderOut: -0.09,
     backElbow: 0.37,
     backElbowPole: -3.1,
-    shifty: -0.34,
+    shifty: -0.19, // was −0.34
   }),
 
   /**
@@ -284,7 +284,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     hipRoll: -0.195, // was −0.495: the front trouser cuff sat 3 cm under the deck (npm run clip)
     spineBend: 0.14,
     spineSide: -0.1,
-    spineTwist: -0.4,
+    spineTwist: -0.531,
     spineCurl: 0.38,
     frontHandEdge: 1,
     frontHandT: 0.54,
@@ -298,10 +298,10 @@ export const ANCHORS: Record<string, RigDrivers> = {
     headPitch: -0.07,
     kneeSplay: 0.485,
     stanceScale: 1,
-    frontShoulderSwing: 0.26,
-    frontShoulderOut: -0.48,
-    frontElbow: 0.73,
-    frontElbowPole: -0.2,
+    frontShoulderSwing: 0.21,
+    frontShoulderOut: -0.78, // was −0.48; with the elbow, swing and pole below and the twist, the forearm goes in round the belly and thigh, not through them (npm run grabs)
+    frontElbow: 0.33,
+    frontElbowPole: -0.15,
     backShoulderSwing: 0.93,
     backShoulderOut: -0.71,
     backElbow: 1.87,
