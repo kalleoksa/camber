@@ -156,7 +156,7 @@ Rails are ridden slow and tall: 35–41 km/h on the bottom-park rails against 60
 
 ## Riding style: flips (wildcat and tamedog)
 
-The game never uses the words. Its HUD says **BACKFLIP** and **FRONTFLIP**, but every flip in both recordings is a wildcat or a tamedog. The board turns end over end about its toe–heel axis and stays parallel to the riding line, and the rider's shoulders stay square to it. That is a sideways-facing flip, back over the tail (wildcat) or forward over the nose (tamedog). It is not the heel-edge backflip, where the board rolls along its length. Proof in the frames: the board's length sweeps through vertical in the picture, and at every inversion it sits above the rider, full length.
+The game never uses the words. Its HUD says **BACKFLIP** and **FRONTFLIP**, but every flip in both recordings is a wildcat or a tamedog. The board turns end over end about its toe–heel axis and stays parallel to the riding line, and the rider's shoulders stay square to it. That is a sideways-facing flip, back over the tail (wildcat) or forward over the nose (tamedog). It is not a barrel roll, where the board rolls along its length over the heel edge with the shoulders in line with nose and tail. The laid-out backflip sits between the two: over the tail and slightly toward the heel edge, back arched, head leading. Proof in the frames: the board's length sweeps through vertical in the picture, and at every inversion it sits above the rider, full length.
 
 | Flip | Where | Speed | Air | Rotation | Average rate |
 |---|---|---|---|---|---|
@@ -182,9 +182,9 @@ Times are recording time. Rates are read off 10 fps frames, so they are good to 
 
 **For camber:**
 
-- **Axis already matches.** Camber's flip turns about the board's toe–heel axis, nose up and over toward the tail (design.md, `stickRotation` in `grounded.ts`), so camber's backflip is already a wildcat and its frontflip a tamedog. The comment on `air.flipRate` in `params.ts` still says "about the board's long axis" and is out of date.
-- **Rate is on the fast side.** `air.flipRate` is 6 rad/s, up to 7.5 with `pop.flipAssist`, which is faster than every flip here except the pipe double. At real gravity that is about 1 s for a single, which is right for real-size kickers. If flips read snappy rather than floaty against this reference, this is the param to try.
-- **Tuck is too weak for flips.** The grab tuck (`air.tuckMultiplier` 1.25, `air.extendMultiplier` 0.85, about 1.5×) applies the same to spins and flips. The reference and the physics both put flips at about 2.5–3×. Without that, the tamedog's slow start, then tuck, then open to spot can't happen. A separate flip tuck factor would be a new param; judge it by feel.
+- **Axis matches, names fixed.** Camber's stick-Y flip turns about the board's toe–heel axis (design.md, `stickRotation` in `grounded.ts`), so it is a wildcat or tamedog, and it is now named so. Stick X alone is a barrel roll (toeside barrel roll over the toes), and a diagonal between the two is named backflip or frontflip — the loose everyday word, closest to the laid-out backflip's shape rather than a sourced definition. The `air.flipRate` comment is updated. All on `claude/zealous-shannon-dptxu0`.
+- **Rate was on the fast side.** `air.flipRate` was 6 rad/s, up to 7.5 with `pop.flipAssist`, faster than every flip here except the pipe double. It is now 4.7 rad/s, the wildcat double's average, on `claude/zealous-shannon-dptxu0`. If flips read too floaty, this is the param to try.
+- **Tuck range is already enough.** The posture-stick tuck (`air.tuckGain` 0.35, `air.openGain` 0.75) scales every rotation, flips included, from 0.25× open to 1.35× tucked, about 5.4×, with the grab's 1.25× (`air.tuckMultiplier`) on top. That is more than the roughly 3× the physics gives, so the reference's slow start, then tuck, then open to spot is reachable. `air.flipSpot` on `claude/zealous-shannon-dptxu0` now shapes it on its own: open off the lip, tucked over the top, open to land.
 
 Frames below, labelled with recording time and rough rotation.
 
