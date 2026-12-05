@@ -101,6 +101,8 @@ export const OUTFIT = {
   // The lower body rides up on the thighs: tilted until the band clears the top of each thigh
   // where it leaves the band's outline, by this much. A crouch's thighs came up through it.
   hemClear: 0.02, // m
+  waistTop: 0.08, // m above the hips the pants' waist reaches under the jacket — what a lifted hem shows
+  waistInset: 0.93, // of the band's outline the waist fills, so it stays inside the jacket
   sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
   elbow: 0.074, // m radius
@@ -175,6 +177,25 @@ function blob(material: THREE.Material, x: number, y: number, z: number, sx: num
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), material);
   mesh.position.set(x, y, z);
   mesh.scale.set(sx, sy, sz);
+  return mesh;
+}
+
+/**
+ * An elliptic cylinder just inside the jacket band's outline (an ellipse sits inside the band's
+ * superellipse at the same half-axes), from below the band up to `waistTop`.
+ */
+function pantsWaist(material: THREE.Material): THREE.Mesh {
+  const o = OUTFIT;
+  const band = o.jacketRings[1] ?? [0, 0.23, 0.162, 0.15];
+  const k = o.waistInset;
+  const bottom = band[0] - 0.04;
+  const h = o.waistTop - bottom;
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, h, 32, 1), material);
+  const front = band[2] * k;
+  const back = band[3] * k;
+  // −X is the front: centred between the band's front and back reach.
+  mesh.position.set((back - front) / 2, bottom + h / 2, 0);
+  mesh.scale.set((front + back) / 2, 1, band[1] * k);
   return mesh;
 }
 
@@ -1735,6 +1756,9 @@ export function dress(
   // down between the legs.
   const [sx, sy, sz] = OUTFIT.seat;
   hang(seg.pelvis, blob(c.pants, 0, -0.03, 0, sx ?? 0.17, sy ?? 0.15, sz ?? 0.25));
+  // The waist of the pants under the band: a crouch's thighs lift the hem (poseHem), and
+  // without it the gap between hem and legs showed straight through to the jacket's inside.
+  hang(seg.pelvis, pantsWaist(c.pants));
   // Up, the hood is on the head and doesn't swing: its pivot is left out of the scene.
   const hoodPivot = new THREE.Group();
   hoodPivot.position.set(0.1, lengths.spine * HOOD_PIVOT, 0);
