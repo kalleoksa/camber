@@ -249,6 +249,22 @@ function outsideBand(x: number, z: number): number {
   return Math.abs(x / (x < 0 ? band[2] : band[3])) ** e + Math.abs(z / band[1]) ** e;
 }
 
+/** Offsets across the leg, of its radius: the axis first (it sets the radius), then each side. */
+const HEM_SIDES = [0, 0.7, -0.7] as const;
+
+/** m down a line in plan from (x0, z0) to where it leaves the band's outline; −1 if it doesn't within `len`. */
+function bandExit(x0: number, z0: number, dx: number, dz: number, len: number): number {
+  if (outsideBand(x0, z0) > 1 || outsideBand(x0 + len * dx, z0 + len * dz) <= 1) return -1;
+  let lo = 0;
+  let hi = len;
+  for (let k = 0; k < 12; k++) {
+    const m = (lo + hi) / 2;
+    if (outsideBand(x0 + m * dx, z0 + m * dz) > 1) hi = m;
+    else lo = m;
+  }
+  return hi;
+}
+
 /**
  * Tilt the jacket's lower body up over one thigh. In the pelvis frame (the jacket's rest frame):
  * where the thigh's axis leaves the band's outline in plan, the top of the baggy pant leg there
@@ -265,27 +281,36 @@ function poseHem(hem: THREE.Object3D, thigh: THREE.Object3D, pelvis: THREE.Objec
   hemHip.subVectors(thigh.position, pelvis.position).applyQuaternion(hemInv);
   hemDir.set(0, 1, 0).applyQuaternion(thigh.quaternion).applyQuaternion(hemInv);
   const flat = Math.hypot(hemDir.x, hemDir.z);
-  if (flat < 0.1 || outsideBand(hemHip.x + thighLen * hemDir.x, hemHip.z + thighLen * hemDir.z) <= 1) return;
-  // Down the thigh to the outline (inside at the hip, outside at the knee): halve the bracket.
-  let lo = 0;
-  let hi = thighLen;
-  for (let k = 0; k < 12; k++) {
-    const m = (lo + hi) / 2;
-    if (outsideBand(hemHip.x + m * hemDir.x, hemHip.z + m * hemDir.z) > 1) hi = m;
-    else lo = m;
-  }
-  const s = hi;
-  // The pant leg's radius that far down (pantLeg's profile), and the top of its section in a
-  // vertical plane: a tube leaning by `dir` stands r / |dir in plan| tall there.
-  const f = s / thighLen;
-  const r = f < 0.12 ? o.thighTop * (1 + (0.1 * f) / 0.12) : f < 0.35 ? o.thighTop * 1.1 + (o.thighFull - o.thighTop * 1.1) * ((f - 0.12) / 0.23) : o.thighFull;
-  const lift = hemHip.y + s * hemDir.y + Math.min(r / flat, 2 * r) + o.hemClear - band[0];
-  if (lift <= 0) return;
-  // Hinge across the far side of the band, at its height.
-  hemAt.set(hemDir.x / flat, 0, hemDir.z / flat);
+  if (flat < 0.1) return;
+  const ex = hemDir.x / flat;
+  const ez = hemDir.z / flat;
   const span = 2 * Math.max(band[1], band[2], band[3]);
+  // The axis, then a line down each side of the leg: a side leaves the outline somewhere else,
+  // nearer the hinge, where the same tilt lifts the hem less. The steepest tilt any needs wins.
+  let angle = 0;
+  let r = o.thighTop;
+  for (const side of HEM_SIDES) {
+    const x0 = hemHip.x - ez * side * r;
+    const z0 = hemHip.z + ex * side * r;
+    const s = bandExit(x0, z0, hemDir.x, hemDir.z, thighLen);
+    if (s < 0) continue;
+    if (side === 0) {
+      // The pant leg's radius that far down (pantLeg's profile), for the side lines too.
+      const f = s / thighLen;
+      r = f < 0.12 ? o.thighTop * (1 + (0.1 * f) / 0.12) : f < 0.35 ? o.thighTop * 1.1 + (o.thighFull - o.thighTop * 1.1) * ((f - 0.12) / 0.23) : o.thighFull;
+    }
+    // The top of the leg's section in a vertical plane: a tube leaning by `dir` stands
+    // r / |dir in plan| tall over its axis there, less off to the side.
+    const top = hemHip.y + s * hemDir.y + Math.sqrt(1 - side * side) * Math.min(r / flat, 2 * r);
+    const lift = top + o.hemClear - band[0];
+    // Lever from the hinge, across the far side of the band, to where this line leaves.
+    const lever = (x0 + s * hemDir.x) * ex + (z0 + s * hemDir.z) * ez + span / 2;
+    if (lift > 0 && lever > 0) angle = Math.max(angle, Math.atan2(lift, lever));
+  }
+  if (angle <= 0) return;
+  hemAt.set(ex, 0, ez);
   hemAxis.crossVectors(hemAt, UP);
-  hem.quaternion.setFromAxisAngle(hemAxis, Math.atan2(lift, span));
+  hem.quaternion.setFromAxisAngle(hemAxis, angle);
   hemAt.multiplyScalar(-span / 2).setY(band[0]);
   hem.position.copy(hemAt).applyQuaternion(hem.quaternion).negate().add(hemAt);
 }
