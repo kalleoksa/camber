@@ -54,11 +54,16 @@ Measured with `node scripts/carve-probe.ts` before the change:
 
 **Render:**
 
-4. Lean from balance. The rider tips to the felt "up" — gravity plus the board's own
+4. Lean from balance. The body tips to the felt "up" — gravity plus the board's own
    acceleration, in the board frame, eased like a body (`rig.leanGain`, `rig.leanRate`,
-   `rig.leanMax`). A carve leans by its load, a traverse stands plumb with the board edged
-   into the hill, a brake leans back against the stop. The edge stick keeps a little of
-   its own (`rig.edgeRoll`, lowered).
+   `rig.leanMax`). A carve leans by its load, a traverse stands plumb, a brake leans back
+   against the stop.
+   The board is not the body: it is on the edge the stick asks for at once
+   (`rig.edgeRoll`), and takes up the body's lean where the two agree. Through an edge
+   change the board is on the new edge 83 ms after the stick while the body is still
+   crossing (level at ~270 ms); the legs angulate up to `rig.legAngleMax`, past which the
+   board brings the body with it. The first version rolled board and body together on the
+   lean spring, and the edge change read as lag: level 480 ms after the stick.
 5. The carve posture grades over a real range (`rig.carveLoadFull` up), crouches deeper
    (`carveCrouch`, `heelSitDrop`), and left stick back while loaded drives low into the turn
    (`rig.driveDrop`, `rig.driveFold`) instead of standing tall.

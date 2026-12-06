@@ -13,8 +13,8 @@ import { createLight, type Light } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
-import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
-import { carveLoad, type Secondary } from './secondary.ts';
+import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
+import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
 import { BOARD } from './board.ts';
 import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
@@ -825,7 +825,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const baseInverse = new THREE.Quaternion();
   const noTurn = new THREE.Quaternion();
   let lastMode = '';
-  let leanRoll = 0; // rad of edge roll last drawn on snow, carried into the air off it
+  let leanRoll = 0; // rad of the body's edge roll last drawn on snow, carried into the air off it
+  let edgeRel = 0; // rad the board was rolled past it under the body, carried with it
 
   const neutral = neutralDrivers();
   const base = neutralDrivers();
@@ -1031,6 +1032,30 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // hips and shoulders turn back against the skid, the shoulders furthest.
     drivers.hipYaw -= view.skidOffset * r.skidCounter * 0.4;
     drivers.spineTwist -= view.skidOffset * r.skidCounter * 0.6;
+    // Heel edge: a board goes onto its heels by the shins leaning back on the highbacks, not
+    // by the ankles folding toward the toes. So with the board on that edge the shins stand
+    // at the highback's lean and the bend goes to the knees and hips: sat back over the heel
+    // edge — part of the way the hips' height asks (`rig.highback`; all of it is a chair) —
+    // the knees opening along the board, the chest coming forward to stay over it.
+    // The feet are bolted in, so where the hips sit is what sets the shin: knee off the ankle
+    // along the shin, hip off the knee by the thigh, at the height the hips already have.
+    const heelEdge = grounded ? Math.max(0, -(leanRoll + edgeRel)) : 0;
+    const onHighbacks = r.highback * smoothstep(heelEdge / Math.max(r.highbackEdge, 1e-3)) * (1 - secondary.inAir);
+    if (onHighbacks > 0) {
+      // The shin's lean toward the toes, from the body's up: the board is rolled `edgeRel`
+      // under the body, and the highback with it.
+      const shinLean = r.highbackLean + edgeRel;
+      const rise = r.hipHeight + drivers.hipY - ANKLE_HEIGHT - r.shin * Math.cos(shinLean);
+      const back = Math.sqrt(Math.max(0, r.thigh * r.thigh - rise * rise));
+      const sit = BOARD.bootSetback - r.shin * Math.sin(shinLean) + back;
+      if (sit > drivers.hipX) {
+        const moved = Math.min((sit - drivers.hipX) * onHighbacks, r.highbackSitMax);
+        drivers.hipX += moved;
+        drivers.spineBend += moved * r.highbackFold;
+      }
+      // Knees apart: the pole swings from the toes toward the board's ends.
+      drivers.kneeSplay += (onHighbacks / Math.max(r.highback, 1e-3)) * r.highbackSplay;
+    }
     // Flip, drawn. The shape is the rotation speed, as it is in the sim: tucked (stick
     // toward the flip, or over the top) is a ball and turns fast, opened out is long and slow.
     // On top, which way over: a heelside roll arches back with the head thrown back looking for the
@@ -1200,21 +1225,31 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       // off it: the rider leaves the lip still banked over the edge they left from, back over
       // the heels or out over the toes, and comes level over `rig.takeoffLean`.
       if ((view.mode === 'grounded' || view.mode === 'walled') && !view.onPanel) {
-        // Local +X is the heel side (design §1), so a toe edge tips −X down. The body stands
-        // along the felt up (secondary lean, + toward the heel), board and all; the edge
-        // stick adds a little of its own. Rolled about the board's middle, the low edge would
-        // sink into the snow, so the board is lifted onto it.
+        // Local +X is the heel side (design §1), so a toe edge tips −X down. The board is on
+        // the edge the stick asks for at once; the body stands along the felt up and follows
+        // (secondary.ts, edgeTilt). The root carries the body's lean, the rig rolls the board
+        // the rest. Rolled about its middle the low edge would sink into the snow, so the
+        // board is lifted onto it, along the slope's own up.
         const r = params.rig;
-        leanRoll = Math.max(-r.leanMax, Math.min(r.leanMax, view.edge * r.edgeRoll - secondary.lean * r.leanGain));
+        const tilt = edgeTilt(view.edge, secondary, params);
+        leanRoll = tilt.body;
+        edgeRel = tilt.board - tilt.body;
+        edgeUp.set(0, 1, 0).applyQuaternion(rig.root.quaternion);
         roll.setFromAxisAngle(zAxis, leanRoll);
         rig.root.quaternion.multiply(roll);
-        edgeUp.set(0, 1, 0).applyQuaternion(rig.root.quaternion);
-        rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(leanRoll)) * BOARD_WAIST_HALF * r.edgeLift);
-      } else if (view.mode === 'airborne' && leanRoll !== 0 && view.airTime < params.rig.takeoffLean) {
+        rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(tilt.board)) * BOARD_WAIST_HALF * r.edgeLift);
+        rig.edgeTip = edgeRel;
+      } else if (view.mode === 'airborne' && (leanRoll !== 0 || edgeRel !== 0) && view.airTime < params.rig.takeoffLean) {
         const t = view.airTime / params.rig.takeoffLean;
-        roll.setFromAxisAngle(zAxis, leanRoll * (1 - t * t * (3 - 2 * t)));
+        const left = 1 - t * t * (3 - 2 * t);
+        roll.setFromAxisAngle(zAxis, leanRoll * left);
         rig.root.quaternion.multiply(roll);
-      } else leanRoll = 0;
+        rig.edgeTip = edgeRel * left;
+      } else {
+        leanRoll = 0;
+        edgeRel = 0;
+        rig.edgeTip = 0;
+      }
       if (view.mode === 'railed') {
         // Tip the whole rider about the rail toward the side the lean is falling to —
         // the balance you are fighting, readable at a glance. The rail in board-local

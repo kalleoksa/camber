@@ -464,17 +464,23 @@ export const params = {
     landBlendSketchy: 0.2, // s after a sketchy one
     terrainAbsorb: 0.012, // m the hips drop per m/s² the board is pushed up (transitions, a landing ramp's bottom); rise over knuckles and rollers
     terrainAbsorbMax: 0.16, // m either way
-    edgeRoll: 0.2, // rad of board tip at full edge stick, drawn only, on top of the balance lean (was 0.55, all of it)
+    edgeRoll: 0.55, // rad the board tips at full edge stick, drawn only — at once, whatever the body is doing
     // Balance (drawn): the rider stands along the felt up — gravity plus the board's own
     // acceleration — so a carve leans by its load, a traverse stands plumb with the board edged
     // into the hill, a brake leans back against the stop. Sprung, so turns change like a body.
     leanGain: 1.0, // × the balance angle drawn. 0: older look, the edge stick's roll only
-    leanRate: 7.0, // rad/s natural rate of the lean spring — lower is a looser, later body
+    leanLead: 0.15, // rad the body tips with the edge stick itself, ahead of the balance
+    edgeAgree: 0.3, // |edge| by which the board has taken up all of the body's lean, where the stick and the lean agree
+    legAngleMax: 0.45, // rad (26°) the board can be edged away from the body's lean — through an edge change the board leads; past this it brings the body with it
+    leanRate: 11.0, // rad/s natural rate of the lean spring — lower is a looser, later body (was 7: the edge change lagged)
     leanDamping: 0.75, // ζ of it — under 1 swings a little through the edge change
     leanMax: 1.05, // rad (60°), the most the rider and board tip
     edgeLift: 1.0, // × half the waist × sin(tip) the board is lifted, so it rides on its low edge rather than through the snow
     takeoffLean: 0.35, // s over which the rider, leaving the snow banked over an edge, comes level in the air — off the heels leaning back, off the toes out over them. Drawn only. 0: older rule, upright the frame the board leaves
-    absorbPerImpact: 0.022, // m of extra hip drop per m/s of landing impact
+    absorbPerImpact: 0.034, // m of extra hip drop per m/s of landing impact (was 0.022: a landing gave 7 cm past the reach)
+    absorbMax: 0.34, // m, the most a landing folds the legs — the squat's floor
+    absorbRecover: 3.2, // 1/s the legs let a landing back out once the absorb window ends — ridden out of over ~0.6 s. 0: older rule, straight back up
+    landKick: 0.22, // fraction of the impact speed the hips keep falling at as the board meets the snow — the quick first of the absorb. 0: off
     edgeHipShift: 0.1, // m of hip lean toward the edge at full edge
     stanceHipShift: 0.14, // m of hip travel toward nose/tail at full press
     stanceSpineSide: 0.3, // rad of spine lean into a press
@@ -530,7 +536,8 @@ export const params = {
     popExtend: 0.12, // m the hips rise off the board at a full pop — the legs straightening. 0: off
     popArms: 0.35, // rad the arms come up and out with it — the spread off the lip (replaces lipSpreadTime's step)
     popArmsTime: 0.4, // s the arms swell up and settle back over
-    popExtendTime: 0.15, // s after leaving the snow the extension lasts
+    popExtendTime: 0.2, // s after leaving the snow the extension lasts (was 0.15: over before the legs got there)
+    popSnap: 3.0, // × hip spring stiffness while the legs drive long off the snow — the pop is explosive, the rest of the body isn't. 0 or 1: off
     popExtendSpeed: 3.0, // m/s rising off the surface left (the pop's own speed, not the kicker's) for the full extension — a big charge opens more
     suckUp: 0.32, // m the hips come toward the board while climbing and over the top — the knees to the chest. Replaces airCrouch's depth there; airCrouch is held on the way down. 0: older rule, the air crouch alone
     suckUpRate: 6.0, // 1/s the suck-up comes on after the extension and eases back to airCrouch past the top
@@ -561,9 +568,28 @@ export const params = {
     carveCrouch: 0.2, // m the hips drop at full load; the load passes zero between turns, so you rise there
     crossUnderSpeed: 14.0, // m/s above which the hips stop rising between turns — the legs swing under a low body
     crossUnderFade: 4.0, // m/s over which that comes in
-    crossUnderHold: 0.7, // fraction of the full-load crouch held between turns at speed
+    crossUnderHold: 0.7, // fraction of the full-load crouch held between turns at speed — with carveFlow, between linked turns only, not riding straight
+    // Flex through a carve (docs/flex-reference.md): the load is taken up by a spring and
+    // soft-limited, the legs sink through the turn and stand up over the board at the edge
+    // change. All drawn. carveFlow 0: older rule, the posture is the load itself.
+    carveFlow: 12.0, // rad/s natural rate the carve posture follows the load — it only rounds the swap off; the slow part is the legs (carveSinkRate)
+    carveSinkRate: 3.0, // 1/s the legs sink into a turn — still going down two thirds through it
+    carveRiseRate: 8.0, // 1/s they come up out of it
+    crossOverRise: 0.07, // m the hips come up past the riding stance at the edge change after a turn — legs long, over the board
+    crossOverArms: 0.3, // rad the arms open out with it
+    crossOverBand: 0.45, // load (0..1) under which the edge change counts as crossing over
+    crossOverMemory: 1.4, // 1/s a ridden turn is forgotten — riding straight, the stand-up and the low hold fade
     angulation: 0.35, // rad the torso tips back toward the outside at full load — legs in, chest over the edge
     heelSit: 0.08, // m the hips move toward the heel edge on a heelside turn — sitting into it
+    // Heel edge, drawn: the shins come back toward the highbacks instead of the ankles folding
+    // over the toes — the hips sit back some of the way and the knees open along the board for
+    // the rest. Part way on purpose: all the way (1.0) is a chair, hips on the snow. 0: older look
+    highback: 0.4, // 0..1 of the way the hips sit back to put the shins on the highbacks
+    highbackSitMax: 0.2, // m, the most the hips move back for it
+    highbackSplay: 0.35, // rad the knees open along the board on the heel edge — takes the shins off the toes without sitting further
+    highbackLean: 0.2, // rad (11°) the highback leans toward the toes — where the shin rests
+    highbackEdge: 0.25, // rad of heel-edge angle by which the shins are fully on them
+    highbackFold: 0.6, // rad the chest folds forward per m the hips sit back — staying over the board
     heelSitDrop: 0.1, // m of extra hip drop on a heelside turn
     heelArms: 0.35, // rad both arms come forward on a heelside turn, counterweight to the sit
     toeKneeDrive: 0.35, // rad the knees turn toward the toes on a toeside turn (kneeSplay down) — driven at the snow
