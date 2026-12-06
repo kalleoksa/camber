@@ -1,6 +1,6 @@
 """
-The rider's rigid gear, modelled in Blender by script: writes src/render/models/binding.glb
-and goggles.glb.
+The rider's rigid gear, modelled in Blender by script: writes binding.glb, goggles.glb and
+mitt.glb to src/render/models/.
 
   python3 scripts/model-gear.py [--blend dir] [--render dir]          (pip install bpy)
   blender -b -P scripts/model-gear.py -- [--blend dir] [--render dir]
@@ -44,6 +44,8 @@ PALETTE = {
     'midsole': 0xD9D2BD, 'outsole': 0x1B1B1B, 'lugs': 0x7FC4A4,
     # Goggles: OUTFIT in outfit.ts. The lens takes its tint from a texture there.
     'frame': 0xEEEEEC, 'lens': 0x7C3550, 'face': 0x1D1E21, 'goggleStrap': 0xF0F0F0, 'strapEdge': 0x16171A,
+    # Mitt: OUTFIT in outfit.ts.
+    'mitt': 0xB5562A, 'palm': 0x17181B, 'mittSeam': 0x7A3A1C,
 }
 
 DECK = -0.062  # top of the board under the binding
@@ -709,6 +711,104 @@ def build_goggles():
     return [join('goggles', parts)]
 
 
+# ---------------------------------------------------------------- mitt
+
+# The mitt, in the hand frame rig.ts sets: origin at the wrist, +Y to the fingertips, +Z the back
+# of the hand, thumb toward +X (the other hand is this one mirrored in X, at load).
+# (y, half-width, depth to the back, depth to the palm, centre toward the palm): a short cuff
+# that goes up inside the sleeve, a cinched wrist, a boxy hand with the fingers curled a little
+# so it reads as a hand at rest rather than a paddle. Within 4 cm of the hand's plane on the
+# palm side, which is what a grab leaves between the hand and the deck (rig.ts DECK_HAND_Y).
+MITT = [(-0.110, 0.050, 0.034, 0.032, 0.0), (-0.060, 0.052, 0.035, 0.033, 0.0), (-0.030, 0.054, 0.036, 0.034, 0.0),
+        (-0.010, 0.049, 0.032, 0.030, 0.0), (0.012, 0.058, 0.038, 0.033, 0.0), (0.040, 0.065, 0.043, 0.035, 0.0),
+        (0.070, 0.066, 0.042, 0.034, 0.003), (0.095, 0.060, 0.035, 0.032, 0.008), (0.110, 0.048, 0.025, 0.027, 0.012),
+        (0.119, 0.028, 0.013, 0.015, 0.015)]
+MITT_WRIST = 0.0  # the seam the palm leather starts from
+MITT_TIP = 0.101  # above this the leather wraps over the fingertips onto the back
+
+
+def mitt_at(y):
+    return [curve([(r[0], r[k]) for r in MITT], y) for k in (1, 2, 3, 4)]
+
+
+def mitt_point(y, a, grow=0.0):
+    """Round the section at `y`: a = 0 is the back of the hand, a quarter turn the thumb side."""
+    w, back, palm, cz = mitt_at(y)
+    e = 2 / 2.7  # boxy
+    c, sn = math.cos(a), math.sin(a)
+    x = (w + grow) * math.copysign(abs(sn) ** e, sn)
+    z = ((back if c > 0 else palm) + grow) * math.copysign(abs(c) ** e, c) - cz
+    return (x, y, z)
+
+
+def on_mitt(bvh, x, y, lift):
+    """The point on the back of the hand over (x, y), lifted off it along the surface."""
+    hit, n, _, _ = bvh.ray_cast(G((x, y, 0.2)), G((0, 0, -1)))
+    return Vector((hit.x, hit.z, -hit.y)) + Vector((n.x, n.z, -n.y)) * lift
+
+
+def welt(name, bvh, path, width, thick, mat):
+    """A strip lying on the back of the hand along an (x, y) path: a seam, the zip's tape."""
+    # Close stations, and three points across: the hand curves under it both ways.
+    fine = [path[0]]
+    for a, b in zip(path, path[1:]):
+        steps = max(1, round(math.dist(a, b) / 0.003))
+        fine += [(a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps) for k in range(1, steps + 1)]
+    verts = []
+    for i, (x, y) in enumerate(fine):
+        (xa, ya), (xb, yb) = fine[max(i - 1, 0)], fine[min(i + 1, len(fine) - 1)]
+        t = Vector((xb - xa, yb - ya)).normalized()
+        for side in (-1, 0, 1):
+            verts.append(on_mitt(bvh, x - t.y * side * width / 2, y + t.x * side * width / 2, 0.0005))
+    faces = [(3 * i + k, 3 * i + k + 1, 3 * i + k + 4, 3 * i + k + 3) for i in range(len(fine) - 1) for k in (0, 1)]
+    return make(name, verts, faces, mat, solidify=thick, sharp=50)  # thickened both ways: a closed strip
+
+
+def build_mitt():
+    n = 20
+    ys = [-0.110, -0.085, -0.060, -0.040, -0.024, -0.010, 0.0, 0.012, 0.026, 0.040, 0.055, 0.070, 0.083, 0.095, 0.101, 0.110, 0.119]
+    rings = [[mitt_point(y, math.tau * (i + 0.5) / n) for i in range(n)] for y in ys]
+    v, f = loft(rings)
+    mats = []
+    for j in range(len(ys) - 1):
+        for i in range(n):
+            a = math.tau * (i + 1) / n
+            leather = ys[j] >= MITT_WRIST and (math.cos(a) < -0.2 or ys[j] >= MITT_TIP)
+            mats.append(1 if leather else 0)
+    mats += [0, 1]  # the caps: cuff end, fingertips
+    hand = make('hand', v, f, ['mitt', 'palm'], mats, subsurf=1, sharp=60)
+
+    # Thumb: a lobe off the side of the palm, lying along the hand. Leather inside, shell outside.
+    base, tip = Vector((0.046, -0.004, -0.010)), Vector((0.083, 0.068, -0.020))
+    axis = (tip - base).normalized()
+    A = axis.cross(Vector((0, 0, 1))).normalized()
+    B = A.cross(axis)
+    m = 10
+    sections = [(-0.012, 0.016), (0.0, 0.021), (0.3, 0.0225), (0.6, 0.021), (0.82, 0.018), (0.95, 0.012), (1.0, 0.005)]
+    length = (tip - base).length
+    rings = [[tuple(base + axis * (t * length) + (A * math.cos(a) + B * math.sin(a) * 0.9) * r) for a in [math.tau * (i + 0.5) / m for i in range(m)]]
+             for t, r in sections]
+    v, f = loft(rings)
+    mats = [1 if math.sin(math.tau * (i + 1) / m) < 0.1 else 0 for _ in range(len(sections) - 1) for i in range(m)] + [1, 1]
+    thumb = make('thumb', v, f, ['mitt', 'palm'], mats, subsurf=1, sharp=60)
+
+    bvh = BVHTree.FromObject(hand, bpy.context.evaluated_depsgraph_get())
+    parts = [hand, thumb]
+    # The wrist seam, right round; the seams of the back panel; the diagonal zip and its puller.
+    ring = [mitt_point(MITT_WRIST, math.tau * i / 40, 0.0006) for i in range(40)]
+    v, f = loft([[(x, y - 0.0015, z) for x, y, z in ring], [(x, y + 0.0015, z) for x, y, z in ring]], cap=False)
+    parts.append(make('wristseam', v, f, 'mittSeam', solidify=0.0008, outward=True, sharp=50))
+    across = [(x, 0.084 + 0.006 * math.cos(x / 0.052 * 1.4)) for x in spread(-0.052, 0.05, 14)]
+    parts.append(welt('seam-across', bvh, across, 0.003, 0.0008, 'mittSeam'))
+    down = [(-0.014 + 0.004 * t, 0.088 - 0.042 * t) for t in [i / 8 for i in range(9)]]
+    parts.append(welt('seam-down', bvh, down, 0.003, 0.0008, 'mittSeam'))
+    zip_path = [(0.034 - 0.078 * t, 0.014 + 0.026 * t) for t in [i / 10 for i in range(11)]]
+    parts.append(welt('zip', bvh, zip_path, 0.008, 0.0014, 'palm'))
+    end = on_mitt(bvh, zip_path[-1][0] + 0.004, zip_path[-1][1] + 0.006, 0.0025)
+    parts.append(box('puller', end, (0.95, 0.3, 0), (-0.3, 0.95, 0), (0, 0, 1), 0.004, 0.008, 0.0018, 'palm', r=0.0015))
+    return [join('mitt', parts)]
+
+
 # ---------------------------------------------------------------- output
 
 def triangles(ob):
@@ -787,6 +887,8 @@ def main():
                                     'inside34': ((-0.7, 0.4, -0.8), 0.42), 'top': ((-0.001, 1.0, 0.0), 0.5), 'toe': ((-0.75, 0.3, 0.45), 0.24)}, (-0.02, 0.04, 0)),
         ('goggles', build_goggles, {'front': ((-1.0, 0.0, 0.0), 0.3), 'front34': ((-0.8, 0.15, 0.6), 0.3), 'side': ((0.0, 0.0, 1.0), 0.3),
                                     'top': ((-0.001, 1.0, 0.0), 0.3)}, (-0.05, 0, 0)),
+        ('mitt', build_mitt, {'back': ((0.0, 0.0, 1.0), 0.3), 'palm': ((0.0, 0.0, -1.0), 0.3), 'side': ((1.0, 0.0, 0.0), 0.3),
+                              'back34': ((0.6, 0.5, 0.7), 0.3), 'palm34': ((0.6, 0.3, -0.8), 0.3), 'tip': ((-0.5, 0.8, 0.5), 0.3)}, (0.01, 0.01, 0)),
     ):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         _materials.clear()
