@@ -137,6 +137,24 @@ function topsheet(): THREE.CanvasTexture {
     g.fillStyle = '#111';
     g.fillRect(w / 2 - 7, z > 0 ? y + 62 : y - 76, 14, 14);
   }
+  // Contact shadow under each binding: its footprint, turned to its stance angle, soft at the
+  // edge. The bindings never move on the board, so it is painted rather than cast.
+  for (const [z, angle] of [[0.26, BOARD.stanceFront], [-0.26, BOARD.stanceBack]] as const) {
+    const hw = halfWidth(z);
+    const sx = w / (2 * hw); // px per m across the board here
+    const sz = h / (NOSE_END - TAIL_END); // px per m along it
+    g.save();
+    g.translate(((BOARD.bootSetback + hw) / (2 * hw)) * w, rowAt(vAt(z), h));
+    g.transform(sx * Math.cos(angle), sz * Math.sin(angle), sx * Math.sin(angle), -sz * Math.cos(angle), 0, 0); // binding-local m
+    g.scale(0.215, 0.1);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, 'rgba(0,0,0,0.5)');
+    grad.addColorStop(0.72, 'rgba(0,0,0,0.42)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

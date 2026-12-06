@@ -1202,6 +1202,8 @@ function jacketMap(): Look {
     const flap: [number, number][] = [[front - 0.035, 0.255], [front - 0.19, 0.255], [front - 0.19, 0.19], [front - 0.12, 0.165], [front - 0.035, 0.19]];
     fill(shade(o.jacket, 0.95), flap);
     line(seam, 2 * px, [...flap, flap[0] ?? [0, 0]]);
+    // Under the arms, where the sleeves hang against the body.
+    for (const u of [C / 4, (3 * C) / 4]) shadePatch(g, u, 0.34, 0.13, 0.17, 0.75);
   });
   const folds = foldMaps(f, jacketFolds(), 0.022);
   cavity(colour, folds.height);
@@ -1256,6 +1258,8 @@ function sleeveMap(upper: number, len: number, side: number): Look {
     g.fillStyle = shade(o.jacket, 0.9);
     g.fillRect(out - 0.03, len - 0.04, 0.06, 0.035);
     stroke(shade(o.jacket, 0.6), 1.5 * px, [[out - 0.03, len - 0.04], [out + 0.03, len - 0.04], [out + 0.03, len - 0.005], [out - 0.03, len - 0.005], [out - 0.03, len - 0.04]]);
+    // The armpit: the inside of the sleeve where it lies against the body.
+    for (const w of [-C, 0, C]) shadePatch(g, out + C / 2 + w, 0.05, C / 4, 0.17, 0.8);
   });
   const folds = foldMaps(f, sleeveFolds(upper, len), 0.014);
   cavity(colour, folds.height);
@@ -1270,6 +1274,36 @@ function sleeveMap(upper: number, len: number, side: number): Look {
  */
 const LEG_CIRC = 0.8;
 const LEG_V: [number, number] = [-0.1, 0.9];
+/**
+ * Painted occlusion: how dark cloth gets where another piece sits over or against it — under
+ * the jacket's hem, between the thighs, in the armpit. The shadow map is too coarse and too
+ * hard for these, and without them the pieces read as assembled rather than worn.
+ */
+const OCCLUSION = 0.42;
+
+/** A soft dark patch centred on (u, v), `ru` by `rv` m, darkest in the middle. */
+function shadePatch(g: CanvasRenderingContext2D, u: number, v: number, ru: number, rv: number, strength: number): void {
+  g.save();
+  g.translate(u, v);
+  g.scale(ru, rv);
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  grad.addColorStop(0, `rgba(0,0,0,${OCCLUSION * strength})`);
+  grad.addColorStop(0.45, `rgba(0,0,0,${OCCLUSION * strength * 0.6})`);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(-1, -1, 2, 2);
+  g.restore();
+}
+
+/** A dark band right round a tube, darkest at `from` and gone by `to` (m up the piece). */
+function shadeBand(g: CanvasRenderingContext2D, circ: number, from: number, to: number, strength: number, end: number): void {
+  const grad = g.createLinearGradient(0, from, 0, to);
+  grad.addColorStop(0, `rgba(0,0,0,${OCCLUSION * strength})`);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, Math.min(end, to), circ, Math.abs(to - end));
+}
+
 /** Cuff UVs: u in metres round `CUFF_CIRC` from +Z, back (+X) a quarter round; v in metres up from the ankle. */
 const CUFF_CIRC = 0.86;
 const CUFF_V: [number, number] = [-0.01, 0.24];
@@ -1344,7 +1378,11 @@ function legLook(thighLen: number, side: number): THREE.Material {
       line(seam, 1.5 * px, [at(0.07, k - 0.07), at(0.05, k - 0.02)]);
       // Across the back of the knee.
       line(seam, 2 * px, [at(C / 4, k + 0.02), at(C / 2, k + 0.025), at((3 * C) / 4, k + 0.02)]);
+      // Between the thighs, and the hollow behind the knee.
+      shadePatch(g, at(-C / 4, 0.1)[0], 0.1, C / 5, 0.36, 0.8);
+      shadePatch(g, at(C / 2, k)[0], k + 0.01, C / 5, 0.08, 0.5);
     }
+    shadeBand(g, C, 0.03, 0.17, 1, v0); // under the jacket's hem
   });
   return fabric(0xffffff, { map: tubeTexture(colour, f, true), flutter: true, sheen: 0.25, folds: true });
 }
@@ -1378,6 +1416,7 @@ function cuffLook(side: number): THREE.Material {
       line(shade(o.pantsGuard, 0.55), 2 * px, [at(-half, v0), at(-half, 0.06)]);
       line(shade(o.pantsGuard, 0.55), 2 * px, [at(half, v0), at(half, 0.14)]);
     }
+    shadeBand(g, C, o.cuffTop - 0.01, o.cuffTop - 0.07, 0.9, v1); // under the leg's end
   });
   return fabric(0xffffff, { map: tubeTexture(colour, f, true), flutter: true, sheen: 0.25, folds: true });
 }
