@@ -7,6 +7,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
  * palette supplies the material for each name, so colour stays in code.
  */
 export async function loadModel(url: string): Promise<THREE.Group> {
+  // The node scripts import these files for their data and never draw: nothing to load there.
+  if (typeof document === 'undefined') return new THREE.Group();
   return (await new GLTFLoader().loadAsync(url)).scene;
 }
 

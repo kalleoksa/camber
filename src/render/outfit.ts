@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { camo, fabric, lcg } from './fabric.ts';
 import { loadModel, piece } from './model.ts';
-import gogglesUrl from './models/goggles.glb?url';
-import mittUrl from './models/mitt.glb?url';
 
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
@@ -483,7 +481,7 @@ function pantCuff(side: number): THREE.Mesh {
 
 // The mitt is a modelled mesh (model.ts): boxy shell, leather palm wrapping over the fingertips,
 // a thumb, a diagonal zip and seams on the back, a short undercuff that runs up inside the sleeve.
-const mittModel = await loadModel(mittUrl);
+const mittModel = await loadModel(new URL('./models/mitt.glb', import.meta.url).href);
 
 /**
  * Mitt in the hand frame rig.ts sets: +y along the forearm to the fingertips, palm toward −z,
@@ -1583,7 +1581,7 @@ function lensMap(): THREE.CanvasTexture {
 }
 
 // Goggles are a modelled mesh (model.ts), in the head's frame about the goggles' centre.
-const goggleModel = await loadModel(gogglesUrl);
+const goggleModel = await loadModel(new URL('./models/goggles.glb', import.meta.url).href);
 
 /**
  * Goggles worn, from your reference: a matte-white frame bent round the face with a cutout

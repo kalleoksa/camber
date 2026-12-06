@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fabric, lcg } from './fabric.ts';
 import { loadModel, piece } from './model.ts';
-import bindingUrl from './models/binding.glb?url';
 
 /**
  * Board and bindings, drawn only. Board local: +Z nose, +Y up, +X heel side; the rider
@@ -265,7 +264,7 @@ export function createDeck(): THREE.Group {
 // The boot and binding are a modelled mesh (model.ts): two rigid pieces, `fixed` and `shaft`,
 // in the frame createBinding documents, coloured from BOARD by material name. Loaded once,
 // before anything can build a rig: importing this module waits for it.
-const gear = await loadModel(bindingUrl);
+const gear = await loadModel(new URL('./models/binding.glb', import.meta.url).href);
 const gearMaterials = new Map<string, THREE.Material>();
 function gearMaterial(name: string): THREE.Material | undefined {
   const color = (BOARD as Record<string, unknown>)[name];
