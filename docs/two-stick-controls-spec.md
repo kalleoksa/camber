@@ -90,10 +90,14 @@ Both are the same stick, by when it crosses:
 
 | Stick | Board | Spin |
 |---|---|---|
-| Wound against, flicked toward **at the pop** | Leaves off the wind-up's edge, against the carve | The carve's turn comes out of it. Named "off the toes" / "off the heels" |
+| Wound against, flicked toward **at the pop** — up to `air.sendHold` (0.15 s) before RT is let go, or `air.flickWindow` after | Leaves off the wind-up's edge, against the carve | The carve's turn comes out of it. Named "off the toes" / "off the heels" |
 | Wound against, brought across **before the lip and held**, then RT let go | Rolls onto the other edge with the shoulders still wound, carves into the spin | The carve's turn goes into it: further for the same wind-up |
 
-The wind-up holds across the stick for `air.windHold` (0.6 s, a takeoff's length); held
+A flick is the shoulders let go, not an edge change: for `air.sendHold` the stick thrown
+across a wind-up leaves the board on the edge it has. Without it the edge followed the stick
+at once, and only a flick within ~60 ms of the pop left off its own edge — tighter than two
+thumbs keep time. Held across longer the board rolls over, and from ~0.3 s it is carving the
+other way. The wind-up holds across the stick for `air.windHold` (0.75 s, a takeoff's length); held
 longer the shoulders come round with the carve — it unwinds at `air.windTime`, then loads
 the new way, which is the slow pre-rotation below. What the edge gives is the board's own
 turn as it is popped (`air.carveCarry` × heading rate, at most `air.carveCarryMax` of the

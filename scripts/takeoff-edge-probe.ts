@@ -8,9 +8,9 @@ import { createTrickReader } from '../src/render/tricks.ts';
 /**
  * Which edge a spin leaves off, and what that does to it, headless (`npm run edges`).
  * Wind up against the spin for `windS`, then bring the stick across `crossS` before letting
- * go of RT: 0 is the send flicked at the pop (off the set-up edge, against the carve),
- * longer is the board rolled onto the other edge and carving the way of the spin.
- * Run it after touching `air.windHold`, `air.carveCarry` or `air.windSteer`.
+ * go of RT: up to `air.sendHold` is the send flicked at the pop (off the set-up edge, against
+ * the carve), longer is the board rolled onto the other edge and carving the way of the spin.
+ * Run it after touching `air.sendHold`, `air.windHold`, `air.carveCarry` or `air.windSteer`.
  */
 const DT = 1 / 120;
 const slopeConfig: SlopeConfig = { length: 600, width: 200, pitch: 0.28 };
@@ -62,7 +62,7 @@ function table(title: string, wind: number, airLx: number): void {
 }
 
 const a = params.air;
-console.log(`windHold=${a.windHold} carveCarry=${a.carveCarry} carveCarryMax=${a.carveCarryMax} windSteer=${a.windSteer} spinTakeoff=${a.spinTakeoff}`);
+console.log(`sendHold=${a.sendHold} windHold=${a.windHold} carveCarry=${a.carveCarry} carveCarryMax=${a.carveCarryMax} windSteer=${a.windSteer} spinTakeoff=${a.spinTakeoff}`);
 table('Frontside: wound on the toes (stick right), sent left. Stick held toward in the air.', 1, 1);
 table('Backside: wound on the heels (stick left), sent right. Stick held toward in the air.', -1, 1);
 table('Frontside, stick let go in the air (the check spots the landing).', 1, 0);

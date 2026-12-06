@@ -44,7 +44,11 @@ export function tick(
   // The edge the board was set on going into this tick, before the stick moves it: the pop's
   // send flick would otherwise wipe out the carve it was popped off. Held through the air.
   if (state.mode === 'grounded' || state.mode === 'walled') state.popEdge = state.edge;
-  state.edge = dampScalar(state.edge, input.lx * dir * steer, params.ground.edgeResponse, dt);
+  // A send flick is the shoulders let go, not an edge change: the stick thrown across a wind-up
+  // leaves the board on the edge it has for `sendHold`. Held across longer it is the roll onto
+  // the other edge (`windHold`). `windCross` is last tick's, so it counts from the crossing.
+  const flick = winding && state.mode !== 'railed' && input.lx * state.windUp < 0 && Math.abs(input.lx) > params.air.flickMin && state.windCross < params.air.sendHold;
+  if (!flick) state.edge = dampScalar(state.edge, input.lx * dir * steer, params.ground.edgeResponse, dt);
   const onSnow = state.mode === 'grounded' || state.mode === 'walled';
   if (!two) {
     state.stance = dampScalar(state.stance, input.ly * dir, params.ground.stanceResponse, dt);

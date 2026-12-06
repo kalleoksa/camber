@@ -285,7 +285,9 @@ welded together.
   the carve's own turn at the pop goes into a thrown spin (`air.carveCarry`): added with
   the carve, taken away against it, about ±0.5 rad/s on 4 at `windSteer` 0.6. The flick at
   the pop still works and is the against-the-carve takeoff, about an eighth shorter than
-  before. An edge "platform" (a flat base sends less) was considered and left out: it would
+  before. The flick holds the board on its edge for `air.sendHold` (0.15 s): thrown that long
+  before RT is let go it is still the flick, not the roll — by hand the two could not be told
+  apart inside ~60 ms. An edge "platform" (a flat base sends less) was considered and left out: it would
   bring back the penalty for sending a moment early that `windFull` removed.
   Render: the shoulders' twist followed the edge (right for model 0), which under model 1
   turned the chest toward the spin while the arms wound away; it follows the wind-up now
