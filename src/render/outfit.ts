@@ -351,7 +351,7 @@ function poseHem(hem: THREE.Object3D, thigh: THREE.Object3D, pelvis: THREE.Objec
   hem.position.copy(hemAt).applyQuaternion(hem.quaternion).negate().add(hemAt);
 }
 
-/** m the cuff sits back (+X) of the ankle point: the boot shaft's own offset in board.ts. */
+/** m the cuff sits back (+X) of the ankle point: about where the boot shaft's axis sits (SHAFT in scripts/model-binding.py). */
 const CUFF_BACK = 0.015;
 
 /** m either side of the knee the leg blends from the thigh's bone to the shin's. */
