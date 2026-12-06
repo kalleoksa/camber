@@ -721,20 +721,35 @@ def build_goggles():
 # The fingertips curl to 4 cm from the hand's plane on the palm side, which is what a grab
 # leaves between the hand and the deck (rig.ts DECK_HAND_Y): they touch it, the palm is cupped.
 MITT = [(-0.110, 0.046, 0.030, 0.028, 0.0), (-0.060, 0.047, 0.031, 0.029, 0.0), (-0.030, 0.048, 0.031, 0.029, 0.0),
-        (-0.010, 0.042, 0.027, 0.025, 0.0), (0.012, 0.050, 0.030, 0.026, 0.0), (0.040, 0.056, 0.032, 0.027, 0.0),
+        (-0.010, 0.040, 0.025, 0.023, 0.0), (0.012, 0.050, 0.030, 0.026, 0.0), (0.040, 0.056, 0.032, 0.027, 0.0),
         (0.072, 0.057, 0.031, 0.026, 0.004), (0.100, 0.052, 0.026, 0.024, 0.011), (0.117, 0.042, 0.019, 0.020, 0.017),
         (0.127, 0.024, 0.010, 0.012, 0.022)]
 MITT_WRIST = 0.0  # the seam the palm leather starts from
 MITT_TIP = 0.108  # above this the leather wraps over the fingertips onto the back
+MITT_AROUND = 28  # points round the hand; the wrist's gathers are one per pair
+MITT_ELASTIC = -0.010  # where the wrist elastic sits
+MITT_FOLDS = ((0.082, 0.005, 0.0055), (0.103, 0.004, 0.003))  # (y, half-width, depth) of the creases the curled fingers fold into the palm
 
 
 def mitt_at(y):
     return [curve([(r[0], r[k]) for r in MITT], y) for k in (1, 2, 3, 4)]
 
 
+def mitt_relief(y, a):
+    """m the surface stands off the plain section: knuckles, finger creases, the elastic's gathers."""
+    c = math.cos(a)
+    bump = lambda at, w: math.exp(-((y - at) / w) ** 2)
+    palm = smooth(-0.1, 0.6, -c)  # round onto the sides, so the outline shows them too
+    r = -sum(depth * bump(at, w) for at, w, depth in MITT_FOLDS) * palm
+    r += 0.003 * smooth(0.2, 0.8, c) * bump(0.086, 0.012)  # the knuckles, one ridge under the shell
+    r += 0.0026 * math.sin(MITT_AROUND / 2 * a) * bump(MITT_ELASTIC, 0.011)
+    return r
+
+
 def mitt_point(y, a, grow=0.0):
     """Round the section at `y`: a = 0 is the back of the hand, a quarter turn the thumb side."""
     w, back, palm, cz = mitt_at(y)
+    grow += mitt_relief(y, a)
     e = 2 / 2.7  # boxy
     c, sn = math.cos(a), math.sin(a)
     x = (w + grow) * math.copysign(abs(sn) ** e, sn)
@@ -745,6 +760,12 @@ def mitt_point(y, a, grow=0.0):
 def on_mitt(bvh, x, y, lift):
     """The point on the back of the hand over (x, y), lifted off it along the surface."""
     hit, n, _, _ = bvh.ray_cast(G((x, y, 0.2)), G((0, 0, -1)))
+    return Vector((hit.x, hit.z, -hit.y)) + Vector((n.x, n.z, -n.y)) * lift
+
+
+def snap(bvh, p, lift):
+    """The nearest point of a built surface to `p`, lifted off it: subdivision pulls the surface in from the drawn section."""
+    hit, n, _, _ = bvh.find_nearest(G(p))
     return Vector((hit.x, hit.z, -hit.y)) + Vector((n.x, n.z, -n.y)) * lift
 
 
@@ -765,9 +786,33 @@ def welt(name, bvh, path, width, thick, mat):
     return make(name, verts, faces, mat, solidify=thick, sharp=50)  # thickened both ways: a closed strip
 
 
+def thumb_frame(t):
+    """Centre and section axes along the thumb: out of the palm's side, then curling in toward the fingers."""
+    p0, p1, p2 = Vector((0.036, 0.002, -0.009)), Vector((0.073, 0.020, -0.010)), Vector((0.086, 0.066, -0.023))
+    u = clamp(t)
+    c = p0 * (1 - u) ** 2 + p1 * (2 * u * (1 - u)) + p2 * u ** 2
+    axis = ((p1 - p0) * (1 - u) + (p2 - p1) * u).normalized()
+    c += axis * ((t - u) * 0.08)  # below the base it runs straight on into the hand
+    A = axis.cross(Vector((0, 0, 1))).normalized()  # away from the hand
+    return c, A, A.cross(axis)  # ...and toward its back
+
+
+THUMB = [(-0.15, 0.014), (0.0, 0.0195), (0.14, 0.0175), (0.3, 0.0165), (0.44, 0.016), (0.53, 0.0155), (0.6, 0.0155), (0.67, 0.0155),
+         (0.78, 0.015), (0.88, 0.0135), (0.94, 0.011), (0.98, 0.0075), (1.0, 0.003)]  # (along, radius)
+THUMB_JOINT = 0.6  # where it creases on the palm side
+
+
+def thumb_point(t, a, grow=0.0):
+    """a = 0 is the side away from the hand, a quarter turn the back."""
+    c, A, B = thumb_frame(t)
+    r = curve(THUMB, t) + grow - 0.0035 * smooth(0.0, 0.8, -math.sin(a)) * math.exp(-((t - THUMB_JOINT) / 0.06) ** 2)
+    return tuple(c + (A * math.cos(a) + B * math.sin(a) * 0.86) * r)  # flatter than it is wide
+
+
 def build_mitt():
-    n = 20
-    ys = [-0.110, -0.085, -0.060, -0.040, -0.024, -0.010, 0.0, 0.012, 0.026, 0.040, 0.056, 0.072, 0.086, 0.099, 0.108, 0.118, 0.127]
+    n = MITT_AROUND
+    ys = [-0.110, -0.085, -0.060, -0.042, -0.028, -0.021, -0.014, -0.007, 0.0, 0.007, 0.016, 0.028, 0.040, 0.056, 0.068, 0.076,
+          0.082, 0.088, 0.094, 0.099, 0.103, 0.108, 0.118, 0.127]
     rings = [[mitt_point(y, math.tau * (i + 0.5) / n) for i in range(n)] for y in ys]
     v, f = loft(rings)
     mats = []
@@ -779,26 +824,24 @@ def build_mitt():
     mats += [0, 1]  # the caps: cuff end, fingertips
     hand = make('hand', v, f, ['mitt', 'palm'], mats, subsurf=1, sharp=60)
 
-    # Thumb: a lobe off the side of the palm, lying along the hand. Leather inside, shell outside.
-    base, tip = Vector((0.040, -0.002, -0.008)), Vector((0.071, 0.070, -0.017))
-    axis = (tip - base).normalized()
-    A = axis.cross(Vector((0, 0, 1))).normalized()
-    B = A.cross(axis)
-    m = 10
-    sections = [(-0.012, 0.013), (0.0, 0.017), (0.3, 0.018), (0.6, 0.017), (0.82, 0.0145), (0.95, 0.01), (1.0, 0.004)]
-    length = (tip - base).length
-    rings = [[tuple(base + axis * (t * length) + (A * math.cos(a) + B * math.sin(a) * 0.9) * r) for a in [math.tau * (i + 0.5) / m for i in range(m)]]
-             for t, r in sections]
+    # Thumb: a lobe off the side of the palm, bowed out and curling back in, creased at its joint.
+    # Leather inside, shell outside, a welt down the outside where the two are sewn.
+    m = 12
+    rings = [[thumb_point(t, math.tau * (i + 0.5) / m) for i in range(m)] for t, _ in THUMB]
     v, f = loft(rings)
-    mats = [1 if math.sin(math.tau * (i + 1) / m) < 0.1 else 0 for _ in range(len(sections) - 1) for i in range(m)] + [1, 1]
+    mats = [1 if math.sin(math.tau * (i + 1) / m) < 0.1 else 0 for _ in range(len(THUMB) - 1) for i in range(m)] + [1, 1]
     thumb = make('thumb', v, f, ['mitt', 'palm'], mats, subsurf=1, sharp=60)
+    ts = [0.12 + 0.76 * i / 16 for i in range(17)]
+    edge = math.pi / m  # where the leather stops on the outside
+    on_thumb = BVHTree.FromObject(thumb, bpy.context.evaluated_depsgraph_get())
+    v, f = loft([[snap(on_thumb, thumb_point(t, edge + k), 0.0003) for t in ts] for k in (-0.09, 0.09)], closed=False, cap=False)
+    thumb_seam = make('thumbseam', v, f, 'mittSeam', solidify=0.0008, sharp=50)
 
     bvh = BVHTree.FromObject(hand, bpy.context.evaluated_depsgraph_get())
-    parts = [hand, thumb]
+    parts = [hand, thumb, thumb_seam]
     # The wrist seam, right round; the seams of the back panel; the diagonal zip and its puller.
-    ring = [mitt_point(MITT_WRIST, math.tau * i / 40, 0.0006) for i in range(40)]
-    v, f = loft([[(x, y - 0.0015, z) for x, y, z in ring], [(x, y + 0.0015, z) for x, y, z in ring]], cap=False)
-    parts.append(make('wristseam', v, f, 'mittSeam', solidify=0.0008, outward=True, sharp=50))
+    v, f = loft([[snap(bvh, mitt_point(MITT_WRIST + k, math.tau * i / 56), 0.0003) for i in range(56)] for k in (-0.0015, 0.0015)], cap=False)
+    parts.append(make('wristseam', v, f, 'mittSeam', solidify=0.0008, sharp=50))
     across = [(x, 0.09 + 0.006 * math.cos(x / 0.045 * 1.4)) for x in spread(-0.045, 0.043, 14)]
     parts.append(welt('seam-across', bvh, across, 0.003, 0.0008, 'mittSeam'))
     down = [(-0.012 + 0.004 * t, 0.094 - 0.046 * t) for t in [i / 8 for i in range(9)]]
@@ -888,8 +931,8 @@ def main():
                                     'inside34': ((-0.7, 0.4, -0.8), 0.42), 'top': ((-0.001, 1.0, 0.0), 0.5), 'toe': ((-0.75, 0.3, 0.45), 0.24)}, (-0.02, 0.04, 0)),
         ('goggles', build_goggles, {'front': ((-1.0, 0.0, 0.0), 0.3), 'front34': ((-0.8, 0.15, 0.6), 0.3), 'side': ((0.0, 0.0, 1.0), 0.3),
                                     'top': ((-0.001, 1.0, 0.0), 0.3)}, (-0.05, 0, 0)),
-        ('mitt', build_mitt, {'back': ((0.0, 0.0, 1.0), 0.3), 'palm': ((0.0, 0.0, -1.0), 0.3), 'side': ((1.0, 0.0, 0.0), 0.3),
-                              'back34': ((0.6, 0.5, 0.7), 0.3), 'palm34': ((0.6, 0.3, -0.8), 0.3), 'tip': ((-0.5, 0.8, 0.5), 0.3)}, (0.01, 0.01, 0)),
+        ('mitt', build_mitt, {'back': ((0.0, 0.0, 1.0), 0.36), 'palm': ((0.0, 0.0, -1.0), 0.36), 'side': ((1.0, 0.0, 0.0), 0.36),
+                              'back34': ((0.6, 0.5, 0.7), 0.36), 'palm34': ((0.6, 0.3, -0.8), 0.36), 'tip': ((-0.5, 0.8, 0.5), 0.36)}, (0.01, 0.01, 0)),
     ):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         _materials.clear()
