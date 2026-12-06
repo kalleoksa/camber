@@ -209,11 +209,16 @@ export function stepGrounded(
     // Low-authority skid pivot so a stopped rider isn't stuck facing the wrong way.
     yaw += state.edge * g.pivotYaw * (1 - speed / g.pivotSpeed);
   }
+  // The carve's own turn, before the butter's pivot: what a spin popped off this edge takes with it.
+  let carved = yaw;
   // The butter pivot is not speed-scaled: on one end of the board you can turn on the spot.
   yaw += state.edge * params.butter.yawRate * butter;
   // Tail first, an edge bends the travel toward its side the other way round: the nose
   // swings the opposite way for the same edge.
-  if (params.ground.switchEdges > 0 && state.switchRide) yaw = -yaw;
+  if (params.ground.switchEdges > 0 && state.switchRide) {
+    yaw = -yaw;
+    carved = -carved;
+  }
   // Increasing `heading` swings the nose toward `n × forward`, which is the heel side.
   // A toe-edge carve goes the other way, so positive edge subtracts.
   state.heading = wrapAngle(state.heading - yaw * dt);
@@ -239,7 +244,10 @@ export function stepGrounded(
     } else {
       // Along the contact normal, not world up — ramp geometry then needs no special case.
       addScaled(v, n, impulse);
-      popTakeoff(state, input, params);
+      // The turn the carve had: heading falls as `yaw` rises, so −carved — on the edge the
+      // board was set on going into this tick (`popEdge`), since the send flick has already
+      // started moving `edge` and the carve's turn is proportional to it.
+      popTakeoff(state, input, params, state.edge !== 0 ? -carved * (state.popEdge / state.edge) : 0);
       // Two sticks: popped out of a butter, the board is already turning — that pivot goes
       // into the spin. Heading and spin rate share a sign (see rideOff).
       if (params.input.scheme > 0 && butter > 0) {
@@ -368,8 +376,9 @@ function enterAir(state: RiderState): void {
  * A pop is where rotation is set (§5). The axis is board-local and lerped by stick Y, so
  * cork, rodeo and misty all fall out of one number instead of being special-cased.
  */
-export function popTakeoff(state: RiderState, input: InputSnapshot, params: Params): void {
+export function popTakeoff(state: RiderState, input: InputSnapshot, params: Params, carveTurn = 0): void {
   enterAir(state);
+  state.popYaw = carveTurn;
   // Read by render (the ollie's nose-up, the nollie's tail-up) and the trick names. Not a
   // sim input: nothing in the sim reads it back.
   state.popStance = state.stance;
@@ -511,7 +520,22 @@ function sideFlipPop(state: RiderState, params: Params): boolean {
  */
 export function takeoffAsk(out: Vec3, state: RiderState, input: InputSnapshot, params: Params): Vec3 {
   if (sideFlipPop(state, params)) return stickRotation(out, 0, popFlipStick(state, input, params), state, params, popSideStick(state, input));
-  return stickRotation(out, takeoffSpinRate(state, input, params), popFlipStick(state, input, params), state, params);
+  return stickRotation(out, carveCarry(takeoffSpinRate(state, input, params), state, params), popFlipStick(state, input, params), state, params);
+}
+
+/**
+ * The takeoff edge (`air.carveCarry`). A board on an edge is turning, and a spin thrown off
+ * it leaves with that turn in it: popped with the carve — frontside off the heels, backside
+ * off the toes, the everyday set-up — the spin goes further for the same wind-up; popped
+ * against it — frontside off the toes, backside off the heels — the edge is only something
+ * to push off and its turn comes out of the spin. Only a spin that was thrown: a carve
+ * popped with no spin asked still goes straight. Spin rate and heading rate share a sign.
+ */
+function carveCarry(yawRate: number, state: RiderState, params: Params): number {
+  const a = params.air;
+  if (a.carveCarry <= 0 || yawRate === 0) return yawRate;
+  const most = Math.abs(yawRate) * a.carveCarryMax;
+  return yawRate + Math.min(most, Math.max(-most, state.popYaw * a.carveCarry));
 }
 
 /**
@@ -637,6 +661,7 @@ export function rideOff(state: RiderState, input: InputSnapshot, params: Params,
   state.spinAxis.y = 1;
   state.spinAxis.z = 0;
   state.spinRate = headingRate;
+  state.popYaw = headingRate;
   // Pre-rotation (two sticks) needs no pop: wound up and still holding as the board leaves
   // the lip, the takeoff releases it — a slow spin set off the edge. Also what makes RT let
   // go a moment after the lip, rather than on it, still spin.

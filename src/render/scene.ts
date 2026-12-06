@@ -814,6 +814,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const baseInverse = new THREE.Quaternion();
   const noTurn = new THREE.Quaternion();
   let lastMode = '';
+  let leanRoll = 0; // rad of edge roll last drawn on snow, carried into the air off it
 
   const neutral = neutralDrivers();
   const base = neutralDrivers();
@@ -1170,12 +1171,19 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         rig.root.quaternion.premultiply(landOffset);
       }
 
-      // Edge roll is cosmetic and only means anything on snow.
+      // Edge roll is cosmetic and only means anything on snow — and for the first of an air
+      // off it: the rider leaves the lip still banked over the edge they left from, back over
+      // the heels or out over the toes, and comes level over `rig.takeoffLean`.
       if ((view.mode === 'grounded' || view.mode === 'walled') && !view.onPanel) {
         // Local +X is the heel side (design §1), so a toe edge tips −X down.
-        roll.setFromAxisAngle(zAxis, view.edge * params.rig.edgeRoll);
+        leanRoll = view.edge * params.rig.edgeRoll;
+        roll.setFromAxisAngle(zAxis, leanRoll);
         rig.root.quaternion.multiply(roll);
-      }
+      } else if (view.mode === 'airborne' && leanRoll !== 0 && view.airTime < params.rig.takeoffLean) {
+        const t = view.airTime / params.rig.takeoffLean;
+        roll.setFromAxisAngle(zAxis, leanRoll * (1 - t * t * (3 - 2 * t)));
+        rig.root.quaternion.multiply(roll);
+      } else leanRoll = 0;
       if (view.mode === 'railed') {
         // Tip the whole rider about the rail toward the side the lean is falling to —
         // the balance you are fighting, readable at a glance. The rail in board-local

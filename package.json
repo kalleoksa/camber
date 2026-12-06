@@ -13,6 +13,7 @@
     "check-math": "node scripts/check-math.ts",
     "spin": "node scripts/spin-probe.ts",
     "sideflip": "node scripts/side-flip-probe.ts",
+    "edges": "node scripts/takeoff-edge-probe.ts",
     "gate": "node scripts/pose-gate.ts",
     "clip": "node scripts/clip-check.ts",
     "grabs": "node scripts/grab-path.ts",

@@ -82,6 +82,27 @@ the shoulders; the board holds its line (`air.windSteer`). At release, point it 
 the spin to send it. Wind-up time sets how much (`air.windTime`), how far you point sets
 the flick (`air.flickGain`). Nothing is quantised: a half wind-up is a half wind-up.
 
+**Takeoff edge (left stick X, when it crosses).** A spin leaves off one edge or the other,
+and on snow the usual one is the edge that carves the way of the spin: frontside off the
+heels, backside off the toes, set up with a turn on the other edge first. Against the carve
+— frontside off the toes, backside off the heels — the edge is only something to push off.
+Both are the same stick, by when it crosses:
+
+| Stick | Board | Spin |
+|---|---|---|
+| Wound against, flicked toward **at the pop** | Leaves off the wind-up's edge, against the carve | The carve's turn comes out of it. Named "off the toes" / "off the heels" |
+| Wound against, brought across **before the lip and held**, then RT let go | Rolls onto the other edge with the shoulders still wound, carves into the spin | The carve's turn goes into it: further for the same wind-up |
+
+The wind-up holds across the stick for `air.windHold` (0.6 s, a takeoff's length); held
+longer the shoulders come round with the carve — it unwinds at `air.windTime`, then loads
+the new way, which is the slow pre-rotation below. What the edge gives is the board's own
+turn as it is popped (`air.carveCarry` × heading rate, at most `air.carveCarryMax` of the
+spin thrown), so it scales with how hard the edge is set and is nothing off a flat base.
+Only a thrown spin takes it: a carve popped with nothing asked still goes straight. Rails
+keep the older switch (`air.windSwitch`) — no edge to roll onto. `npm run edges` prints the
+table. Drawn: the shoulders stay wound through the roll and the head stays on the lip
+(`rig.windTwist`), and the rider leaves banked over the edge, level after `rig.takeoffLean`.
+
 **Flips (left stick Y, a flick).** A flip is the shoulders thrown forward or back at the
 pop. Because left stick Y is now also the tuck, flips read **stick travel in the last
 `air.flickWindow`**, not position, the same way the carve is discounted from the spin.
