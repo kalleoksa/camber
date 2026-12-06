@@ -22,6 +22,7 @@ import {
   blendToGrab,
   copyDrivers,
   gripWeight,
+  legWeight,
   neutralDrivers,
   smoothstep,
   type RigDrivers,
@@ -87,6 +88,8 @@ let layout: Layout = edited ? edited.layout : structuredClone(shipped);
 let slopeConfig: SlopeConfig = toSlopeConfig(layout);
 // ?spin=0 starts on the older spin model (air.spinModel in the panel switches live).
 if (query.get('spin') === '0') params.air.spinModel = 0;
+// The park's own light — its time of day — over the defaults; the panel's light folder moves it live.
+Object.assign(params.light, layout.light ?? shipped.light);
 
 /** A layout JSON loaded from the park folder, kept in this browser until another replaces it. */
 function loadedLayout(): Layout | undefined {
@@ -205,7 +208,7 @@ addEventListener('resize', view.resize);
 new ResizeObserver(() => view.resize()).observe(view.renderer.domElement);
 view.resize();
 
-const spray = createSpray();
+const spray = createSpray(view.light);
 const powder = createPowder();
 const tracks = createTracks();
 view.scene.add(spray.object);
@@ -295,18 +298,19 @@ function previewTotal(): number {
   return Math.max(g.reachTime + g.holdTime + g.releaseTime, 1e-3);
 }
 
-/** Envelope position → body blend weight. Ramp in, flat, ramp out. */
-function previewWeight(phase: number): number {
+/** Envelope position → raw grip, 0..1: ramp in, flat, ramp out — as the sim moves it. */
+function previewGrip(phase: number): number {
   const g = params.grab;
   const t = phase * previewTotal();
-  if (t < g.reachTime) return smoothstep(t / Math.max(g.reachTime, 1e-3));
+  if (t < g.reachTime) return t / Math.max(g.reachTime, 1e-3);
   if (t < g.reachTime + g.holdTime) return 1;
-  return 1 - smoothstep((t - g.reachTime - g.holdTime) / Math.max(g.releaseTime, 1e-3));
+  return 1 - Math.min(1, (t - g.reachTime - g.holdTime) / Math.max(g.releaseTime, 1e-3));
 }
 
 function applyPreview(): void {
-  const body = previewWeight(preview.phase);
-  blendToGrab(view.drivers, previewBase, previewTarget, body, gripWeight(body, params.grab.gripDelay));
+  const grip = previewGrip(preview.phase);
+  const body = smoothstep(grip);
+  blendToGrab(view.drivers, previewBase, previewTarget, body, gripWeight(body, params.grab.gripDelay), legWeight(grip, params.grab.legLead));
 }
 
 function startPreview(): void {

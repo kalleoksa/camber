@@ -12,6 +12,13 @@ const SKY_FILL = 0xb5c2ff; // light from above: the colour every shadow takes
 const SNOW_BOUNCE = 0xe4eaf6; // light from below, off the snow
 const ZENITH = 0x3d6cce;
 const HORIZON = 0xd6e2f0; // also the haze: far snow fades to it
+// Golden hour (`light.golden` 1): the low sun pink-orange through the long air, the shadows the
+// lavender of the sky away from it, the haze at the horizon mauve.
+const GOLD_SUN = 0xff9a70;
+const GOLD_FILL = 0x9a90d8;
+const GOLD_BOUNCE = 0xcbb6dc;
+const GOLD_ZENITH = 0x5d6db6;
+const GOLD_HORIZON = 0xc9a3bd;
 const TONE_MAPS = [THREE.NoToneMapping, THREE.NeutralToneMapping, THREE.ACESFilmicToneMapping, THREE.AgXToneMapping] as const;
 
 export type Light = {
@@ -46,16 +53,30 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
   // the tone map), so they stay one colour.
   const dome = new THREE.SphereGeometry(1, 32, 16);
   const corners = dome.getAttribute('position');
-  const colours = new Float32Array(corners.count * 3);
-  const zenith = new THREE.Color(ZENITH);
-  const horizon = new THREE.Color(HORIZON);
+  const colours = new THREE.BufferAttribute(new Float32Array(corners.count * 3), 3);
+  dome.setAttribute('color', colours);
+  const zenith = new THREE.Color();
+  const horizon = new THREE.Color();
   const c = new THREE.Color();
-  for (let i = 0; i < corners.count; i++) {
-    const y = corners.getY(i);
-    c.copy(horizon).lerp(zenith, Math.pow(Math.max(0, y), 0.6));
-    c.toArray(colours, i * 3);
-  }
-  dome.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  const gold = new THREE.Color();
+  /** Every colour of the light, from day (0) to golden hour (1). */
+  const tint = (t: number): void => {
+    const mix = (out: THREE.Color, day: number, dusk: number): THREE.Color => out.set(day).lerp(gold.set(dusk), t);
+    mix(sun.color, SUN, GOLD_SUN);
+    mix(fill.color, SKY_FILL, GOLD_FILL);
+    mix(fill.groundColor, SNOW_BOUNCE, GOLD_BOUNCE);
+    mix(zenith, ZENITH, GOLD_ZENITH);
+    mix(horizon, HORIZON, GOLD_HORIZON);
+    fog.color.copy(horizon);
+    (scene.background as THREE.Color).copy(horizon); // in place: the scene keeps this Color
+    for (let i = 0; i < corners.count; i++) {
+      c.copy(horizon).lerp(zenith, Math.pow(Math.max(0, corners.getY(i)), 0.6));
+      colours.setXYZ(i, c.r, c.g, c.b);
+    }
+    colours.needsUpdate = true;
+  };
+  tint(0);
+  let tinted = 0;
   const sky = new THREE.Mesh(
     dome,
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }),
@@ -80,6 +101,10 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
     fog,
     update(camera, params) {
       const p = params.light;
+      if (p.golden !== tinted) {
+        tinted = p.golden;
+        tint(Math.min(1, Math.max(0, p.golden)));
+      }
       sun.intensity = p.sunIntensity;
       fill.intensity = p.fill;
       // Changing the operator recompiles materials; three notices by itself.

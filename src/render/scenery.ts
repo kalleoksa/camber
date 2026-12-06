@@ -103,22 +103,67 @@ function gridMesh(grid: Grid, hole: number, material: THREE.Material): THREE.Mes
 /**
  * A spruce one metre tall: three tiers, narrow, the way they grow up here. The lowest reaches 0.16
  * of the height out: a little past the solid cone the sim stops you at (params.tree.crown).
+ * Each vertex keeps how much snow it can hold (`hold`, 0..1): a tier's top more than its rim,
+ * every other branch tip bare, the undersides and trunk none. Colour comes from `snowTrees`.
  */
 function spruce(): THREE.BufferGeometry {
-  const tiers = [
+  const hold: number[] = [];
+  const parts = [
     [0.16, 0.55, 0.3],
     [0.12, 0.45, 0.58],
     [0.075, 0.36, 0.82],
-  ].map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7).translate(0, y ?? 0, 0));
-  const trunk = new THREE.CylinderGeometry(0.02, 0.03, 0.2, 5).translate(0, 0.1, 0);
-  const merged = mergeGeometries([...tiers, trunk].map((g) => g.toNonIndexed()));
+  ].map(([r = 0, h = 0, y = 0]) => {
+    const g = new THREE.ConeGeometry(r, h, 12, 5).translate(0, y, 0).toNonIndexed();
+    const pos = g.getAttribute('position');
+    const nor = g.getAttribute('normal');
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const pz = pos.getZ(i);
+      const u = (pos.getY(i) - (y - h / 2)) / h; // 0 at the rim, 1 at the tip
+      if (nor.getY(i) < -0.5) {
+        hold.push(0); // the underside, out of the snow
+        continue;
+      }
+      const tip = u < 0.01 && Math.round(((Math.atan2(pz, px) / (Math.PI * 2)) * 12 + 12) % 12) % 2 === 1;
+      // A fixed lumpiness from the vertex's place, so shared corners agree and the snow sits in clumps.
+      const n = Math.sin(px * 127.1 + pz * 311.7 + pos.getY(i) * 74.7) * 43758.5453;
+      const lump = n - Math.floor(n);
+      // Needles show through in gaps between the clumps, more of them low on a tier.
+      hold.push(tip ? 0.1 : lump < 0.3 - 0.2 * u ? 0.15 : Math.min(1, 0.6 + 0.4 * u));
+    }
+    return g;
+  });
+  const trunk = new THREE.CylinderGeometry(0.02, 0.03, 0.2, 5).translate(0, 0.1, 0).toNonIndexed();
+  for (let i = 0; i < trunk.getAttribute('position').count; i++) hold.push(-1);
+  const merged = mergeGeometries([...parts, trunk]);
   if (!merged) throw new Error('tree geometry did not merge');
+  merged.userData.hold = Float32Array.from(hold);
+  merged.setAttribute('color', new THREE.BufferAttribute(new Float32Array(hold.length * 3), 3));
   return merged;
 }
 
+const NEEDLES = new THREE.Color(0.15, 0.25, 0.18);
+const BARK = new THREE.Color(0.16, 0.12, 0.09);
+const RIME = new THREE.Color(0.9, 0.92, 0.95);
+const shade = new THREE.Color();
+
+/** Lay `snow` (params.light.treeSnow, 0 bare .. 1 rimed) on the trees' branches. */
+export function snowTrees(trees: THREE.InstancedMesh, snow: number): void {
+  const hold = trees.geometry.userData.hold as Float32Array;
+  const col = trees.geometry.getAttribute('color') as THREE.BufferAttribute;
+  for (let i = 0; i < hold.length; i++) {
+    const h = hold[i] ?? 0;
+    if (h < 0) shade.copy(BARK);
+    else shade.copy(NEEDLES).lerp(RIME, Math.min(1, Math.max(0, h * snow * 1.4 - 0.2 * (1 - snow))));
+    col.setXYZ(i, shade.r, shade.g, shade.b);
+  }
+  col.needsUpdate = true;
+  trees.userData.snow = snow;
+}
+
 /** The terrain's trees (sim/obstacles.ts, the first `trees` of them) as drawn: where the sim has them, on the same ground. */
-export function createTreeMesh(t: Obstacles): THREE.InstancedMesh {
-  const trees = new THREE.InstancedMesh(spruce(), new THREE.MeshLambertMaterial({ color: 0xffffff }), t.trees);
+export function createTreeMesh(t: Obstacles, snow: number): THREE.InstancedMesh {
+  const trees = new THREE.InstancedMesh(spruce(), new THREE.MeshLambertMaterial({ vertexColors: true }), t.trees);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -135,13 +180,14 @@ export function createTreeMesh(t: Obstacles): THREE.InstancedMesh {
     s.set(h * (0.85 + 0.15 * f), h, h * (0.85 + 0.15 * f));
     p.set(t.x[k] ?? 0, (t.base[k] ?? 0) - SINK, t.z[k] ?? 0);
     trees.setMatrixAt(k, m.compose(p, q, s));
-    trees.setColorAt(k, tint.setRGB(0.13 + 0.05 * f, 0.22 + 0.06 * f, 0.17 + 0.03 * f));
+    trees.setColorAt(k, tint.setRGB(0.85 + 0.3 * f, 0.88 + 0.24 * f, 0.92 + 0.16 * f)); // × the vertex colour: one tree a shade off the next
   }
   trees.instanceMatrix.needsUpdate = true;
   if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
   trees.frustumCulled = false;
   trees.castShadow = true;
   trees.receiveShadow = true;
+  snowTrees(trees, snow);
   return trees;
 }
 
@@ -176,6 +222,7 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
         camera.aspect = from.aspect;
         camera.updateProjectionMatrix();
       }
+      fog.color.copy(light.fog.color);
       fog.near = params.light.hazeNear;
       fog.far = params.light.hazeFar;
       sun.color.copy(light.sun.color);

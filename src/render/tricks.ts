@@ -29,6 +29,8 @@ import { ANCHORS } from './poses.ts';
  */
 /** |press| at the pop past which it is named an ollie or nollie. */
 const POP_NAMED = 0.3;
+/** |edge| at the pop past which a spin against its carve is named for the edge it left off. */
+const EDGE_NAMED = 0.2;
 
 export type TrickResult = 'clean' | 'sketchy' | 'tried' | 'done';
 export type TrickEvent = { tick: number; name: string; result: TrickResult };
@@ -88,6 +90,7 @@ export function createTrickReader(): TrickReader {
   let yaw = 0; // rad about board up — the spin as the board feels it
   let switchAtTakeoff = false;
   let popLead = 0; // the press the pop went off, + the leading end (nollie), − the trailing end (ollie)
+  let popEdge = 0; // the edge a pop off the snow left from, − heel, + toe; 0 off anything else
   const grabTime = new Map<string, number>();
   let maxTweak = 0;
   // Rail.
@@ -116,6 +119,7 @@ export function createTrickReader(): TrickReader {
     switchAtTakeoff = state.switchRide;
     // popStance is board frame; riding switch the tail leads.
     popLead = state.switchRide ? -state.popStance : state.popStance;
+    popEdge = prevMode === 'grounded' ? state.popEdge : 0;
     grabTime.clear();
     maxTweak = 0;
   }
@@ -129,13 +133,15 @@ export function createTrickReader(): TrickReader {
     // The flip is whichever of nose/tail and side turned further; a diagonal is named by it.
     const sideLed = sideFlip;
     const over = sideLed ? roll : flip;
-    const flips = Math.round(Math.abs(over) / (2 * Math.PI) + 0.08);
+    // Off the pure axes by more than ~20° it's the diagonal: a backflip or frontflip, by
+    // which way over the nose/tail it went. Its axis sits between the two, so the flip is
+    // the whole angle about it, not the leading part — a 45° double would count as a single.
+    const diagonal = Math.min(Math.abs(roll), Math.abs(flip)) > Math.max(Math.abs(roll), Math.abs(flip)) * 0.36;
+    const turned = diagonal ? Math.hypot(roll, flip) : Math.abs(over);
+    const flips = Math.round(turned / (2 * Math.PI) + 0.08);
     // Riding switch the tail leads, so a wildcat is the other way about the board's width.
     // A side flip is named by the body, so switch doesn't change it.
     const back = sideLed ? roll < 0 : (flip < 0) !== switchAtTakeoff;
-    // Off the pure axes by more than ~20° it's the diagonal: a backflip or frontflip, by
-    // which way over the nose/tail it went.
-    const diagonal = Math.min(Math.abs(roll), Math.abs(flip)) > Math.max(Math.abs(roll), Math.abs(flip)) * 0.36;
     const backward = (flip < 0) !== switchAtTakeoff;
     const flipName = diagonal ? (backward ? 'backflip' : 'frontflip') : sideLed ? (back ? 'barrel roll' : 'toeside barrel roll') : back ? 'wildcat' : 'tamedog';
     const side = ((sideFlip ? yaw : spin) > 0) !== switchAtTakeoff ? 'fs' : 'bs';
@@ -145,10 +151,14 @@ export function createTrickReader(): TrickReader {
     if (flips > 0 && turns >= 180) {
       // Off axis: the larger rotation leads. Spin-led is a cork whichever way the flip goes;
       // flip-led is a rodeo off a backward flip, a misty off a forward one.
-      const kind = Math.abs(sideFlip ? yaw : spin) >= Math.abs(over) ? 'cork' : back ? 'rodeo' : 'misty';
+      const kind = Math.abs(sideFlip ? yaw : spin) >= turned ? 'cork' : (diagonal ? backward : back) ? 'rodeo' : 'misty';
       parts.push(`${side} ${times}${kind} ${turns}`);
     } else if (flips > 0) parts.push(`${times}${flipName}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);
+    // A spin goes the way its edge carves — frontside off the heels, backside off the toes —
+    // so that goes unsaid; a flat spin thrown against the carve is named for the edge, as riders
+    // do. (Off axis the edge is already in the name: it is what tilts a cork into a rodeo or misty.)
+    if (turns > 0 && flips === 0 && Math.abs(popEdge) > EDGE_NAMED && (side === 'fs') === popEdge > 0) parts.push(popEdge > 0 ? 'off the toes' : 'off the heels');
     let grab = '';
     let held = MIN_GRAB;
     for (const [name, time] of grabTime) {

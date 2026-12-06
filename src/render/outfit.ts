@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { camo, fabric, lcg } from './fabric.ts';
+import { loadModel, piece } from './model.ts';
 
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
@@ -40,16 +41,12 @@ export const OUTFIT = {
   mitt: 0x8c3f17, // burnt orange, a step darker than it looks on a swatch: the sun warms it
   palm: 0x17181b,
   // Goggles, from your reference: a matte white frame with a nose cutout, a big cylindrical
-  // rose-mirror lens over it, white strap with black edges.
+  // rose-mirror lens over it, white strap with black edges. Their shape is a modelled mesh
+  // (scripts/model-gear.py); these are its colours and where it sits.
   goggleFrame: 0xeeeeec,
   lens: ['#2a1620', '#7c3550', '#a8566f', '#4a1c2c'] as const, // top to bottom: shade, mirror, sky glint, chin
   strap: 0xf0f0f0,
   strapEdge: 0x16171a,
-  goggleWidth: 0.235, // m across the frame, round the head — past the cheekbones
-  goggleHeight: 0.1, // m, frame top to bottom
-  goggleNose: [0.064, 0.036] as const, // m, the nose cutout's width at the bottom and its height
-  goggleBorder: 0.008, // m of frame showing round the lens
-  goggleDepth: 0.028, // m from the face to the frame's front
   goggleY: 0.022, // m above the head's centre: over the eyes, worn
   // Face covered, from your reference: goggles down and a black face mask up under them, the nose
   // into the goggles' cutout. No skin shows.
@@ -98,10 +95,16 @@ export const OUTFIT = {
   ] as [number, number, number, number][],
   jacketSquare: 2.6, // cross-section superellipse: 2 is an ellipse, higher is boxier
   jacketHem: 0.03, // m below the hips the band ends — the first rings above, kept in step
+  // The lower body rides up on the thighs: tilted until the band clears the top of each thigh
+  // where it leaves the band's outline, by this much. A crouch's thighs came up through it.
+  hemClear: 0.02, // m
+  waistInset: 0.96, // of the band's outline the bibs fill at the band, so they stay inside it
+  bibInset: 0.9, // of the jacket's outline the bibs fill above the band
+  bibTop: 0.35, // m above the hips (rest spine) the bibs reach under the jacket: the chest
   sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
   elbow: 0.074, // m radius
-  cuff: 0.07, // m radius at the end, cinched at the wrist onto the mitt
+  cuff: 0.054, // m radius at the end, cinched at the wrist onto the mitt: its gauntlet is 0.048 half across
   sleeveEnd: 0.9, // fraction of the forearm the sleeve reaches: over the wrist
 };
 
@@ -140,7 +143,7 @@ function tube(profile: Profile, len: number, material: THREE.Material, segments 
 
 /** Shared cloth materials: shells flutter (9c), the rest don't. Built once, on first dress. */
 const cloth = (() => {
-  let made: Record<'pants' | 'jacket' | 'hood' | 'hoodSeam' | 'cord' | 'toggle' | 'yoke' | 'beanie' | 'gaiter' | 'mitt' | 'palm' | 'strap' | 'strapEdge' | 'frame' | 'lens' | 'face', THREE.Material> | null = null;
+  let made: Record<'pants' | 'jacket' | 'hood' | 'hoodSeam' | 'cord' | 'toggle' | 'yoke' | 'beanie' | 'gaiter' | 'mitt' | 'mittSeam' | 'palm' | 'strap' | 'strapEdge' | 'frame' | 'lens' | 'face', THREE.Material> | null = null;
   return () => {
     if (made) return made;
     const o = OUTFIT;
@@ -150,13 +153,14 @@ const cloth = (() => {
       pants: pattern ? fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }) : fabric(o.pants, { flutter: true, sheen: 0.25, folds: true }),
       jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.2 }),
       yoke: fabric(o.yoke, { flutter: true, sheen: 0.2, folds: true }),
-      hood: fabric(o.yoke, { sheen: 0.2, twoSided: true }),
+      hood: fabric(o.yoke, { sheen: 0.2, twoSided: true, folds: true }),
       hoodSeam: fabric(new THREE.Color(o.yoke).multiplyScalar(0.62).getHex(), { sheen: 0.2 }),
       cord: fabric(o.cord, { roughness: 0.8 }),
       toggle: fabric(o.toggle, { roughness: 0.5 }),
       beanie: fabric(0xffffff, { map: ribs(o.beanie, o.beanieRibs), sheen: 0.4 }),
       gaiter: fabric(o.gaiter, { sheen: 0.3, folds: true }),
       mitt: fabric(o.mitt, { roughness: 0.75, sheen: 0.3 }),
+      mittSeam: fabric(new THREE.Color(o.mitt).multiplyScalar(0.6).getHex(), { roughness: 0.8 }),
       palm: fabric(o.palm, { roughness: 0.5 }), // leather
       strap: fabric(o.strap, { twoSided: true }),
       strapEdge: fabric(o.strapEdge, { twoSided: true }),
@@ -176,6 +180,115 @@ function blob(material: THREE.Material, x: number, y: number, z: number, sx: num
 }
 
 /**
+ * Bibs: the pants carried up to the chest under the jacket, so however a crouch lifts or a twist
+ * turns the hem, what shows under it is pants. Above the band they are skinned as the jacket is,
+ * a fraction of its outline, so they move with it and stay inside; the band's height and below
+ * ride the hips (`hips`, not the swinging skirt), narrowing at the bottom into the seat.
+ */
+function bibs(spine: number, b: JacketBones, hips: THREE.Bone, material: THREE.Material): THREE.SkinnedMesh {
+  const o = OUTFIT;
+  const k = spine / REST_SPINE;
+  const mid = spine * SPINE_CURL_AT;
+  const band = o.jacketRings[1] ?? [0, 0.23, 0.162, 0.15];
+  const [sx, , sz] = o.seat;
+  const i = o.waistInset;
+  const at = (y: number, s: number): Ring => [y, band[1] * s, band[2] * s, band[3] * s];
+  const rings: Ring[] = [[band[0] - 0.05, sz ?? 0.17, sx ?? 0.13, sx ?? 0.13], at(band[0] - 0.01, i - 0.02), at(0.012, i)];
+  for (const [y, w, f, bk] of o.jacketRings) {
+    if (y < 0.022 || y > o.bibTop) continue;
+    const s = y < 0.05 ? i : o.bibInset;
+    rings.push([y * k, Math.min(w * s, w - 0.02), Math.min(f * s, f - 0.02), Math.min(bk * s, bk - 0.02)]);
+  }
+  const geometry = ringTube(smoothRings(rings, 0.015), o.jacketSquare, JACKET_CIRC, 48, (_x, y, z): Weights => {
+    if (y >= 0.012) return jacketWeights(y, z, mid, 1);
+    // Hips → the jacket's skinning up the band, so above it the bibs move as the blouse does.
+    // Its lower spine is nothing this low, so the four influences hold.
+    const g = smooth(band[0] - 0.005, 0.012, y);
+    const h = 1 - smooth(0.04, 0.3, y);
+    const f = smooth(-0.04, 0.04, z);
+    return [0, 1 - g, 1, g * (1 - h), 4, g * h * f, 5, g * h * (1 - f)];
+  });
+  const id = (): THREE.Matrix4 => new THREE.Matrix4();
+  return skinned(geometry, material, [hips, b.skirt, b.torso, b.chest, b.hems[0], b.hems[1]], [id(), id(), id(), id(), id(), id()]);
+}
+
+/** Bend folds: rad of bend where they start to show and where they are full; past `FOLD_SHUT` the joint closes on them and they ease off. */
+const FOLD_FROM = 0.15;
+const FOLD_FULL = 1.0;
+const FOLD_SHUT = 1.7;
+
+/**
+ * Folds that come and go with a joint, on a tube along +Y bent at `at`: cloth rucks into
+ * rolls across the inside of a bend and pulls taut over the outside. The paint and the fold
+ * texture are the cloth at rest; this is the part that only exists while the joint is bent.
+ * Four morph targets, one for a bend toward each of ±X and ±Z, so `setBend` can mix the
+ * two nearest for whichever way the joint actually folds. `radius` is the tube's at the joint,
+ * `wave` the rolls' spacing; `seam` pairs the vertices the tube's UV seam doubles.
+ */
+function bendFolds(geometry: THREE.BufferGeometry, at: number, radius: number, wave: number, seam: readonly (readonly [number, number])[]): void {
+  const base = geometry.getAttribute('position');
+  const rest = geometry.clone();
+  rest.computeVertexNormals();
+  const n0 = rest.getAttribute('normal');
+  const positions: THREE.BufferAttribute[] = [];
+  const normals: THREE.BufferAttribute[] = [];
+  for (let lobe = 0; lobe < 4; lobe++) {
+    const phi = (lobe * Math.PI) / 2;
+    const bent = geometry.clone();
+    const p = bent.getAttribute('position');
+    const dp = new Float32Array(base.count * 3);
+    for (let i = 0; i < base.count; i++) {
+      const x = base.getX(i);
+      const z = base.getZ(i);
+      const r = Math.hypot(x, z);
+      if (r < 1e-5) continue;
+      const round = Math.atan2(z, x) - phi;
+      const c = Math.cos(round);
+      const y = base.getY(i) - at + 0.25 * wave * Math.sin(2 * round); // the rolls wander round the limb
+      const inside = c > 0 ? c ** 1.5 : 0;
+      const rolls = inside * Math.exp(-((y / (1.7 * wave)) ** 2)) * (Math.cos((2 * Math.PI * y) / wave) - 0.35);
+      const taut = c < 0 ? -c * Math.exp(-((y / (2 * wave)) ** 2)) : 0;
+      const d = radius * (0.3 * rolls - 0.05 * taut);
+      dp[i * 3] = (d * x) / r;
+      dp[i * 3 + 2] = (d * z) / r;
+      p.setXYZ(i, x + (d * x) / r, base.getY(i), z + (d * z) / r);
+    }
+    bent.computeVertexNormals();
+    const n = bent.getAttribute('normal');
+    const dn = new Float32Array(base.count * 3);
+    for (let i = 0; i < base.count; i++) {
+      dn[i * 3] = n.getX(i) - n0.getX(i);
+      dn[i * 3 + 1] = n.getY(i) - n0.getY(i);
+      dn[i * 3 + 2] = n.getZ(i) - n0.getZ(i);
+    }
+    for (const [a, b] of seam) {
+      for (let k = 0; k < 3; k++) dn[a * 3 + k] = dn[b * 3 + k] = ((dn[a * 3 + k] ?? 0) + (dn[b * 3 + k] ?? 0)) / 2;
+    }
+    positions.push(new THREE.Float32BufferAttribute(dp, 3));
+    normals.push(new THREE.Float32BufferAttribute(dn, 3));
+  }
+  geometry.morphAttributes.position = positions;
+  geometry.morphAttributes.normal = normals;
+  geometry.morphTargetsRelative = true;
+}
+
+/** Show a tube's bend folds for a joint bent so its far segment points along `v`, in the tube's own frame (+Y straight). */
+function setBend(mesh: THREE.Mesh, v: THREE.Vector3): void {
+  const influence = mesh.morphTargetInfluences;
+  if (!influence) return;
+  const flat = Math.hypot(v.x, v.z);
+  const angle = Math.atan2(flat, v.y);
+  const t = Math.min(1, Math.max(0, (angle - FOLD_FROM) / (FOLD_FULL - FOLD_FROM)));
+  // A joint folded right up has the two halves of the tube through each other on the inside:
+  // full rolls there stick out of the crease as shards.
+  const amount = t * t * (3 - 2 * t) * (1 - 0.6 * Math.min(1, Math.max(0, (angle - FOLD_SHUT) / 0.7)));
+  for (let lobe = 0; lobe < 4; lobe++) {
+    const c = flat > 1e-5 ? (lobe % 2 === 0 ? v.x : v.z) * (lobe < 2 ? 1 : -1) / flat : 0;
+    influence[lobe] = c > 0 ? amount * c * c : 0;
+  }
+}
+
+/**
  * A pant leg from the hip to just above the boot, one tube skinned to two bones so it bends
  * at the knee like cloth instead of two tubes meeting in a ball. Built along +Y in metres:
  * hip at 0, knee at `thighLen`. The bones are posed from the rig's thigh and shin segments
@@ -189,8 +302,14 @@ function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE
   p.push([o.thighTop * 1.1, k * 0.12], [o.thighFull, k * 0.35], [o.knee * 1.02, k * 0.75]);
   // Close rings through the knee so the bend has vertices to fold on; a little fuller there,
   // because a blended joint loses volume on the outside of the bend.
-  for (const [dy, f] of [[-0.09, 1.02], [-0.06, 1.03], [-0.03, 1.05], [0, 1.06], [0.03, 1.05], [0.06, 1.02], [0.09, 1]] as const) {
-    p.push([o.knee * f, k + dy]);
+  // The same outline as seven rings 3 cm apart gave, at 7.5 mm: the bend folds need the vertices.
+  const full = [[-0.09, 1.02], [-0.06, 1.03], [-0.03, 1.05], [0, 1.06], [0.03, 1.05], [0.06, 1.02], [0.09, 1]] as const;
+  for (let i = 0; i <= 24; i++) {
+    const at = (i / 24) * (full.length - 1);
+    const [d0, f0] = full[Math.floor(at)] ?? [0, 1];
+    const [d1, f1] = full[Math.min(full.length - 1, Math.floor(at) + 1)] ?? [0, 1];
+    const t = at - Math.floor(at);
+    p.push([o.knee * (f0 + (f1 - f0) * t), k + d0 + (d1 - d0) * t]);
   }
   p.push([o.knee * 0.97, k + shinLen * 0.35]);
   dome(p, o.stackBase, k + shinLen - o.shinEnd, 1);
@@ -213,6 +332,9 @@ function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE
   uv.needsUpdate = true;
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(index, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
+  // The lathe lays its vertices out a column at a time; the last column repeats the first.
+  const seam = points.map((_, j): [number, number] => [j, 32 * points.length + j]);
+  bendFolds(geometry, k, o.knee, 0.05, seam);
 
   // Bound at rest — straight leg, both bones unrotated — in a frame of their own. They are
   // posed in the rig root's space later, and the mesh's own transform cancels out (attached
@@ -232,8 +354,88 @@ function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE
 const legUp = new THREE.Vector3();
 const legDown = new THREE.Vector3();
 const legBend = new THREE.Quaternion();
+const foldInv = new THREE.Quaternion();
+const hemInv = new THREE.Quaternion();
+const hemHip = new THREE.Vector3();
+const hemDir = new THREE.Vector3();
+const hemAt = new THREE.Vector3();
+const hemAxis = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
-/** m the cuff sits back (+X) of the ankle point: the boot shaft's own offset in board.ts. */
+/** Where a point sits against the band's outline in plan: 1 on it, more outside (ringTube's superellipse). */
+function outsideBand(x: number, z: number): number {
+  const band = OUTFIT.jacketRings[1] ?? [0, 1, 1, 1];
+  const e = OUTFIT.jacketSquare;
+  return Math.abs(x / (x < 0 ? band[2] : band[3])) ** e + Math.abs(z / band[1]) ** e;
+}
+
+/** Offsets across the leg, of its radius: the axis first (it sets the radius), then each side. */
+const HEM_SIDES = [0, 0.7, -0.7] as const;
+
+/** m down a line in plan from (x0, z0) to where it leaves the band's outline; −1 if it doesn't within `len`. */
+function bandExit(x0: number, z0: number, dx: number, dz: number, len: number): number {
+  if (outsideBand(x0, z0) > 1 || outsideBand(x0 + len * dx, z0 + len * dz) <= 1) return -1;
+  let lo = 0;
+  let hi = len;
+  for (let k = 0; k < 12; k++) {
+    const m = (lo + hi) / 2;
+    if (outsideBand(x0 + m * dx, z0 + m * dz) > 1) hi = m;
+    else lo = m;
+  }
+  return hi;
+}
+
+/**
+ * Tilt the jacket's lower body up over one thigh. In the pelvis frame (the jacket's rest frame):
+ * where the thigh's axis leaves the band's outline in plan, the top of the baggy pant leg there
+ * against the bottom of the band is how far that side of the hem has to come up. It hinges on
+ * the far side, so the hem rides up where the thigh pushes and stays where it doesn't. A thigh
+ * that hangs inside the outline tilts nothing.
+ */
+function poseHem(hem: THREE.Object3D, thigh: THREE.Object3D, pelvis: THREE.Object3D, thighLen: number): void {
+  const o = OUTFIT;
+  const band = o.jacketRings[1] ?? [0, 0, 0, 0];
+  hem.position.set(0, 0, 0);
+  hem.quaternion.identity();
+  hemInv.copy(pelvis.quaternion).invert();
+  hemHip.subVectors(thigh.position, pelvis.position).applyQuaternion(hemInv);
+  hemDir.set(0, 1, 0).applyQuaternion(thigh.quaternion).applyQuaternion(hemInv);
+  const flat = Math.hypot(hemDir.x, hemDir.z);
+  if (flat < 0.1) return;
+  const ex = hemDir.x / flat;
+  const ez = hemDir.z / flat;
+  const span = 2 * Math.max(band[1], band[2], band[3]);
+  // The axis, then a line down each side of the leg: a side leaves the outline somewhere else,
+  // nearer the hinge, where the same tilt lifts the hem less. The steepest tilt any needs wins.
+  let angle = 0;
+  let r = o.thighTop;
+  for (const side of HEM_SIDES) {
+    const x0 = hemHip.x - ez * side * r;
+    const z0 = hemHip.z + ex * side * r;
+    const s = bandExit(x0, z0, hemDir.x, hemDir.z, thighLen);
+    if (s < 0) continue;
+    if (side === 0) {
+      // The pant leg's radius that far down (pantLeg's profile), for the side lines too.
+      const f = s / thighLen;
+      r = f < 0.12 ? o.thighTop * (1 + (0.1 * f) / 0.12) : f < 0.35 ? o.thighTop * 1.1 + (o.thighFull - o.thighTop * 1.1) * ((f - 0.12) / 0.23) : o.thighFull;
+    }
+    // The top of the leg's section in a vertical plane: a tube leaning by `dir` stands
+    // r / |dir in plan| tall over its axis there, less off to the side.
+    const top = hemHip.y + s * hemDir.y + Math.sqrt(1 - side * side) * Math.min(r / flat, 2 * r);
+    const lift = top + o.hemClear - band[0];
+    // Lever from the hinge, across the far side of the band, to where this line leaves.
+    const lever = (x0 + s * hemDir.x) * ex + (z0 + s * hemDir.z) * ez + span / 2;
+    if (lift > 0 && lever > 0) angle = Math.max(angle, Math.atan2(lift, lever));
+  }
+  if (angle <= 0) return;
+  hemAt.set(ex, 0, ez);
+  hemAxis.crossVectors(hemAt, UP);
+  hem.quaternion.setFromAxisAngle(hemAxis, angle);
+  hemAt.multiplyScalar(-span / 2).setY(band[0]);
+  hem.position.copy(hemAt).applyQuaternion(hem.quaternion).negate().add(hemAt);
+}
+
+/** m the cuff sits back (+X) of the ankle point: about where the boot shaft's axis sits (SHAFT in scripts/model-gear.py). */
 const CUFF_BACK = 0.015;
 
 /** m either side of the knee the leg blends from the thigh's bone to the shin's. */
@@ -277,81 +479,21 @@ function pantCuff(side: number): THREE.Mesh {
   return mesh;
 }
 
+// The mitt is a modelled mesh (model.ts): boxy shell, leather palm wrapping over the fingertips,
+// a thumb, a diagonal zip and seams on the back, a short undercuff that runs up inside the sleeve.
+const mittModel = await loadModel(new URL('./models/mitt.glb', import.meta.url).href);
+
 /**
  * Mitt in the hand frame rig.ts sets: +y along the forearm to the fingertips, palm toward −z,
  * origin at the hand point. `thumb` is the side the thumb sits on: +x left hand, −x right.
  */
-function mitten(thumb: 1 | -1): THREE.Group {
+function mitten(thumb: 1 | -1): THREE.Object3D {
   const c = cloth();
-  const g = new THREE.Group();
-  // Boxy shell, knuckles across X and thick along Z. ringTube draws its rings across Z with depths
-  // along X, so the shell is turned a quarter about Y: its "front" is the back of the hand (+Z),
-  // its "back" the palm (−Z), and u = 0 is the middle of the palm.
-  const rings: Ring[] = [
-    [-0.012, 0.045, 0.03, 0.027],
-    [0.02, 0.05, 0.034, 0.03],
-    [0.05, 0.053, 0.035, 0.03],
-    [0.074, 0.051, 0.032, 0.027],
-    [0.09, 0.044, 0.027, 0.022],
-    [0.1, 0.031, 0.019, 0.015],
-    [0.106, 0.013, 0.008, 0.006],
-    [0.108, 0, 0, 0],
-  ];
-  const shell = new THREE.Mesh(ringTube(smoothRings(rings, 0.006), 2.6, MITT_CIRC, 32, () => [0, 1, 0, 0, 0, 0, 0, 0]), mittLook());
-  shell.rotation.y = Math.PI / 2;
-  shell.scale.set(MITT_SIZE[2], MITT_SIZE[1], MITT_SIZE[0]); // turned: its X is the hand's Z
-  g.add(shell);
-  // Thumb in the shell colour, tucked against the side and angled off the palm: black, it read
-  // as a loose ball.
-  const [kx, ky, kz] = MITT_SIZE;
-  const t = blob(c.mitt, thumb * 0.042 * kx, 0.012 * ky, -0.014 * kz, 0.019 * kx, 0.036 * ky, 0.019 * kz);
-  t.rotation.z = -thumb * 0.45;
-  g.add(t);
-  // Undercuff: a slim wrist, the shape of the shell's base, running up inside the sleeve. No
-  // gauntlet and nothing proud of it, so the sleeve's end falls straight onto the mitt.
-  const p: Profile = [[0, -0.11], [0.046, -0.11], [0.044, -0.05], [0.041, -0.02], [0.039, -0.004], [0, -0.004]];
-  const wrist = tube(p, 1, c.mitt);
-  wrist.scale.set(1.36, 1, 0.92); // the shell's base, wider than deep
-  g.add(wrist);
+  const materials: Record<string, THREE.Material> = { mitt: c.mitt, palm: c.palm, mittSeam: c.mittSeam };
+  const g = piece(mittModel, 'mitt', (name) => materials[name]);
+  g.scale.x = thumb;
   return g;
 }
-
-/** Mitt size over the drawn shell: across the knuckles, length, thickness. Long only a little, so grabbing fingertips stay out of the board. */
-const MITT_SIZE = [1.25, 1.1, 1.2] as const;
-
-/** Mitt shell UVs: u in metres round `MITT_CIRC` from the middle of the palm, v in metres up from the wrist. */
-const MITT_CIRC = 0.3;
-const MITT_V: [number, number] = [-0.015, 0.11];
-
-/** The mitt's shell, from your reference: black leather palm wrapping over the fingertips, a diagonal zip pocket and seams on the back. */
-const mittLook = (() => {
-  let made: THREE.Material | null = null;
-  return (): THREE.Material => {
-    if (made) return made;
-    const o = OUTFIT;
-    const C = MITT_CIRC;
-    const f: Frame = { circ: C, v: MITT_V, px: 1600 };
-    const colour = paint(f, (g, px) => {
-      const [v0, v1] = MITT_V;
-      const { line, fill } = pen(g);
-      g.fillStyle = hex(o.mitt);
-      g.fillRect(0, v0, C, v1 - v0);
-      // Palm leather: the palm half from the wrist seam up, and over the tips onto the back.
-      for (const w of [0, C]) fill(hex(o.palm), [[w - C * 0.27, 0.0], [w + C * 0.27, 0.0], [w + C * 0.27, v1], [w - C * 0.27, v1]]);
-      fill(hex(o.palm), [[0, 0.094], [C, 0.094], [C, v1], [0, v1]]);
-      const seam = shade(o.mitt, 0.6);
-      line(seam, 2 * px, [[0, 0.0], [C, 0.0]]); // the wrist seam
-      // Back of the hand (u = C/2): a seam down from the knuckles and the diagonal zip pocket.
-      const b = C / 2;
-      line(seam, 2 * px, [[b + 0.02, 0.092], [b + 0.022, 0.06], [b + 0.035, 0.045]]);
-      line(hex(o.palm), 5 * px, [[b - 0.04, 0.022], [b + 0.03, 0.038]]); // zip tape
-      line(shade(o.palm, 2.5), 1 * px, [[b - 0.04, 0.022], [b + 0.03, 0.038]]); // teeth
-      fill(hex(o.palm), [[b + 0.026, 0.031], [b + 0.034, 0.033], [b + 0.032, 0.046], [b + 0.024, 0.044]]); // puller
-    });
-    made = fabric(0xffffff, { map: tubeTexture(colour, f, true), roughness: 0.75, sheen: 0.3 });
-    return made;
-  };
-})();
 
 /** Fraction up the spine of the mid-back joint the upper back curls on (rig.ts `spineCurl`). */
 export const SPINE_CURL_AT = 0.45;
@@ -474,29 +616,38 @@ function skinned(geometry: THREE.BufferGeometry, material: THREE.Material, bones
 }
 
 /** The jacket's bones, as `jacket` binds them. */
-type JacketBones = { skirt: THREE.Bone; torso: THREE.Bone; chest: THREE.Bone };
+type JacketBones = { skirt: THREE.Bone; torso: THREE.Bone; chest: THREE.Bone; hems: [THREE.Bone, THREE.Bone] };
 
 /**
  * The jacket, hem to collar, one skinned shell. It folds between the lower spine and the upper
  * back either side of the mid-back joint; the band and the blouse over it hang from the skirt
  * pivot, so the cloth spring still swings them.
  */
+/**
+ * The jacket's skinning, bones in `JacketBones` order (skirt, torso, chest, hems) from index
+ * `at`. The lower body rides up on the thighs (the hems, each tilting its own side, front leg on
+ * +Z), less and less up to the chest, so the cloth bunches rather than shears.
+ */
+function jacketWeights(y: number, z: number, mid: number, at: number): Weights {
+  const h = 1 - smooth(0.04, 0.3, y);
+  const f = smooth(-0.04, 0.04, z);
+  if (y >= 0.15) {
+    const t = smooth(mid - 0.06, mid + 0.06, y);
+    return [at + 1, (1 - t) * (1 - h), at + 2, t * (1 - h), at + 3, h * f, at + 4, h * (1 - f)];
+  }
+  const t = smooth(0.04, 0.14, y); // skirt → lower spine
+  return [at, (1 - t) * (1 - h), at + 1, t * (1 - h), at + 3, h * f, at + 4, h * (1 - f)];
+}
+
 function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
   const o = OUTFIT;
   const k = spine / REST_SPINE;
   const mid = spine * SPINE_CURL_AT;
   const rings = smoothRings(o.jacketRings.map(([y, w, f, b]): Ring => [y > 0 ? y * k : y, w, f, b]), 0.012);
   const look = jacketLook();
-  const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, 72, (_x, y): Weights => {
-    if (y >= 0.15) {
-      const t = smooth(mid - 0.06, mid + 0.06, y);
-      return [1, 1 - t, 2, t, 0, 0, 0, 0];
-    }
-    const t = smooth(0.04, 0.14, y); // skirt → lower spine
-    return [0, 1 - t, 1, t, 0, 0, 0, 0];
-  }, look.bump);
+  const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, 72, (_x, y, z) => jacketWeights(y, z, mid, 0), look.bump);
   const id = (): THREE.Matrix4 => new THREE.Matrix4();
-  return skinned(geometry, cloth().jacket, [b.skirt, b.torso, b.chest], [id(), id(), id()]);
+  return skinned(geometry, cloth().jacket, [b.skirt, b.torso, b.chest, b.hems[0], b.hems[1]], [id(), id(), id(), id(), id()]);
 }
 
 /**
@@ -505,7 +656,7 @@ function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
  * forearm, blended either side of the elbow. Built hanging from shoulder `s` along `dir`; the
  * bones are posed each frame from the arm segments (`Outfit.pose`).
  */
-function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: number, fore: number, chestBone: THREE.Bone): { mesh: THREE.SkinnedMesh; upper: THREE.Bone; fore: THREE.Bone } {
+function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: number, fore: number, chestBone: THREE.Bone): { mesh: THREE.SkinnedMesh; upper: THREE.Bone; fore: THREE.Bone; unturn: THREE.Quaternion } {
   const o = OUTFIT;
   const rings: Ring[] = [];
   const ring = (at: number, r: number): void => {
@@ -528,7 +679,8 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: numbe
   }
   ring(upper + end - 0.006, o.cuff * 0.92); // turned in
   const t = sleeveMap(upper, upper + end, side);
-  const geometry = ringTube(smoothRings(rings, 0.015), 2, SLEEVE_CIRC, 36, (_x, y): Weights => {
+  const fine = smoothRings(rings, 0.008);
+  const geometry = ringTube(fine, 2, SLEEVE_CIRC, 36, (_x, y): Weights => {
     if (y < upper - 0.1) {
       const b = smooth(-0.04, 0.06, y);
       return [0, 1 - b, 1, b, 0, 0, 0, 0];
@@ -536,9 +688,14 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: numbe
     const b = smooth(upper - 0.07, upper + 0.07, y);
     return [1, 1 - b, 2, b, 0, 0, 0, 0];
   }, t.bump);
-  // Down the sleeve's own +Y onto `dir`, from the shoulder.
+  bendFolds(geometry, upper, o.elbow, 0.04, fine.map((_, i): [number, number] => [i * 37, i * 37 + 36]));
+  // Down the sleeve's own +Y onto `dir`, from the shoulder. The folds' offsets turn with it.
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
   geometry.applyMatrix4(new THREE.Matrix4().compose(s, turn, new THREE.Vector3(1, 1, 1)));
+  const turned = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(turn));
+  for (const morph of [...(geometry.morphAttributes.position ?? []), ...(geometry.morphAttributes.normal ?? [])]) {
+    if (morph instanceof THREE.BufferAttribute) morph.applyMatrix3(turned);
+  }
   const upperBone = new THREE.Bone();
   const foreBone = new THREE.Bone();
   const elbowAt = s.clone().addScaledVector(dir, upper);
@@ -548,7 +705,7 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: numbe
     new THREE.Matrix4().makeTranslation(-s.x, -s.y, -s.z),
     new THREE.Matrix4().makeTranslation(-elbowAt.x, -elbowAt.y, -elbowAt.z),
   ]);
-  return { mesh, upper: upperBone, fore: foreBone };
+  return { mesh, upper: upperBone, fore: foreBone, unturn: turn.clone().invert() };
 }
 
 const SKIRT_PIVOT = 0.02; // m up the spine from the hips: the waist the skirt hangs from
@@ -581,10 +738,11 @@ function smoothHood(rings: readonly HoodRing[], step: number): HoodRing[] {
 /**
  * A rigid cloth shell from hood rings, bottom up: each ring an ellipse round Y from one side of
  * its face opening, round the back, to the other. Where the opening is zero the ring closes.
- * `bend` pulls the sides toward −X by bend·z², to lie on a curved back. Returns the opening's
+ * `bend` pulls the sides toward −X by bend·z², to lie on a curved back. `ruck` moves each point
+ * out from its ring (m, by height and angle from straight behind). Returns the opening's
  * edge, one side up and the other down, for a rolled rim.
  */
-function shell(rings: readonly HoodRing[], around: number, bend: number): { geometry: THREE.BufferGeometry; edge: THREE.Vector3[] } {
+function shell(rings: readonly HoodRing[], around: number, bend: number, ruck?: (y: number, a: number) => number): { geometry: THREE.BufferGeometry; edge: THREE.Vector3[] } {
   const cols = around + 1;
   const pos: number[] = [];
   const uv: number[] = [];
@@ -595,8 +753,9 @@ function shell(rings: readonly HoodRing[], around: number, bend: number): { geom
     for (let j = 0; j < cols; j++) {
       const a = -span + (2 * span * j) / around;
       const c = Math.cos(a);
-      const z = w * Math.sin(a);
-      const x = cx + (c < 0 ? front : back) * c - bend * z * z;
+      const d = ruck && w > 0 ? ruck(y, a) : 0; // m out from the ring: the cloth's folds
+      const z = w * Math.sin(a) + d * Math.sin(a);
+      const x = cx + (c < 0 ? front : back) * c - bend * z * z + d * c;
       pos.push(x, y, z);
       uv.push(((j / around) * 2 * span * (w + back)) / 2, y);
     }
@@ -680,19 +839,41 @@ const STORM_COLLAR: HoodRing[] = [
 ];
 function stormCollar(head: number): THREE.Mesh {
   const rings = STORM_COLLAR.map(([y, ...r]): HoodRing => [head + y, ...r]);
-  return new THREE.Mesh(shell(smoothHood(rings, 0.008), 48, 0).geometry, cloth().hood);
+  // Zipped up it stands, but it is cloth: a few soft rolls round it.
+  const ruck = (y: number, a: number): number => 0.003 * Math.sin((y - head) * 150 + 1.3 * Math.sin(2 * a) + 0.7 * Math.sin(3 * a + 1));
+  return new THREE.Mesh(shell(smoothHood(rings, 0.006), 48, 0, ruck).geometry, cloth().hood);
+}
+
+const ramp = (x: number): number => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * What makes the hood cloth and not a helmet. It billows where it comes out over the collar
+ * and gathers there in rolls, deepest at the back of the neck; above, the gather pulls it into
+ * soft drapes up the back of the head that fade out over the crown, which the head holds taut.
+ * `a` is the angle from straight behind.
+ */
+function hoodRuck(y: number, a: number): number {
+  const behind = 0.5 + 0.5 * Math.cos(a);
+  const gather = ramp((y + 0.05) / 0.03) * ramp((0.075 - y) / 0.05);
+  const rolls = Math.sin(y * 165 + 1.2 * Math.sin(2 * a) + 0.7 * Math.sin(5 * a + 0.5));
+  const drape = ramp((y - 0.01) / 0.05) * ramp((0.165 - y) / 0.09);
+  const pulls = Math.sin(7 * a + 16 * y + 0.8 * Math.sin(3 * a));
+  return (0.0065 * gather * rolls + 0.004 * drape * pulls) * (0.35 + 0.65 * behind);
 }
 const HOOD_RIM = 0.012; // m, the turned edge round the face opening
 
 /** A shell, with its opening's edge rolled unless `rim` is false. */
-function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = true, brim = 0): THREE.Group {
+function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = true, brim = 0, ruck?: (y: number, a: number) => number): THREE.Group {
   const material = cloth().hood;
   const g = new THREE.Group();
-  const s = shell(smoothHood(rings, 0.01), around, bend);
+  const s = shell(smoothHood(rings, ruck ? 0.006 : 0.01), around, bend, ruck);
   g.add(new THREE.Mesh(s.geometry, material));
   if (rim && s.edge.length > 1) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(s.edge), 64, HOOD_RIM, 8, false), material));
   if (brim > 0 && s.edge.length > 1) g.add(visor(s.edge, brim, material));
-  if (brim > 0) for (const side of [1, -1]) g.add(hoodSeam(rings, side * HOOD_PANEL));
+  if (brim > 0) for (const side of [1, -1]) g.add(hoodSeam(rings, side * HOOD_PANEL, ruck));
   return g;
 }
 
@@ -701,16 +882,19 @@ function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = 
  * the back to the collar, `z` m off the centre line, standing just proud of the shell.
  */
 const HOOD_PANEL = 0.04; // m half-width of the centre panel
-function hoodSeam(rings: readonly HoodRing[], z: number): THREE.Mesh {
+function hoodSeam(rings: readonly HoodRing[], z: number, ruck?: (y: number, a: number) => number): THREE.Mesh {
   const fine = smoothHood(rings, 0.005);
   const front: THREE.Vector3[] = [];
   const back: THREE.Vector3[] = [];
   for (const [y, w, f, b, open, cx] of fine) {
     if (w < Math.abs(z) + 0.004 || y < -0.02) continue;
     const c = Math.sqrt(1 - (z / w) ** 2);
-    back.push(new THREE.Vector3(cx + b * c + 0.002, y, z));
+    // Riding the cloth's folds, as the shell under it does (`a` from straight behind).
+    const a = Math.asin(z / w);
+    const out = (at: number): number => 0.002 + (ruck ? ruck(y, at) : 0);
+    back.push(new THREE.Vector3(cx + (b + out(a)) * c, y, z));
     // The front of a ring is only cloth above the face opening.
-    if (open < 0.5) front.push(new THREE.Vector3(cx - f * c - 0.002, y, z));
+    if (open < 0.5) front.push(new THREE.Vector3(cx - (f + out(Math.PI - a)) * c, y, z));
   }
   const path = [...front, ...back.reverse()];
   return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 64, 0.0028, 6, false), cloth().hoodSeam);
@@ -750,9 +934,9 @@ function coatAt(coat: THREE.BufferGeometry, y: number, z: number, side: 'front' 
 
 /**
  * Trims from the jacket reference, rigid on the bones they move with: the hood's drawcords out
- * of the collar front and the zip's puller (upper back), the hem's cord locks at each hip (skirt).
+ * of the collar front and the zip's puller (upper back), the hem's cord locks at each hip (its side's hem bone).
  */
-function coatTrims(coat: THREE.BufferGeometry, spine: number, head: number, upper: THREE.Object3D, skirt: THREE.Object3D): THREE.Object3D[] {
+function coatTrims(coat: THREE.BufferGeometry, spine: number, head: number, upper: THREE.Object3D, hems: readonly THREE.Object3D[]): THREE.Object3D[] {
   const k = spine / REST_SPINE;
   const out = new THREE.Vector3(-1, 0, 0);
   const pieces: THREE.Object3D[] = [];
@@ -769,7 +953,7 @@ function coatTrims(coat: THREE.BufferGeometry, spine: number, head: number, uppe
     // A short loop out of the hem's side, its lock hanging below.
     const at = coatAt(coat, -0.02, side, 'side');
     const hem = drawcord([at.clone().add(new THREE.Vector3(0, 0, side * 0.004)), at.clone().add(new THREE.Vector3(-0.004, -0.02, side * 0.012)), at.clone().add(new THREE.Vector3(-0.006, -0.04, side * 0.014))]);
-    skirt.add(hem);
+    hems[side > 0 ? 0 : 1]?.add(hem); // the hem bone that side's band is skinned to
     pieces.push(hem);
   }
   // The zip up the storm collar's front, and its puller hanging from the top.
@@ -1135,6 +1319,8 @@ function jacketMap(): Look {
     const flap: [number, number][] = [[front - 0.035, 0.255], [front - 0.19, 0.255], [front - 0.19, 0.19], [front - 0.12, 0.165], [front - 0.035, 0.19]];
     fill(shade(o.jacket, 0.95), flap);
     line(seam, 2 * px, [...flap, flap[0] ?? [0, 0]]);
+    // Under the arms, where the sleeves hang against the body.
+    for (const u of [C / 4, (3 * C) / 4]) shadePatch(g, u, 0.34, 0.13, 0.17, 0.75);
   });
   const folds = foldMaps(f, jacketFolds(), 0.022);
   cavity(colour, folds.height);
@@ -1189,6 +1375,8 @@ function sleeveMap(upper: number, len: number, side: number): Look {
     g.fillStyle = shade(o.jacket, 0.9);
     g.fillRect(out - 0.03, len - 0.04, 0.06, 0.035);
     stroke(shade(o.jacket, 0.6), 1.5 * px, [[out - 0.03, len - 0.04], [out + 0.03, len - 0.04], [out + 0.03, len - 0.005], [out - 0.03, len - 0.005], [out - 0.03, len - 0.04]]);
+    // The armpit: the inside of the sleeve where it lies against the body.
+    for (const w of [-C, 0, C]) shadePatch(g, out + C / 2 + w, 0.05, C / 4, 0.17, 0.8);
   });
   const folds = foldMaps(f, sleeveFolds(upper, len), 0.014);
   cavity(colour, folds.height);
@@ -1203,6 +1391,36 @@ function sleeveMap(upper: number, len: number, side: number): Look {
  */
 const LEG_CIRC = 0.8;
 const LEG_V: [number, number] = [-0.1, 0.9];
+/**
+ * Painted occlusion: how dark cloth gets where another piece sits over or against it — under
+ * the jacket's hem, between the thighs, in the armpit. The shadow map is too coarse and too
+ * hard for these, and without them the pieces read as assembled rather than worn.
+ */
+const OCCLUSION = 0.42;
+
+/** A soft dark patch centred on (u, v), `ru` by `rv` m, darkest in the middle. */
+function shadePatch(g: CanvasRenderingContext2D, u: number, v: number, ru: number, rv: number, strength: number): void {
+  g.save();
+  g.translate(u, v);
+  g.scale(ru, rv);
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  grad.addColorStop(0, `rgba(0,0,0,${OCCLUSION * strength})`);
+  grad.addColorStop(0.45, `rgba(0,0,0,${OCCLUSION * strength * 0.6})`);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(-1, -1, 2, 2);
+  g.restore();
+}
+
+/** A dark band right round a tube, darkest at `from` and gone by `to` (m up the piece). */
+function shadeBand(g: CanvasRenderingContext2D, circ: number, from: number, to: number, strength: number, end: number): void {
+  const grad = g.createLinearGradient(0, from, 0, to);
+  grad.addColorStop(0, `rgba(0,0,0,${OCCLUSION * strength})`);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, Math.min(end, to), circ, Math.abs(to - end));
+}
+
 /** Cuff UVs: u in metres round `CUFF_CIRC` from +Z, back (+X) a quarter round; v in metres up from the ankle. */
 const CUFF_CIRC = 0.86;
 const CUFF_V: [number, number] = [-0.01, 0.24];
@@ -1277,7 +1495,11 @@ function legLook(thighLen: number, side: number): THREE.Material {
       line(seam, 1.5 * px, [at(0.07, k - 0.07), at(0.05, k - 0.02)]);
       // Across the back of the knee.
       line(seam, 2 * px, [at(C / 4, k + 0.02), at(C / 2, k + 0.025), at((3 * C) / 4, k + 0.02)]);
+      // Between the thighs, and the hollow behind the knee.
+      shadePatch(g, at(-C / 4, 0.1)[0], 0.1, C / 5, 0.36, 0.8);
+      shadePatch(g, at(C / 2, k)[0], k + 0.01, C / 5, 0.08, 0.5);
     }
+    shadeBand(g, C, 0.03, 0.17, 1, v0); // under the jacket's hem
   });
   return fabric(0xffffff, { map: tubeTexture(colour, f, true), flutter: true, sheen: 0.25, folds: true });
 }
@@ -1311,6 +1533,7 @@ function cuffLook(side: number): THREE.Material {
       line(shade(o.pantsGuard, 0.55), 2 * px, [at(-half, v0), at(-half, 0.06)]);
       line(shade(o.pantsGuard, 0.55), 2 * px, [at(half, v0), at(half, 0.14)]);
     }
+    shadeBand(g, C, o.cuffTop - 0.01, o.cuffTop - 0.07, 0.9, v1); // under the leg's end
   });
   return fabric(0xffffff, { map: tubeTexture(colour, f, true), flutter: true, sheen: 0.25, folds: true });
 }
@@ -1357,116 +1580,19 @@ function lensMap(): THREE.CanvasTexture {
   return t;
 }
 
-/**
- * The goggles' front outline, flat, in metres: a rounded rectangle `w` × `h` centred on 0 with
- * the nose cut up into its bottom edge.
- */
-function goggleOutline(w: number, h: number, nose: readonly [number, number], corner: number): THREE.Shape {
-  const [nw, nh] = nose;
-  const x = w / 2;
-  const y = h / 2;
-  const s = new THREE.Shape();
-  s.moveTo(-x + corner, -y);
-  s.lineTo(-nw / 2, -y);
-  // Up the side of the nose to a rounded bridge and down the other side.
-  s.quadraticCurveTo(-nw * 0.3, -y + nh * 0.75, -nw * 0.12, -y + nh);
-  s.quadraticCurveTo(0, -y + nh * 1.08, nw * 0.12, -y + nh);
-  s.quadraticCurveTo(nw * 0.3, -y + nh * 0.75, nw / 2, -y);
-  s.lineTo(x - corner, -y);
-  s.quadraticCurveTo(x, -y, x, -y + corner);
-  s.lineTo(x, y - corner);
-  s.quadraticCurveTo(x, y, x - corner, y);
-  s.lineTo(-x + corner, y);
-  s.quadraticCurveTo(-x, y, -x, y - corner);
-  s.lineTo(-x, -y + corner);
-  s.quadraticCurveTo(-x, -y, -x + corner, -y);
-  return s;
-}
+// Goggles are a modelled mesh (model.ts), in the head's frame about the goggles' centre.
+const goggleModel = await loadModel(new URL('./models/goggles.glb', import.meta.url).href);
 
 /**
- * A flat outline made solid and bent round the head: its front a fan of rings from `centre`
- * out to the outline (fine enough to curve), its edge a wall `depth` deep back toward the face.
- * Flat u runs round a cylinder about Y whose front face has radius `front`; −X is straight ahead.
+ * Goggles worn, from your reference: a matte-white frame bent round the face with a cutout
+ * over the nose, a big cylindrical lens standing just proud of it, the strap round the head
+ * (under the hood when it's up).
  */
-function curvedPanel(outline: THREE.Shape, centre: THREE.Vector2, front: number, depth: number, material: THREE.Material): THREE.Mesh {
-  const edge = outline.getSpacedPoints(160);
-  edge.pop(); // the last repeats the first
-  const n = edge.length;
-  const steps = 8; // rings from the centre to the outline
-  const box = new THREE.Box2().setFromPoints(edge);
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const put = (u: number, v: number, r: number): void => {
-    const a = u / front;
-    pos.push(-r * Math.cos(a), v, r * Math.sin(a));
-    uv.push((u - box.min.x) / (box.max.x - box.min.x), (v - box.min.y) / (box.max.y - box.min.y));
-  };
-  put(centre.x, centre.y, front);
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    for (const p of edge) put(centre.x + (p.x - centre.x) * t, centre.y + (p.y - centre.y) * t, front);
-  }
-  // The wall: the outline again at the front and at the back.
-  const wall = pos.length / 3;
-  for (const p of edge) put(p.x, p.y, front);
-  for (const p of edge) put(p.x, p.y, front - depth);
-  const index: number[] = [];
-  const ring = (i: number, k: number): number => 1 + (i - 1) * n + (k % n);
-  // Wound so the front faces out (−X at u = 0) whichever way the outline runs: checked below.
-  for (let k = 0; k < n; k++) index.push(0, ring(1, k), ring(1, k + 1));
-  for (let i = 1; i < steps; i++) {
-    for (let k = 0; k < n; k++) index.push(ring(i, k), ring(i + 1, k), ring(i + 1, k + 1), ring(i, k), ring(i + 1, k + 1), ring(i, k + 1));
-  }
-  for (let k = 0; k < n; k++) {
-    const a = wall + k;
-    const b = wall + ((k + 1) % n);
-    index.push(a, a + n, b + n, a, b + n, b);
-  }
-  // THREE.Shape runs counter-clockwise here; if it ran the other way, flip every triangle.
-  if (THREE.ShapeUtils.isClockWise(edge)) {
-    for (let i = 0; i < index.length; i += 3) {
-      const t = index[i + 1] ?? 0;
-      index[i + 1] = index[i + 2] ?? 0;
-      index[i + 2] = t;
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, material);
-}
-
-/**
- * Goggles worn, from your reference: a deep matte-white frame bent round the face with a cutout
- * over the nose, the lens standing just proud of it inside a thin border, the strap round the
- * head (under the hood when it's up).
- */
-function goggles(): THREE.Group {
-  const o = OUTFIT;
+function goggles(): THREE.Object3D {
   const c = cloth();
-  const g = new THREE.Group();
-  const back = 0.102; // m, the frame's back against the face
-  const front = back + o.goggleDepth;
-  const w = o.goggleWidth;
-  const h = o.goggleHeight;
-  const b = o.goggleBorder;
-  const [nw, nh] = o.goggleNose;
-  const centre = new THREE.Vector2(0, nh / 2);
-  g.add(curvedPanel(goggleOutline(w, h, o.goggleNose, 0.026), centre, front, o.goggleDepth, c.frame));
-  // The lens: the outline inset by the border, over the nose too.
-  const lens = goggleOutline(w - 2 * b, h - 2 * b, [nw + 2 * b, nh], 0.02);
-  g.add(curvedPanel(lens, centre, front + 0.002, 0.004, c.lens));
-  // The strap: from the frame's sides round the back of the head.
-  const R = 0.116; // m, strap radius round the head at eye height
-  const ring = (r: number, hh: number, y: number, m: THREE.Material): THREE.Mesh => {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 32, 1, true), m);
-    mesh.position.y = y;
-    return mesh;
-  };
-  g.add(ring(R, 0.04, 0, c.strap), ring(R + 0.001, 0.004, 0.019, c.strapEdge), ring(R + 0.001, 0.004, -0.019, c.strapEdge));
-  g.position.set(0, o.goggleY, 0);
+  const materials: Record<string, THREE.Material> = { frame: c.frame, lens: c.lens, face: c.face, goggleStrap: c.strap, strapEdge: c.strapEdge };
+  const g = piece(goggleModel, 'goggles', (name) => materials[name]);
+  g.position.set(0, OUTFIT.goggleY, 0);
   return g;
 }
 
@@ -1512,6 +1638,26 @@ const MASK: HoodRing[] = [
 
 function mask(): THREE.Mesh {
   return new THREE.Mesh(shell(smoothHood(MASK, 0.01), 40, 0).geometry, cloth().gaiter);
+}
+
+/**
+ * The balaclava's crown, worn under the hood: the head from the mask's top up, as thick as the
+ * beanie it stands in for, so the goggle strap lies on it instead of ringing an empty hood.
+ */
+const CROWN: HoodRing[] = [
+  [-0.015, 0.096, 0.098, 0.094, 0, -0.004], // inside the mask
+  [0.004, 0.108, 0.1, 0.104, 0, 0],
+  [0.022, 0.113, 0.1, 0.112, 0, 0.002], // under the strap
+  [0.045, 0.113, 0.1, 0.114, 0, 0.004],
+  [0.08, 0.106, 0.097, 0.11, 0, 0.006],
+  [0.11, 0.09, 0.084, 0.096, 0, 0.008],
+  [0.134, 0.062, 0.058, 0.068, 0, 0.01],
+  [0.148, 0.028, 0.026, 0.03, 0, 0.01],
+  [0.152, 0, 0, 0, 0, 0.01],
+];
+
+function crown(): THREE.Mesh {
+  return new THREE.Mesh(shell(smoothHood(CROWN, 0.01), 40, 0).geometry, cloth().gaiter);
 }
 
 /** The rig's segments, as rig.ts builds them. Limb meshes are unit-tall along +Y. */
@@ -1585,9 +1731,17 @@ export function dress(
   seg.chest.add(upper);
   const chestBone = new THREE.Bone();
   upper.add(chestBone);
-  const coat = jacket(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone });
+  // One per hip, under the skirt so the cloth spring still swings them; posed from the thighs.
+  const hems: [THREE.Bone, THREE.Bone] = [new THREE.Bone(), new THREE.Bone()];
+  skirtBone.add(...hems);
+  const coat = jacket(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone, hems });
   hang(seg.torso, coat);
-  pieces.push(...coatTrims(coat.geometry, lengths.spine, lengths.spine + lengths.neck, upper, skirtBone));
+  // Bibs under it: a crouch's thighs lift the hem (poseHem), and without them the gap between
+  // hem and legs showed straight through to the jacket's inside.
+  const hipsBone = new THREE.Bone();
+  seg.pelvis.add(hipsBone);
+  hang(seg.torso, bibs(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone, hems }, hipsBone, c.pants));
+  pieces.push(...coatTrims(coat.geometry, lengths.spine, lengths.spine + lengths.neck, upper, hems));
 
   // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
   // root beside the arm segments, like the legs'.
@@ -1617,6 +1771,9 @@ export function dress(
       legDown.set(0, 1, 0).applyQuaternion(s.quaternion);
       legBend.setFromUnitVectors(legUp, legDown);
       leg.shin.quaternion.copy(legBend).multiply(t.quaternion);
+      setBend(leg.mesh, legDown.applyQuaternion(foldInv.copy(t.quaternion).invert()));
+      const hem = hems[i];
+      if (hem) poseHem(hem, t, seg.pelvis, lengths.thigh);
     }
     // Sleeves the same way, from the upper back down: the shoulder is the chest's frame turned
     // from the rest hang onto the upper arm, the elbow that bent onto the forearm. No twist
@@ -1636,6 +1793,8 @@ export function dress(
       legBend.setFromUnitVectors(legUp, legDown);
       sl.fore.position.copy(f.position);
       sl.fore.quaternion.copy(legBend).multiply(sl.upper.quaternion);
+      // The forearm in the frame the sleeve was drawn in: back through the upper arm's bone, then the rest hang.
+      setBend(sl.mesh, legDown.applyQuaternion(foldInv.copy(sl.upper.quaternion).invert()).applyQuaternion(sl.unturn));
     }
   };
 
@@ -1660,7 +1819,8 @@ export function dress(
   // the goggles, the goggles on, the hood up (or the beanie).
   hang(seg.head, blob(c.face, 0, 0, 0, 0.095, 0.11, 0.095));
   hang(seg.head, mask());
-  hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 48, 0, true, OUTFIT.hoodBrim) : beanie());
+  if (OUTFIT.hoodUp) hang(seg.head, crown());
+  hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 64, 0, true, OUTFIT.hoodBrim, hoodRuck) : beanie());
   hang(seg.head, goggles());
 
   for (const piece of pieces) piece.traverse((o) => (o.castShadow = true));

@@ -6,14 +6,14 @@ import type { LandingRead, RiderMode, RiderState } from '../sim/state.ts';
 import type { HipConfig, KickerConfig, SlopeConfig, Terrain } from '../sim/terrain.ts';
 import { createContact } from '../sim/terrain.ts';
 import { length, vec3, type Vec3 } from '../sim/vec3.ts';
-import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
+import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
-import { createLight } from './light.ts';
+import { createLight, type Light } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
-import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
+import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
 import { BOARD } from './board.ts';
 import { flutter, lcg } from './fabric.ts';
@@ -29,6 +29,7 @@ const BOARD_WAIST_HALF = BOARD.waist / 2;
  * lag rather than spin.
  */
 const MAX_FRAME_DT = 1 / 30;
+const LEG_SET: ReadonlySet<keyof RigDrivers> = new Set(LEG_KEYS);
 
 export type RiderView = {
   position: Vec3;
@@ -44,6 +45,8 @@ export type RiderView = {
   airTime: number; // s since leaving the snow
   airPitch: number; // rad of board poke under the body in the air, nose up +
   flipRoll: number; // rad/s about the board's length in the air (a side flip), + head over the toes
+  com: number; // m up the board to the centre of mass a flip turns about; 0 when not flipping
+  flipPitch: number; // rad/s end over end in the air (wildcat / tamedog, or a cork's flip part)
   tuck: number; // spin model 1: the body's tuck in the air, × on the rotation — above 1 tucked, below opened out
   compress: number;
   scrub: number;
@@ -92,6 +95,8 @@ const view: RiderView = {
   airTime: 0,
   airPitch: 0,
   flipRoll: 0,
+  flipPitch: 0,
+  com: 0,
   tuck: 1,
   compress: 0,
   scrub: 0,
@@ -141,7 +146,9 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.popStance = cur.popStance;
   view.airPitch = prev.airPitch + (cur.airPitch - prev.airPitch) * alpha;
   view.flipRoll = cur.mode === 'airborne' ? cur.spinAxis.z * cur.spinRate : 0;
+  view.flipPitch = cur.mode === 'airborne' ? cur.spinAxis.x * cur.spinRate : 0;
   view.tuck = prev.tuck + (cur.tuck - prev.tuck) * alpha;
+  view.com = prev.com > 0 && cur.com > 0 ? prev.com + (cur.com - prev.com) * alpha : cur.com;
   view.airTime = cur.mode === prev.mode ? prev.airTime + (cur.airTime - prev.airTime) * alpha : cur.airTime;
   view.compress = prev.compress + (cur.compress - prev.compress) * alpha;
   view.scrub = cur.scrub;
@@ -176,6 +183,8 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
 
 export type SceneView = {
   renderer: THREE.WebGLRenderer;
+  /** The sun and sky fill, for effects that light themselves (the spray). */
+  light: Light;
   scene: THREE.Scene;
   /** The terrain mesh, chunked; `update` each frame sharpens it round the camera. */
   ground: TerrainMesh;
@@ -186,6 +195,8 @@ export type SceneView = {
   strain: { front: number; back: number };
   /** How far each hand falls short of its grab point, m. 0 when it reaches. */
   shortfall: { front: number; back: number };
+  /** Joint positions in the rider's frame (rig.ts). A diagnostic for scripts/grab-path.ts. */
+  joints: RigJoints;
   /** Solved elbow positions in the rider's frame, as rig.ts reports them. A diagnostic. */
   elbowAt: { front: THREE.Vector3; back: THREE.Vector3 };
   /** Hip-to-foot distance per leg. The knee angle it implies is what boardPitch tunes. */
@@ -767,6 +778,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
   let trees: THREE.InstancedMesh | undefined;
+  let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
@@ -779,7 +791,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       trees.dispose();
     }
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles) : undefined;
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
     if (trees) scene.add(trees);
     if (lifts) scene.add(lifts.near);
@@ -804,6 +816,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const tumbleAxis = new THREE.Vector3(1, 0.3, 0).normalize();
   let tumbleAngle = 0;
   const edgeUp = new THREE.Vector3();
+  let flipAmount = 0; // 0..1 how far into any flip's tuck/layout shape the body is, eased
   let flipShape = 0; // −1 barrel roll over the heels .. +1 over the toes, the side flip's body shape, eased in and out
   // Touchdown: the board is drawn from its air attitude onto the slope over a short blend
   // instead of jumping there in one tick. Render only — the sim judged the landing at contact.
@@ -812,6 +825,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const baseInverse = new THREE.Quaternion();
   const noTurn = new THREE.Quaternion();
   let lastMode = '';
+  let leanRoll = 0; // rad of edge roll last drawn on snow, carried into the air off it
 
   const neutral = neutralDrivers();
   const base = neutralDrivers();
@@ -837,6 +851,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
    * sim tick (secondary.ts), never a per-frame integration (§7.6).
    */
   const pressScratch = neutralDrivers();
+  const baseMirror = neutralDrivers();
   const slideScratch = neutralDrivers();
   /** Blend the body keys toward a pose; elbow poles the short way round, since they wrap. */
   const blendToward = (out: RigDrivers, to: RigDrivers, w: number): void => {
@@ -844,6 +859,17 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       let d = to[k] - out[k];
       if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
       out[k] += d * w;
+    }
+  };
+
+  // Riding pose to grab pose: legs on their ramp, the rest on the body's; elbow poles the
+  // short way round — mirrored, a riding pole at +π against a grab's near −π swept the
+  // elbow through a whole turn.
+  const blendGrab = (from: RigDrivers, to: RigDrivers, legs: number, rest: number): void => {
+    for (const k of BODY_KEYS) {
+      let d = to[k] - from[k];
+      if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
+      drivers[k] = from[k] + d * (LEG_SET.has(k) ? legs : rest);
     }
   };
 
@@ -894,21 +920,42 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     base.headYaw = view.switchRide ? -r.rideHeadYaw : r.rideHeadYaw;
 
     // Body leads, hand commits later — the grab path stays reachable the whole way (rig.ts).
+    // Within the body the legs lead: the knees pull the board up, then the chest folds to it.
     const bodyWeight = smoothstep(view.grip);
+    const legWeight = smoothstep(legGrip(view.grip, params));
     const handWeight = gripWeight(view.grip, params.grab.gripDelay);
     // Stick model 2 names its grab: that anchor's pose exactly, hand where it was authored.
     const named = params.grab.stickModel >= 2 ? GRABS[view.grabId]?.name : undefined;
     const anchor = named ? ANCHORS[named] : undefined;
     if (named && anchor) namedGrabBody(body, named, view.tweak);
     else grabBody(body, view.grabEdge, view.grabT, view.tweak);
-    // A switch grab: the regular grab's pose (and hands, below) mirrored nose-for-tail.
-    if (view.grabSwitch) mirrorDrivers(body);
-    for (const k of BODY_KEYS) drivers[k] = base[k] + (body[k] - base[k]) * bodyWeight;
     // The gripping arm's drivers were authored for a hand on the board, where they only steer
     // the elbow; as a free arm they fling the hand out wide. So that arm stays in the riding
     // pose until the hand commits and moves into the grab with it, elbow the short way round.
-    const frontReaches = view.grabFront !== view.grabSwitch;
-    armToward(frontReaches, base, body, handWeight);
+    if (!view.grabSwitch) {
+      blendGrab(base, body, legWeight, bodyWeight);
+      armToward(view.grabFront, base, body, handWeight);
+    } else {
+      // A switch grab is the regular grab mirrored nose-for-tail — the whole way in, not just
+      // its end pose. So the blend runs in the regular grab's frame (the riding pose mirrored
+      // into it) and the result is mirrored back, carrying the grip it is drawn with: the
+      // mirror turns a gripping arm's elbow pole differently from a free arm's. Mirroring only
+      // the grab pose, grip-less, broke the held elbow the wrong way on every switch grab, and
+      // blending two differently-mirrored poles swung it backward on the way in.
+      copyDrivers(baseMirror, base);
+      baseMirror.frontGrip = 0;
+      baseMirror.backGrip = 0;
+      mirrorDrivers(baseMirror);
+      blendGrab(baseMirror, body, legWeight, bodyWeight);
+      armToward(view.grabFront, baseMirror, body, handWeight);
+      // The gripping arm mirrors by the gripping rule throughout; the rig turns its free-arm
+      // bend by π to match (Rig.poleFlip). Grips are set for real further down.
+      drivers.frontGrip = view.grabFront ? 1 : 0;
+      drivers.backGrip = view.grabFront ? 0 : 1;
+      mirrorDrivers(drivers);
+    }
+    rig.poleFlip.front = view.grabSwitch && !view.grabFront;
+    rig.poleFlip.back = view.grabSwitch && view.grabFront;
     if (trick) {
       // Slide poses (poses.ts): across the rail toward the toes is the backside
       // boardslide (open), toward the heels the frontside (blind) — travel in board frame is (sin slide, ·, cos slide)
@@ -955,6 +1002,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.headYaw += secondary.head;
     drivers.hipX += secondary.swayX;
     drivers.hipZ += secondary.swayZ;
+    // The body lags the board's tilt on the snow and folds over the knees on a landing,
+    // bending at the hips (secondary.ts, stepLanding).
+    drivers.hipRoll += secondary.landNose;
+    drivers.pelvisPitch += secondary.landHeel;
+    drivers.spineBend += secondary.landFold;
     // Carving posture (two-stick spec §8): legs and torso shape the turn apart. Heelside you
     // sit toward the heel and fold the chest forward over the toes; toeside the knees drive
     // at the snow while the hips stay over the board and the chest stays tall. The torso
@@ -979,12 +1031,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // hips and shoulders turn back against the skid, the shoulders furthest.
     drivers.hipYaw -= view.skidOffset * r.skidCounter * 0.4;
     drivers.spineTwist -= view.skidOffset * r.skidCounter * 0.6;
-    // Side flip, drawn. The shape is the rotation speed, as it is in the sim: tucked (stick
-    // toward the flip) is a ball and turns fast, opened out (against) is long and turns slow.
+    // Flip, drawn. The shape is the rotation speed, as it is in the sim: tucked (stick
+    // toward the flip, or over the top) is a ball and turns fast, opened out is long and slow.
     // On top, which way over: a heelside roll arches back with the head thrown back looking for the
     // landing, a toeside roll folds toward the toes, chin in. A grab takes over from all of it.
     const side = flipShape * (1 - view.grip);
-    const flipping = Math.abs(side);
+    const flipping = flipAmount * (1 - view.grip);
     const wild = Math.max(0, -side);
     const tame = Math.max(0, side);
     const compact = flipping * Math.max(0, Math.min(1, (view.tuck - 1) / Math.max(params.air.tuckGain, 1e-3)));
@@ -1044,7 +1096,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.backShoulderSwing += tucked * r.tuckArmSwing * bg;
     drivers.frontElbow += tucked * r.tuckElbow * fg;
     drivers.backElbow += tucked * r.tuckElbow * bg;
-    // Side flip arms (above): reaching for the shins tucked, up over the head opened out.
+    // Flip arms (above): reaching for the shins tucked, up over the head opened out.
     const flipArms = compact * r.flipTuckArms + opened * r.flipOpenArms;
     drivers.frontShoulderSwing += flipArms * fg;
     drivers.backShoulderSwing += flipArms * bg;
@@ -1067,7 +1119,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // A butter tips the board onto the pressed end: nose press is nose down.
     const butter = grounded ? butterAmount(view.stance, view.speed, params) : 0;
     const butterTip = butter > 0 ? Math.sign(view.stance) : 0;
-    drivers.boardPitch = (view.grabSwitch ? -a.pitch : a.pitch) - butterTip * butter * params.butter.pitch;
+    drivers.boardPitch = view.grabSwitch ? -a.pitch : a.pitch;
     pinZ = butterTip * BOARD_HALF;
     // Ollie and nollie, drawn: crouching on a press the board tips onto that end, and just
     // after the pop the other end snaps up — nose up off the tail, tail up off the nose —
@@ -1075,15 +1127,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // sim's board, and the snap is gone `rig.popPitchTime` into the air.
     // The poke (two sticks, right stick Y in the air): the board the landing test judges.
     drivers.boardPitch += view.airPitch;
-    let popTip = 0;
-    if (grounded && butter === 0) popTip = -view.stance * view.compress * r.popLoadPitch;
-    else if (view.mode === 'airborne' && view.popStance !== 0 && view.airTime < r.popPitchTime) {
-      // A grab coming on takes the board's attitude over, pivoting on the hand.
-      popTip = -view.popStance * r.popPitch * Math.sin((Math.PI * view.airTime) / r.popPitchTime) * (1 - view.grip);
-    }
+    // The butter and the pop's tip, one eased value (secondary.ts), so takeoff carries the
+    // press into the snap. A grab coming on takes the board's attitude over, pivoting on the hand.
+    const popTip = trick ? 0 : secondary.tip;
     if (popTip !== 0) {
       drivers.boardPitch += popTip;
-      if (view.grip === 0) pinZ = popTip > 0 ? -BOARD_HALF : BOARD_HALF;
+      if (butter === 0 && view.grip === 0) pinZ = popTip > 0 ? -BOARD_HALF : BOARD_HALF;
     }
     if (trick) {
       // A press tips the board onto its contact point: nose press, nose down.
@@ -1102,26 +1151,33 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       return slope;
     },
     renderer,
+    light,
     scene,
     rider: rig.root,
     drivers,
     strain: rig.strain,
+    joints: rig.joints,
     shortfall: rig.shortfall,
     legSpan: rig.legSpan,
     elbowAt: rig.elbowAt,
 
     updateRider(view, params, poseMode, secondary, dt) {
       const frameDt = Math.min(dt, MAX_FRAME_DT);
-      rig.root.position.set(view.position.x, view.position.y, view.position.z);
+      // The suck-up draws the board up off the body's path (air.suckUp); the hips came down by as much.
+      rig.root.position.set(view.position.x + secondary.drawX, view.position.y + secondary.drawY, view.position.z + secondary.drawZ);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
-      tumbleAngle =
-        view.mode === 'bailed'
-          ? tumbleAngle + Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate * frameDt
-          : 0;
+      // A crash that stops dead (a tree) still goes down: the tumble turns at least `fallRate`
+      // until the rider is over by `fallAngle`, however slow the slide.
+      if (view.mode === 'bailed') {
+        const slide = Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate;
+        tumbleAngle += Math.max(slide, tumbleAngle < params.bail.fallAngle ? params.bail.fallRate : 0) * frameDt;
+      } else tumbleAngle = 0;
       // How far into a side flip's shape the body is: the roll rate against a full flip's,
       // eased so it comes on after the pop and lets go after touchdown rather than snapping.
       const flipTarget = view.mode === 'airborne' ? Math.max(-1, Math.min(1, view.flipRoll / Math.max(params.air.flipRate, 1e-6))) : 0;
       flipShape = poseMode ? 0 : flipShape + (flipTarget - flipShape) * (1 - Math.exp(-params.rig.flipShapeRate * frameDt));
+      const amountTarget = view.mode === 'airborne' ? Math.min(1, Math.hypot(view.flipRoll, view.flipPitch) / Math.max(params.air.flipRate, 1e-6)) : 0;
+      flipAmount = poseMode ? 0 : flipAmount + (amountTarget - flipAmount) * (1 - Math.exp(-params.rig.flipShapeRate * frameDt));
 
       // The sim owns board orientation — grounded it is slaved to the terrain, airborne
       // it carries angular momentum. Render just reads it.
@@ -1140,19 +1196,25 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         rig.root.quaternion.premultiply(landOffset);
       }
 
-      // Edge roll is cosmetic and only means anything on snow.
+      // Edge roll is cosmetic and only means anything on snow — and for the first of an air
+      // off it: the rider leaves the lip still banked over the edge they left from, back over
+      // the heels or out over the toes, and comes level over `rig.takeoffLean`.
       if ((view.mode === 'grounded' || view.mode === 'walled') && !view.onPanel) {
         // Local +X is the heel side (design §1), so a toe edge tips −X down. The body stands
         // along the felt up (secondary lean, + toward the heel), board and all; the edge
         // stick adds a little of its own. Rolled about the board's middle, the low edge would
         // sink into the snow, so the board is lifted onto it.
         const r = params.rig;
-        const tip = Math.max(-r.leanMax, Math.min(r.leanMax, view.edge * r.edgeRoll - secondary.lean * r.leanGain));
-        roll.setFromAxisAngle(zAxis, tip);
+        leanRoll = Math.max(-r.leanMax, Math.min(r.leanMax, view.edge * r.edgeRoll - secondary.lean * r.leanGain));
+        roll.setFromAxisAngle(zAxis, leanRoll);
         rig.root.quaternion.multiply(roll);
         edgeUp.set(0, 1, 0).applyQuaternion(rig.root.quaternion);
-        rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(tip)) * BOARD_WAIST_HALF * r.edgeLift);
-      }
+        rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(leanRoll)) * BOARD_WAIST_HALF * r.edgeLift);
+      } else if (view.mode === 'airborne' && leanRoll !== 0 && view.airTime < params.rig.takeoffLean) {
+        const t = view.airTime / params.rig.takeoffLean;
+        roll.setFromAxisAngle(zAxis, leanRoll * (1 - t * t * (3 - 2 * t)));
+        rig.root.quaternion.multiply(roll);
+      } else leanRoll = 0;
       if (view.mode === 'railed') {
         // Tip the whole rider about the rail toward the side the lean is falling to —
         // the balance you are fighting, readable at a glance. The rail in board-local
@@ -1239,6 +1301,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     updateLight(camera, params) {
       light.update(camera, params);
+      treeSnow = params.light.treeSnow;
+      if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
     },

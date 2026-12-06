@@ -12,7 +12,7 @@ const URL = process.env.CLIP_URL ?? 'http://localhost:5173/clip-check.html';
 const BROWSER = process.env.POSE_GATE_BROWSER ?? '/opt/pw-browsers/chromium';
 const MODULE = process.env.PLAYWRIGHT_MODULE ?? '/opt/node22/lib/node_modules/playwright/index.mjs';
 
-type Row = { pose: string; hip: number; deck: number; at?: number };
+type Row = { pose: string; hip: number; deck: number; at?: number; deckAt?: number; worst?: [string, string, string] | null };
 
 let chromium: { launch(o: object): Promise<{ newPage(): Promise<unknown>; close(): Promise<void> }> };
 try {
@@ -37,5 +37,7 @@ const cm = (m: number): string => (m * 100).toFixed(1).padStart(5);
 console.log('pose                 hip poke  below deck');
 for (const r of rows) {
   const at = r.at !== undefined && r.hip > 0.005 ? `  (worst at blend ${r.at.toFixed(2)})` : '';
-  console.log(`${r.pose.padEnd(20)} ${cm(r.hip)} cm   ${cm(r.deck)} cm${at}`);
+  // Below the deck: where on the path, and which leg piece (its own Y, m from its root).
+  const under = r.deckAt !== undefined && r.deck > 0.005 ? `  (deck at blend ${r.deckAt.toFixed(2)}, ${r.worst?.[0]} y ${r.worst?.[1]})` : '';
+  console.log(`${r.pose.padEnd(20)} ${cm(r.hip)} cm   ${cm(r.deck)} cm${at}${under}`);
 }

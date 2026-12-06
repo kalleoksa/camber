@@ -93,7 +93,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     pelvisPitch: 0.42,
     hipRoll: 0.37,
     spineBend: 0.77,
-    spineSide: -0.59,
+    spineSide: -0.265, // was −0.59: the chest leant into the back thigh 5 cm (npm run grabs)
     spineTwist: 0.08,
     frontHandEdge: -0.8,
     frontHandT: 0.74,
@@ -160,20 +160,22 @@ export const ANCHORS: Record<string, RigDrivers> = {
    * nose, front hand reaching toward it, back arm out toward the tail for balance. A tail
    * press is this mirrored.
    */
+  // Rail arms: ShoulderOut is negative for out-to-the-side. These three were seeded with
+  // positive Out, which draws the arm across the body — both forearms sat in the chest.
   press: pose({
     hipY: -0.18,
     pelvisPitch: 0.2,
     spineBend: 0.45,
-    spineSide: 0.35,
+    spineSide: 0.275, // was 0.35: the chest leant into the front thigh 2 cm (npm run grabs)
     headYaw: 0.9,
     kneeSplay: 0.55,
-    frontShoulderSwing: 0.7,
-    frontShoulderOut: 0.8,
-    frontElbow: 0.2,
+    frontShoulderSwing: 0.3,
+    frontShoulderOut: -1,
+    frontElbow: 0.35,
     frontElbowPole: -3.1,
-    backShoulderSwing: 0.2,
-    backShoulderOut: 0.7,
-    backElbow: 0.5,
+    backShoulderSwing: 0.3,
+    backShoulderOut: -1,
+    backElbow: 0.35,
     backElbowPole: -0.2,
   }),
 
@@ -192,13 +194,13 @@ export const ANCHORS: Record<string, RigDrivers> = {
     headYaw: 0.9,
     headPitch: 0.15,
     kneeSplay: 0.5,
-    frontShoulderSwing: 0.5,
-    frontShoulderOut: 0.6,
+    frontShoulderSwing: 0.35,
+    frontShoulderOut: -1.1,
     frontElbow: 0.35,
     frontElbowPole: -3.1,
-    backShoulderSwing: 0.3,
-    backShoulderOut: 0.9,
-    backElbow: 0.4,
+    backShoulderSwing: 0.2,
+    backShoulderOut: -1.1,
+    backElbow: 0.35,
     backElbowPole: -0.2,
   }),
 
@@ -211,16 +213,16 @@ export const ANCHORS: Record<string, RigDrivers> = {
     hipY: -0.24,
     pelvisPitch: 0.25,
     spineBend: 0.55,
-    spineSide: 0.45,
+    spineSide: 0.275, // was 0.45: the chest leant into the front thigh 3 cm (npm run grabs)
     headYaw: 0.95,
     kneeSplay: 0.6,
-    frontShoulderSwing: 0.85,
-    frontShoulderOut: 0.9,
-    frontElbow: 0.15,
+    frontShoulderSwing: 0.5,
+    frontShoulderOut: -0.7,
+    frontElbow: 0.2,
     frontElbowPole: -3.1,
-    backShoulderSwing: 0.1,
-    backShoulderOut: 0.5,
-    backElbow: 0.6,
+    backShoulderSwing: -0.2,
+    backShoulderOut: -1.2,
+    backElbow: 0.35,
     backElbowPole: -0.2,
   }),
 
@@ -229,16 +231,16 @@ export const ANCHORS: Record<string, RigDrivers> = {
 
   /** Back hand, toe edge, t ≈ 0.43. Authored. The easiest grab — the toe edge comes up to it. */
   indy: pose({
-    hipX: 0.21,
+    hipX: 0.202,
     hipY: -0.67, // was −0.6: the hand reaches the board, at rest and on the way in from the crouch
     hipZ: -0.11,
     hipYaw: 0.16,
-    pelvisPitch: 0.16,
-    hipRoll: -0.03,
-    spineBend: 0.66,
-    spineSide: -0.04,
-    spineTwist: 0.42,
-    spineCurl: -0.19,
+    pelvisPitch: 0.122,
+    hipRoll: 0.307, // was −0.03; with the twist, side lean, curl, hipX, pitch, splay and shifty, the thighs out of the chest, the back arm off the back thigh and the back shin off the belly (npm run grabs)
+    spineBend: 0.32,
+    spineSide: -0.24,
+    spineTwist: 0.702,
+    spineCurl: 0.185,
     frontHandEdge: -0.28,
     frontHandT: 0.34,
     backHandEdge: 1,
@@ -249,17 +251,17 @@ export const ANCHORS: Record<string, RigDrivers> = {
     tweakRoll: 0,
     headYaw: 0.18,
     headPitch: -0.07,
-    kneeSplay: 0.5,
+    kneeSplay: 0.463,
     stanceScale: 1.06,
     frontShoulderSwing: 0.33,
     frontShoulderOut: -0.56,
     frontElbow: 0.51,
     frontElbowPole: -2.7,
     backShoulderSwing: 0.77,
-    backShoulderOut: -0.14,
+    backShoulderOut: -0.09,
     backElbow: 0.37,
     backElbowPole: -3.1,
-    shifty: -0.34,
+    shifty: -0.19, // was −0.34
   }),
 
   /**
@@ -272,16 +274,18 @@ export const ANCHORS: Record<string, RigDrivers> = {
    * placement control, which was not what it was built for but is a fair use of it.
    */
   mute: pose({
-    hipX: 0.2, // was 0.1
-    hipY: -0.73, // was −0.68: with hipX and hipZ, the hand reaches the board (in play it was 13% short) and the knee stays above the deck
-    hipZ: 0.04, // was −0.11
-    hipYaw: -0.29,
-    pelvisPitch: -0.21,
-    hipRoll: -0.57,
-    spineBend: 0.33,
+    // Hips, fold and curl set by grab-path search (npm run grabs): the chest folded at the
+    // hips sat 13 cm into the back thigh; it rounds at the upper back instead.
+    hipX: 0.205,
+    hipY: -0.65,
+    hipZ: 0.065,
+    hipYaw: -0.07,
+    pelvisPitch: 0.095,
+    hipRoll: -0.195, // was −0.495: the front trouser cuff sat 3 cm under the deck (npm run clip)
+    spineBend: 0.14,
     spineSide: -0.1,
-    spineTwist: -0.34,
-    spineCurl: 0,
+    spineTwist: -0.531,
+    spineCurl: 0.38,
     frontHandEdge: 1,
     frontHandT: 0.54,
     backHandEdge: -0.24,
@@ -292,12 +296,12 @@ export const ANCHORS: Record<string, RigDrivers> = {
     tweakRoll: -0.61,
     headYaw: 0.37,
     headPitch: -0.07,
-    kneeSplay: 0.6,
+    kneeSplay: 0.485,
     stanceScale: 1,
-    frontShoulderSwing: 0.26,
-    frontShoulderOut: -0.48,
-    frontElbow: 0.73,
-    frontElbowPole: -0.2,
+    frontShoulderSwing: 0.21,
+    frontShoulderOut: -0.78, // was −0.48; with the elbow, swing and pole below and the twist, the forearm goes in round the belly and thigh, not through them (npm run grabs)
+    frontElbow: 0.33,
+    frontElbowPole: -0.15,
     backShoulderSwing: 0.93,
     backShoulderOut: -0.71,
     backElbow: 1.87,
@@ -312,7 +316,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
    * fall out of the hand target, and the trailing arm is up and out as the counterweight.
    */
   melon: pose({
-    hipX: 0.1, // was 0.05
+    hipX: 0.155, // was 0.05, then 0.1, 0.145; with kneeSplay, the back trouser cuff out from under the deck (npm run clip)
     hipY: -0.65, // was −0.55: with hipX, the hand reaches the board (in play it was 8% short) and the knee stays above the deck
     hipZ: -0.29,
     hipYaw: -0.59,
@@ -332,7 +336,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     tweakRoll: 0.35,
     headYaw: 0.79,
     headPitch: 0,
-    kneeSplay: 0.72,
+    kneeSplay: 0.61,
     stanceScale: 1,
     frontShoulderSwing: -0.6,
     frontShoulderOut: -1,
@@ -377,7 +381,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     kneeSplay: 0.34,
     stanceScale: 1,
     frontShoulderSwing: 0.3,
-    frontShoulderOut: -0.65,
+    frontShoulderOut: -0.9,
     frontElbow: 0.61,
     frontElbowPole: -0.34,
     backShoulderSwing: 2.62,
@@ -393,12 +397,12 @@ export const ANCHORS: Record<string, RigDrivers> = {
     hipX: -0.03,
     hipY: -0.68,
     hipZ: -0.08,
-    hipYaw: -0.39,
+    hipYaw: -0.35,
     pelvisPitch: -0.19,
     hipRoll: -0.35,
     spineBend: 0.17,
     spineSide: -0.04,
-    spineTwist: -0.47,
+    spineTwist: -0.77,
     spineCurl: 0,
     frontHandEdge: -0.46,
     frontHandT: 0.29,
@@ -416,10 +420,10 @@ export const ANCHORS: Record<string, RigDrivers> = {
     frontShoulderOut: 0.38,
     frontElbow: 0.54,
     frontElbowPole: -2.97,
-    backShoulderSwing: 0.89,
-    backShoulderOut: -0.35,
+    backShoulderSwing: 0.79,
+    backShoulderOut: -0.7,
     backElbow: 0.45,
-    backElbowPole: 0,
+    backElbowPole: 0.35,
     shifty: -0.05,
     turn: 0.7,
   }),
@@ -452,7 +456,7 @@ export const ANCHORS: Record<string, RigDrivers> = {
     headYaw: 0.61,
     headPitch: -0.07,
     kneeSplay: 0.5,
-    frontElbowPole: -0.2,
+    frontElbowPole: 0.05,
     backShoulderSwing: 0.93, // free arm brought down and in from the first pass
     backShoulderOut: -1,
     backElbow: 0.42,
@@ -497,13 +501,13 @@ export const ANCHORS: Record<string, RigDrivers> = {
 
   /** Front hand, toe edge, t ≈ 0.54. Authored. Toe-side cousin of the method. */
   japan: pose({
-    hipX: -0.04,
-    hipY: -0.62,
+    hipX: 0.05,
+    hipY: -0.57,
     hipZ: -0.29,
-    hipYaw: 0.05,
-    pelvisPitch: 0.12,
-    hipRoll: 0.66,
-    spineBend: 0.07,
+    hipYaw: 0.35,
+    pelvisPitch: -0.03,
+    hipRoll: 0.81,
+    spineBend: 0.22,
     spineSide: -0.24,
     // Twist went −1.02, then +0.47, and settled near square. The −1.02 wound the shoulders
     // away from the grabbing hand, which is what had it 10% out of reach.
@@ -520,10 +524,10 @@ export const ANCHORS: Record<string, RigDrivers> = {
     kneeSplay: 0.44,
     // The front arm authored through the shoulder, which only became possible once these
     // stopped being dead while gripping. This is the routing over the front leg.
-    frontShoulderSwing: 1.37,
-    frontShoulderOut: -1,
+    frontShoulderSwing: 1.02,
+    frontShoulderOut: -1.1,
     frontElbow: 0.34,
-    frontElbowPole: -0.74,
+    frontElbowPole: -0.49,
     backShoulderSwing: 1.93,
     backShoulderOut: -0.14,
     backElbow: 0.68,
@@ -534,16 +538,16 @@ export const ANCHORS: Record<string, RigDrivers> = {
 // Stick model 2's own grabs. Authored; board attitude and turn match `grab.<name>Pitch/Roll/Yaw`.
 /** Front hand across the body to the toe edge at the tail. Authored (pose_10). */
 ANCHORS.seatbelt = pose({
-  hipX: 0.09,
+  hipX: 0.052,
   hipY: -0.67,
-  hipZ: 0.04,
-  hipYaw: -0.78,
-  pelvisPitch: -0.27,
+  hipZ: 0.09,
+  hipYaw: -0.89,
+  pelvisPitch: -0.42,
   hipRoll: -0.63,
-  spineBend: 0.31,
+  spineBend: 0.235,
   spineSide: 0.02,
   spineTwist: -0.42,
-  spineCurl: -0.4,
+  spineCurl: -0.1, // was −0.4; with the four above and kneeSplay, the back thigh out of the chest
   frontHandEdge: 1,
   frontHandT: 0.12,
   backHandEdge: -0.24,
@@ -554,9 +558,9 @@ ANCHORS.seatbelt = pose({
   tweakRoll: -0.37,
   headYaw: 1.03,
   headPitch: 0.14,
-  kneeSplay: 0.6,
+  kneeSplay: 0.487,
   stanceScale: 1,
-  frontShoulderSwing: -0.48,
+  frontShoulderSwing: -0.28,
   frontShoulderOut: -1,
   frontElbow: 0.54,
   frontElbowPole: -0.13,
@@ -570,10 +574,10 @@ ANCHORS.seatbelt = pose({
 /** Back hand to the toe edge at the nose. Authored (pose_11). */
 ANCHORS.crail = pose({
   hipX: 0.2,
-  hipY: -0.75,
+  hipY: -0.71,
   hipZ: 0.05,
-  hipYaw: 0.77,
-  pelvisPitch: 0.24,
+  hipYaw: 0.55,
+  pelvisPitch: 0.39,
   hipRoll: -0.23,
   spineBend: 0.63,
   spineSide: -0.14,
@@ -589,7 +593,7 @@ ANCHORS.crail = pose({
   tweakRoll: -0.2,
   headYaw: 0.18,
   headPitch: -0.07,
-  kneeSplay: 0.5,
+  kneeSplay: 0.76,
   stanceScale: 1.06,
   frontShoulderSwing: 0.33,
   frontShoulderOut: -1,
@@ -605,10 +609,12 @@ ANCHORS.crail = pose({
 /** Front hand between the legs to the toe edge between the feet. Authored (pose_12). */
 ANCHORS.chickenSalad = pose({
   hipX: -0.07,
-  hipY: -0.78, // was −0.55: in play the hand was 19 cm short
+  // Knees toward the toes (splay was 1.14, frog-legged along the board) and the hips up and
+  // tipped back: the back shin sat 18 cm through the pelvis. Set by grab-path search.
+  hipY: -0.6,
   hipZ: -0.3,
-  hipYaw: -0.83,
-  pelvisPitch: 0.89,
+  hipYaw: -0.72,
+  pelvisPitch: 1.19,
   hipRoll: -0.5,
   spineBend: 0.38,
   spineSide: 0.2,
@@ -624,7 +630,7 @@ ANCHORS.chickenSalad = pose({
   tweakRoll: 1,
   headYaw: 1.13,
   headPitch: 0.16,
-  kneeSplay: 1.14,
+  kneeSplay: 0.77,
   stanceScale: 1,
   frontShoulderSwing: -0.6,
   frontShoulderOut: -1,
@@ -639,7 +645,7 @@ ANCHORS.chickenSalad = pose({
 });
 /** Back hand between the legs to the toe edge between the feet. Authored (pose_13). */
 ANCHORS.roastBeef = pose({
-  hipX: -0.1,
+  hipX: -0.21,
   hipY: -0.4, // was −0.26: in play the hand was up to 6 cm short
   hipZ: 0.1,
   hipYaw: -1.07,
@@ -647,7 +653,7 @@ ANCHORS.roastBeef = pose({
   hipRoll: -0.8,
   spineBend: 0.17,
   spineSide: -0.22,
-  spineTwist: 0.18,
+  spineTwist: 0.03,
   spineCurl: 0,
   frontHandEdge: -0.46,
   frontHandT: 0.29,
@@ -665,10 +671,10 @@ ANCHORS.roastBeef = pose({
   frontShoulderOut: 0.38,
   frontElbow: 0.54,
   frontElbowPole: -2.97,
-  backShoulderSwing: 0.45,
-  backShoulderOut: -0.4,
-  backElbow: 0.96,
-  backElbowPole: -0.94,
+  backShoulderSwing: -0.2,
+  backShoulderOut: -0.8,
+  backElbow: 1.06,
+  backElbowPole: -0.44,
   shifty: 0,
   turn: 0.8,
 });

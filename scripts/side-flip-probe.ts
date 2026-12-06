@@ -88,7 +88,7 @@ for (const k of [0, 1]) for (const lx of [0.35, 0.4, 0.45, 0.5, 0.55, 0.6]) cons
  * does by eye; if this can't land singles and doubles, neither can they.
  */
 const probeContact = createContact();
-function rideSpotting(kickerIndex: number, flick: number) {
+function rideSpotting(kickerIndex: number, flick: number, onY = false) {
   const s = createRiderState({ position: { x: lineX, y: t.sample(lineX, 0, createContact()).height + 1.5, z: 0 }, heading: Math.PI });
   const reader = createTrickReader();
   let ki = 0;
@@ -106,10 +106,10 @@ function rideSpotting(kickerIndex: number, flick: number) {
       const toLip = (s.position.z - lip) / Math.max(1, -s.velocity.z);
       if (ki === kickerIndex) {
         if (toLip < params.pop.chargeTime + 0.05 && toLip > 0.03) (inp.lx = 0), (inp.rt = 1);
-        if (toLip <= 0.03 && toLip > -0.2) inp.lx = flick;
+        if (toLip <= 0.03 && toLip > -0.2) onY ? (inp.ly = flick) : (inp.lx = flick);
       }
     } else if (s.mode === 'airborne' && air >= 0 && ki === kickerIndex) {
-      if (air < params.air.flickWindow) inp.lx = flick;
+      if (air < params.air.flickWindow) onY ? (inp.ly = flick) : (inp.lx = flick);
       else {
         // Air left, flat-ground ballistic from here; turn left to the next whole flip.
         // Trace the flight down to the snow, as a rider looking at the landing sees it.
@@ -125,7 +125,9 @@ function rideSpotting(kickerIndex: number, flick: number) {
         if (goal === 0) goal = Math.max(1, Math.round((done + Math.abs(s.spinRate) * left) / (2 * Math.PI)));
         // Hold toward the flip through the windows before the last; let go once the last
         // rotation is past upside down, and the catch window spots the landing.
-        inp.lx = done < (goal - 0.5) * 2 * Math.PI ? Math.sign(flick) : 0;
+        const hold = done < (goal - 0.5) * 2 * Math.PI ? Math.sign(flick) : 0;
+        if (onY) inp.ly = hold;
+        else inp.lx = hold;
       }
     }
     const was = s.mode;
@@ -152,3 +154,68 @@ function rideSpotting(kickerIndex: number, flick: number) {
 
 console.log('\nSpotting the landing (hold through, let go on the last rotation), by flick strength:');
 for (const k of [0, 1]) for (const f of [0.4, 0.5, 0.6, 0.8, 1]) for (const d of [-1, 1]) console.log(`kicker ${k} flick ${(d * f).toFixed(1).padStart(4)}  `, rideSpotting(k, d * f));
+
+console.log('\nWildcat / tamedog, spotting the landing (stick Y), by flick strength:');
+for (const k of [0, 1]) for (const f of [0.6, 0.8, 1]) for (const d of [-1, 1]) console.log(`kicker ${k} flick ${(d * f).toFixed(1).padStart(4)}  `, rideSpotting(k, d * f, true));
+
+// Edge tilt: carve on an edge into the lip, charge with the stick centred, flick Y at the pop
+// and hold it to the last rotation. Prints the edge the pop saw and what it became.
+function rideEdge(kickerIndex: number, carve: number, ly: number, wind = 0, letGo = false) {
+  const s = createRiderState({ position: { x: lineX, y: t.sample(lineX, 0, createContact()).height + 1.5, z: 0 }, heading: Math.PI });
+  const reader = createTrickReader();
+  let ki = 0;
+  let air = -1;
+  let name = '';
+  let axis = '';
+  for (let i = 0; i < 120 * 120 && ki <= kickerIndex; i++) {
+    const inp = neutralInput();
+    const k = kickers[ki];
+    if (!k) break;
+    const lip = lipZ(k);
+    if (s.mode === 'grounded' && air < 0) {
+      inp.lx = Math.max(-0.3, Math.min(0.3, (s.position.x - lineX) * 0.3));
+      const toLip = (s.position.z - lip) / Math.max(1, -s.velocity.z);
+      if (ki === kickerIndex) {
+        if (toLip < 1.5) inp.lx = carve;
+        if (toLip < params.pop.chargeTime + 0.05 && toLip > 0.03) (inp.rt = 1), (inp.lx = wind);
+        if (toLip <= 0.03 && toLip > -0.2) (inp.ly = ly), (inp.lx = -wind);
+      }
+    } else if (s.mode === 'airborne' && air >= 0 && ki === kickerIndex) {
+      if (air < params.air.flickWindow) (inp.ly = ly), (inp.lx = -wind);
+      else inp.ly = wind === 0 ? (s.airYaw < 1.5 * Math.PI ? Math.sign(ly) : 0) : letGo ? 0 : ly;
+    }
+    const was = s.mode;
+    const edge = s.edge;
+    tick(s, inp, params, t, TICK_DT);
+    const e = reader.step(s, TICK_DT, params);
+    if (e && ki === kickerIndex && air >= 0) name = describe(e);
+    if (was !== 'airborne' && s.mode === 'airborne' && air < 0 && s.position.z < lip + 3) {
+      air = 0;
+      axis = `edge ${edge.toFixed(2)} popEdge ${s.popEdge.toFixed(2)}`;
+    } else if (air >= 0 && s.mode === 'airborne') {
+      if (Math.abs(air - 0.2) < TICK_DT / 2) axis += `  axis ${s.spinAxis.x.toFixed(2)},${s.spinAxis.y.toFixed(2)},${s.spinAxis.z.toFixed(2)}`;
+      air += TICK_DT;
+    } else if (air >= 0) {
+      if (ki === kickerIndex) {
+        for (let j = 0; j < 120; j++) {
+          tick(s, neutralInput(), params, t, TICK_DT);
+          const e2 = reader.step(s, TICK_DT, params);
+          if (e2) name = describe(e2);
+        }
+        return `air ${air.toFixed(2)}s  ${axis}  → ${name || '(none)'}  [${s.mode}]`;
+      }
+      air = -1;
+      ki++;
+    }
+  }
+  return `never reached the kicker [${s.mode}]`;
+}
+
+console.log('\nEdge tilt — carve into the lip, centred charge, Y flicked at the pop:');
+for (const carve of [0, 0.5, 1, -0.5, -1]) for (const ly of [-1, 1]) console.log(`kicker 0 carve ${String(carve).padStart(4)} ly ${String(ly).padStart(2)}  `, rideEdge(0, carve, ly));
+
+console.log('\nEdge tilt with a wind-up — straight approach, wound during the charge, sent with a Y flick:');
+for (const wind of [1, -1, 0.6, -0.6]) for (const ly of [-1, 1]) console.log(`kicker 0 wind ${String(wind).padStart(4)} ly ${String(ly).padStart(2)}  `, rideEdge(0, 0, ly, wind));
+
+console.log('\nCorks let go after the flick — the flip part carries on, caught coming round:');
+for (const wind of [1, -1, 0.6, -0.6]) for (const ly of [-1, 1]) console.log(`kicker 0 wind ${String(wind).padStart(4)} ly ${String(ly).padStart(2)}  `, rideEdge(0, 0, ly, wind, true));
