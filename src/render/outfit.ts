@@ -214,6 +214,82 @@ function bibs(spine: number, b: JacketBones, hips: THREE.Bone, material: THREE.M
   return skinned(geometry, material, [hips, b.skirt, b.torso, b.chest, b.hems[0], b.hems[1]], [id(), id(), id(), id(), id(), id()]);
 }
 
+/** Bend folds: rad of bend where they start to show and where they are full; past `FOLD_SHUT` the joint closes on them and they ease off. */
+const FOLD_FROM = 0.15;
+const FOLD_FULL = 1.0;
+const FOLD_SHUT = 1.7;
+
+/**
+ * Folds that come and go with a joint, on a tube along +Y bent at `at`: cloth rucks into
+ * rolls across the inside of a bend and pulls taut over the outside. The paint and the fold
+ * texture are the cloth at rest; this is the part that only exists while the joint is bent.
+ * Four morph targets, one for a bend toward each of ±X and ±Z, so `setBend` can mix the
+ * two nearest for whichever way the joint actually folds. `radius` is the tube's at the joint,
+ * `wave` the rolls' spacing; `seam` pairs the vertices the tube's UV seam doubles.
+ */
+function bendFolds(geometry: THREE.BufferGeometry, at: number, radius: number, wave: number, seam: readonly (readonly [number, number])[]): void {
+  const base = geometry.getAttribute('position');
+  const rest = geometry.clone();
+  rest.computeVertexNormals();
+  const n0 = rest.getAttribute('normal');
+  const positions: THREE.BufferAttribute[] = [];
+  const normals: THREE.BufferAttribute[] = [];
+  for (let lobe = 0; lobe < 4; lobe++) {
+    const phi = (lobe * Math.PI) / 2;
+    const bent = geometry.clone();
+    const p = bent.getAttribute('position');
+    const dp = new Float32Array(base.count * 3);
+    for (let i = 0; i < base.count; i++) {
+      const x = base.getX(i);
+      const z = base.getZ(i);
+      const r = Math.hypot(x, z);
+      if (r < 1e-5) continue;
+      const round = Math.atan2(z, x) - phi;
+      const c = Math.cos(round);
+      const y = base.getY(i) - at + 0.25 * wave * Math.sin(2 * round); // the rolls wander round the limb
+      const inside = c > 0 ? c ** 1.5 : 0;
+      const rolls = inside * Math.exp(-((y / (1.7 * wave)) ** 2)) * (Math.cos((2 * Math.PI * y) / wave) - 0.35);
+      const taut = c < 0 ? -c * Math.exp(-((y / (2 * wave)) ** 2)) : 0;
+      const d = radius * (0.3 * rolls - 0.05 * taut);
+      dp[i * 3] = (d * x) / r;
+      dp[i * 3 + 2] = (d * z) / r;
+      p.setXYZ(i, x + (d * x) / r, base.getY(i), z + (d * z) / r);
+    }
+    bent.computeVertexNormals();
+    const n = bent.getAttribute('normal');
+    const dn = new Float32Array(base.count * 3);
+    for (let i = 0; i < base.count; i++) {
+      dn[i * 3] = n.getX(i) - n0.getX(i);
+      dn[i * 3 + 1] = n.getY(i) - n0.getY(i);
+      dn[i * 3 + 2] = n.getZ(i) - n0.getZ(i);
+    }
+    for (const [a, b] of seam) {
+      for (let k = 0; k < 3; k++) dn[a * 3 + k] = dn[b * 3 + k] = ((dn[a * 3 + k] ?? 0) + (dn[b * 3 + k] ?? 0)) / 2;
+    }
+    positions.push(new THREE.Float32BufferAttribute(dp, 3));
+    normals.push(new THREE.Float32BufferAttribute(dn, 3));
+  }
+  geometry.morphAttributes.position = positions;
+  geometry.morphAttributes.normal = normals;
+  geometry.morphTargetsRelative = true;
+}
+
+/** Show a tube's bend folds for a joint bent so its far segment points along `v`, in the tube's own frame (+Y straight). */
+function setBend(mesh: THREE.Mesh, v: THREE.Vector3): void {
+  const influence = mesh.morphTargetInfluences;
+  if (!influence) return;
+  const flat = Math.hypot(v.x, v.z);
+  const angle = Math.atan2(flat, v.y);
+  const t = Math.min(1, Math.max(0, (angle - FOLD_FROM) / (FOLD_FULL - FOLD_FROM)));
+  // A joint folded right up has the two halves of the tube through each other on the inside:
+  // full rolls there stick out of the crease as shards.
+  const amount = t * t * (3 - 2 * t) * (1 - 0.6 * Math.min(1, Math.max(0, (angle - FOLD_SHUT) / 0.7)));
+  for (let lobe = 0; lobe < 4; lobe++) {
+    const c = flat > 1e-5 ? (lobe % 2 === 0 ? v.x : v.z) * (lobe < 2 ? 1 : -1) / flat : 0;
+    influence[lobe] = c > 0 ? amount * c * c : 0;
+  }
+}
+
 /**
  * A pant leg from the hip to just above the boot, one tube skinned to two bones so it bends
  * at the knee like cloth instead of two tubes meeting in a ball. Built along +Y in metres:
@@ -228,8 +304,14 @@ function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE
   p.push([o.thighTop * 1.1, k * 0.12], [o.thighFull, k * 0.35], [o.knee * 1.02, k * 0.75]);
   // Close rings through the knee so the bend has vertices to fold on; a little fuller there,
   // because a blended joint loses volume on the outside of the bend.
-  for (const [dy, f] of [[-0.09, 1.02], [-0.06, 1.03], [-0.03, 1.05], [0, 1.06], [0.03, 1.05], [0.06, 1.02], [0.09, 1]] as const) {
-    p.push([o.knee * f, k + dy]);
+  // The same outline as seven rings 3 cm apart gave, at 7.5 mm: the bend folds need the vertices.
+  const full = [[-0.09, 1.02], [-0.06, 1.03], [-0.03, 1.05], [0, 1.06], [0.03, 1.05], [0.06, 1.02], [0.09, 1]] as const;
+  for (let i = 0; i <= 24; i++) {
+    const at = (i / 24) * (full.length - 1);
+    const [d0, f0] = full[Math.floor(at)] ?? [0, 1];
+    const [d1, f1] = full[Math.min(full.length - 1, Math.floor(at) + 1)] ?? [0, 1];
+    const t = at - Math.floor(at);
+    p.push([o.knee * (f0 + (f1 - f0) * t), k + d0 + (d1 - d0) * t]);
   }
   p.push([o.knee * 0.97, k + shinLen * 0.35]);
   dome(p, o.stackBase, k + shinLen - o.shinEnd, 1);
@@ -252,6 +334,9 @@ function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE
   uv.needsUpdate = true;
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(index, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
+  // The lathe lays its vertices out a column at a time; the last column repeats the first.
+  const seam = points.map((_, j): [number, number] => [j, 32 * points.length + j]);
+  bendFolds(geometry, k, o.knee, 0.05, seam);
 
   // Bound at rest — straight leg, both bones unrotated — in a frame of their own. They are
   // posed in the rig root's space later, and the mesh's own transform cancels out (attached
@@ -271,6 +356,7 @@ function pantLeg(thighLen: number, shinLen: number, side: number): { mesh: THREE
 const legUp = new THREE.Vector3();
 const legDown = new THREE.Vector3();
 const legBend = new THREE.Quaternion();
+const foldInv = new THREE.Quaternion();
 const hemInv = new THREE.Quaternion();
 const hemHip = new THREE.Vector3();
 const hemDir = new THREE.Vector3();
@@ -572,7 +658,7 @@ function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
  * forearm, blended either side of the elbow. Built hanging from shoulder `s` along `dir`; the
  * bones are posed each frame from the arm segments (`Outfit.pose`).
  */
-function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: number, fore: number, chestBone: THREE.Bone): { mesh: THREE.SkinnedMesh; upper: THREE.Bone; fore: THREE.Bone } {
+function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: number, fore: number, chestBone: THREE.Bone): { mesh: THREE.SkinnedMesh; upper: THREE.Bone; fore: THREE.Bone; unturn: THREE.Quaternion } {
   const o = OUTFIT;
   const rings: Ring[] = [];
   const ring = (at: number, r: number): void => {
@@ -595,7 +681,8 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: numbe
   }
   ring(upper + end - 0.006, o.cuff * 0.92); // turned in
   const t = sleeveMap(upper, upper + end, side);
-  const geometry = ringTube(smoothRings(rings, 0.015), 2, SLEEVE_CIRC, 36, (_x, y): Weights => {
+  const fine = smoothRings(rings, 0.008);
+  const geometry = ringTube(fine, 2, SLEEVE_CIRC, 36, (_x, y): Weights => {
     if (y < upper - 0.1) {
       const b = smooth(-0.04, 0.06, y);
       return [0, 1 - b, 1, b, 0, 0, 0, 0];
@@ -603,9 +690,14 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: numbe
     const b = smooth(upper - 0.07, upper + 0.07, y);
     return [1, 1 - b, 2, b, 0, 0, 0, 0];
   }, t.bump);
-  // Down the sleeve's own +Y onto `dir`, from the shoulder.
+  bendFolds(geometry, upper, o.elbow, 0.04, fine.map((_, i): [number, number] => [i * 37, i * 37 + 36]));
+  // Down the sleeve's own +Y onto `dir`, from the shoulder. The folds' offsets turn with it.
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
   geometry.applyMatrix4(new THREE.Matrix4().compose(s, turn, new THREE.Vector3(1, 1, 1)));
+  const turned = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(turn));
+  for (const morph of [...(geometry.morphAttributes.position ?? []), ...(geometry.morphAttributes.normal ?? [])]) {
+    if (morph instanceof THREE.BufferAttribute) morph.applyMatrix3(turned);
+  }
   const upperBone = new THREE.Bone();
   const foreBone = new THREE.Bone();
   const elbowAt = s.clone().addScaledVector(dir, upper);
@@ -615,7 +707,7 @@ function sleeve(s: THREE.Vector3, dir: THREE.Vector3, side: number, upper: numbe
     new THREE.Matrix4().makeTranslation(-s.x, -s.y, -s.z),
     new THREE.Matrix4().makeTranslation(-elbowAt.x, -elbowAt.y, -elbowAt.z),
   ]);
-  return { mesh, upper: upperBone, fore: foreBone };
+  return { mesh, upper: upperBone, fore: foreBone, unturn: turn.clone().invert() };
 }
 
 const SKIRT_PIVOT = 0.02; // m up the spine from the hips: the waist the skirt hangs from
@@ -1681,6 +1773,7 @@ export function dress(
       legDown.set(0, 1, 0).applyQuaternion(s.quaternion);
       legBend.setFromUnitVectors(legUp, legDown);
       leg.shin.quaternion.copy(legBend).multiply(t.quaternion);
+      setBend(leg.mesh, legDown.applyQuaternion(foldInv.copy(t.quaternion).invert()));
       const hem = hems[i];
       if (hem) poseHem(hem, t, seg.pelvis, lengths.thigh);
     }
@@ -1702,6 +1795,8 @@ export function dress(
       legBend.setFromUnitVectors(legUp, legDown);
       sl.fore.position.copy(f.position);
       sl.fore.quaternion.copy(legBend).multiply(sl.upper.quaternion);
+      // The forearm in the frame the sleeve was drawn in: back through the upper arm's bone, then the rest hang.
+      setBend(sl.mesh, legDown.applyQuaternion(foldInv.copy(sl.upper.quaternion).invert()).applyQuaternion(sl.unturn));
     }
   };
 

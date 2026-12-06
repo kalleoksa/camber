@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fabric, lcg } from './fabric.ts';
 import { loadModel, piece } from './model.ts';
 import bindingUrl from './models/binding.glb?url';
@@ -243,15 +244,21 @@ export function createDeck(): THREE.Group {
       fabric(0xffffff, { map: baseGraphic(), roughness: 0.3 }),
     ),
   );
+  // Both sides' strips of a material as one mesh: the detail costs no draw calls.
+  const walls: THREE.BufferGeometry[] = [];
+  const steels: THREE.BufferGeometry[] = [];
   for (const side of [1, -1]) {
     const flip = side < 0;
-    group.add(
-      mesh(strip((z, s) => [side * (s ? inner(z, b.bevel) : halfWidth(z)), top(z) - (s ? 0 : b.bevel), z], flip), wall),
-      mesh(strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.thickness - b.bevel : b.edgeHeight), z], flip), wall),
-      mesh(strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.edgeHeight : 0), z], flip), steel),
-      mesh(strip((z, s) => [side * (s ? halfWidth(z) : inner(z, b.edgeHeight)), yBase(z), z], flip), steel),
+    walls.push(
+      strip((z, s) => [side * (s ? inner(z, b.bevel) : halfWidth(z)), top(z) - (s ? 0 : b.bevel), z], flip),
+      strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.thickness - b.bevel : b.edgeHeight), z], flip),
+    );
+    steels.push(
+      strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.edgeHeight : 0), z], flip),
+      strip((z, s) => [side * (s ? halfWidth(z) : inner(z, b.edgeHeight)), yBase(z), z], flip),
     );
   }
+  group.add(mesh(mergeGeometries(walls), wall), mesh(mergeGeometries(steels), steel));
   return group;
 }
 
