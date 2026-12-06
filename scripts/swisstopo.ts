@@ -1,0 +1,70 @@
+/**
+ * Shared by scripts/import-dem.ts (the ground) and scripts/import-scenery.ts (what's around it):
+ * reading swisstopo's .xyz.zip tiles and the game's frame on the Swiss grid (LV95).
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
+
+/** Where the Laax ground sits: its top centre (LV95 E, N, m) and the compass bearing of its fall line (−Z). */
+export const LAAX_FRAME = { top: [2735540, 1188563] as [number, number], bearing: 175 };
+
+/**
+ * Hochwang's NW couloir (SAC route 4886) and the glades below it. The origin is 150 m right of the
+ * col the couloir drops from, so the zone is centred between the couloir and the easy way round the
+ * cliff band; the fall line is the couloir's, on down to the glades.
+ */
+export const HOCHWANG_FRAME = { top: [2767758, 1194385] as [number, number], bearing: 325 };
+
+/** Every km tile from `e[0]`–`e[1]` × `n[0]`–`n[1]`, named like '2735-1188'. */
+export function tileRange(e: [number, number], n: [number, number]): string[] {
+  const out: string[] = [];
+  for (let i = e[0]; i <= e[1]; i++) for (let j = n[0]; j <= n[1]; j++) out.push(`${i}-${j}`);
+  return out;
+}
+
+/** The one file in a tile's zip (stored or deflated, no data descriptor: what swisstopo serves). */
+export function unzip(buf: Buffer): string {
+  if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error('not a zip');
+  const method = buf.readUInt16LE(8);
+  const size = buf.readUInt32LE(18);
+  const start = 30 + buf.readUInt16LE(26) + buf.readUInt16LE(28);
+  const body = buf.subarray(start, start + size);
+  return (method === 8 ? inflateRawSync(body) : body).toString('latin1');
+}
+
+/** The .xyz.zip in `dir` for tile `tile` ('2735-1188') at `res` ('2', '0.5'), or undefined. */
+export function tileFile(dir: string, tile: string, res: string): string | undefined {
+  const f = readdirSync(dir).find((n) => n.includes(`_${tile}_${res}_`) && n.endsWith('.xyz.zip'));
+  return f ? join(dir, f) : undefined;
+}
+
+/** Every point of a tile: e, n, height. Skips the header. */
+export function eachPoint(file: string, visit: (e: number, n: number, h: number) => void): void {
+  const text = unzip(readFileSync(file));
+  let i = text.indexOf('\n') + 1; // past the header
+  while (i < text.length) {
+    let end = text.indexOf('\n', i);
+    if (end < 0) end = text.length;
+    const a = text.indexOf(' ', i);
+    const b = text.indexOf(' ', a + 1);
+    if (a > 0 && b > a && b < end) visit(Number(text.slice(i, a)), Number(text.slice(a + 1, b)), Number(text.slice(b + 1, end)));
+    i = end + 1;
+  }
+}
+
+/** Game frame <-> LV95: −Z down the bearing, +X to the right looking down it, origin at `top`. */
+export function frame(f: { top: [number, number]; bearing: number }) {
+  const b = (f.bearing * Math.PI) / 180;
+  const dx = Math.sin(b);
+  const dn = Math.cos(b);
+  const [E, N] = f.top;
+  return {
+    toLv95: (x: number, z: number): [number, number] => [E - dx * z + dn * x, N - dn * z - dx * x],
+    toGame: (e: number, n: number): [number, number] => {
+      const de = e - E;
+      const nn = n - N;
+      return [dn * de - dx * nn, -(dx * de + dn * nn)];
+    },
+  };
+}
