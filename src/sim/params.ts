@@ -69,6 +69,11 @@ export const params = {
   },
   air: {
     detachClearance: 0.12, // m
+    comHeight: 0.65, // m (was 0.85) up the board from its base to the rider's centre of mass in an air — knees a little up — which a flip turns about, not the board. 0 = older rule, about the base
+    comOpenRise: 0.3, // m the centre of mass rises opened right out (legs long, arms up) — the pivot follows the body's shape
+    comTuckDrop: 0.25, // m it comes down fully tucked: knees to the chest, the body a ball close to the board
+    comGrabDrop: 0.15, // m it comes down holding a grab, the board pulled up to the hand
+    bodyReach: 0.85, // m from the board to the far side of the body, upside down — the head or back reaching the snow first is contact
     detachSpeed: 1.5, // m/s of velocity into the air off the new surface normal — a lip launches you
     levelRate: 3.0, // 1/s, board pitch/roll brought round to the ground below in flight. 0 = off
     levelWhole: 1, // 1: level the whole rotation (corks land too). 0: older board-up rule, fades on corks
@@ -81,8 +86,12 @@ export const params = {
     spinMax: 9.0, // rad/s cap
     axisTiltMax: 1.1, // rad, max cork axis lerp
     corkRightMax: 1.0, // rad (was 1.2, lowered by play), board within this of the ground below is righted when you open up; further, it isn't
-    flipRate: 4.5, // rad/s about the board's lateral axis at full stick Y — back is a backflip. 0 = older rule, no flips. Was 6, set for 0.7 s airs: one flip in ~1.1 s held, quicker tucked off an ollie, so a small hit still flips; on a big jump you let go to open up
-    switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back is still a backflip
+    flipRate: 4.7, // rad/s (was 6, the reference wildcat double averages 4.7) about the board's toe–heel axis at full stick Y, end over end — back over the tail is a wildcat, over the nose a tamedog. Also a side flip's rate. 0 = older rule, no flips
+    // Two sticks, spin model 1: with nothing wound up, a flick of left stick X at the pop is a
+    // flip about the board's length toward that side — over the heels a barrel roll, over the toes
+    // a toeside barrel roll. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
+    sideFlips: 1,
+    switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back over the trailing end is still a wildcat
     corkDeadzone: 0.25, // |stick Y| below which a cork comes out in the air (and, one stick, a flat spin at takeoff). Was 0.5, from one stick where Y was also the tail press; it dropped corks thrown at a shallow diagonal
     corkCarry: 1, // 1: a cork let go of while the board is further than corkRightMax from the ground keeps its flip and carries round until it is back within it; 0: older rule, the flip part was stripped at once and left the board stuck on its side
     corkRecover: 6.0, // 1/s (was 4, raised by play), coming out of a cork once stick Y is centred: axis back to flat, board righted
@@ -133,6 +142,23 @@ export const params = {
     corkDeadzone1: 0.25, // model 1: |stick Y| at the pop below which it isn't a cork — lower than corkDeadzone, since pointing at the spin is already the intent
     tuckGain: 0.7, // spin × (1 + this) fully tucked (was 0.35, raised by play: big spins come from holding the tuck)
     openGain: 0.75, // spin × (1 − this) fully opened — the check: arms out, upper body counter-rotating against the board
+    edgeTilt: 0.6, // rad a nose/tail flip tilts over the edge it popped off at full edge — heels or toes. 0 = off, flips go straight over the nose or tail whatever the edge
+    edgeTiltDead: 0.1, // |edge| at the pop below which the flip stays straight. Winding up only edges at air.windSteer, so the edge at the pop is mostly the carve into the lip
+    edgeTiltFull: 0.3, // |edge| at the pop for the full air.edgeTilt — a carve held into the load
+    flipMomentum: 1, // 1: a flip with no spin in it (wildcat, tamedog, barrel roll, backflip) keeps its momentum and is only caught once coming round, as the side flip was. 0: older rule, centring Y unwinds a wildcat anywhere
+    corkMomentum: 1, // 1: a cork's flip part keeps its momentum too, caught only coming round, as a flip is. 0: older rule, centring Y unwinds it anywhere
+    corkSpot: 1, // 1: corks, rodeos and mistys take the flip's body shape too — open upright, tucked inverted. 0: older rule, the shape is the stick's alone
+    flipSpot: 0.4, // stick-equivalent the body takes on its own through a side flip: open (−this) upright, tucked (+this) inverted — slow off the lip, fast over the top, slow again coming round to spot the landing. 0 = off
+    // Suck-up: the legs draw the board up toward the centre of mass in every air but a flip,
+    // so the board clears more — the body's path is the same. Landings, rails and panels are
+    // judged where the legs reach the snow (position, the body's path); the board is drawn
+    // drawOffset above it. 0 = off.
+    suckUp: 0.15, // m the board comes up at full draw
+    suckRate: 8.0, // 1/s it draws up after takeoff — most of the way by the top of an ollie
+    suckReach: 1.0, // fraction of the draw let out for the landing — the legs reaching for the snow, so the board is back on the snow at contact
+    suckReachTime: 0.3, // s before touchdown the legs start reaching
+    suckReachRate: 12.0, // 1/s the legs let out at for the landing — quick, so most of it is out by contact
+    suckMinClear: 0.3, // m off the snow (on the body's path) before the legs start drawing up — a real air, not a skim over a bump
     centreShare: 0.15, // fraction of checkRate a centred stick checks the yaw at (centreCheck); pushed fully against, the whole rate. 1: older rule, centred checked hard and ate half a spin
     centreFull: 0.5, // rad/s: yaw below this is checked at the whole rate even centred — a carve's leftover turn on a straight air — above it the share fades in as centreFull / rate
     tuckRate: 7.0, // 1/s the body tucks or opens toward what the stick asks
@@ -472,6 +498,16 @@ export const params = {
     airFold: 0.15, // rad of extra fold at the hips
     airCrouchRate: 3.5, // 1/s (was 6) it comes on after takeoff and goes as a grab takes over
     landReach: 0.6, // 0..1 of the air crouch let out over the last openTime before touchdown — legs reach for the snow, so the absorb has somewhere to go. 0: older rule, lands compact
+    landReachRate: 10.0, // 1/s the legs let out for the landing — quick enough to show inside openTime. 0: older rule, at airCrouchRate (3.5/s only got ~65% of the way there)
+    // Pop and suck-up (render only): legs drive long off the lip, then pull up toward the chest.
+    popExtend: 0.12, // m the hips rise off the board at a full pop — the legs straightening. 0: off
+    popArms: 0.35, // rad the arms come up and out with it — the spread off the lip (replaces lipSpreadTime's step)
+    popArmsTime: 0.4, // s the arms swell up and settle back over
+    popExtendTime: 0.15, // s after leaving the snow the extension lasts
+    popExtendSpeed: 3.0, // m/s rising off the surface left (the pop's own speed, not the kicker's) for the full extension — a big charge opens more
+    suckUp: 0.32, // m the hips come toward the board while climbing and over the top — the knees to the chest. Replaces airCrouch's depth there; airCrouch is held on the way down. 0: older rule, the air crouch alone
+    suckUpRate: 6.0, // 1/s the suck-up comes on after the extension and eases back to airCrouch past the top
+    suckUpFall: 2.0, // m/s of falling past the top the suck-up holds until — about 0.2 s
     landFollow: 0.7, // 0..1 of a change in the board's tilt on the snow (touchdown onto the slope, a lip, a knuckle) the body doesn't take at once: it bends at the hips over the board, then comes back. 0: off, the body turns rigidly with the board
     landFollowMax: 0.5, // rad cap on that bend, each axis
     landFold: 1.8, // rad of fold at the hips per m of landing absorb (absorbPerImpact): the chest comes over the knees. 0: off
@@ -515,11 +551,27 @@ export const params = {
     tallFold: 0.15, // rad the chest straightens standing tall
     tuckArmSwing: 0.45, // rad the arms come forward at full tuck
     tuckElbow: 0.7, // rad more elbow bend at full tuck — arms pulled in
+    // Side flips, drawn. The shape follows the sim's tuck — a ball turns fast, a layout slow —
+    // with which way over on top. Full at a full-rate side flip, less as it slows.
+    flipShapeRate: 6.0, // 1/s the shape comes on after the pop and lets go after touchdown
+    flipTuckDrop: 0.25, // m the hips come down fully tucked — knees up to the chest
+    flipTuckFold: 0.45, // rad the chest folds over the knees fully tucked
+    flipTuckArms: 0.8, // rad the arms come forward, reaching for the shins, fully tucked
+    flipOpenStretch: 0.2, // m the hips rise fully opened out — legs long
+    flipOpenArms: 2.4, // rad the arms swing up fully opened out — π is straight overhead
+    heelFlipArch: 0.3, // rad the chest opens back toward the heels at the hips
+    heelFlipCurl: 0.7, // rad the upper back un-rounds and arches
+    heelFlipHead: 0.8, // rad the head goes back, looking over it for the landing
+    toeFlipFold: 0.3, // rad the chest folds toward the toes at the hips
+    toeFlipCurl: 0.3, // rad the upper back rounds over
+    toeFlipHead: 0.4, // rad the chin comes in
     // Ollie / nollie, drawn: the board loaded onto the pressed end while crouching, then the
     // other end snapping up off the pop.
     popLoadPitch: 0.12, // rad the board tips onto the pressed end at full press and full crouch
     popPitch: 0.35, // rad (~20°) of nose-up (ollie) or tail-up (nollie) at the peak of the snap, full press
     popPitchTime: 0.35, // s the snap takes, up and back level
+    tipRate: 20.0, // 1/s the drawn press tip eases at — the butter or load on the snow into the pop's snap, without a jump at takeoff. 0: older rule, instant
+    drawFollow: 30.0, // 1/s the drawn board follows the sim's suck-up (air.suckUp) — quick; it only takes the snap out of a landing or a rail catching it mid-draw
   },
   // Cloth (9c): springs on the fixed tick in render/secondary.ts, so replay reproduces
   // them; they change the spring hash, not the sim. Angles in rad, rates in rad/s.

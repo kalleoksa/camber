@@ -41,6 +41,9 @@ export function tick(
   // edge — only `windSteer` of it still carves, so the board holds its line into the lip.
   const winding = params.air.spinModel > 0 && input.rt > params.pop.trigger && (state.mode === 'grounded' || state.mode === 'walled');
   const steer = winding ? params.air.windSteer : 1;
+  // The edge the board was set on going into this tick, before the stick moves it: the pop's
+  // send flick would otherwise wipe out the carve it was popped off. Held through the air.
+  if (state.mode === 'grounded' || state.mode === 'walled') state.popEdge = state.edge;
   state.edge = dampScalar(state.edge, input.lx * dir * steer, params.ground.edgeResponse, dt);
   const onSnow = state.mode === 'grounded' || state.mode === 'walled';
   if (!two) {

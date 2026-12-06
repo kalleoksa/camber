@@ -19,6 +19,9 @@ export function createChaseCamera(params: Params): ChaseCamera {
   let feel = 0; // 0..1 speed feel, eased
   let shakeTime = 0;
   const rest = new THREE.Vector3(); // the camera's position without the judder, so it never feeds the spring
+  const anchor = new THREE.Vector3(); // what the camera follows: the board, carried with the centre of mass
+  const boardUp = new THREE.Vector3();
+  const spin = new THREE.Quaternion();
 
   const desired = (view: RiderView, p: Params): void => {
     // Rise along the contact normal, not world up, so the slope stays in frame.
@@ -33,13 +36,23 @@ export function createChaseCamera(params: Params): ChaseCamera {
     forward.set(Math.sin(aim), 0, Math.cos(aim));
     forward.addScaledVector(up, -forward.dot(up)).normalize();
 
+    // A flip turns about the centre of mass, so the board's base swings round it: follow the
+    // base as it would be square to the ground below, which is where the body is. On the snow
+    // board up is the ground normal and this is the base itself.
+    const q = view.spinFrame;
+    const com = view.com > 0 ? view.com : p.air.comHeight;
+    boardUp.set(0, 1, 0).applyQuaternion(spin.set(q.x, q.y, q.z, q.w));
+    anchor
+      .set(view.position.x, view.position.y, view.position.z)
+      .addScaledVector(boardUp, com)
+      .addScaledVector(up, -com);
     const f = speedFeel(view, p);
     target
-      .set(view.position.x, view.position.y, view.position.z)
+      .copy(anchor)
       .addScaledVector(forward, -p.camera.distance * (1 - f * p.camera.speedCloser))
       .addScaledVector(up, p.camera.height * (1 - f * p.camera.speedLower));
     look
-      .set(view.position.x, view.position.y, view.position.z)
+      .copy(anchor)
       .addScaledVector(forward, p.camera.lookAhead)
       .addScaledVector(up, 1.0);
   };

@@ -55,6 +55,14 @@ export type RiderState = {
   posture: number;
   /** The press the last pop went off, −1 tail (ollie) .. +1 nose (nollie), board frame. 0 for an air not popped (a lip ridden off). */
   popStance: number;
+  /** The edge the board was on the tick it left the snow, −1 heel .. +1 toe — tilts a popped flip over it (`air.edgeTilt`). Not hashed: only read in the pop window, and what it does there is the spin, which is. */
+  popEdge: number;
+  /** m up the board to the centre of mass a flip is turning about, as the body's shape put it last tick; 0 when not flipping. Not hashed: what it does is the position, which is. */
+  com: number;
+  /** m the legs have drawn the board up toward the centre of mass in the air — the suck-up (`air.suckUp`). 0 on leaving the snow. Not hashed: what it does is the position, which is. */
+  legDraw: number;
+  /** World offset the draw has moved the board by, so letting it out undoes exactly that, wherever the board has turned since. Not hashed. */
+  drawOffset: Vec3;
   /** Two sticks: rad of board pitch under the body in the air, nose up +, right stick Y with no bumper. Judged at landing like the shifty. */
   airPitch: number;
   /** The built wall (terrain.panels) being ridden while walled; −1 for none — then walled is the snow wall. */
@@ -156,6 +164,10 @@ export function createRiderState(spawn: Spawn): RiderState {
     flipRef: 0,
     posture: 0,
     popStance: 0,
+    popEdge: 0,
+    com: 0,
+    legDraw: 0,
+    drawOffset: vec3(),
     airPitch: 0,
     panelIndex: -1,
     spinArmed: true,
@@ -230,6 +242,10 @@ export function resetRiderState(state: RiderState): void {
   state.flipRef = 0;
   state.posture = 0;
   state.popStance = 0;
+  state.popEdge = 0;
+  state.com = 0;
+  state.legDraw = 0;
+  setXYZ(state.drawOffset, 0, 0, 0);
   state.airPitch = 0;
   state.panelIndex = -1;
   state.spinArmed = true;
@@ -294,6 +310,10 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.flipRef = src.flipRef;
   dst.posture = src.posture;
   dst.popStance = src.popStance;
+  dst.popEdge = src.popEdge;
+  dst.com = src.com;
+  dst.legDraw = src.legDraw;
+  copyInto(dst.drawOffset, src.drawOffset);
   dst.airPitch = src.airPitch;
   dst.panelIndex = src.panelIndex;
   dst.spinArmed = src.spinArmed;

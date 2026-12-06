@@ -88,6 +88,27 @@ pop. Because left stick Y is now also the tuck, flips read **stick travel in the
 A held tuck pops straight; a flick back at the pop is a backflip. The stick at the pop is
 a rotation vector, as now: X spin, Y flip, a diagonal a cork, longer air a double.
 
+**Edge tilt (`air.edgeTilt`).** A nose/tail flip popped off a set edge tilts over it — the
+heels off the heel edge, the toes off the toe edge — by how hard the edge was set
+(`air.edgeTiltDead` .. `air.edgeTiltFull`). Winding up only edges at `air.windSteer`, so the
+edge at the pop is mostly the carve into the lip, plus a little from the wind-up's side: a
+backside wind-up leans on the heels, a frontside one on the toes. A cork off the heels
+leans toward a backside rodeo, off the toes toward a misty; a straight wildcat off a hard
+heel edge becomes the laid-out backflip. No flick, no tilt: a carved spin stays flat.
+
+**Side flips (left stick X, a flick, nothing wound up).** `air.sideFlips`. Charged with X
+centred, an X flick at the pop is a flip about the board's length toward that side of travel:
+over the heels a barrel roll, over the toes a toeside barrel roll (the end-over-end flips on
+Y are the wildcat and tamedog; a diagonal between them is a backflip or frontflip — see `docs/backcountry-reference.md`). Wound up, X is the spin as above, so the
+flick-only small spin is gone — a short wind-up or pre-rotation replaces it. Thrown, a side
+flip is angular momentum: let go upside down and it carries on round. Once it is coming round
+(board within `air.corkRightMax` of the ground), a centred or opening stick spots the landing —
+the flip unwinds and the board rights; held toward, it tucks through into the next. X toward it tucks
+(faster, up to `1 + air.tuckGain`), against opens (slower, down to `1 − air.openGain`),
+centred is neutral. It turns about the centre of mass (`air.comHeight`), and the drawn body
+follows the tuck: a ball fast, a layout slow. A diagonal flick unwound is an off-axis flip
+with no spin.
+
 **Lower body adds to it.** An ollie pitches the nose up and a nollie pitches it down
 (§3), so a backflip off an ollie, or a frontflip off a nollie, comes round faster than the
 other way. That falls out of adding the pop's pitch to the flip; no special case.
@@ -102,7 +123,7 @@ other way. That falls out of adding the pop's pitch to the flip; no special case
 | Toward the spin | Tuck — arms in | × up to `1 + air.tuckGain` |
 | Centred | Neutral | Checked toward rest at `air.checkRate` |
 | Against the spin | Open — arms out, counter-rotating | × down to `1 − air.openGain` |
-| Y held | Keeps the cork / flip axis | Centring Y comes out of it (`air.corkRecover`) |
+| Toward a flip | Tucks through | A flip or cork keeps its momentum (`air.corkMomentum` for corks); let go as it comes round (within `air.corkRightMax`) and the landing is spotted (`air.flipMomentum`) |
 
 **Slow spins: pre-rotation.** A big jump gives 1.5–2 s of air, so a 360 needs a third of
 the rate a park kicker does. A whip can't hit that reliably: the smallest flick is already
