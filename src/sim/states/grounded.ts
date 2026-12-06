@@ -416,7 +416,9 @@ export function takeoffSpinRate(state: RiderState, input: InputSnapshot, params:
       // Toward the spin, as far as it points; let go to centre (or nearly, on the wind-up side),
       // `centreSend` of it — what the shoulders give back unwinding on their own.
       const toward = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
-      const send = Math.abs(input.lx) < a.releaseBand ? a.centreSend + (1 - a.centreSend) * toward : toward;
+      // A flick ↑/↓ isn't letting go: it is a flip, and the steering loaded on the way in stays put.
+      const flip = a.flipStraight > 0 && corkStick1(popFlipStick(state, input, params), params) !== 0;
+      const send = Math.abs(input.lx) < a.releaseBand && !flip ? a.centreSend + (1 - a.centreSend) * toward : toward;
       const wound = w !== 0 && send > 0;
       amount = a.windFull > 0 ? flick + (1 - flick) * Math.abs(w) * send : flick + Math.abs(w) * send * (1 - a.flickGain);
       way = wound ? -w : travel;
