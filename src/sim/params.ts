@@ -137,6 +137,7 @@ export const params = {
     windFull: 1, // 1: a full wind-up sent sends the full spin whatever the flick — spin = flick + (1 − flick) × wind-up × send, so sending a moment before letting go of RT no longer halves it. 0: older sum, the flick was half the spin
     centreSend: 0.6, // fraction of the wind-up sent when the stick is let go to centre at the pop rather than pointed toward the spin — the shoulders unwinding on their own
     releaseBand: 0.35, // |stick| on the wind-up side below which it counts as let go (centreSend), not held through the pop (slow pre-rotation)
+    flipStraight: 1, // 1: a pop flicked ↑/↓ with stick X centred is a straight flip — `centreSend` doesn't spin it with whatever steering loaded while charging. 0: older rule, the centred X sent centreSend of the wind-up into the flip
     flickMin: 0.15, // wind-up (0..1) below which there is none, and a flick alone sets the spin
     flickWindow: 0.2, // s after the pop a flick still counts (model 1)
     fullStick: 0.7, // model 1: stick deflection that counts as full, on each axis — a diagonal (a cork) reaches ~0.7 on both
@@ -200,7 +201,10 @@ export const params = {
     minTime: 0.9, // s before recovery is allowed at all
     tumbleRate: 8.0, // rad/s, visual tumble while down, at full slide speed
     tumbleSpeedRef: 8.0, // m/s of slide at which the tumble reaches full rate
+    fallAngle: 1.4, // rad the tumble turns at the least, so a crash that stops dead still goes down. Render only
+    fallRate: 5.0, // rad/s it goes down at when the slide is too slow to tumble it. Render only
     faceDownhill: 3.0, // 1/s, while down the board swings to the fall line — nose or tail, whichever is nearer — so you get up pointing downhill. 0: older rule, heading frozen
+    dropGrab: 1, // 1: a crash into a tree, pylon or panel in the air lets go of the grab, as a landing does. 0: older rule, the grab was held through the bail and after it
     fall: 1, // 1: a bail above the snow (off a rail, into a tree in the air) falls to it under gravity. 0: older rule, put straight down on it
   },
   // What stands on real ground (sim/obstacles.ts): trees, lift pylons and stations.
@@ -208,6 +212,21 @@ export const params = {
     rider: 0.3, // m, the rider's own radius against them
     bailSpeed: 2.5, // m/s straight into one above which it takes you down; slower, it just stops you
     keep: 0.25, // share of the speed kept by a hit that takes you down
+  },
+  // Rock on real ground (sim/rock.ts): steep enough that snow doesn't hold. It can't be ridden —
+  // the board on it is a crash — and the terrain mesh draws the same rule.
+  rock: {
+    mix: 1, // 0..1 how much rock there is to the sim — 0 rides it as snow (it is still drawn)
+    from: 50, // ° where snow starts giving way to rock on an open slope
+    to: 60, // ° all rock
+    hollowR: 12, // m, the reach a hollow or a rib is read over (a couloir's floor is 12–20 m wide)
+    hollow: 15, // ° the rock line moves per unit of hollowness (the ring's mean rise over its radius)
+    hollowMax: 10, // °, the most it moves either way
+    noise: 4, // ° the rock line wanders by, so it breaks up instead of following a contour
+    patch: 9, // m, the size of that wander
+    bail: 0.5, // rock (0..1) under the board at which it is a crash; below it, thin snow over rock
+    scrape: 3, // × snow friction at the bail line, eased in from none: the base scraping through thin snow
+    slideDrag: 0.25, // × bail drag on rock: down on a cliff you slide off it, and only get up on snow
   },
   // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
   tree: {
@@ -582,9 +601,11 @@ export const params = {
     sunElevation: 0.42, // rad above the horizon (~24°)
     sunAzimuth: 1.75, // rad from straight down the hill round toward +X: 0 is into the sun riding down, π behind you
     sunIntensity: 5.5,
+    golden: 0, // 0 day .. 1 golden hour: sun, sky, shadows and haze toward the low sun's pink and lavender. A park can set its own light (Layout.light)
+    treeSnow: 0, // 0 bare green .. 1 rimed white: snow on the trees' branches, the undersides and every other tip left dark
     fill: 1.6, // blue sky fill: how light the shadows are
     toneMap: 1, // 0 none (clips), 1 Neutral, 2 ACES, 3 AgX. Neutral is linear to ~0.8 and only rolls off the top, so snow keeps its texture and hue
-    exposure: 1.3, // multiplier into the tone map; the sun and fill are set against it
+    exposure: 0.9, // multiplier into the tone map; the sun and fill are set against it. At 1.3 sunlit snow sat in the roll-off, every face the same white
     shadowSize: 160, // m, side of the square of ground the shadow map covers
     shadowAhead: 55, // m ahead of the camera the square is centred
     shadowMap: 2048, // px per side

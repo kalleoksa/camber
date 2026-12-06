@@ -1,6 +1,7 @@
 /**
- * What stands round the Laax ground, from swisstopo open data:
- * `node scripts/import-scenery.ts <dtm dir> <dsm dir>` writes parks/scenery/laax.json and parks/trees/laax.json.
+ * What stands round a site's ground, from swisstopo open data:
+ * `node scripts/import-scenery.ts <dtm dir> <dsm dir> [site]` writes parks/scenery/<site>.json and
+ * parks/trees/<site>.json (default laax).
  *
  * - <dtm dir>: swissALTI3D 2 m .xyz.zip tiles (the bare ground, as for import-dem.ts)
  * - <dsm dir>: swissSURFACE3D Raster 0.5 m .xyz.zip tiles (the surface, trees and roofs included):
@@ -10,32 +11,63 @@
  * Two things come out, both in the game's frame:
  * - the backdrop (render only): the mountains for SCENERY.levels round the park, with how much of
  *   each cell is forest;
- * - trees (solid, in the sim: src/sim/trees.ts): every tree within SCENERY.treeReach m of the park,
+ * - trees (solid, in the sim: src/sim/trees.ts): every tree within `treeReach` m of the park,
  *   where the surface stands a crown above the ground (a peak: a roof is flat and is left out), with
- *   its height. A park names them with their checksum, which this prints.
+ *   its height. A park names them with their checksum, which this prints. A built park keeps its
+ *   ground clear of them (`field.clear`); a backcountry zone has none (`clear` undefined), as the
+ *   trees are what it is ridden through.
  */
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { treesChecksum, type TreeFile } from '../src/sim/trees.ts';
-import { eachPoint, frame, LAAX_FRAME, tileFile } from './swisstopo.ts';
+import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, tileFile } from './swisstopo.ts';
 
-const SCENERY = {
-  name: 'laax',
-  ...LAAX_FRAME,
-  // The backdrop in two grids: coarse out to the far mountains, finer near, where it is seen up close.
-  levels: [
-    { extent: 4000, cell: 40 }, // m from the origin each way, across and down; m between nodes
-    { extent: 1000, cell: 10 },
-  ],
-  bin: 10, // m: the ground and the forest are first averaged into bins this size
-  field: { width: 360, length: 700, clear: 15 }, // the park's ground; no trees on it or within `clear` m of it
-  treeReach: 600, // m round the park within which trees stand as trees; beyond, forest is the backdrop's colour
-  treeMin: 3, // m above the ground a crown must stand to be a tree (and a bin's surface to count as forest)
-  crown: 4, // px (0.5 m each) either side a crown's top must be the highest of
-  peak: 0.7, // a crown's surface 3 m out from its top is below this × its height; a roof isn't
+type Scenery = {
+  name: string;
+  top: [number, number];
+  bearing: number;
+  levels: { extent: number; cell: number }[];
+  bin: number;
+  field: { width: number; length: number; clear?: number };
+  treeReach: number;
+  treeMin: number;
+  crown: number;
+  peak: number;
+};
+const SITES: Record<string, Scenery> = {
+  laax: {
+    name: 'laax',
+    ...LAAX_FRAME,
+    // The backdrop in two grids: coarse out to the far mountains, finer near, where it is seen up close.
+    levels: [
+      { extent: 4000, cell: 40 }, // m from the origin each way, across and down; m between nodes
+      { extent: 1000, cell: 10 },
+    ],
+    bin: 10, // m: the ground and the forest are first averaged into bins this size
+    field: { width: 360, length: 700, clear: 15 }, // the park's ground; no trees on it or within `clear` m of it
+    treeReach: 600, // m round the park within which trees stand as trees; beyond, forest is the backdrop's colour
+    treeMin: 3, // m above the ground a crown must stand to be a tree (and a bin's surface to count as forest)
+    crown: 4, // px (0.5 m each) either side a crown's top must be the highest of
+    peak: 0.7, // a crown's surface 3 m out from its top is below this × its height; a roof isn't
+  },
+  hochwang: {
+    name: 'hochwang',
+    ...HOCHWANG_FRAME,
+    levels: [
+      { extent: 4000, cell: 40 },
+      { extent: 1600, cell: 10 }, // the zone runs 2250 m down from the origin
+    ],
+    bin: 10,
+    field: { width: 1200, length: 2250 }, // no `clear`: the glades are the point
+    treeReach: 150, // the zone's own trees and a strip round it; past that, the backdrop's forest
+    treeMin: 3, // smaller ones are under the snow
+    crown: 4,
+    peak: 0.7,
+  },
 };
 
-const [dtmDir, dsmDir] = process.argv.slice(2);
-if (!dtmDir || !dsmDir) throw new Error('usage: node scripts/import-scenery.ts <dtm dir> <dsm dir>');
+const [dtmDir, dsmDir, site = 'laax'] = process.argv.slice(2);
+const SCENERY = SITES[site];
+if (!dtmDir || !dsmDir || !SCENERY) throw new Error(`usage: node scripts/import-scenery.ts <dtm dir> <dsm dir> [${Object.keys(SITES).join(' | ')}]`);
 
 const S = SCENERY;
 const { toLv95, toGame } = frame(S);
@@ -59,7 +91,8 @@ const binOf = (e: number, n: number): number => Math.floor((N1 - n) / S.bin) * b
 // Trees only where they stand: near the park, off its ground.
 const F = S.field;
 const nearPark = (x: number, z: number): boolean => Math.abs(x) < F.width / 2 + S.treeReach && z < S.treeReach && z > -F.length - S.treeReach;
-const onPark = (x: number, z: number): boolean => Math.abs(x) < F.width / 2 + F.clear && z < F.clear + 20 && z > -F.length - F.clear - 20;
+const onPark = (x: number, z: number): boolean =>
+  F.clear !== undefined && Math.abs(x) < F.width / 2 + F.clear && z < F.clear + 20 && z > -F.length - F.clear - 20;
 const trees: number[] = []; // x, z, height
 
 let zero = NaN;
