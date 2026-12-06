@@ -1542,6 +1542,26 @@ function mask(): THREE.Mesh {
   return new THREE.Mesh(shell(smoothHood(MASK, 0.01), 40, 0).geometry, cloth().gaiter);
 }
 
+/**
+ * The balaclava's crown, worn under the hood: the head from the mask's top up, as thick as the
+ * beanie it stands in for, so the goggle strap lies on it instead of ringing an empty hood.
+ */
+const CROWN: HoodRing[] = [
+  [-0.015, 0.096, 0.098, 0.094, 0, -0.004], // inside the mask
+  [0.004, 0.108, 0.1, 0.104, 0, 0],
+  [0.022, 0.113, 0.1, 0.112, 0, 0.002], // under the strap
+  [0.045, 0.113, 0.1, 0.114, 0, 0.004],
+  [0.08, 0.106, 0.097, 0.11, 0, 0.006],
+  [0.11, 0.09, 0.084, 0.096, 0, 0.008],
+  [0.134, 0.062, 0.058, 0.068, 0, 0.01],
+  [0.148, 0.028, 0.026, 0.03, 0, 0.01],
+  [0.152, 0, 0, 0, 0, 0.01],
+];
+
+function crown(): THREE.Mesh {
+  return new THREE.Mesh(shell(smoothHood(CROWN, 0.01), 40, 0).geometry, cloth().gaiter);
+}
+
 /** The rig's segments, as rig.ts builds them. Limb meshes are unit-tall along +Y. */
 export type Segments = {
   pelvis: THREE.Mesh;
@@ -1698,6 +1718,7 @@ export function dress(
   // the goggles, the goggles on, the hood up (or the beanie).
   hang(seg.head, blob(c.face, 0, 0, 0, 0.095, 0.11, 0.095));
   hang(seg.head, mask());
+  if (OUTFIT.hoodUp) hang(seg.head, crown());
   hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 48, 0, true, OUTFIT.hoodBrim) : beanie());
   hang(seg.head, goggles());
 

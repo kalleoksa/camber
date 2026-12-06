@@ -696,11 +696,13 @@ def build_goggles():
     parts.append(make('frame', v, f, ['frame', 'face'], face_mats, sharp=38, facing=(n + n // 4, (-1, 0, 0))))
 
     # Strap: from inside the frame's sides round the back of the head, dark edges top and bottom.
-    a0, seg = 0.8, 30
-    for name, mat, y0, y1, r in (('strap', 'goggleStrap', -0.017, 0.017, STRAP_R), ('edge-top', 'strapEdge', 0.017, 0.021, STRAP_R), ('edge-bottom', 'strapEdge', -0.021, -0.017, STRAP_R)):
+    # It leaves the frame no wider than the frame and is out at the head's width by the ears.
+    a0, seg = 0.8, 36
+    for name, mat, y0, y1 in (('strap', 'goggleStrap', -0.017, 0.017), ('edge-top', 'strapEdge', 0.017, 0.021), ('edge-bottom', 'strapEdge', -0.021, -0.017)):
         ring = []
         for i in range(seg + 1):
             a = a0 + (math.tau - 2 * a0) * i / seg
+            r = STRAP_R - 0.009 * (1 - smooth(a0, 1.45, min(a, math.tau - a)))
             ring.append([(-r * math.cos(a), y, r * math.sin(a)) for y in (y0, y1)])
         v, f = loft(ring, closed=False, cap=False)
         parts.append(make(name, v, f, mat, solidify=0.0025, sharp=60))
