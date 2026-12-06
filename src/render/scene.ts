@@ -9,9 +9,9 @@ import { length, vec3, type Vec3 } from '../sim/vec3.ts';
 import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
-import { createLight } from './light.ts';
+import { createLight, type Light } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
@@ -176,6 +176,8 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
 
 export type SceneView = {
   renderer: THREE.WebGLRenderer;
+  /** The sun and sky fill, for effects that light themselves (the spray). */
+  light: Light;
   scene: THREE.Scene;
   /** The terrain mesh, chunked; `update` each frame sharpens it round the camera. */
   ground: TerrainMesh;
@@ -769,6 +771,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
   let trees: THREE.InstancedMesh | undefined;
+  let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
@@ -781,7 +784,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       trees.dispose();
     }
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles) : undefined;
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
     if (trees) scene.add(trees);
     if (lifts) scene.add(lifts.near);
@@ -1128,6 +1131,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       return slope;
     },
     renderer,
+    light,
     scene,
     rider: rig.root,
     drivers,
@@ -1142,10 +1146,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       // The suck-up draws the board up off the body's path (air.suckUp); the hips came down by as much.
       rig.root.position.set(view.position.x + secondary.drawX, view.position.y + secondary.drawY, view.position.z + secondary.drawZ);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
-      tumbleAngle =
-        view.mode === 'bailed'
-          ? tumbleAngle + Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate * frameDt
-          : 0;
+      // A crash that stops dead (a tree) still goes down: the tumble turns at least `fallRate`
+      // until the rider is over by `fallAngle`, however slow the slide.
+      if (view.mode === 'bailed') {
+        const slide = Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate;
+        tumbleAngle += Math.max(slide, tumbleAngle < params.bail.fallAngle ? params.bail.fallRate : 0) * frameDt;
+      } else tumbleAngle = 0;
       // How far into a side flip's shape the body is: the roll rate against a full flip's,
       // eased so it comes on after the pop and lets go after touchdown rather than snapping.
       const flipTarget = view.mode === 'airborne' ? Math.max(-1, Math.min(1, view.flipRoll / Math.max(params.air.flipRate, 1e-6))) : 0;
@@ -1262,6 +1268,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     updateLight(camera, params) {
       light.update(camera, params);
+      treeSnow = params.light.treeSnow;
+      if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
     },

@@ -9,6 +9,20 @@ import { inflateRawSync } from 'node:zlib';
 /** Where the Laax ground sits: its top centre (LV95 E, N, m) and the compass bearing of its fall line (−Z). */
 export const LAAX_FRAME = { top: [2735540, 1188563] as [number, number], bearing: 175 };
 
+/**
+ * Hochwang's NW couloir (SAC route 4886) and the glades below it. The origin is 150 m right of the
+ * col the couloir drops from, so the zone is centred between the couloir and the easy way round the
+ * cliff band; the fall line is the couloir's, on down to the glades.
+ */
+export const HOCHWANG_FRAME = { top: [2767758, 1194385] as [number, number], bearing: 325 };
+
+/** Every km tile from `e[0]`–`e[1]` × `n[0]`–`n[1]`, named like '2735-1188'. */
+export function tileRange(e: [number, number], n: [number, number]): string[] {
+  const out: string[] = [];
+  for (let i = e[0]; i <= e[1]; i++) for (let j = n[0]; j <= n[1]; j++) out.push(`${i}-${j}`);
+  return out;
+}
+
 /** The one file in a tile's zip (stored or deflated, no data descriptor: what swisstopo serves). */
 export function unzip(buf: Buffer): string {
   if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error('not a zip');

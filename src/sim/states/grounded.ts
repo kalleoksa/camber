@@ -1,7 +1,8 @@
 import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
 import { axisY, setFromBasis } from '../quat.ts';
-import type { RiderState } from '../state.ts';
+import { dropGrab, type RiderState } from '../state.ts';
+import { rockAt } from '../rock.ts';
 import { tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
 import { createContact, type Terrain } from '../terrain.ts';
@@ -57,6 +58,20 @@ export function stepGrounded(
   terrain.sample(p.x, p.z, contact);
   // How far into untracked powder the board is: 0 on the piste.
   const powder = params.powder.mix * (1 - contact.groomed);
+  // Rock under the board (rock.ts) — never on the piste. Past `rock.bail` the board is on rock and
+  // that is a crash; short of it, thin snow over rock, and the base scrapes.
+  const rock = terrain.field && params.rock.mix > 0 ? rockAt(terrain.field, p.x, p.z, params) * params.rock.mix * (1 - contact.groomed) : 0;
+  if (rock >= params.rock.bail) {
+    state.mode = 'bailed';
+    state.landing = 'bail';
+    state.bailTime = 0;
+    state.spinRate = 0;
+    state.skid = 0;
+    state.headingTarget = state.heading;
+    dropGrab(state);
+    return;
+  }
+  const scrape = 1 + (params.rock.scrape - 1) * (rock / Math.max(params.rock.bail, 1e-6));
   damp(state.groundNormal, contact.normal, g.normalSmoothing, dt);
   const n = contact.normal;
 
@@ -182,7 +197,7 @@ export function stepGrounded(
   let speed = Math.sqrt(vf * vf + vl * vl);
   if (speed > 0) {
     // Snow friction on the normal load, then air drag, brake and wall drag.
-    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * params.world.gravity * n.y;
+    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * scrape * params.world.gravity * n.y;
     // Posture (two sticks): a tuck cuts the air drag, standing tall adds to it. 1 on one stick.
     const post = state.posture;
     const airDrag = post > 0 ? 1 + post * (g.tuckDrag - 1) : 1 - post * (g.tallDrag - 1);
@@ -418,7 +433,9 @@ export function takeoffSpinRate(state: RiderState, input: InputSnapshot, params:
       // Toward the spin, as far as it points; let go to centre (or nearly, on the wind-up side),
       // `centreSend` of it — what the shoulders give back unwinding on their own.
       const toward = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
-      const send = Math.abs(input.lx) < a.releaseBand ? a.centreSend + (1 - a.centreSend) * toward : toward;
+      // A flick ↑/↓ isn't letting go: it is a flip, and the steering loaded on the way in stays put.
+      const flip = a.flipStraight > 0 && corkStick1(popFlipStick(state, input, params), params) !== 0;
+      const send = Math.abs(input.lx) < a.releaseBand && !flip ? a.centreSend + (1 - a.centreSend) * toward : toward;
       const wound = w !== 0 && send > 0;
       amount = a.windFull > 0 ? flick + (1 - flick) * Math.abs(w) * send : flick + Math.abs(w) * send * (1 - a.flickGain);
       way = wound ? -w : travel;
