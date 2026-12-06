@@ -155,7 +155,7 @@ const cloth = (() => {
       pants: pattern ? fabric(0xffffff, { map: pattern, flutter: true, sheen: 0.35, folds: true }) : fabric(o.pants, { flutter: true, sheen: 0.25, folds: true }),
       jacket: fabric(0xffffff, { map: jacketLook().map, normalMap: jacketLook().normal, flutter: true, sheen: 0.2 }),
       yoke: fabric(o.yoke, { flutter: true, sheen: 0.2, folds: true }),
-      hood: fabric(o.yoke, { sheen: 0.2, twoSided: true }),
+      hood: fabric(o.yoke, { sheen: 0.2, twoSided: true, folds: true }),
       hoodSeam: fabric(new THREE.Color(o.yoke).multiplyScalar(0.62).getHex(), { sheen: 0.2 }),
       cord: fabric(o.cord, { roughness: 0.8 }),
       toggle: fabric(o.toggle, { roughness: 0.5 }),
@@ -648,10 +648,11 @@ function smoothHood(rings: readonly HoodRing[], step: number): HoodRing[] {
 /**
  * A rigid cloth shell from hood rings, bottom up: each ring an ellipse round Y from one side of
  * its face opening, round the back, to the other. Where the opening is zero the ring closes.
- * `bend` pulls the sides toward −X by bend·z², to lie on a curved back. Returns the opening's
+ * `bend` pulls the sides toward −X by bend·z², to lie on a curved back. `ruck` moves each point
+ * out from its ring (m, by height and angle from straight behind). Returns the opening's
  * edge, one side up and the other down, for a rolled rim.
  */
-function shell(rings: readonly HoodRing[], around: number, bend: number): { geometry: THREE.BufferGeometry; edge: THREE.Vector3[] } {
+function shell(rings: readonly HoodRing[], around: number, bend: number, ruck?: (y: number, a: number) => number): { geometry: THREE.BufferGeometry; edge: THREE.Vector3[] } {
   const cols = around + 1;
   const pos: number[] = [];
   const uv: number[] = [];
@@ -662,8 +663,9 @@ function shell(rings: readonly HoodRing[], around: number, bend: number): { geom
     for (let j = 0; j < cols; j++) {
       const a = -span + (2 * span * j) / around;
       const c = Math.cos(a);
-      const z = w * Math.sin(a);
-      const x = cx + (c < 0 ? front : back) * c - bend * z * z;
+      const d = ruck && w > 0 ? ruck(y, a) : 0; // m out from the ring: the cloth's folds
+      const z = w * Math.sin(a) + d * Math.sin(a);
+      const x = cx + (c < 0 ? front : back) * c - bend * z * z + d * c;
       pos.push(x, y, z);
       uv.push(((j / around) * 2 * span * (w + back)) / 2, y);
     }
@@ -747,19 +749,41 @@ const STORM_COLLAR: HoodRing[] = [
 ];
 function stormCollar(head: number): THREE.Mesh {
   const rings = STORM_COLLAR.map(([y, ...r]): HoodRing => [head + y, ...r]);
-  return new THREE.Mesh(shell(smoothHood(rings, 0.008), 48, 0).geometry, cloth().hood);
+  // Zipped up it stands, but it is cloth: a few soft rolls round it.
+  const ruck = (y: number, a: number): number => 0.003 * Math.sin((y - head) * 150 + 1.3 * Math.sin(2 * a) + 0.7 * Math.sin(3 * a + 1));
+  return new THREE.Mesh(shell(smoothHood(rings, 0.006), 48, 0, ruck).geometry, cloth().hood);
+}
+
+const ramp = (x: number): number => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * What makes the hood cloth and not a helmet. It billows where it comes out over the collar
+ * and gathers there in rolls, deepest at the back of the neck; above, the gather pulls it into
+ * soft drapes up the back of the head that fade out over the crown, which the head holds taut.
+ * `a` is the angle from straight behind.
+ */
+function hoodRuck(y: number, a: number): number {
+  const behind = 0.5 + 0.5 * Math.cos(a);
+  const gather = ramp((y + 0.05) / 0.03) * ramp((0.075 - y) / 0.05);
+  const rolls = Math.sin(y * 165 + 1.2 * Math.sin(2 * a) + 0.7 * Math.sin(5 * a + 0.5));
+  const drape = ramp((y - 0.01) / 0.05) * ramp((0.165 - y) / 0.09);
+  const pulls = Math.sin(7 * a + 16 * y + 0.8 * Math.sin(3 * a));
+  return (0.0065 * gather * rolls + 0.004 * drape * pulls) * (0.35 + 0.65 * behind);
 }
 const HOOD_RIM = 0.012; // m, the turned edge round the face opening
 
 /** A shell, with its opening's edge rolled unless `rim` is false. */
-function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = true, brim = 0): THREE.Group {
+function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = true, brim = 0, ruck?: (y: number, a: number) => number): THREE.Group {
   const material = cloth().hood;
   const g = new THREE.Group();
-  const s = shell(smoothHood(rings, 0.01), around, bend);
+  const s = shell(smoothHood(rings, ruck ? 0.006 : 0.01), around, bend, ruck);
   g.add(new THREE.Mesh(s.geometry, material));
   if (rim && s.edge.length > 1) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(s.edge), 64, HOOD_RIM, 8, false), material));
   if (brim > 0 && s.edge.length > 1) g.add(visor(s.edge, brim, material));
-  if (brim > 0) for (const side of [1, -1]) g.add(hoodSeam(rings, side * HOOD_PANEL));
+  if (brim > 0) for (const side of [1, -1]) g.add(hoodSeam(rings, side * HOOD_PANEL, ruck));
   return g;
 }
 
@@ -768,16 +792,19 @@ function rimmed(rings: readonly HoodRing[], around: number, bend: number, rim = 
  * the back to the collar, `z` m off the centre line, standing just proud of the shell.
  */
 const HOOD_PANEL = 0.04; // m half-width of the centre panel
-function hoodSeam(rings: readonly HoodRing[], z: number): THREE.Mesh {
+function hoodSeam(rings: readonly HoodRing[], z: number, ruck?: (y: number, a: number) => number): THREE.Mesh {
   const fine = smoothHood(rings, 0.005);
   const front: THREE.Vector3[] = [];
   const back: THREE.Vector3[] = [];
   for (const [y, w, f, b, open, cx] of fine) {
     if (w < Math.abs(z) + 0.004 || y < -0.02) continue;
     const c = Math.sqrt(1 - (z / w) ** 2);
-    back.push(new THREE.Vector3(cx + b * c + 0.002, y, z));
+    // Riding the cloth's folds, as the shell under it does (`a` from straight behind).
+    const a = Math.asin(z / w);
+    const out = (at: number): number => 0.002 + (ruck ? ruck(y, at) : 0);
+    back.push(new THREE.Vector3(cx + (b + out(a)) * c, y, z));
     // The front of a ring is only cloth above the face opening.
-    if (open < 0.5) front.push(new THREE.Vector3(cx - f * c - 0.002, y, z));
+    if (open < 0.5) front.push(new THREE.Vector3(cx - (f + out(Math.PI - a)) * c, y, z));
   }
   const path = [...front, ...back.reverse()];
   return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 64, 0.0028, 6, false), cloth().hoodSeam);
@@ -1700,7 +1727,7 @@ export function dress(
   hang(seg.head, blob(c.face, 0, 0, 0, 0.095, 0.11, 0.095));
   hang(seg.head, mask());
   if (OUTFIT.hoodUp) hang(seg.head, crown());
-  hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 48, 0, true, OUTFIT.hoodBrim) : beanie());
+  hang(seg.head, OUTFIT.hoodUp ? rimmed(HOOD_UP, 64, 0, true, OUTFIT.hoodBrim, hoodRuck) : beanie());
   hang(seg.head, goggles());
 
   for (const piece of pieces) piece.traverse((o) => (o.castShadow = true));
