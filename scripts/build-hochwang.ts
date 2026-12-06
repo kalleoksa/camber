@@ -161,7 +161,13 @@ const [nx, nz] = first[1] ?? [0, -1];
 const spawn = { x: sx, z: sz, heading: Math.PI - Math.atan2(nx - sx, -(nz - sz)) }; // facing into the couloir
 const path = (pts: [number, number][]): [number, number, number][] => pts.map(([x, z]) => [x, z, 0]);
 const lines: LineSpec[] = HOCHWANG.lines.map((l) => ({ name: l.name, features: [], speed: [], path: path(l.points) }));
-const layout: Layout = { version: 1, name: 'hochwang', ground, spawn, features: [], lines, links: [] };
+// A spring evening, touring season: the sun low in the west (bearing ~275°, where it sets in early
+// April), across the fall line (325°) from the left and a little ahead — long shadows across the
+// slope, the light pink against lavender shade. (A December sun sets at ~235° and leaves this
+// north-west face in shade.)
+const SUN_BEARING = 275; // °
+const light = { golden: 1, sunElevation: 0.2, sunAzimuth: ((SUN_BEARING - 325) * Math.PI) / 180, exposure: 0.7 };
+const layout: Layout = { version: 1, name: 'hochwang', ground, spawn, features: [], lines, links: [], light };
 const terrain: Terrain = createSlope(toSlopeConfig(layout), baked);
 
 /**

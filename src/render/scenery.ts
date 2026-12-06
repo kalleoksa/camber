@@ -176,6 +176,7 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
         camera.aspect = from.aspect;
         camera.updateProjectionMatrix();
       }
+      fog.color.copy(light.fog.color);
       fog.near = params.light.hazeNear;
       fog.far = params.light.hazeFar;
       sun.color.copy(light.sun.color);

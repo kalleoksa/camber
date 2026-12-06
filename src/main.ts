@@ -88,6 +88,8 @@ let layout: Layout = edited ? edited.layout : structuredClone(shipped);
 let slopeConfig: SlopeConfig = toSlopeConfig(layout);
 // ?spin=0 starts on the older spin model (air.spinModel in the panel switches live).
 if (query.get('spin') === '0') params.air.spinModel = 0;
+// The park's own light — its time of day — over the defaults; the panel's light folder moves it live.
+Object.assign(params.light, layout.light ?? shipped.light);
 
 /** A layout JSON loaded from the park folder, kept in this browser until another replaces it. */
 function loadedLayout(): Layout | undefined {
