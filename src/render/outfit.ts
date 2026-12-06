@@ -101,8 +101,9 @@ export const OUTFIT = {
   // The lower body rides up on the thighs: tilted until the band clears the top of each thigh
   // where it leaves the band's outline, by this much. A crouch's thighs came up through it.
   hemClear: 0.02, // m
-  waistTop: 0.08, // m above the hips the pants' waist reaches under the jacket — what a lifted hem shows
-  waistInset: 0.93, // of the band's outline the waist fills, so it stays inside the jacket
+  waistInset: 0.96, // of the band's outline the bibs fill at the band, so they stay inside it
+  bibInset: 0.9, // of the jacket's outline the bibs fill above the band
+  bibTop: 0.35, // m above the hips (rest spine) the bibs reach under the jacket: the chest
   sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
   elbow: 0.074, // m radius
@@ -181,22 +182,34 @@ function blob(material: THREE.Material, x: number, y: number, z: number, sx: num
 }
 
 /**
- * An elliptic cylinder just inside the jacket band's outline (an ellipse sits inside the band's
- * superellipse at the same half-axes), from below the band up to `waistTop`.
+ * Bibs: the pants carried up to the chest under the jacket, a shell inside the jacket's own
+ * outline on the jacket's spine bones (not the hem bones that lift its band over the thighs),
+ * so however a crouch lifts or a twist turns the hem, what shows under it is pants. Band-sized
+ * up to the band's top, then a fraction of the jacket's rings above, where the blouse is.
  */
-function pantsWaist(material: THREE.Material): THREE.Mesh {
+function bibs(spine: number, b: JacketBones, material: THREE.Material): THREE.SkinnedMesh {
   const o = OUTFIT;
+  const k = spine / REST_SPINE;
+  const mid = spine * SPINE_CURL_AT;
   const band = o.jacketRings[1] ?? [0, 0.23, 0.162, 0.15];
-  const k = o.waistInset;
-  const bottom = band[0] - 0.04;
-  const h = o.waistTop - bottom;
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, h, 32, 1), material);
-  const front = band[2] * k;
-  const back = band[3] * k;
-  // −X is the front: centred between the band's front and back reach.
-  mesh.position.set((back - front) / 2, bottom + h / 2, 0);
-  mesh.scale.set((front + back) / 2, 1, band[1] * k);
-  return mesh;
+  const i = o.waistInset;
+  const rings: Ring[] = [[band[0] - 0.04, band[1] * i, band[2] * i, band[3] * i]];
+  for (const [y, w, f, bk] of o.jacketRings) {
+    if (y < 0.022 || y > o.bibTop) continue;
+    const s = y < 0.05 ? i : o.bibInset;
+    rings.push([y * k, Math.min(w * s, w - 0.02), Math.min(f * s, f - 0.02), Math.min(bk * s, bk - 0.02)]);
+  }
+  rings.splice(1, 0, [0.012, band[1] * i, band[2] * i, band[3] * i]);
+  const geometry = ringTube(smoothRings(rings, 0.015), o.jacketSquare, JACKET_CIRC, 48, (_x, y): Weights => {
+    if (y >= 0.15) {
+      const t = smooth(mid - 0.06, mid + 0.06, y);
+      return [1, 1 - t, 2, t, 0, 0, 0, 0];
+    }
+    const t = smooth(0.04, 0.14, y); // skirt → lower spine, as the jacket
+    return [0, 1 - t, 1, t, 0, 0, 0, 0];
+  });
+  const id = (): THREE.Matrix4 => new THREE.Matrix4();
+  return skinned(geometry, material, [b.skirt, b.torso, b.chest], [id(), id(), id()]);
 }
 
 /**
@@ -1697,6 +1710,9 @@ export function dress(
   skirtBone.add(...hems);
   const coat = jacket(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone, hems });
   hang(seg.torso, coat);
+  // Bibs under it: a crouch's thighs lift the hem (poseHem), and without them the gap between
+  // hem and legs showed straight through to the jacket's inside.
+  hang(seg.torso, bibs(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone, hems }, c.pants));
   pieces.push(...coatTrims(coat.geometry, lengths.spine, lengths.spine + lengths.neck, upper, hems));
 
   // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
@@ -1756,9 +1772,6 @@ export function dress(
   // down between the legs.
   const [sx, sy, sz] = OUTFIT.seat;
   hang(seg.pelvis, blob(c.pants, 0, -0.03, 0, sx ?? 0.17, sy ?? 0.15, sz ?? 0.25));
-  // The waist of the pants under the band: a crouch's thighs lift the hem (poseHem), and
-  // without it the gap between hem and legs showed straight through to the jacket's inside.
-  hang(seg.pelvis, pantsWaist(c.pants));
   // Up, the hood is on the head and doesn't swing: its pivot is left out of the scene.
   const hoodPivot = new THREE.Group();
   hoodPivot.position.set(0.1, lengths.spine * HOOD_PIVOT, 0);
