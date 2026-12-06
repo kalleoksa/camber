@@ -29,6 +29,9 @@ export const BOARD = {
   topLine: 0x5fae9c, // its contour lines
   base: 0xa9a7a8, // grey base — light against the topsheet, so a tweak's roll reads
   side: 0x111316,
+  edge: 0xc4c9ce, // the steel edge round the base
+  edgeHeight: 0.002, // m of steel showing at the foot of the sidewall, and round the base
+  bevel: 0.003, // m the topsheet's rim is chamfered down to the sidewall
 
   stanceFront: 0.26, // rad of duck on the front binding, toe toward the nose
   stanceBack: -0.26, // rad on the back, toe toward the tail
@@ -100,10 +103,11 @@ function topsheet(): THREE.CanvasTexture {
   const w = 256;
   const h = 1024;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = w * 2; // drawn in 256 x 1024 units at twice the pixels: the lines stay fine up close
+  c.height = h * 2;
   const g = c.getContext('2d');
   if (!g) throw new Error('2d canvas unavailable');
+  g.scale(2, 2);
   g.fillStyle = `#${BOARD.top.toString(16).padStart(6, '0')}`;
   g.fillRect(0, 0, w, h);
   const rnd = lcg(7);
@@ -128,12 +132,14 @@ function topsheet(): THREE.CanvasTexture {
     const y = rowAt(vAt(z), h);
     g.fillStyle = '#8f9496';
     g.fillRect(w / 2 - 4, y - 70, 8, 140);
+    g.fillStyle = '#3c4042'; // the slot down the channel's middle
+    g.fillRect(w / 2 - 1, y - 68, 2, 136);
     g.fillStyle = '#111';
     g.fillRect(w / 2 - 7, z > 0 ? y + 62 : y - 76, 14, 14);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -201,22 +207,33 @@ export function createDeck(): THREE.Group {
     return m;
   };
 
+  // Across the board, edge to edge: the steel edge round the base and up the foot of the
+  // sidewall, the sidewall, a chamfer, the topsheet inside it. The steel and the chamfer are
+  // what catch the light along the edge.
+  const top = (z: number): number => yBase(z) + b.thickness;
+  const inner = (z: number, inset: number): number => Math.max(halfWidth(z) - inset, 0);
+  const steel = fabric(b.edge, { roughness: 0.35, metalness: 0.4, twoSided: true }); // mostly its own colour: there is no environment to mirror
+  const wall = fabric(b.side, { twoSided: true, roughness: 0.5 });
   const group = new THREE.Group();
   group.add(
     mesh(
-      strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z) + b.thickness, z], true),
+      strip((z, s) => [s ? inner(z, b.bevel) : -inner(z, b.bevel), top(z), z], true),
       fabric(0xffffff, { map: topsheet(), roughness: 0.35 }),
     ),
     mesh(
-      strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z), z], false),
+      strip((z, s) => [s ? inner(z, b.edgeHeight) : -inner(z, b.edgeHeight), yBase(z), z], false),
       fabric(0xffffff, { map: baseGraphic(), roughness: 0.3 }),
     ),
   );
-  const wall = fabric(b.side, { twoSided: true, roughness: 0.5 });
-  group.add(
-    mesh(strip((z, s) => [halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], false), wall),
-    mesh(strip((z, s) => [-halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], true), wall),
-  );
+  for (const side of [1, -1]) {
+    const flip = side < 0;
+    group.add(
+      mesh(strip((z, s) => [side * (s ? inner(z, b.bevel) : halfWidth(z)), top(z) - (s ? 0 : b.bevel), z], flip), wall),
+      mesh(strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.thickness - b.bevel : b.edgeHeight), z], flip), wall),
+      mesh(strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.edgeHeight : 0), z], flip), steel),
+      mesh(strip((z, s) => [side * (s ? halfWidth(z) : inner(z, b.edgeHeight)), yBase(z), z], flip), steel),
+    );
+  }
   return group;
 }
 
