@@ -277,6 +277,8 @@ export function gripWeight(body: number, delay: number): number {
 
 /** Tip distance from the stance centre, for pinning a pressed tip. The drawn board (board.ts). */
 export const BOARD_HALF = BOARD.length / 2;
+/** m above the deck the ankle sits, where the shin meets the boot bolted into the binding. */
+export const ANKLE_HEIGHT = 0.09;
 // Grab geometry stays at the board the anchors were authored on (1.55 m, 0.29 m at the
 // edges), so resizing the drawn board doesn't move a single hand.
 const GRAB_HALF = 0.775;
@@ -767,6 +769,11 @@ export type Rig = {
    * binding — the tail pushed round, as in a speed check. Set before `apply`.
    */
   shiftPivot: number;
+  /**
+   * rad the board is rolled about its own length under the body, + toe edge down: the edge
+   * the feet have set, ahead of (or past) the body's lean. Set before `apply`.
+   */
+  edgeTip: number;
   /** Dressed rider (outfit.ts) or the bare segments the poses were authored on. */
   setDressed(on: boolean): void;
   /** Pivots the cloth springs turn (9c): the jacket skirt at the waist, the hood at the neck. */
@@ -940,6 +947,7 @@ export function createRig(): Rig {
 
   const rig: Rig = {
     shiftPivot: 0,
+    edgeTip: 0,
     root,
     board,
     strain,
@@ -1010,15 +1018,22 @@ export function createRig(): Rig {
       if (d.shifty !== 0) {
         tmpQuat.setFromAxisAngle(yAxis, d.shifty);
         // About the front binding when the tail is pushed round: hold that binding where it was.
-        if (rig.shiftPivot > 0) pivotAt.set(BOARD.bootSetback, 0.09, halfStance).applyQuaternion(board.quaternion).add(board.position);
+        if (rig.shiftPivot > 0) pivotAt.set(BOARD.bootSetback, ANKLE_HEIGHT, halfStance).applyQuaternion(board.quaternion).add(board.position);
         board.quaternion.premultiply(tmpQuat);
         board.position.applyQuaternion(tmpQuat);
         if (rig.shiftPivot > 0) board.position.addScaledVector(pivotAt.sub(pivotMoved.copy(pivotAt).applyQuaternion(tmpQuat)), rig.shiftPivot);
       }
 
+      // The edge the feet have set: the board rolled about its own length, where it now lies.
+      if (rig.edgeTip !== 0) {
+        boardLong.set(0, 0, 1);
+        tmpQuat.setFromAxisAngle(boardLong, rig.edgeTip);
+        board.quaternion.multiply(tmpQuat);
+      }
+
       // 1. Feet, bolted to the bindings, following the board.
-      footF.set(BOARD.bootSetback, 0.09, halfStance);
-      footB.set(BOARD.bootSetback, 0.09, -halfStance);
+      footF.set(BOARD.bootSetback, ANKLE_HEIGHT, halfStance);
+      footB.set(BOARD.bootSetback, ANKLE_HEIGHT, -halfStance);
       bootF.position.copy(footF);
       bootB.position.copy(footB);
       footF.applyQuaternion(board.quaternion).add(board.position);

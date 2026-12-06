@@ -9,14 +9,18 @@ import { length, vec3, type Vec3 } from '../sim/vec3.ts';
 import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
-import { createLight } from './light.ts';
+import { createLight, type Light } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
-import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
-import { carveLoad, type Secondary } from './secondary.ts';
+import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
+import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
+import { BOARD } from './board.ts';
 import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
+
+/** Half the board's waist: rolled onto an edge, the board is lifted by this × sin(roll). */
+const BOARD_WAIST_HALF = BOARD.waist / 2;
 
 /**
  * The hip spring moved to `secondary.ts` and is stepped on the sim tick, which is what makes
@@ -47,6 +51,7 @@ export type RiderView = {
   compress: number;
   scrub: number;
   brake: number;
+  skidOffset: number; // rad the speed check has swung the board off its line (sim)
   shiftPivot: number; // 0 an air shifty about the board's centre, 1 a speed check's tail pushed round the front binding
   speed: number;
   mode: RiderMode;
@@ -96,6 +101,7 @@ const view: RiderView = {
   compress: 0,
   scrub: 0,
   brake: 0,
+  skidOffset: 0,
   shiftPivot: 0,
   speed: 0,
   mode: 'airborne',
@@ -147,6 +153,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.compress = prev.compress + (cur.compress - prev.compress) * alpha;
   view.scrub = cur.scrub;
   view.brake = cur.brake;
+  view.skidOffset = prev.skidOffset + (cur.skidOffset - prev.skidOffset) * alpha;
   view.shiftPivot = 0;
   view.speed = length(cur.velocity);
   view.time = (prev.tick + (cur.tick - prev.tick) * alpha) * TICK_DT;
@@ -176,6 +183,8 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
 
 export type SceneView = {
   renderer: THREE.WebGLRenderer;
+  /** The sun and sky fill, for effects that light themselves (the spray). */
+  light: Light;
   scene: THREE.Scene;
   /** The terrain mesh, chunked; `update` each frame sharpens it round the camera. */
   ground: TerrainMesh;
@@ -769,6 +778,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
   let trees: THREE.InstancedMesh | undefined;
+  let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
@@ -781,7 +791,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       trees.dispose();
     }
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles) : undefined;
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
     if (trees) scene.add(trees);
     if (lifts) scene.add(lifts.near);
@@ -805,6 +815,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const railAxis = new THREE.Vector3();
   const tumbleAxis = new THREE.Vector3(1, 0.3, 0).normalize();
   let tumbleAngle = 0;
+  const edgeUp = new THREE.Vector3();
   let flipAmount = 0; // 0..1 how far into any flip's tuck/layout shape the body is, eased
   let flipShape = 0; // −1 barrel roll over the heels .. +1 over the toes, the side flip's body shape, eased in and out
   // Touchdown: the board is drawn from its air attitude onto the slope over a short blend
@@ -814,6 +825,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const baseInverse = new THREE.Quaternion();
   const noTurn = new THREE.Quaternion();
   let lastMode = '';
+  let leanRoll = 0; // rad of the body's edge roll last drawn on snow, carried into the air off it
+  let edgeRel = 0; // rad the board was rolled past it under the body, carried with it
 
   const neutral = neutralDrivers();
   const base = neutralDrivers();
@@ -1006,8 +1019,39 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.hipX += heel * r.heelSit + toe * r.toeHipBack;
     drivers.spineBend += load * r.angulation;
     drivers.kneeSplay -= toe * r.toeKneeDrive;
-    // Posture: the tuck folds the chest over the knees, standing tall straightens it.
-    drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold;
+    // Posture: the tuck folds the chest over the knees, standing tall straightens it. Stood
+    // back in a loaded carve is the sharp carve instead: the hips drop and the body lays into
+    // the turn, folded over on the heels, knees driven on the toes — standing tall fades out.
+    const back = Math.max(0, -view.posture);
+    const drive = back * Math.abs(load);
+    drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold * (1 - Math.abs(load));
+    drivers.hipY -= drive * r.driveDrop;
+    drivers.spineBend += back * heel * r.driveFold;
+    drivers.kneeSplay -= back * toe * r.toeKneeDrive;
+    // Heel edge: a board goes onto its heels by the shins leaning back on the highbacks, not
+    // by the ankles folding toward the toes. So with the board on that edge the shins stand
+    // at the highback's lean and the bend goes to the knees and hips: sat back over the heel
+    // edge — part of the way the hips' height asks (`rig.highback`; all of it is a chair) —
+    // the knees opening along the board, the chest coming forward to stay over it.
+    // The feet are bolted in, so where the hips sit is what sets the shin: knee off the ankle
+    // along the shin, hip off the knee by the thigh, at the height the hips already have.
+    const heelEdge = grounded ? Math.max(0, -(leanRoll + edgeRel)) : 0;
+    const onHighbacks = r.highback * smoothstep(heelEdge / Math.max(r.highbackEdge, 1e-3)) * (1 - secondary.inAir);
+    if (onHighbacks > 0) {
+      // The shin's lean toward the toes, from the body's up: the board is rolled `edgeRel`
+      // under the body, and the highback with it.
+      const shinLean = r.highbackLean + edgeRel;
+      const rise = r.hipHeight + drivers.hipY - ANKLE_HEIGHT - r.shin * Math.cos(shinLean);
+      const back = Math.sqrt(Math.max(0, r.thigh * r.thigh - rise * rise));
+      const sit = BOARD.bootSetback - r.shin * Math.sin(shinLean) + back;
+      if (sit > drivers.hipX) {
+        const moved = Math.min((sit - drivers.hipX) * onHighbacks, r.highbackSitMax);
+        drivers.hipX += moved;
+        drivers.spineBend += moved * r.highbackFold;
+      }
+      // Knees apart: the pole swings from the toes toward the board's ends.
+      drivers.kneeSplay += (onHighbacks / Math.max(r.highback, 1e-3)) * r.highbackSplay;
+    }
     // Flip, drawn. The shape is the rotation speed, as it is in the sim: tucked (stick
     // toward the flip, or over the top) is a ball and turns fast, opened out is long and slow.
     // On top, which way over: a heelside roll arches back with the head thrown back looking for the
@@ -1128,6 +1172,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       return slope;
     },
     renderer,
+    light,
     scene,
     rider: rig.root,
     drivers,
@@ -1142,10 +1187,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       // The suck-up draws the board up off the body's path (air.suckUp); the hips came down by as much.
       rig.root.position.set(view.position.x + secondary.drawX, view.position.y + secondary.drawY, view.position.z + secondary.drawZ);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
-      tumbleAngle =
-        view.mode === 'bailed'
-          ? tumbleAngle + Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate * frameDt
-          : 0;
+      // A crash that stops dead (a tree) still goes down: the tumble turns at least `fallRate`
+      // until the rider is over by `fallAngle`, however slow the slide.
+      if (view.mode === 'bailed') {
+        const slide = Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate;
+        tumbleAngle += Math.max(slide, tumbleAngle < params.bail.fallAngle ? params.bail.fallRate : 0) * frameDt;
+      } else tumbleAngle = 0;
       // How far into a side flip's shape the body is: the roll rate against a full flip's,
       // eased so it comes on after the pop and lets go after touchdown rather than snapping.
       const flipTarget = view.mode === 'airborne' ? Math.max(-1, Math.min(1, view.flipRoll / Math.max(params.air.flipRate, 1e-6))) : 0;
@@ -1170,11 +1217,34 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         rig.root.quaternion.premultiply(landOffset);
       }
 
-      // Edge roll is cosmetic and only means anything on snow.
+      // Edge roll is cosmetic and only means anything on snow — and for the first of an air
+      // off it: the rider leaves the lip still banked over the edge they left from, back over
+      // the heels or out over the toes, and comes level over `rig.takeoffLean`.
       if ((view.mode === 'grounded' || view.mode === 'walled') && !view.onPanel) {
-        // Local +X is the heel side (design §1), so a toe edge tips −X down.
-        roll.setFromAxisAngle(zAxis, view.edge * params.rig.edgeRoll);
+        // Local +X is the heel side (design §1), so a toe edge tips −X down. The board is on
+        // the edge the stick asks for at once; the body stands along the felt up and follows
+        // (secondary.ts, edgeTilt). The root carries the body's lean, the rig rolls the board
+        // the rest. Rolled about its middle the low edge would sink into the snow, so the
+        // board is lifted onto it, along the slope's own up.
+        const r = params.rig;
+        const tilt = edgeTilt(view.edge, secondary, params);
+        leanRoll = tilt.body;
+        edgeRel = tilt.board - tilt.body;
+        edgeUp.set(0, 1, 0).applyQuaternion(rig.root.quaternion);
+        roll.setFromAxisAngle(zAxis, leanRoll);
         rig.root.quaternion.multiply(roll);
+        rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(tilt.board)) * BOARD_WAIST_HALF * r.edgeLift);
+        rig.edgeTip = edgeRel;
+      } else if (view.mode === 'airborne' && (leanRoll !== 0 || edgeRel !== 0) && view.airTime < params.rig.takeoffLean) {
+        const t = view.airTime / params.rig.takeoffLean;
+        const left = 1 - t * t * (3 - 2 * t);
+        roll.setFromAxisAngle(zAxis, leanRoll * left);
+        rig.root.quaternion.multiply(roll);
+        rig.edgeTip = edgeRel * left;
+      } else {
+        leanRoll = 0;
+        edgeRel = 0;
+        rig.edgeTip = 0;
       }
       if (view.mode === 'railed') {
         // Tip the whole rider about the rail toward the side the lean is falling to —
@@ -1262,6 +1332,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     updateLight(camera, params) {
       light.update(camera, params);
+      treeSnow = params.light.treeSnow;
+      if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
     },

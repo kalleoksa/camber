@@ -29,6 +29,8 @@ import { ANCHORS } from './poses.ts';
  */
 /** |press| at the pop past which it is named an ollie or nollie. */
 const POP_NAMED = 0.3;
+/** |edge| at the pop past which a spin against its carve is named for the edge it left off. */
+const EDGE_NAMED = 0.2;
 
 export type TrickResult = 'clean' | 'sketchy' | 'tried' | 'done';
 export type TrickEvent = { tick: number; name: string; result: TrickResult };
@@ -88,6 +90,7 @@ export function createTrickReader(): TrickReader {
   let yaw = 0; // rad about board up — the spin as the board feels it
   let switchAtTakeoff = false;
   let popLead = 0; // the press the pop went off, + the leading end (nollie), − the trailing end (ollie)
+  let popEdge = 0; // the edge a pop off the snow left from, − heel, + toe; 0 off anything else
   const grabTime = new Map<string, number>();
   let maxTweak = 0;
   // Rail.
@@ -116,6 +119,7 @@ export function createTrickReader(): TrickReader {
     switchAtTakeoff = state.switchRide;
     // popStance is board frame; riding switch the tail leads.
     popLead = state.switchRide ? -state.popStance : state.popStance;
+    popEdge = prevMode === 'grounded' ? state.popEdge : 0;
     grabTime.clear();
     maxTweak = 0;
   }
@@ -151,6 +155,10 @@ export function createTrickReader(): TrickReader {
       parts.push(`${side} ${times}${kind} ${turns}`);
     } else if (flips > 0) parts.push(`${times}${flipName}`);
     else if (turns > 0) parts.push(`${side} ${turns}`);
+    // A spin goes the way its edge carves — frontside off the heels, backside off the toes —
+    // so that goes unsaid; a flat spin thrown against the carve is named for the edge, as riders
+    // do. (Off axis the edge is already in the name: it is what tilts a cork into a rodeo or misty.)
+    if (turns > 0 && flips === 0 && Math.abs(popEdge) > EDGE_NAMED && (side === 'fs') === popEdge > 0) parts.push(popEdge > 0 ? 'off the toes' : 'off the heels');
     let grab = '';
     let held = MIN_GRAB;
     for (const [name, time] of grabTime) {

@@ -48,6 +48,21 @@ export type Secondary = {
   lastVy: number;
   lastVz: number;
   lastHeading: number;
+  // Balance: rad the body tips toward the board's heel (+X, so − is toward the toes) to stand
+  // along what it feels as up — gravity plus the board's own acceleration. Sprung, so it lags
+  // and swings through a turn change like a body, not a hinge.
+  lean: number;
+  leanVel: number;
+  // Flex (docs/flex-reference.md). `carve` is the load across the board as the body takes
+  // it up: sprung and soft-limited, so the posture swings through an edge change instead of
+  // switching. `carveSink` is how far the legs have sunk into the turn — slowly, through it,
+  // and up quicker out of it. `carvePeak` remembers a turn for a moment, so the edge change
+  // after it can stand up over the board. `absorb` is a landing's give, eased back out.
+  carve: number;
+  carveVel: number;
+  carveSink: number;
+  carvePeak: number;
+  absorb: number;
   armX: number; // rad, arms swung toward the heel (+) or toe
   armXVel: number;
   armZ: number; // rad, arms out along the board toward the nose (+)
@@ -123,6 +138,13 @@ const CLOTH_KEYS = [
   'swayXVel',
   'swayZ',
   'swayZVel',
+  'lean',
+  'leanVel',
+  'carve',
+  'carveVel',
+  'carveSink',
+  'carvePeak',
+  'absorb',
   'armYaw',
   'armYawVel',
   'armOpen',
@@ -168,6 +190,13 @@ export function createSecondary(): Secondary {
     swayXVel: 0,
     swayZ: 0,
     swayZVel: 0,
+    lean: 0,
+    leanVel: 0,
+    carve: 0,
+    carveVel: 0,
+    carveSink: 0,
+    carvePeak: 0,
+    absorb: 0,
     armYaw: 0,
     armYawVel: 0,
     armOpen: 0,
@@ -243,7 +272,16 @@ export function seedSecondary(sec: Secondary, hipY: number): void {
  */
 export function stepSecondary(sec: Secondary, state: RiderState, params: Params, dt: number): void {
   const r = params.rig;
-  const absorb = state.absorb > 0 ? state.impact * r.absorbPerImpact : 0;
+  // A landing's give. The sim's absorb window is a step; the legs aren't: they take the hit
+  // at once and let it back out slowly (`absorbRecover`), so a landing is ridden out of
+  // rather than bounced off. 0: the older step.
+  const hit = state.absorb > 0 ? Math.min(state.impact * r.absorbPerImpact, r.absorbMax > 0 ? r.absorbMax : 1e9) : 0;
+  if (r.absorbRecover > 0) sec.absorb = hit >= sec.absorb ? hit : hit + (sec.absorb - hit) * dm.exp(-r.absorbRecover * dt);
+  else sec.absorb = hit;
+  const absorb = sec.absorb;
+  // The tick the board met the snow, the body is still falling at the impact's speed: part of
+  // that carries into the hips, so the first of the absorb is quick and the rest settles.
+  if (state.mode !== 'airborne' && state.absorb > 0 && state.absorb >= params.land.absorbTime) sec.hipVel -= state.impact * r.landKick;
   // `rig.crouchDepth`, not a local constant: the param exists and is on a slider, so a
   // hardcoded depth here would leave that slider doing nothing in play. Same value, so the
   // hashes are unchanged.
@@ -294,11 +332,35 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   // Carving posture (two-stick spec §8): the turn's load folds you, so between turns, where
   // it passes zero, you rise. At speed the hips hold low instead and the legs cross under.
   let carveDrop = 0;
-  if (state.mode === 'grounded' || state.mode === 'walled') {
+  let crossOver = 0;
+  const snow = state.mode === 'grounded' || state.mode === 'walled';
+  if (r.carveFlow > 0) {
+    // The load, soft-limited (x/√(1+x²), full posture approached rather than hit) and taken
+    // up by a spring: an edge change swings through over a few tenths, as the lean does.
+    const raw = snow ? (1.25 * sec.accX) / (params.world.gravity * Math.max(r.carveLoadFull, 1e-3)) : 0;
+    const soft = raw / Math.sqrt(1 + raw * raw);
+    const kc = r.carveFlow * r.carveFlow;
+    sec.carveVel += (kc * (soft - sec.carve) - 2 * r.chainDamping * r.carveFlow * sec.carveVel) * dt;
+    sec.carve += sec.carveVel * dt;
+    const mag = Math.abs(sec.carve);
+    // Legs: down through the turn at `carveSinkRate`, up out of it at `carveRiseRate`.
+    sec.carveSink += (mag - sec.carveSink) * (1 - dm.exp(-(mag > sec.carveSink ? r.carveSinkRate : r.carveRiseRate) * dt));
+    // A turn just ridden: held, then let go at `crossOverMemory`. Between two turns it is
+    // still up while the load passes zero — that is the stand-up over the board.
+    sec.carvePeak = mag > sec.carvePeak ? mag : sec.carvePeak * dm.exp(-r.crossOverMemory * dt);
+    const through = 1 - Math.min(1, mag / Math.max(r.crossOverBand, 1e-3));
+    crossOver = snow ? sec.carvePeak * through * through * (3 - 2 * through) : 0;
+  }
+  if (snow) {
     const load = carveLoad(sec, params);
     const v = state.velocity;
     const fast = Math.min(1, Math.max(0, (Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - r.crossUnderSpeed) / Math.max(r.crossUnderFade, 1e-3)));
-    carveDrop = Math.max(Math.abs(load), fast * r.crossUnderHold) * r.carveCrouch + Math.max(0, load) * r.heelSitDrop;
+    if (r.carveFlow > 0) {
+      // At speed the hips hold low between linked turns and the legs cross under — only
+      // between turns, not riding straight — and the stand-up shrinks by as much.
+      const hold = fast * r.crossUnderHold;
+      carveDrop = Math.max(sec.carveSink, hold * sec.carvePeak) * r.carveCrouch + Math.max(0, load) * r.heelSitDrop - crossOver * (1 - hold) * r.crossOverRise;
+    } else carveDrop = Math.max(Math.abs(load), fast * r.crossUnderHold) * r.carveCrouch + Math.max(0, load) * r.heelSitDrop;
   }
   // Posture (two sticks): tucked the hips drop, stood tall they come up. 0 on one stick.
   const posture = state.posture > 0 ? -state.posture * r.tuckDrop : -state.posture * r.tallRise;
@@ -311,7 +373,8 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   sec.drawZ += ((airborne0 ? od.z : 0) - sec.drawZ) * kd;
   sec.draw += ((airborne0 ? state.legDraw : 0) - sec.draw) * kd;
   const target = -state.compress * params.rig.crouchDepth - absorb - terrain - sec.airCrouch * params.rig.airCrouch + ext * r.popExtend - carveDrop + posture - sec.draw * (1 - state.grip);
-  const k = params.rig.hipStiffness;
+  // The pop is explosive: while the legs drive long off the snow the spring is stiffer.
+  const k = params.rig.hipStiffness * (ext > 0 && r.popSnap > 0 ? 1 + (r.popSnap - 1) * ext : 1);
   const acc = k * (target - sec.hipY) - 2 * params.rig.hipDamping * Math.sqrt(k) * sec.hipVel;
   sec.hipVel += acc * dt;
   sec.hipY += sec.hipVel * dt;
@@ -336,8 +399,13 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   // Shoulders lead a carve: the heading's rate, from the last tick's heading.
   const hasHistory = sec.lastVx !== 0 || sec.lastVy !== 0 || sec.lastVz !== 0;
   const turn = hasHistory ? wrapPi(state.heading - sec.lastHeading) / dt : 0;
+  // Spin model 1: the shoulders wind with the arms and hips, against the spin, and stay wound
+  // when the board rolls onto the other edge under them (`air.windHold`). The older rule read
+  // the edge — right for model 0, where the carve held through the charge is the wind-up, but
+  // under model 1 it turned the chest toward the spin while the arms swung away from it.
+  const wound = r.windTwist > 0 && params.air.spinModel > 0 ? wind : state.edge * state.compress;
   const twistTarget = grounded
-    ? state.edge * state.compress * r.counterRotation + clamp(turn * r.carveLead, r.carveLeadMax)
+    ? wound * r.counterRotation + clamp(turn * r.carveLead, r.carveLeadMax)
     : airborne
       ? spinFraction * r.shoulderLead * (1 - square)
       : 0;
@@ -367,7 +435,12 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const spinLook = sec.lookSign !== 0 ? sec.lookSign * r.rideHeadYaw - ridingLook : 0;
   // On snow the head looks along the turn, `carveLook` ahead; in the air, along the spin.
   const lookAhead = airborne ? yawRate * r.headLead : grounded ? turn * r.carveLook : 0;
-  const headTarget = spinLook + Math.max(-r.headTurnMax, Math.min(r.headTurnMax, lookAhead));
+  let headTarget = spinLook + Math.max(-r.headTurnMax, Math.min(r.headTurnMax, lookAhead));
+  if (grounded && r.windTwist > 0 && params.air.spinModel > 0) {
+    // Wound up, the eyes stay on the lip: the head turns back against the shoulders' wind, as
+    // far as the neck goes (`headTurnMax`, from square to the chest, the riding look included).
+    headTarget = Math.max(-r.headTurnMax - ridingLook, Math.min(r.headTurnMax - ridingLook, headTarget - wind * r.counterRotation));
+  }
   const ks = r.spineStiffness;
   const cs = 2 * r.spineDamping * Math.sqrt(ks);
   const kt = r.shoulderChainStiffness;
@@ -384,7 +457,8 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const opened = tuck < 1 ? ((1 - tuck) / Math.max(a.openGain, 1e-3)) * r.armSpread : -((tuck - 1) / Math.max(a.tuckGain, 1e-3)) * r.armTuck;
   // With the pop's arms on, they are the spread off the lip; the older stepped spread is dropped.
   const spread = (lip && r.popArms <= 0) || landing;
-  const armOpenTarget = (spread ? Math.max(r.armSpread, opened) : opened) + armsUp * r.popArms;
+  // Standing up through an edge change the arms come up and out with the body, for balance.
+  const armOpenTarget = (spread ? Math.max(r.armSpread, opened) : opened) + armsUp * r.popArms + crossOver * r.crossOverArms;
   const hipYawTarget = wind * r.hipWind + (airborne ? spinFraction * r.hipLead * (1 - square) : 0);
   const ka = r.armChainStiffness;
   const ca = 2 * r.chainDamping * Math.sqrt(ka);
@@ -459,6 +533,8 @@ function wrapPi(a: number): number {
 }
 
 const accel = vec3();
+const gravityUp = vec3();
+const felt = vec3();
 
 /**
  * Loose body. The board's acceleration, into the board frame and smoothed, pushes the
@@ -483,6 +559,25 @@ function stepLoose(sec: Secondary, state: RiderState, params: Params, dt: number
     sec.accY += (local.y - sec.accY) * k;
     sec.accZ += (local.z - sec.accZ) * k;
   }
+  // Balance on the snow: the felt up is the smoothed acceleration plus gravity's reaction,
+  // seen from the board. Gravity is world up, so in the board frame it is the inverse
+  // rotation of (0, g, 0). A carve's load tips it into the turn, a traverse tips it uphill
+  // off the slope's normal (stand plumb, board edged in), a brake tips it back against the stop.
+  // Snow only: a wallride's lean is the wall's own (gravity is scaled there), drawn as before.
+  let leanTarget = 0;
+  if (state.mode === 'grounded' && state.panelIndex < 0 && !fresh) {
+    gravityUp.x = 0;
+    gravityUp.y = params.world.gravity;
+    gravityUp.z = 0;
+    rotate(felt, inverseOf(state.spinFrame), gravityUp);
+    const fx = felt.x + sec.accX;
+    const fy = felt.y + sec.accY;
+    leanTarget = clamp(dm.atan2(fx, Math.max(fy, 1e-3)), r.leanMax);
+  }
+  const kl = r.leanRate * r.leanRate;
+  const cl = 2 * r.leanDamping * r.leanRate;
+  sec.leanVel += (kl * (leanTarget - sec.lean) - cl * sec.leanVel) * dt;
+  sec.lean += sec.leanVel * dt;
   sec.lastVx = v.x;
   sec.lastVy = v.y;
   sec.lastVz = v.z;
@@ -527,7 +622,38 @@ function clamp(x: number, m: number): number {
  * body's smoothed acceleration, so it lags the turn the way a body does. Scene reads it too.
  */
 export function carveLoad(sec: Secondary, params: Params): number {
+  if (params.rig.carveFlow > 0) return sec.carve;
   return clamp(sec.accX / (params.world.gravity * Math.max(params.rig.carveLoadFull, 1e-3)), 1);
+}
+
+const tilt = { body: 0, board: 0 };
+
+/**
+ * The drawn edge roll, + toe edge down. Two angles, because the feet and the body don't move
+ * as one: the board is the edge stick's, at once; the body stands along the felt up
+ * (`sec.lean`), sprung, and only leads with the stick by `leanLead`. Where they agree the
+ * board takes up the body's lean too (a carve is the whole rider laid over); through an
+ * edge change the board is on the new edge while the body is still crossing. The legs only
+ * angulate `legAngleMax`: past it the board brings the body with it. `leanGain` 0 is the
+ * older look, the whole rider on the stick's roll. Returns a shared object.
+ */
+export function edgeTilt(edge: number, sec: Secondary, params: Params): { body: number; board: number } {
+  const r = params.rig;
+  if (r.leanGain <= 0) {
+    tilt.body = edge * r.edgeRoll;
+    tilt.board = tilt.body;
+    return tilt;
+  }
+  const lean = clamp(edge * r.leanLead - sec.lean * r.leanGain, r.leanMax);
+  const mag = Math.abs(edge);
+  // How far the board has taken up the body's lean: all of it by `edgeAgree` of the stick the
+  // lean's way, none against it — so it lets go through zero as the stick comes across.
+  const t = edge * lean > 0 ? Math.min(1, mag / Math.max(r.edgeAgree, 1e-3)) : 0;
+  const stick = mag * r.edgeRoll;
+  const taken = Math.abs(lean) * t * t * (3 - 2 * t);
+  tilt.board = (edge < 0 ? -1 : 1) * (stick > taken ? stick : taken);
+  tilt.body = Math.max(tilt.board - r.legAngleMax, Math.min(tilt.board + r.legAngleMax, lean));
+  return tilt;
 }
 
 const inverse = quat();

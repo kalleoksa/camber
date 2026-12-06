@@ -276,6 +276,23 @@ welded together.
   (`corkCarry`). Stripping it there froze the board on its side, and every let-go cork bailed.
   Crouched, the left stick still carves: `windSteer` 0.2 → 0.6. It is the upper body, so it
   loads the spin as it turns; the right stick stays the feet (skid, press, shifty).
+- **The takeoff edge (2026-12).** One stick is both the edge and the wind-up, tied the same
+  way, so every fast spin left off the wind-up's edge: frontside off the toes, backside off
+  the heels. On snow that is the harder pairing; the everyday spin is carved, off the edge
+  that turns the way of the spin, after a set-up turn on the other one. Now the wind-up
+  holds for `air.windHold` when the stick crosses it on snow, so bringing the stick across
+  before the lip rolls the board onto the other edge with the shoulders still wound, and
+  the carve's own turn at the pop goes into a thrown spin (`air.carveCarry`): added with
+  the carve, taken away against it, about ±0.5 rad/s on 4 at `windSteer` 0.6. The flick at
+  the pop still works and is the against-the-carve takeoff, about an eighth shorter than
+  before. The flick holds the board on its edge for `air.sendHold` (0.15 s): thrown that long
+  before RT is let go it is still the flick, not the roll — by hand the two could not be told
+  apart inside ~60 ms. An edge "platform" (a flat base sends less) was considered and left out: it would
+  bring back the penalty for sending a moment early that `windFull` removed.
+  Render: the shoulders' twist followed the edge (right for model 0), which under model 1
+  turned the chest toward the spin while the arms wound away; it follows the wind-up now
+  (`rig.windTwist`, `counterRotation` 1.0 → 0.6), the head holds the lip, and the edge
+  lean carries off the lip and eases out (`rig.takeoffLean`) instead of snapping upright.
 - **Levelling moves the whole rotation.** In flight the takeoff surface's up (`airUp`)
   is rotated toward the ground below at `air.levelRate`, and the board with it, as one
   rigid rotation. A full spin about any axis returns the board to its takeoff attitude, so

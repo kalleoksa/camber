@@ -287,7 +287,9 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   const field = cfg.field ? (baked ?? buildField(cfg.field)) : undefined;
   const fs: FieldSample = { h: 0, dx: 0, dz: 0 };
   // Only real ground that goes on past the park has anywhere untracked; everything else is piste.
-  const piste = cfg.field?.dem && cfg.field.around ? demField(cfg.field.dem) : undefined;
+  // A backcountry zone (`untracked`) has no piste at all.
+  const untracked = cfg.field?.untracked === true;
+  const piste = cfg.field?.dem && cfg.field.around && !untracked ? demField(cfg.field.dem) : undefined;
   const groundAt = (x: number, z: number): number => (field ? sampleField(field, x, z, fs).h : z * slope + bank(x));
   const heightAt = (x: number, z: number): number => groundAt(x, z) + featureHeight(x, z);
   // Ridden ground: the field's grid, or the ground beyond it where there is one.
@@ -358,7 +360,7 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
       out.surface = 'snow';
       out.faceX = 0;
       out.faceZ = 0;
-      out.groomed = piste ? groomedAt(piste, x, z) : 1;
+      out.groomed = piste ? groomedAt(piste, x, z) : untracked ? 0 : 1;
       for (let i = 0; i < walls.length; i++) if ((walls[i]?.(x, z) ?? 0) > 0) out.surface = 'wall';
       for (let i = 0; i < quarters.length; i++) {
         const q = quarters[i];

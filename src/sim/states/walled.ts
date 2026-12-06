@@ -1,7 +1,7 @@
 import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
 import { axisZ, setFromBasis } from '../quat.ts';
-import type { RiderState } from '../state.ts';
+import { dropGrab, type RiderState } from '../state.ts';
 import type { Terrain } from '../terrain.ts';
 import { cross, damp, set, vec3 } from '../vec3.ts';
 import type { Panel } from '../walls.ts';
@@ -238,6 +238,7 @@ export function tryPanel(state: RiderState, params: Params, terrain: Terrain): b
       state.mode = 'bailed';
       state.landing = 'bail';
       state.bailTime = 0;
+      if (params.bail.dropGrab > 0) dropGrab(state);
       return true;
     }
   }

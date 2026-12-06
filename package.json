@@ -13,6 +13,9 @@
     "check-math": "node scripts/check-math.ts",
     "spin": "node scripts/spin-probe.ts",
     "sideflip": "node scripts/side-flip-probe.ts",
+    "carve": "node scripts/carve-probe.ts",
+    "flex": "node scripts/flex-probe.ts",
+    "edges": "node scripts/takeoff-edge-probe.ts",
     "gate": "node scripts/pose-gate.ts",
     "clip": "node scripts/clip-check.ts",
     "grabs": "node scripts/grab-path.ts",
@@ -30,6 +33,7 @@
     "ridge": "node scripts/build-ridge.ts",
     "lines": "node scripts/build-lines.ts",
     "laax": "node scripts/build-laax.ts",
+    "hochwang": "node scripts/build-hochwang.ts",
     "bot-take": "node scripts/bot-take.ts",
     "powder": "node scripts/powder-check.ts"
   },

@@ -38,6 +38,7 @@ const LOAD_TOWARD: Record<string, [string, string, string] | null> = {
   'Wind up a spin': ['Load a spin', 'While crouching, left stick the way you want to spin — longer is more', 'A / D'],
   'Send the spin': ['Send the spin', 'Let go of R2 / RT — the stick can stay or come back. Pushed the other way at the pop: no spin', 'Space'],
   'Slow spin (big jumps)': null,
+  'Spin off the other edge': null,
   Cork: ['Cork', 'Spin loaded: at the pop (or just after) push the left stick ↑ / ↓ too. Let go and it carries round', 'W/S + A/D'],
 };
 const rowsFor = (rows: [string, string, string][]): [string, string, string][] =>
@@ -62,6 +63,7 @@ const TWO_STICK: [string, string, string][] = [
   ['Ollie / nollie', 'Right stick ↓ / ↑ at the pop (ollie is higher)', '↓ / ↑'],
   ['Wind up a spin', 'While crouching, left stick against the spin', 'A / D'],
   ['Send the spin', 'At the pop, left stick toward the spin. Let go to centre: a smaller spin', 'A / D'],
+  ['Spin off the other edge', 'Wound up, bring the left stick across before the lip and hold it — the board rolls onto that edge and carves into the spin, which goes further. Then let go of R2 / RT', 'A / D, then Space'],
   ['Slow spin (big jumps)', 'Hold the left stick the way of the spin through the crouch and the pop — let go of R2 only. Diagonal: slow cork', 'hold A / D through Space'],
   ['Wildcat / tamedog', 'At the pop, flick the left stick ↑ / ↓ (a flick — a held tuck pops straight). Hold toward it to keep flipping; let go as it comes round to spot the landing', 'W / S'],
   ['Barrel roll (heels / toes)', 'Crouch with the left stick centred, then flick it ← / → at the pop — over the heels or toes. Hold toward it to keep flipping; let go as it comes round and you spot the landing', 'A / D at the pop'],

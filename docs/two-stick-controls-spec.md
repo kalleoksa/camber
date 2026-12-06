@@ -43,12 +43,22 @@ Triggers and buttons:
 - **Left stick Y — posture, the speed control.**
   - Forward: tuck. Knees and chest down, drag × `ground.tuckDrag` (< 1), carve radius a
     little wider (`ground.tuckCarve`). This is how you carry speed into a feature.
-  - Back: stand tall. Drag × `ground.tallDrag` (> 1), carve tighter. A soft speed check
-    without skidding.
+  - Back: stand tall. Drag × `ground.tallDrag` (> 1), carve much tighter
+    (`ground.tallCarve`) — on an edge it is the sharp carve, hips dropped into the turn
+    (`rig.driveDrop`), not a stand. Flat, a soft speed check without skidding.
   - Analog both ways. Truth: you don't speed up by pushing a button, you stop losing it.
-- **Right stick X — skid.** The lower body kicks the tail out: grip drops, the board
-  swings across the direction of travel toward the stick side, speed bleeds through the
-  existing edge drag. Combined with left stick back it is a hard stop. Replaces LT brake.
+- **Right stick X — skid.** The lower body kicks the tail out: grip drops and the rider
+  brakes, by posture — `ground.skidTuckBrake` of `brakeDecel` tucked (a slight check that
+  keeps the speed), `skidNeutralBrake` neutral, all of it stood back (the straight brake).
+  In proportion to the stick, the same either side. It turns the rider too
+  (`ground.skidTurn`): the tail goes the stick's way and the travel comes round the other, a
+  skidded turn — all of it neutral, `skidTuckTurn` of it tucked, none stood back, so left
+  stick back plus skid brakes straight. The board's swing off its line is drawn,
+  not simulated: `skidTuckAngle` tucked, `skidAngle` neutral, `skidTallAngle` stood back
+  (nearly square), back in line as the stick lets go. Replaces LT brake. See
+  `docs/carving-plan.md` for why the swing is not in the sim.
+- **Carve load.** A carve's turn rate is capped at `ground.carveGMax` g across the board, so
+  fast carves open into long arcs instead of tightening with speed.
 - **Right stick Y — press.** Weight toward the nose (up) or tail (down). Becomes `stance`,
   which today comes from left stick Y. Past `butter.press` it is a butter (§5).
 
@@ -81,6 +91,62 @@ Spin model 1 (§5, `air.spinModel`) stays. Only the inputs move.
 the shoulders; the board holds its line (`air.windSteer`). At release, point it *toward*
 the spin to send it. Wind-up time sets how much (`air.windTime`), how far you point sets
 the flick (`air.flickGain`). Nothing is quantised: a half wind-up is a half wind-up.
+
+**Takeoff edge (left stick X, when it crosses).** A spin leaves off one edge or the other,
+and on snow the usual one is the edge that carves the way of the spin: frontside off the
+heels, backside off the toes, set up with a turn on the other edge first. Against the carve
+— frontside off the toes, backside off the heels — the edge is only something to push off.
+Both are the same stick, by when it crosses:
+
+| Stick | Board | Spin |
+|---|---|---|
+| Wound against, flicked toward **at the pop** — up to `air.sendHold` (0.15 s) before RT is let go, or `air.flickWindow` after | Leaves off the wind-up's edge, against the carve | The carve's turn comes out of it. Named "off the toes" / "off the heels" |
+| Wound against, brought across **before the lip and held**, then RT let go | Rolls onto the other edge with the shoulders still wound, carves into the spin | The carve's turn goes into it: further for the same wind-up |
+
+A flick is the shoulders let go, not an edge change: for `air.sendHold` the stick thrown
+across a wind-up leaves the board on the edge it has. Without it the edge followed the stick
+at once, and only a flick within ~60 ms of the pop left off its own edge — tighter than two
+thumbs keep time. Held across longer the board rolls over, and from ~0.3 s it is carving the
+other way. The wind-up holds across the stick for `air.windHold` (0.75 s, a takeoff's length); held
+longer the shoulders come round with the carve — it unwinds at `air.windTime`, then loads
+the new way, which is the slow pre-rotation below. What the edge gives is the board's own
+turn as it is popped (`air.carveCarry` × heading rate, at most `air.carveCarryMax` of the
+spin thrown), so it scales with how hard the edge is set and is nothing off a flat base.
+Only a thrown spin takes it: a carve popped with nothing asked still goes straight. Rails
+keep the older switch (`air.windSwitch`) — no edge to roll onto. `npm run edges` prints the
+table. Drawn: the shoulders stay wound through the roll and the head stays on the lip
+(`rig.windTwist`), and the rider leaves banked over the edge, level after `rig.takeoffLean`.
+
+What the takeoff edge is modelled on (Snowboard Addiction and Whitelines trick tips, read
+2026-12):
+
+- **Frontside off the heels, backside off the toes is the default.** "Most riders tend to
+  spin Frontside from their heel edge"; "to spin Backside, you take off from your toe edge".
+  The entry is an S: frontside heel–toe–heel, backside heel–toe, changing edge at the set-up
+  point, the flat between the in-run and the lip, where the rider is most compact.
+- **The carve itself turns you.** "The toe edge takeoff already provides some spin momentum
+  and can be enough to get you all the way around" a backside 180. That is `air.carveCarry`,
+  and at its slow end the pre-rotation.
+- **Against the carve the edge is only grip.** Frontside off the toes "does not create the
+  Frontside momentum needed to spin, but it does give you an edge gripping against the
+  snow" to push away from; the upper body does the rest, wound and released as usual. A
+  style variant, learned after the default.
+- **Wind first, release at the lip.** Pre-wind on the approach or at the set-up point —
+  leading shoulder across and trailing arm back for frontside, opened up for backside —
+  eyes on the lip, released "right as you leave the lip". Faster release, faster spin.
+- **Leave straight and upright.** Change edge only while rolling up the lip; earlier and
+  "you will have made some of your rotation before you leave the jump", lose speed and drift
+  off the landing. A full heel carve off the lip drifts and goes "slightly inverted". The
+  edge angle comes from the hips and knees, the back stays stacked over the board.
+- **Not modelled.** A toe-edge takeoff pops harder ("bigger airtime than the heel edge
+  version"), and a hard carve tips a flat spin off axis. The second can't be separated from
+  a full wind-up while one stick sets both the edge and the wind-up.
+
+Sources: snowboardaddiction.com — How To Frontside 360 On Park Jumps, How To Backside 360
+On Park Jumps, How To Backside 180 On Park Jumps, How To Improve Your Backside 180s, How To
+Spin Frontside From The Toe Edge, How To Advanced Frontside 180, How To Spin 360's, 540's &
+720's, How To Frontside 540; whitelines.com — Frontside 360 with Ben Kilner, Slo Mo Trick
+Tips: Backside 180.
 
 **Flips (left stick Y, a flick).** A flip is the shoulders thrown forward or back at the
 pop. Because left stick Y is now also the tuck, flips read **stick travel in the last
