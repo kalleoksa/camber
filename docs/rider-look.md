@@ -5,8 +5,8 @@ The constraints there (render-side only, no cloth solver, replay reproduces clot
 silhouette view kept) apply unchanged and are not repeated here.
 
 Decision taken: **procedural**. No mesh files, no modelling tool, no new dependency.
-One exception since (2026-12): the boot and binding are a Blender-modelled mesh,
-`src/render/models/binding.glb` from `scripts/model-binding.py`. Rigid hard gear is where
+One exception since (2026-12): the boot, binding and goggles are Blender-modelled meshes,
+`src/render/models/*.glb` from `scripts/model-gear.py`. Rigid hard gear is where
 generated shapes looked most primitive; cloth and body stay procedural.
 
 ---

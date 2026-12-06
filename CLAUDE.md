@@ -18,10 +18,11 @@ Everything else (visual fidelity, feature count, terrain size) is negotiable.
 - Tweakpane for live parameter tuning.
 - Gamepad API directly. No input library.
 - No backend, no build step beyond Vite, no asset pipeline.
-  One agreed exception: rigid gear is a mesh file. The boot and binding are
-  `src/render/models/binding.glb`, written by `scripts/model-binding.py` (Blender) and loaded
-  with Three's own `GLTFLoader`. Rigid parts only — nothing skinned, no textures, no
-  animation data; colours stay in code (`BOARD` in `render/board.ts`).
+  One agreed exception: rigid gear is a mesh file. The boot and binding (`binding.glb`)
+  and the goggles (`goggles.glb`) live in `src/render/models/`, written by
+  `scripts/model-gear.py` (Blender) and loaded with Three's own `GLTFLoader`
+  (`render/model.ts`). Rigid parts only — nothing skinned, no textures, no animation
+  data; colours stay in code (`BOARD` in `render/board.ts`, `OUTFIT` in `render/outfit.ts`).
 
 **Do not add a dependency without asking first.** Especially: no physics engine
 (Rapier, Cannon, Ammo), no game framework, no ECS library, no state-management library,

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { camo, fabric, lcg } from './fabric.ts';
+import { loadModel, piece } from './model.ts';
+import gogglesUrl from './models/goggles.glb?url';
 
 /**
  * The dressed rider, step 9a (docs/rider-look.md): a park silhouette from your references —
@@ -40,16 +42,12 @@ export const OUTFIT = {
   mitt: 0x8c3f17, // burnt orange, a step darker than it looks on a swatch: the sun warms it
   palm: 0x17181b,
   // Goggles, from your reference: a matte white frame with a nose cutout, a big cylindrical
-  // rose-mirror lens over it, white strap with black edges.
+  // rose-mirror lens over it, white strap with black edges. Their shape is a modelled mesh
+  // (scripts/model-gear.py); these are its colours and where it sits.
   goggleFrame: 0xeeeeec,
   lens: ['#2a1620', '#7c3550', '#a8566f', '#4a1c2c'] as const, // top to bottom: shade, mirror, sky glint, chin
   strap: 0xf0f0f0,
   strapEdge: 0x16171a,
-  goggleWidth: 0.235, // m across the frame, round the head — past the cheekbones
-  goggleHeight: 0.1, // m, frame top to bottom
-  goggleNose: [0.064, 0.036] as const, // m, the nose cutout's width at the bottom and its height
-  goggleBorder: 0.008, // m of frame showing round the lens
-  goggleDepth: 0.028, // m from the face to the frame's front
   goggleY: 0.022, // m above the head's centre: over the eyes, worn
   // Face covered, from your reference: goggles down and a black face mask up under them, the nose
   // into the goggles' cutout. No skin shows.
@@ -351,7 +349,7 @@ function poseHem(hem: THREE.Object3D, thigh: THREE.Object3D, pelvis: THREE.Objec
   hem.position.copy(hemAt).applyQuaternion(hem.quaternion).negate().add(hemAt);
 }
 
-/** m the cuff sits back (+X) of the ankle point: about where the boot shaft's axis sits (SHAFT in scripts/model-binding.py). */
+/** m the cuff sits back (+X) of the ankle point: about where the boot shaft's axis sits (SHAFT in scripts/model-gear.py). */
 const CUFF_BACK = 0.015;
 
 /** m either side of the knee the leg blends from the thigh's bone to the shin's. */
@@ -1484,116 +1482,19 @@ function lensMap(): THREE.CanvasTexture {
   return t;
 }
 
-/**
- * The goggles' front outline, flat, in metres: a rounded rectangle `w` × `h` centred on 0 with
- * the nose cut up into its bottom edge.
- */
-function goggleOutline(w: number, h: number, nose: readonly [number, number], corner: number): THREE.Shape {
-  const [nw, nh] = nose;
-  const x = w / 2;
-  const y = h / 2;
-  const s = new THREE.Shape();
-  s.moveTo(-x + corner, -y);
-  s.lineTo(-nw / 2, -y);
-  // Up the side of the nose to a rounded bridge and down the other side.
-  s.quadraticCurveTo(-nw * 0.3, -y + nh * 0.75, -nw * 0.12, -y + nh);
-  s.quadraticCurveTo(0, -y + nh * 1.08, nw * 0.12, -y + nh);
-  s.quadraticCurveTo(nw * 0.3, -y + nh * 0.75, nw / 2, -y);
-  s.lineTo(x - corner, -y);
-  s.quadraticCurveTo(x, -y, x, -y + corner);
-  s.lineTo(x, y - corner);
-  s.quadraticCurveTo(x, y, x - corner, y);
-  s.lineTo(-x + corner, y);
-  s.quadraticCurveTo(-x, y, -x, y - corner);
-  s.lineTo(-x, -y + corner);
-  s.quadraticCurveTo(-x, -y, -x + corner, -y);
-  return s;
-}
+// Goggles are a modelled mesh (model.ts), in the head's frame about the goggles' centre.
+const goggleModel = await loadModel(gogglesUrl);
 
 /**
- * A flat outline made solid and bent round the head: its front a fan of rings from `centre`
- * out to the outline (fine enough to curve), its edge a wall `depth` deep back toward the face.
- * Flat u runs round a cylinder about Y whose front face has radius `front`; −X is straight ahead.
+ * Goggles worn, from your reference: a matte-white frame bent round the face with a cutout
+ * over the nose, a big cylindrical lens standing just proud of it, the strap round the head
+ * (under the hood when it's up).
  */
-function curvedPanel(outline: THREE.Shape, centre: THREE.Vector2, front: number, depth: number, material: THREE.Material): THREE.Mesh {
-  const edge = outline.getSpacedPoints(160);
-  edge.pop(); // the last repeats the first
-  const n = edge.length;
-  const steps = 8; // rings from the centre to the outline
-  const box = new THREE.Box2().setFromPoints(edge);
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const put = (u: number, v: number, r: number): void => {
-    const a = u / front;
-    pos.push(-r * Math.cos(a), v, r * Math.sin(a));
-    uv.push((u - box.min.x) / (box.max.x - box.min.x), (v - box.min.y) / (box.max.y - box.min.y));
-  };
-  put(centre.x, centre.y, front);
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    for (const p of edge) put(centre.x + (p.x - centre.x) * t, centre.y + (p.y - centre.y) * t, front);
-  }
-  // The wall: the outline again at the front and at the back.
-  const wall = pos.length / 3;
-  for (const p of edge) put(p.x, p.y, front);
-  for (const p of edge) put(p.x, p.y, front - depth);
-  const index: number[] = [];
-  const ring = (i: number, k: number): number => 1 + (i - 1) * n + (k % n);
-  // Wound so the front faces out (−X at u = 0) whichever way the outline runs: checked below.
-  for (let k = 0; k < n; k++) index.push(0, ring(1, k), ring(1, k + 1));
-  for (let i = 1; i < steps; i++) {
-    for (let k = 0; k < n; k++) index.push(ring(i, k), ring(i + 1, k), ring(i + 1, k + 1), ring(i, k), ring(i + 1, k + 1), ring(i, k + 1));
-  }
-  for (let k = 0; k < n; k++) {
-    const a = wall + k;
-    const b = wall + ((k + 1) % n);
-    index.push(a, a + n, b + n, a, b + n, b);
-  }
-  // THREE.Shape runs counter-clockwise here; if it ran the other way, flip every triangle.
-  if (THREE.ShapeUtils.isClockWise(edge)) {
-    for (let i = 0; i < index.length; i += 3) {
-      const t = index[i + 1] ?? 0;
-      index[i + 1] = index[i + 2] ?? 0;
-      index[i + 2] = t;
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, material);
-}
-
-/**
- * Goggles worn, from your reference: a deep matte-white frame bent round the face with a cutout
- * over the nose, the lens standing just proud of it inside a thin border, the strap round the
- * head (under the hood when it's up).
- */
-function goggles(): THREE.Group {
-  const o = OUTFIT;
+function goggles(): THREE.Object3D {
   const c = cloth();
-  const g = new THREE.Group();
-  const back = 0.102; // m, the frame's back against the face
-  const front = back + o.goggleDepth;
-  const w = o.goggleWidth;
-  const h = o.goggleHeight;
-  const b = o.goggleBorder;
-  const [nw, nh] = o.goggleNose;
-  const centre = new THREE.Vector2(0, nh / 2);
-  g.add(curvedPanel(goggleOutline(w, h, o.goggleNose, 0.026), centre, front, o.goggleDepth, c.frame));
-  // The lens: the outline inset by the border, over the nose too.
-  const lens = goggleOutline(w - 2 * b, h - 2 * b, [nw + 2 * b, nh], 0.02);
-  g.add(curvedPanel(lens, centre, front + 0.002, 0.004, c.lens));
-  // The strap: from the frame's sides round the back of the head.
-  const R = 0.116; // m, strap radius round the head at eye height
-  const ring = (r: number, hh: number, y: number, m: THREE.Material): THREE.Mesh => {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 32, 1, true), m);
-    mesh.position.y = y;
-    return mesh;
-  };
-  g.add(ring(R, 0.04, 0, c.strap), ring(R + 0.001, 0.004, 0.019, c.strapEdge), ring(R + 0.001, 0.004, -0.019, c.strapEdge));
-  g.position.set(0, o.goggleY, 0);
+  const materials: Record<string, THREE.Material> = { frame: c.frame, lens: c.lens, face: c.face, goggleStrap: c.strap, strapEdge: c.strapEdge };
+  const g = piece(goggleModel, 'goggles', (name) => materials[name]);
+  g.position.set(0, OUTFIT.goggleY, 0);
   return g;
 }
 

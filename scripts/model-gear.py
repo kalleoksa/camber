@@ -1,19 +1,30 @@
 """
-Boot and binding, modelled in Blender by script. Writes src/render/models/binding.glb.
+The rider's rigid gear, modelled in Blender by script: writes src/render/models/binding.glb
+and goggles.glb.
 
-  python3 scripts/model-binding.py [--blend out.blend] [--render dir]     (pip install bpy)
-  blender -b -P scripts/model-binding.py -- [--blend out.blend] [--render dir]
+  python3 scripts/model-gear.py [--blend dir] [--render dir]          (pip install bpy)
+  blender -b -P scripts/model-gear.py -- [--blend dir] [--render dir]
 
---blend also saves the scene, to carry on by hand; --render writes preview stills.
+--blend also saves each scene, to carry on by hand; --render writes preview stills.
 Written against Blender 5.3.
 
-Everything below is written in the game's binding frame (board.ts createBinding): origin at
-the ankle point the rig bolts the leg to, toe toward -X, +Y up, +Z the outside of the foot.
-The other foot is this one mirrored in Z, done at load. Metres.
+The boot and binding are written in the game's binding frame (board.ts createBinding):
+origin at the ankle point the rig bolts the leg to, toe toward -X, +Y up, +Z the outside of
+the foot. The other foot is this one mirrored in Z, done at load. Metres. Two objects come
+out: `fixed` (binding, toe strap, the boot's foot) and `shaft` (the boot's shaft, the ankle
+strap and the highback), which the rig tilts about the origin to follow the shin.
 
-Two objects come out: `fixed` (binding, straps, the boot's foot) and `shaft` (the boot's
-shaft and the highback), which the rig tilts about the origin to follow the shin. Material
-names are the BOARD palette keys in board.ts; the colours here are only for previews.
+Material names are palette keys in the game (BOARD in board.ts, the kit's materials in
+outfit.ts), which stay the palette: the colours here are only for previews.
+
+Reference: product photos of current bindings, boots and goggles (Whitelines' 2026-27 gear
+round-ups). What they agree on, and what is modelled: side rails sweeping up to a heel hoop,
+a tall highback standing in it, an ankle strap running up at about 45 degrees from beside the
+ankle with its ratchet outside, a cap strap over the toe; a boot with a deep rounded toe box
+and a heel ledge; goggles with a large cylindrical lens, a thin frame and a wide strap.
+A disc binding shows no mounting hardware once a boot is in it: the disc and its screws are
+under the footbed. What does show is that the boot is centred across the board, toe and heel
+overhanging the edges equally (board.ts bootSetback does that).
 """
 import math
 import os
@@ -25,12 +36,14 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'src', 'render', 'models', 'binding.glb')
+OUT = os.path.join(ROOT, 'src', 'render', 'models')
 
 PALETTE = {
     'chassis': 0xE6E8EA, 'footbed': 0x34363A, 'strap': 0x16171A, 'ratchet': 0xF2F2F2,
     'leanAdjuster': 0x6B6233, 'boot': 0x1C1D20, 'bootCuff': 0xD9D2BD, 'collar': 0x16171A,
     'midsole': 0xD9D2BD, 'outsole': 0x1B1B1B, 'lugs': 0x7FC4A4,
+    # Goggles: OUTFIT in outfit.ts. The lens takes its tint from a texture there.
+    'frame': 0xEEEEEC, 'lens': 0x7C3550, 'face': 0x1D1E21, 'goggleStrap': 0xF0F0F0, 'strapEdge': 0x16171A,
 }
 
 DECK = -0.062  # top of the board under the binding
@@ -98,7 +111,7 @@ def material(name):
     return _materials[name]
 
 
-def make(name, verts, faces, mats, face_mats=None, solidify=0.0, bevel=0.0, subsurf=0, sharp=40):
+def make(name, verts, faces, mats, face_mats=None, solidify=0.0, outward=False, bevel=0.0, subsurf=0, sharp=40, uvs=None, facing=None):
     """A mesh object from game-frame points, with modifiers applied and shading set."""
     me = bpy.data.meshes.new(name)
     me.from_pydata([G(v) for v in verts], [], faces)
@@ -108,12 +121,16 @@ def make(name, verts, faces, mats, face_mats=None, solidify=0.0, bevel=0.0, subs
     if face_mats:
         for p, i in zip(me.polygons, face_mats):
             p.material_index = i
+    if uvs:  # per vertex; only for meshes that take no modifiers
+        layer = me.uv_layers.new(name='UVMap')
+        for loop in me.loops:
+            layer.data[loop.index].uv = uvs[loop.vertex_index]
     ob = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(ob)
     if solidify:
         m = ob.modifiers.new('solid', 'SOLIDIFY')
         m.thickness = solidify
-        m.offset = 0
+        m.offset = 1 if outward else 0  # outward: grow along the face normals only
     if bevel:
         m = ob.modifiers.new('bevel', 'BEVEL')
         m.width = bevel
@@ -133,6 +150,10 @@ def make(name, verts, faces, mats, face_mats=None, solidify=0.0, bevel=0.0, subs
     bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if facing:  # an open sheet has no outside to find: say which way one of its faces looks
+        bm.faces.ensure_lookup_table()
+        if bm.faces[facing[0]].normal.dot(G(facing[1])) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
     me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
@@ -431,7 +452,8 @@ def hug(bvh, mid, apex, anchor_z, free=(0.12, 0.5), n=33, gap=0.0015, thick=0.00
     A strap's centreline: an arch from one anchor to the other in the plane through `mid`
     and `apex`, pulled onto the boot by ray so it lies on it, leaving the boot only at the
     ends where it runs out to its anchors. `lie` turns the band to lie flat on a sloping
-    surface (the toe box) rather than square to the arch. Returns points, tangents, normals.
+    surface (the toe box) rather than square to the arch. Returns points, tangents, normals,
+    and how far each point is held on the boot (0 at an anchor, 1 where it lies on it).
     """
     mid, apex = Vector(mid), Vector(apex)
     up = (apex - mid).normalized()
@@ -450,39 +472,56 @@ def hug(bvh, mid, apex, anchor_z, free=(0.12, 0.5), n=33, gap=0.0015, thick=0.00
     for _ in range(ease):
         eased = [eased[0]] + [max((eased[i - 1] + eased[i] * 2 + eased[i + 1]) / 4, reach[i]) for i in range(1, n - 1)] + [eased[-1]]
         nrm = [nrm[0]] + [(nrm[i - 1] + nrm[i] * 2 + nrm[i + 1]).normalized() for i in range(1, n - 1)] + [nrm[-1]]
-    pts = []
+    pts, hold = [], []
     for i in range(n):
         phi = math.pi * i / (n - 1)
         anchor = mid + zax * (anchor_z if phi < math.pi / 2 else -anchor_z)
         s = smooth(free[0], free[1], min(phi, math.pi - phi))
         pts.append(anchor.lerp(mid + rays[i] * (eased[i] + gap + thick / 2), s))
+        hold.append(s)
         nrm[i] = rays[i].lerp(nrm[i], s * lie).normalized()
     for _ in range(2):
         pts = [pts[0]] + [(pts[i - 1] + pts[i] * 2 + pts[i + 1]) / 4 for i in range(1, n - 1)] + [pts[-1]]
     tan = [(pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(n)]
     nrm = [(nrm[i] - tan[i] * nrm[i].dot(tan[i])).normalized() for i in range(n)]
-    return pts, tan, nrm
+    return pts, tan, nrm, hold
 
 
-def band(name, path, width, thick, mat, lift=0.0, span=(0.0, 1.0)):
-    """A padded band along a strap path. `width(u)` over u = 0 (outside anchor) .. 1."""
-    pts, tan, nrm = path
+def band(name, path, bvh, width, thick, mat, gap=0.002, lift=0.0, span=(0.0, 1.0), across=4):
+    """
+    A band along a strap path, `width(u)` wide over u = 0 (outside anchor) .. 1. Every point
+    across it is dropped onto the boot by ray, so its whole underside lies `gap` off the
+    surface, then it is thickened outward: it cannot cut into what it is strapped over.
+    """
+    pts, tan, nrm, hold = path
     n = len(pts)
-    frames = []
+    verts, rows = [], 0
     for i in range(n):
         u = i / (n - 1)
         if u < span[0] or u > span[1]:
             continue
         A = tan[i].cross(nrm[i]).normalized()
         N = A.cross(tan[i])
-        frames.append((pts[i] + N * lift, A, N, width(u) / 2, thick / 2))
-    v, f = sweep(frames, thick * 0.45, 2)
-    return make(name, v, f, mat)
+        for k in range(across + 1):
+            base = pts[i] + A * ((2 * k / across - 1) * width(u) / 2) - N * (thick / 2)
+            hit = bvh.ray_cast(G(base + N * 0.05), G(-N), 0.1)[0]
+            on = Vector((hit.x, hit.z, -hit.y)) + N * gap if hit else base
+            # Never below where the run to the anchor puts it, so the ends stay straight.
+            if (on - base).dot(N) < 0:
+                on = base
+            verts.append(base.lerp(on, hold[i]) + N * lift)
+        rows += 1
+    w = across + 1
+    faces = [(r * w + k, r * w + k + 1, (r + 1) * w + k + 1, (r + 1) * w + k) for r in range(rows - 1) for k in range(across)]
+    a, b, c = (Vector(verts[q]) for q in faces[len(faces) // 2][:3])
+    if (b - a).cross(c - a).dot(nrm[n // 2]) < 0:  # wound to face out, for the thickening
+        faces = [f[::-1] for f in faces]
+    return make(name, verts, faces, mat, solidify=thick, outward=True, sharp=50)
 
 
 def ratchet(name, path, u, size):
     """A buckle on the outside run of a strap: a base, an open lever lying up the strap."""
-    pts, tan, nrm = path
+    pts, tan, nrm, _ = path
     i = round(u * (len(pts) - 1))
     T = tan[i]
     A = T.cross(nrm[i]).normalized()
@@ -501,7 +540,7 @@ def ratchet(name, path, u, size):
 
 def teeth(name, path, u0, u1, count):
     """The ladder's ridges, below the buckle."""
-    pts, tan, nrm = path
+    pts, tan, nrm, _ = path
     parts = []
     for k in range(count):
         i = round((u0 + (u1 - u0) * k / max(count - 1, 1)) * (len(pts) - 1))
@@ -524,7 +563,7 @@ def join(name, parts):
     return ob
 
 
-def build():
+def build_binding():
     fixed, shaft = [], []
 
     # Boot.
@@ -553,29 +592,31 @@ def build():
 
     # Binding chassis.
     fixed += [baseplate(), footbed(), hoop()]
+    # The ankle strap pivots on the hoop beside the ankle, close to the axis the shaft tilts about.
+    pivot = hoop_at(0.02, 1)
     for side in (1, -1):
         z = side * (WALL_OUT + 0.0005)
-        pivot = hoop_at(0.05, side)
         fixed.append(bolt(f'pivot{side}', (pivot.x, pivot.y, side * 0.0715), (0, 0, side), 0.008, 0.004))
         fixed.append(bolt(f'toebolt{side}', (-0.103, DECK + 0.011, z), (0, 0, side), 0.0055, 0.0035))
 
-    # Ankle strap: from the hoop's sides up over the instep.
-    anchor = hoop_at(0.05, 1)
-    ankle = hug(boot_bvh, (0.05, anchor.y, 0), (-0.072, 0.076, 0), 0.0745, free=(0.05, 0.42), gap=0.002, ease=10)
-    fixed.append(band('ankle', ankle, lambda u: 0.022 + 0.036 * smooth(0.14, 0.4, min(u, 1 - u)), 0.007, 'strap'))
-    fixed.append(band('anklepad', ankle, lambda u: 0.012 + 0.022 * smooth(0.3, 0.5, min(u, 1 - u)), 0.005, 'strap', lift=0.0035, span=(0.3, 0.7)))
-    fixed += ratchet('ankler', ankle, 0.17, 1.0) + teeth('anklet', ankle, 0.03, 0.11, 5)
+    # Ankle strap: from the pivots up over the front of the ankle at 45 degrees. It rides with
+    # the shaft: a boot flexes under its strap, and a strap fixed to the binding would be run
+    # through by the shaft every time the shin leans.
+    ankle = hug(boot_bvh, (pivot.x, pivot.y, 0), (pivot.x - 0.085, pivot.y + 0.085, 0), 0.0745, free=(0.05, 0.42), ease=10)
+    shaft.append(band('ankle', ankle, boot_bvh, lambda u: 0.022 + 0.04 * smooth(0.14, 0.4, min(u, 1 - u)), 0.006, 'strap'))
+    shaft.append(band('anklepad', ankle, boot_bvh, lambda u: 0.012 + 0.024 * smooth(0.3, 0.5, min(u, 1 - u)), 0.004, 'strap', lift=0.006, span=(0.3, 0.7)))
+    shaft += ratchet('ankler', ankle, 0.19, 1.0) + teeth('anklet', ankle, 0.04, 0.12, 5)
 
-    # Toe strap: a cap over the front of the toe box.
+    # Toe strap: a cap over the front of the toe box, on the foot.
     toe = hug(boot_bvh, (-0.103, DECK + 0.011, 0), (-0.156, 0.03, 0), 0.0745, free=(0.04, 0.33), thick=0.006, lie=0.7)
-    fixed.append(band('toe', toe, lambda u: 0.018 + 0.024 * smooth(0.16, 0.38, min(u, 1 - u)), 0.006, 'strap'))
-    fixed.append(band('toepad', toe, lambda u: 0.01 + 0.016 * smooth(0.3, 0.5, min(u, 1 - u)), 0.004, 'strap', lift=0.003, span=(0.3, 0.7)))
+    fixed.append(band('toe', toe, boot_bvh, lambda u: 0.018 + 0.024 * smooth(0.16, 0.38, min(u, 1 - u)), 0.005, 'strap'))
+    fixed.append(band('toepad', toe, boot_bvh, lambda u: 0.01 + 0.016 * smooth(0.3, 0.5, min(u, 1 - u)), 0.003, 'strap', lift=0.005, span=(0.3, 0.7)))
     fixed += ratchet('toer', toe, 0.2, 0.78) + teeth('toet', toe, 0.03, 0.13, 4)
 
     # Highback and its forward-lean block ride with the shaft.
     shaft += [highback(), lean_block()]
 
-    return join('fixed', fixed), join('shaft', shaft)
+    return [join('fixed', fixed), join('shaft', shaft)]
 
 
 def duplicate(ob):
@@ -585,14 +626,106 @@ def duplicate(ob):
     return copy
 
 
+# ---------------------------------------------------------------- goggles
+
+# In the head's frame (outfit.ts): origin at the goggles' centre on the head, -X straight
+# ahead, +Y up. The frame is bent round the face about Y. Sizes from the reference photos:
+# a big cylindrical lens in a thin frame, a nose cutout, a wide strap.
+GOGGLE_FRONT = 0.130  # radius of the frame's front, from the head's axis
+GOGGLE_BACK = 0.102  # radius at the face, where the foam sits
+GOGGLE_W, GOGGLE_H = 0.235, 0.104  # round the face, and top to bottom
+GOGGLE_BORDER = 0.007  # frame showing round the lens
+GOGGLE_NOSE = (0.062, 0.038)  # the cutout's width at the bottom, and its height
+STRAP_R = 0.116
+
+
+def goggle_edge(u, grow=1.0, inset=0.0):
+    """Top and bottom of the outline at arc length `u` round the face."""
+    U = GOGGLE_W / 2 * grow - inset
+    H = GOGGLE_H / 2 * grow - inset
+    k = clamp(abs(u) / U)
+    side = (1 - k**3.4) ** (1 / 3.4)  # square shoulders, round ends at the temples
+    top = H * side + 0.004 * (1 - k * k) * side  # a slight arch over the brow
+    cheek = 0.007 * math.exp(-((abs(u) - 0.062) / 0.03) ** 2) * side  # it dips over the cheeks
+    nw, nh = GOGGLE_NOSE[0] + 2 * inset, GOGGLE_NOSE[1]
+    nose = nh * (0.5 + 0.5 * math.cos(math.pi * clamp(abs(u) / (nw / 2)))) ** 0.75
+    return top, -H * side - cheek + nose * side
+
+
+def goggle_point(u, v, r):
+    """Bent round the face: `u` is arc length at the front radius. A little curve up and down too."""
+    a = u / GOGGLE_FRONT
+    rr = r - v * v / (2 * 0.2)
+    return (-rr * math.cos(a), v, rr * math.sin(a))
+
+
+def goggle_loop(r, grow=1.0, inset=0.0, n=44):
+    U = GOGGLE_W / 2 * grow - inset
+    us = spread(-U, U, n)
+    top = [(u, goggle_edge(u, grow, inset)[0]) for u in us]
+    bottom = [(u, goggle_edge(u, grow, inset)[1]) for u in reversed(us[1:-1])]
+    return [goggle_point(u, v, r) for u, v in top + bottom]
+
+
+def build_goggles():
+    parts = []
+    # Lens: a sheet with UVs running 0 at its bottom to 1 at its top, for the tint in outfit.ts.
+    U = GOGGLE_W / 2 - GOGGLE_BORDER
+    us = spread(-U, U, 28)
+    rows = 6
+    verts, uvs = [], []
+    lo = min(goggle_edge(u, inset=GOGGLE_BORDER)[1] for u in us)
+    hi = max(goggle_edge(u, inset=GOGGLE_BORDER)[0] for u in us)
+    for u in us:
+        top, bottom = goggle_edge(u, inset=GOGGLE_BORDER)
+        for k in range(rows + 1):
+            v = bottom + (top - bottom) * k / rows
+            verts.append(goggle_point(u, v, GOGGLE_FRONT + 0.002))
+            uvs.append((0.5 + u / (2 * U), (v - lo) / (hi - lo)))
+    w = rows + 1
+    faces = [((j + 1) * w + k, (j + 1) * w + k + 1, j * w + k + 1, j * w + k) for j in range(len(us) - 1) for k in range(rows)]
+    parts.append(make('lens', verts, faces, 'lens', uvs=uvs, sharp=80, facing=(len(faces) // 2, (-1, 0, 0))))
+
+    # Frame: a lip under the lens's edge, the front face, the wall back toward the face, foam.
+    rings = [goggle_loop(GOGGLE_FRONT - 0.002, inset=GOGGLE_BORDER + 0.002), goggle_loop(GOGGLE_FRONT + 0.0005, inset=GOGGLE_BORDER - 0.001),
+             goggle_loop(GOGGLE_FRONT, grow=1.0), goggle_loop(GOGGLE_FRONT - 0.004, grow=1.025),
+             goggle_loop(GOGGLE_FRONT - 0.018, grow=1.05), goggle_loop(GOGGLE_BACK + 0.004, grow=1.06), goggle_loop(GOGGLE_BACK - 0.004, grow=1.05)]
+    v, f = loft(rings, cap=False)
+    n = len(rings[0])
+    face_mats = [1 if j >= len(rings) - 2 else 0 for j in range(len(rings) - 1) for _ in range(n)]
+    parts.append(make('frame', v, f, ['frame', 'face'], face_mats, sharp=38, facing=(n + n // 4, (-1, 0, 0))))
+
+    # Strap: from inside the frame's sides round the back of the head, dark edges top and bottom.
+    a0, seg = 0.8, 30
+    for name, mat, y0, y1, r in (('strap', 'goggleStrap', -0.017, 0.017, STRAP_R), ('edge-top', 'strapEdge', 0.017, 0.021, STRAP_R), ('edge-bottom', 'strapEdge', -0.021, -0.017, STRAP_R)):
+        ring = []
+        for i in range(seg + 1):
+            a = a0 + (math.tau - 2 * a0) * i / seg
+            ring.append([(-r * math.cos(a), y, r * math.sin(a)) for y in (y0, y1)])
+        v, f = loft(ring, closed=False, cap=False)
+        parts.append(make(name, v, f, mat, solidify=0.0025, sharp=60))
+    return [join('goggles', parts)]
+
+
+# ---------------------------------------------------------------- output
+
 def triangles(ob):
     ob.data.calc_loop_triangles()
     return len(ob.data.loop_triangles)
 
 
-def render(directory):
-    """Preview stills: a mock deck and snow, four orthographic views. Cycles, CPU."""
-    os.makedirs(directory, exist_ok=True)
+def export(name, objects):
+    path = os.path.join(OUT, name)
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in objects:
+        ob.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True,
+                              export_apply=True, export_texcoords=True, export_animations=False)
+    print(name, ', '.join(f'{ob.name} {triangles(ob)} triangles' for ob in objects), f'- {os.path.getsize(path)} bytes')
+
+
+def stage():
+    """Light and camera for preview stills. Cycles, on the CPU."""
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 24
@@ -609,45 +742,62 @@ def render(directory):
     sun.data.angle = 0.05
     sun.rotation_euler = (math.radians(50), 0, math.radians(-50))
     scene.collection.objects.link(sun)
-    deck = bpy.data.meshes.new('deck')
-    deck.from_pydata([G(p) for p in ((-0.14, DECK, -0.5), (0.14, DECK, -0.5), (0.14, DECK, 0.5), (-0.14, DECK, 0.5))], [], [(0, 3, 2, 1)])
-    m = bpy.data.materials.new('deckmat')
-    m.use_nodes = True
-    m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.01, 0.15, 0.11, 1)
-    deck.materials.append(m)
-    scene.collection.objects.link(bpy.data.objects.new('deck', deck))
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
     cam.data.type = 'ORTHO'
     scene.collection.objects.link(cam)
     scene.camera = cam
-    target = G((-0.02, 0.04, 0))
-    views = {'side': ((0.0, 0.05, 1.0), 0.42), 'front34': ((-0.8, 0.45, 0.7), 0.42), 'back34': ((0.8, 0.4, 0.75), 0.42),
-             'inside34': ((-0.7, 0.4, -0.8), 0.42), 'top': ((-0.001, 1.0, 0.0), 0.42), 'toe': ((-0.75, 0.3, 0.45), 0.24)}
+    return cam
+
+
+def shoot(cam, directory, views, target):
     for name, (direction, scale) in views.items():
         d = G(direction).normalized()
-        cam.location = target + d * 2
+        cam.location = G(target) + d * 2
         cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
         cam.data.ortho_scale = scale
-        scene.render.filepath = os.path.join(directory, name + '.png')
+        bpy.context.scene.render.filepath = os.path.join(directory, name + '.png')
         bpy.ops.render.render(write_still=True)
+
+
+def mock_deck():
+    """The board under the front binding, where the game puts it: for previews only."""
+    setback, duck, half = 0.025, 0.26, 0.1364  # board.ts bootSetback, stanceFront; half-width at the foot
+    c, s = math.cos(duck), math.sin(duck)
+    corners = []
+    for bx, bz in ((-half, -0.3), (half, -0.3), (half, 0.3), (-half, 0.3)):
+        x, z = bx - setback, bz  # from the ankle, still in the board's axes
+        corners.append((x * c - z * s, DECK, x * s + z * c))
+    deck = bpy.data.meshes.new('deck')
+    deck.from_pydata([G(p) for p in corners], [], [(0, 3, 2, 1)])
+    m = bpy.data.materials.new('deckmat')
+    m.use_nodes = True
+    m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.01, 0.15, 0.11, 1)
+    deck.materials.append(m)
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('deck', deck))
 
 
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    fixed, shaft = build()
-    print(f'fixed {triangles(fixed)} triangles, shaft {triangles(shaft)} triangles')
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    bpy.ops.object.select_all(action='DESELECT')
-    fixed.select_set(True)
-    shaft.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True,
-                              export_apply=True, export_texcoords=False, export_animations=False)
-    print('wrote', OUT, os.path.getsize(OUT), 'bytes')
-    if '--blend' in argv:
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(argv[argv.index('--blend') + 1]))
-    if '--render' in argv:
-        render(os.path.abspath(argv[argv.index('--render') + 1]))
+    option = lambda flag: os.path.abspath(argv[argv.index(flag) + 1]) if flag in argv else None
+    os.makedirs(OUT, exist_ok=True)
+    for name, build, views, target in (
+        ('binding', build_binding, {'side': ((0.0, 0.05, 1.0), 0.42), 'front34': ((-0.8, 0.45, 0.7), 0.42), 'back34': ((0.8, 0.4, 0.75), 0.42),
+                                    'inside34': ((-0.7, 0.4, -0.8), 0.42), 'top': ((-0.001, 1.0, 0.0), 0.5), 'toe': ((-0.75, 0.3, 0.45), 0.24)}, (-0.02, 0.04, 0)),
+        ('goggles', build_goggles, {'front': ((-1.0, 0.0, 0.0), 0.3), 'front34': ((-0.8, 0.15, 0.6), 0.3), 'side': ((0.0, 0.0, 1.0), 0.3),
+                                    'top': ((-0.001, 1.0, 0.0), 0.3)}, (-0.05, 0, 0)),
+    ):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        _materials.clear()
+        objects = build()
+        export(name + '.glb', objects)
+        if option('--blend'):
+            bpy.ops.wm.save_as_mainfile(filepath=os.path.join(option('--blend'), name + '.blend'))
+        if option('--render'):
+            os.makedirs(os.path.join(option('--render'), name), exist_ok=True)
+            cam = stage()
+            if name == 'binding':
+                mock_deck()
+            shoot(cam, os.path.join(option('--render'), name), views, target)
 
 
 main()

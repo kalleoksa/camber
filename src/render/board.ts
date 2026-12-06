@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { fabric, lcg } from './fabric.ts';
+import { loadModel, piece } from './model.ts';
 import bindingUrl from './models/binding.glb?url';
 
 /**
@@ -220,40 +220,22 @@ export function createDeck(): THREE.Group {
   return group;
 }
 
-/**
- * The boot and binding are a modelled mesh (scripts/model-binding.py writes the file): two
- * rigid pieces, `fixed` and `shaft`, in the frame createBinding documents. Its materials are
- * named for BOARD's colours, which stay the palette — the file carries shape only.
- */
-type Gear = { fixed: THREE.Object3D; shaft: THREE.Object3D };
-
-async function loadGear(): Promise<Gear> {
-  const gltf = await new GLTFLoader().loadAsync(bindingUrl);
-  const materials = new Map<string, THREE.Material>();
-  gltf.scene.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const name = (o.material as THREE.Material).name;
-    const color = (BOARD as Record<string, number>)[name];
-    if (color === undefined) throw new Error(`binding.glb: no BOARD colour named "${name}"`);
-    let material = materials.get(name);
-    if (!material) materials.set(name, (material = fabric(color, { roughness: 0.6 })));
-    o.material = material;
-    o.castShadow = true;
-  });
-  const piece = (name: string): THREE.Object3D => {
-    const o = gltf.scene.getObjectByName(name);
-    if (!o) throw new Error(`binding.glb: no object named "${name}"`);
-    return o;
-  };
-  return { fixed: piece('fixed'), shaft: piece('shaft') };
+// The boot and binding are a modelled mesh (model.ts): two rigid pieces, `fixed` and `shaft`,
+// in the frame createBinding documents, coloured from BOARD by material name. Loaded once,
+// before anything can build a rig: importing this module waits for it.
+const gear = await loadModel(bindingUrl);
+const gearMaterials = new Map<string, THREE.Material>();
+function gearMaterial(name: string): THREE.Material | undefined {
+  const color = (BOARD as Record<string, unknown>)[name];
+  if (typeof color !== 'number') return undefined;
+  let m = gearMaterials.get(name);
+  if (!m) gearMaterials.set(name, (m = fabric(color, { roughness: 0.6 })));
+  return m;
 }
-
-// Loaded once, before anything can build a rig: importing this module waits for it.
-const gear = await loadGear();
 
 export type Binding = {
   group: THREE.Group;
-  /** Boot shaft and highback, pivoting at the ankle to follow the shin. */
+  /** Boot shaft, ankle strap and highback, pivoting at the ankle to follow the shin. */
   shaft: THREE.Group;
 };
 
@@ -266,8 +248,8 @@ export type Binding = {
 export function createBinding(angle: number, outside: 1 | -1): Binding {
   const g = new THREE.Group();
   const shaft = new THREE.Group();
-  const fixed = gear.fixed.clone();
-  const cuff = gear.shaft.clone();
+  const fixed = piece(gear, 'fixed', gearMaterial);
+  const cuff = piece(gear, 'shaft', gearMaterial);
   fixed.scale.z = cuff.scale.z = outside;
   shaft.add(cuff);
   g.add(fixed, shaft);
