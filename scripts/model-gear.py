@@ -716,15 +716,16 @@ def build_goggles():
 # The mitt, in the hand frame rig.ts sets: origin at the wrist, +Y to the fingertips, +Z the back
 # of the hand, thumb toward +X (the other hand is this one mirrored in X, at load).
 # (y, half-width, depth to the back, depth to the palm, centre toward the palm): a short cuff
-# that goes up inside the sleeve, a cinched wrist, a boxy hand with the fingers curled a little
-# so it reads as a hand at rest rather than a paddle. Within 4 cm of the hand's plane on the
-# palm side, which is what a grab leaves between the hand and the deck (rig.ts DECK_HAND_Y).
-MITT = [(-0.110, 0.050, 0.034, 0.032, 0.0), (-0.060, 0.052, 0.035, 0.033, 0.0), (-0.030, 0.054, 0.036, 0.034, 0.0),
-        (-0.010, 0.049, 0.032, 0.030, 0.0), (0.012, 0.058, 0.038, 0.033, 0.0), (0.040, 0.065, 0.043, 0.035, 0.0),
-        (0.070, 0.066, 0.042, 0.034, 0.003), (0.095, 0.060, 0.035, 0.032, 0.008), (0.110, 0.048, 0.025, 0.027, 0.012),
-        (0.119, 0.028, 0.013, 0.015, 0.015)]
+# that goes up inside the sleeve, a cinched wrist, a flat hand about twice as wide as it is thick
+# with the fingers curled, so it reads as a hand at rest rather than a paddle or a boxing glove.
+# The fingertips curl to 4 cm from the hand's plane on the palm side, which is what a grab
+# leaves between the hand and the deck (rig.ts DECK_HAND_Y): they touch it, the palm is cupped.
+MITT = [(-0.110, 0.046, 0.030, 0.028, 0.0), (-0.060, 0.047, 0.031, 0.029, 0.0), (-0.030, 0.048, 0.031, 0.029, 0.0),
+        (-0.010, 0.042, 0.027, 0.025, 0.0), (0.012, 0.050, 0.030, 0.026, 0.0), (0.040, 0.056, 0.032, 0.027, 0.0),
+        (0.072, 0.057, 0.031, 0.026, 0.004), (0.100, 0.052, 0.026, 0.024, 0.011), (0.117, 0.042, 0.019, 0.020, 0.017),
+        (0.127, 0.024, 0.010, 0.012, 0.022)]
 MITT_WRIST = 0.0  # the seam the palm leather starts from
-MITT_TIP = 0.101  # above this the leather wraps over the fingertips onto the back
+MITT_TIP = 0.108  # above this the leather wraps over the fingertips onto the back
 
 
 def mitt_at(y):
@@ -766,7 +767,7 @@ def welt(name, bvh, path, width, thick, mat):
 
 def build_mitt():
     n = 20
-    ys = [-0.110, -0.085, -0.060, -0.040, -0.024, -0.010, 0.0, 0.012, 0.026, 0.040, 0.055, 0.070, 0.083, 0.095, 0.101, 0.110, 0.119]
+    ys = [-0.110, -0.085, -0.060, -0.040, -0.024, -0.010, 0.0, 0.012, 0.026, 0.040, 0.056, 0.072, 0.086, 0.099, 0.108, 0.118, 0.127]
     rings = [[mitt_point(y, math.tau * (i + 0.5) / n) for i in range(n)] for y in ys]
     v, f = loft(rings)
     mats = []
@@ -779,12 +780,12 @@ def build_mitt():
     hand = make('hand', v, f, ['mitt', 'palm'], mats, subsurf=1, sharp=60)
 
     # Thumb: a lobe off the side of the palm, lying along the hand. Leather inside, shell outside.
-    base, tip = Vector((0.046, -0.004, -0.010)), Vector((0.083, 0.068, -0.020))
+    base, tip = Vector((0.040, -0.002, -0.008)), Vector((0.071, 0.070, -0.017))
     axis = (tip - base).normalized()
     A = axis.cross(Vector((0, 0, 1))).normalized()
     B = A.cross(axis)
     m = 10
-    sections = [(-0.012, 0.016), (0.0, 0.021), (0.3, 0.0225), (0.6, 0.021), (0.82, 0.018), (0.95, 0.012), (1.0, 0.005)]
+    sections = [(-0.012, 0.013), (0.0, 0.017), (0.3, 0.018), (0.6, 0.017), (0.82, 0.0145), (0.95, 0.01), (1.0, 0.004)]
     length = (tip - base).length
     rings = [[tuple(base + axis * (t * length) + (A * math.cos(a) + B * math.sin(a) * 0.9) * r) for a in [math.tau * (i + 0.5) / m for i in range(m)]]
              for t, r in sections]
@@ -798,11 +799,11 @@ def build_mitt():
     ring = [mitt_point(MITT_WRIST, math.tau * i / 40, 0.0006) for i in range(40)]
     v, f = loft([[(x, y - 0.0015, z) for x, y, z in ring], [(x, y + 0.0015, z) for x, y, z in ring]], cap=False)
     parts.append(make('wristseam', v, f, 'mittSeam', solidify=0.0008, outward=True, sharp=50))
-    across = [(x, 0.084 + 0.006 * math.cos(x / 0.052 * 1.4)) for x in spread(-0.052, 0.05, 14)]
+    across = [(x, 0.09 + 0.006 * math.cos(x / 0.045 * 1.4)) for x in spread(-0.045, 0.043, 14)]
     parts.append(welt('seam-across', bvh, across, 0.003, 0.0008, 'mittSeam'))
-    down = [(-0.014 + 0.004 * t, 0.088 - 0.042 * t) for t in [i / 8 for i in range(9)]]
+    down = [(-0.012 + 0.004 * t, 0.094 - 0.046 * t) for t in [i / 8 for i in range(9)]]
     parts.append(welt('seam-down', bvh, down, 0.003, 0.0008, 'mittSeam'))
-    zip_path = [(0.034 - 0.078 * t, 0.014 + 0.026 * t) for t in [i / 10 for i in range(11)]]
+    zip_path = [(0.03 - 0.068 * t, 0.014 + 0.026 * t) for t in [i / 10 for i in range(11)]]
     parts.append(welt('zip', bvh, zip_path, 0.008, 0.0014, 'palm'))
     end = on_mitt(bvh, zip_path[-1][0] + 0.004, zip_path[-1][1] + 0.006, 0.0025)
     parts.append(box('puller', end, (0.95, 0.3, 0), (-0.3, 0.95, 0), (0, 0, 1), 0.004, 0.008, 0.0018, 'palm', r=0.0015))
