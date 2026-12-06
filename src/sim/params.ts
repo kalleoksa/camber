@@ -530,7 +530,7 @@ export const params = {
     sunIntensity: 5.5,
     fill: 1.6, // blue sky fill: how light the shadows are
     toneMap: 1, // 0 none (clips), 1 Neutral, 2 ACES, 3 AgX. Neutral is linear to ~0.8 and only rolls off the top, so snow keeps its texture and hue
-    exposure: 1.3, // multiplier into the tone map; the sun and fill are set against it
+    exposure: 0.9, // multiplier into the tone map; the sun and fill are set against it. At 1.3 sunlit snow sat in the roll-off, every face the same white
     shadowSize: 160, // m, side of the square of ground the shadow map covers
     shadowAhead: 55, // m ahead of the camera the square is centred
     shadowMap: 2048, // px per side
