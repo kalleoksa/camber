@@ -9,9 +9,9 @@ import { length, vec3, type Vec3 } from '../sim/vec3.ts';
 import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
-import { createLight } from './light.ts';
+import { createLight, type Light } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTreeMesh, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, type Secondary } from './secondary.ts';
@@ -164,6 +164,8 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
 
 export type SceneView = {
   renderer: THREE.WebGLRenderer;
+  /** The sun and sky fill, for effects that light themselves (the spray). */
+  light: Light;
   scene: THREE.Scene;
   /** The terrain mesh, chunked; `update` each frame sharpens it round the camera. */
   ground: TerrainMesh;
@@ -757,6 +759,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
   let trees: THREE.InstancedMesh | undefined;
+  let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
@@ -769,7 +772,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       trees.dispose();
     }
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles) : undefined;
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
     if (trees) scene.add(trees);
     if (lifts) scene.add(lifts.near);
@@ -1097,6 +1100,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       return slope;
     },
     renderer,
+    light,
     scene,
     rider: rig.root,
     drivers,
@@ -1226,6 +1230,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     updateLight(camera, params) {
       light.update(camera, params);
+      treeSnow = params.light.treeSnow;
+      if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
     },

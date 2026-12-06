@@ -208,7 +208,7 @@ addEventListener('resize', view.resize);
 new ResizeObserver(() => view.resize()).observe(view.renderer.domElement);
 view.resize();
 
-const spray = createSpray();
+const spray = createSpray(view.light);
 const powder = createPowder();
 const tracks = createTracks();
 view.scene.add(spray.object);

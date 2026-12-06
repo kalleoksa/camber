@@ -1100,6 +1100,7 @@
   "golden": 1,
   "sunElevation": 0.2,
   "sunAzimuth": -0.8726646259971648,
-  "exposure": 0.7
+  "exposure": 0.7,
+  "treeSnow": 0.9
  }
 }

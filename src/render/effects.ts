@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Params } from '../sim/params.ts';
 import { createContact, type Terrain } from '../sim/terrain.ts';
+import type { Light } from './light.ts';
 import type { RiderView } from './scene.ts';
 
 const MAX_PARTICLES = 2000;
@@ -17,15 +18,22 @@ const VERTEX = `
   }
 `;
 
+// Lit like the snow it came from (tint, set from the sun and sky each frame) and tone-mapped
+// with the scene, so at golden hour it is the slope's pink, not a paper white.
 const FRAGMENT = `
+  uniform vec3 tint;
   varying float vAlpha;
   void main() {
     vec2 d = gl_PointCoord - vec2(0.5);
     float r = dot(d, d);
     if (r > 0.25) discard;
-    gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha * (1.0 - r * 4.0));
+    gl_FragColor = vec4(tint, vAlpha * (1.0 - r * 4.0));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
+const SPRAY_ALBEDO = 0.9; // snow's
+const SPRAY_SUN = 0.6; // the cosine a puff faces the sun at, on average
 
 export type Spray = {
   object: THREE.Points;
@@ -38,7 +46,7 @@ export type Spray = {
  * nothing, a hard carve throws a wall of it. In untracked powder (`snow` 1) the base throws
  * a bow wave even running straight, and every particle is lighter: higher, bigger, longer.
  */
-export function createSpray(): Spray {
+export function createSpray(light: Light): Spray {
   const positions = new Float32Array(MAX_PARTICLES * 3);
   const alphas = new Float32Array(MAX_PARTICLES);
   const scales = new Float32Array(MAX_PARTICLES);
@@ -56,9 +64,12 @@ export function createSpray(): Spray {
   geometry.setDrawRange(0, MAX_PARTICLES);
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
 
+  const tint = new THREE.Color(1, 1, 1);
+  const lit = new THREE.Color();
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
+    uniforms: { tint: { value: tint } },
     transparent: true,
     depthWrite: false,
   });
@@ -100,6 +111,9 @@ export function createSpray(): Spray {
     object,
 
     update(view, params, dt, snow) {
+      // Lambert's albedo/π × (sun + sky), as the snow below gets it.
+      tint.copy(light.sun.color).multiplyScalar(light.sun.intensity * SPRAY_SUN);
+      tint.add(lit.copy(light.fill.color).multiplyScalar(light.fill.intensity)).multiplyScalar(SPRAY_ALBEDO / Math.PI);
       loft = 1 + (params.spray.powderLoft - 1) * snow;
       up.set(view.groundNormal.x, view.groundNormal.y, view.groundNormal.z).normalize();
       forward.set(Math.sin(view.heading), 0, Math.cos(view.heading));
