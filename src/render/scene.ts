@@ -1139,7 +1139,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     updateRider(view, params, poseMode, secondary, dt) {
       const frameDt = Math.min(dt, MAX_FRAME_DT);
-      rig.root.position.set(view.position.x, view.position.y, view.position.z);
+      // The suck-up draws the board up off the body's path (air.suckUp); the hips came down by as much.
+      rig.root.position.set(view.position.x + secondary.drawX, view.position.y + secondary.drawY, view.position.z + secondary.drawZ);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
       tumbleAngle =
         view.mode === 'bailed'

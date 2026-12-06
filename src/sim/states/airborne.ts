@@ -202,6 +202,39 @@ export function stepAirborne(
     p.z += (upBefore.z - upAfter.z) * com + upBefore.z * dc;
     state.com = com;
   } else state.com = 0;
+  // Suck-up: the centre of mass keeps its path and the legs draw the board up toward it, so
+  // the board clears more. On through the climb and the top, mostly let out over the last
+  // `suckReachTime` so the legs have somewhere to absorb. A flip's own tuck already moves the
+  // board under the body (above), so it lets go there.
+  if (a.suckUp > 0) {
+    // Reaching for the snow when it is `suckReachTime` away along the surface's normal —
+    // falling onto it or, landing on terrain that rises to meet the board, flying into it.
+    const n = state.groundNormal;
+    const approach = -(v.x * n.x + v.y * n.y + v.z * n.z);
+    const reach = approach > 0 && state.clearance < approach * a.suckReachTime ? a.suckReach : 0;
+    // Drawn up on the way up only; past the top it holds, so a flip caught coming down doesn't
+    // start sucking up before the landing. Not below `suckMinClear`: a skim over a bump isn't an air.
+    const up = state.clearance < a.suckMinClear || fall > 0 ? Math.min(a.suckUp, state.legDraw) : a.suckUp;
+    const target = flipping ? 0 : up * (1 - reach);
+    const k = reach > 0 && a.suckReachRate > 0 ? a.suckReachRate : a.suckRate;
+    const draw = state.legDraw + (target - state.legDraw) * (1 - dm.exp(-k * dt));
+    const o = state.drawOffset;
+    if (draw >= state.legDraw) {
+      // Up along the board's up, toward the body.
+      axisY(upAfter, state.spinFrame);
+      const dd = draw - state.legDraw;
+      o.x += upAfter.x * dd;
+      o.y += upAfter.y * dd;
+      o.z += upAfter.z * dd;
+    } else {
+      // Let out by the same share of what was drawn, wherever the board has turned since.
+      const f = state.legDraw > 0 ? draw / state.legDraw : 0;
+      o.x *= f;
+      o.y *= f;
+      o.z *= f;
+    }
+    state.legDraw = draw;
+  }
   state.airYaw += Math.abs(rate) * dt;
 
   v.y -= params.world.gravity * dt;
@@ -526,6 +559,8 @@ function composeBoard(out: Quat, state: RiderState, params: Params): Quat {
  * rotation is ever corrected. Resist adding a rotation-count check — the angle contains it.
  */
 function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groomed: number): void {
+  state.legDraw = 0;
+  set(state.drawOffset, 0, 0, 0);
   const v = state.velocity;
 
   state.impact = Math.abs(dot(v, n));

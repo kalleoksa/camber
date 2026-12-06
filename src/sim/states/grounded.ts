@@ -355,6 +355,8 @@ function enterAir(state: RiderState): void {
   state.mode = 'airborne';
   state.airTime = 0;
   state.popStance = 0;
+  state.legDraw = 0;
+  set(state.drawOffset, 0, 0, 0);
   state.tuck = 1;
   state.airYaw = 0;
   state.landing = 'none';

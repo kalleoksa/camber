@@ -64,6 +64,12 @@ export type Secondary = {
   hipYaw: number; // rad, the hips; the shoulders' `twist` is measured from the board too
   hipYawVel: number;
   airCrouch: number; // 0..1, the compact no-grab air: knees up, back rounded
+  // The suck-up's board offset (sim: state.drawOffset, legDraw), eased so a landing or a rail
+  // catching the board mid-draw doesn't snap it. Not hashed. World m, and its length along board up.
+  drawX: number;
+  drawY: number;
+  drawZ: number;
+  draw: number;
   tip: number; // (not hashed) rad of drawn board pitch from the press: a butter or a loaded ollie/nollie on the snow, the pop's snap in the air. Eased, so takeoff doesn't jump between them
   /**
    * Spin landings: which shoulder the head goes over, relative to the board — +1 the nose,
@@ -90,7 +96,7 @@ export type Secondary = {
   lastUpZ: number;
 };
 
-const LAND_KEYS = ['tip', 'landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
+const LAND_KEYS = ['drawX', 'drawY', 'drawZ', 'draw', 'tip', 'landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
 type LandKey = (typeof LAND_KEYS)[number];
 
 const CLOTH_KEYS = [
@@ -170,6 +176,10 @@ export function createSecondary(): Secondary {
     hipYawVel: 0,
     airCrouch: 0,
     tip: 0,
+    drawX: 0,
+    drawY: 0,
+    drawZ: 0,
+    draw: 0,
     inAir: 0,
     lookSign: 0,
     lookHold: 0,
@@ -263,13 +273,16 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   // Suck-up: once extended, the knees come up — deepest climbing and over the top, back to the
   // air crouch on the way down. It replaces the crouch's slow ease rather than adding to it.
   let shape = 1;
-  if (r.suckUp > 0 && airborne0) {
-    if (extending) shape = 0;
-    else if (fall < r.suckUpFall) shape = 1 + (r.suckUp / Math.max(r.airCrouch, 1e-3) - 1) * (1 - flip);
+  // With the sim's suck-up on (air.suckUp) the board itself comes up, drawn below as legDraw;
+  // the render's own deeper suck-up would double it.
+  const simDraw = params.air.suckUp > 0;
+  if ((r.suckUp > 0 || simDraw) && airborne0 && extending) shape = 0;
+  else if (r.suckUp > 0 && airborne0 && !simDraw) {
+    if (fall < r.suckUpFall) shape = 1 + (r.suckUp / Math.max(r.airCrouch, 1e-3) - 1) * (1 - flip);
   }
   const compact = airborne0 ? (1 - state.grip) * (1 - opening) * (1 - reach) * shape : 0;
   // The reach for the landing lets out at its own rate, quick enough to show inside openTime.
-  const rate = landing && r.landReachRate > 0 ? r.landReachRate : r.suckUp > 0 && airborne0 ? r.suckUpRate : params.rig.airCrouchRate;
+  const rate = landing && r.landReachRate > 0 ? r.landReachRate : (r.suckUp > 0 || simDraw) && airborne0 ? r.suckUpRate : params.rig.airCrouchRate;
   sec.airCrouch += (compact - sec.airCrouch) * (1 - dm.exp(-rate * dt));
   const easeAir = 1 - dm.exp(-params.rig.airCrouchRate * dt);
   sec.inAir += ((state.mode === 'airborne' ? 1 : 0) - sec.inAir) * easeAir;
@@ -289,7 +302,15 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   }
   // Posture (two sticks): tucked the hips drop, stood tall they come up. 0 on one stick.
   const posture = state.posture > 0 ? -state.posture * r.tuckDrop : -state.posture * r.tallRise;
-  const target = -state.compress * params.rig.crouchDepth - absorb - terrain - sec.airCrouch * params.rig.airCrouch + ext * r.popExtend - carveDrop + posture;
+  // The suck-up: the board drawn up toward the body (sim), the hips down toward it by as much,
+  // so the body keeps its path. Eased at `rig.drawFollow`, toward nothing off the air.
+  const kd = r.drawFollow > 0 ? 1 - dm.exp(-r.drawFollow * dt) : 1;
+  const od = state.drawOffset;
+  sec.drawX += ((airborne0 ? od.x : 0) - sec.drawX) * kd;
+  sec.drawY += ((airborne0 ? od.y : 0) - sec.drawY) * kd;
+  sec.drawZ += ((airborne0 ? od.z : 0) - sec.drawZ) * kd;
+  sec.draw += ((airborne0 ? state.legDraw : 0) - sec.draw) * kd;
+  const target = -state.compress * params.rig.crouchDepth - absorb - terrain - sec.airCrouch * params.rig.airCrouch + ext * r.popExtend - carveDrop + posture - sec.draw * (1 - state.grip);
   const k = params.rig.hipStiffness;
   const acc = k * (target - sec.hipY) - 2 * params.rig.hipDamping * Math.sqrt(k) * sec.hipVel;
   sec.hipVel += acc * dt;
@@ -569,6 +590,10 @@ export function sampleSecondary(out: Secondary, prev: Secondary, cur: Secondary,
   // Drawn, so interpolated; not hashed (recorded takes carry the spring hashes). The landing
   // bend was left out of this, so the drawn rig never showed it.
   out.tip = prev.tip + (cur.tip - prev.tip) * alpha;
+  out.drawX = prev.drawX + (cur.drawX - prev.drawX) * alpha;
+  out.drawY = prev.drawY + (cur.drawY - prev.drawY) * alpha;
+  out.drawZ = prev.drawZ + (cur.drawZ - prev.drawZ) * alpha;
+  out.draw = prev.draw + (cur.draw - prev.draw) * alpha;
   out.landNose = prev.landNose + (cur.landNose - prev.landNose) * alpha;
   out.landHeel = prev.landHeel + (cur.landHeel - prev.landHeel) * alpha;
   out.landFold = prev.landFold + (cur.landFold - prev.landFold) * alpha;

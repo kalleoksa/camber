@@ -148,6 +148,16 @@ export const params = {
     corkMomentum: 1, // 1: a cork's flip part keeps its momentum too, caught only coming round, as a flip is. 0: older rule, centring Y unwinds it anywhere
     corkSpot: 1, // 1: corks, rodeos and mistys take the flip's body shape too — open upright, tucked inverted. 0: older rule, the shape is the stick's alone
     flipSpot: 0.4, // stick-equivalent the body takes on its own through a side flip: open (−this) upright, tucked (+this) inverted — slow off the lip, fast over the top, slow again coming round to spot the landing. 0 = off
+    // Suck-up: the legs draw the board up toward the centre of mass in every air but a flip,
+    // so the board clears more — the body's path is the same. Landings, rails and panels are
+    // judged where the legs reach the snow (position, the body's path); the board is drawn
+    // drawOffset above it. 0 = off.
+    suckUp: 0.15, // m the board comes up at full draw
+    suckRate: 8.0, // 1/s it draws up after takeoff — most of the way by the top of an ollie
+    suckReach: 1.0, // fraction of the draw let out for the landing — the legs reaching for the snow, so the board is back on the snow at contact
+    suckReachTime: 0.3, // s before touchdown the legs start reaching
+    suckReachRate: 12.0, // 1/s the legs let out at for the landing — quick, so most of it is out by contact
+    suckMinClear: 0.3, // m off the snow (on the body's path) before the legs start drawing up — a real air, not a skim over a bump
     centreShare: 0.15, // fraction of checkRate a centred stick checks the yaw at (centreCheck); pushed fully against, the whole rate. 1: older rule, centred checked hard and ate half a spin
     centreFull: 0.5, // rad/s: yaw below this is checked at the whole rate even centred — a carve's leftover turn on a straight air — above it the share fades in as centreFull / rate
     tuckRate: 7.0, // 1/s the body tucks or opens toward what the stick asks
@@ -542,6 +552,7 @@ export const params = {
     popPitch: 0.35, // rad (~20°) of nose-up (ollie) or tail-up (nollie) at the peak of the snap, full press
     popPitchTime: 0.35, // s the snap takes, up and back level
     tipRate: 20.0, // 1/s the drawn press tip eases at — the butter or load on the snow into the pop's snap, without a jump at takeoff. 0: older rule, instant
+    drawFollow: 30.0, // 1/s the drawn board follows the sim's suck-up (air.suckUp) — quick; it only takes the snap out of a landing or a rail catching it mid-draw
   },
   // Cloth (9c): springs on the fixed tick in render/secondary.ts, so replay reproduces
   // them; they change the spring hash, not the sim. Angles in rad, rates in rad/s.
