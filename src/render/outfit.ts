@@ -182,34 +182,36 @@ function blob(material: THREE.Material, x: number, y: number, z: number, sx: num
 }
 
 /**
- * Bibs: the pants carried up to the chest under the jacket, a shell inside the jacket's own
- * outline on the jacket's spine bones (not the hem bones that lift its band over the thighs),
- * so however a crouch lifts or a twist turns the hem, what shows under it is pants. Band-sized
- * up to the band's top, then a fraction of the jacket's rings above, where the blouse is.
+ * Bibs: the pants carried up to the chest under the jacket, so however a crouch lifts or a twist
+ * turns the hem, what shows under it is pants. Above the band they are skinned as the jacket is,
+ * a fraction of its outline, so they move with it and stay inside; the band's height and below
+ * ride the hips (`hips`, not the swinging skirt), narrowing at the bottom into the seat.
  */
-function bibs(spine: number, b: JacketBones, material: THREE.Material): THREE.SkinnedMesh {
+function bibs(spine: number, b: JacketBones, hips: THREE.Bone, material: THREE.Material): THREE.SkinnedMesh {
   const o = OUTFIT;
   const k = spine / REST_SPINE;
   const mid = spine * SPINE_CURL_AT;
   const band = o.jacketRings[1] ?? [0, 0.23, 0.162, 0.15];
+  const [sx, , sz] = o.seat;
   const i = o.waistInset;
-  const rings: Ring[] = [[band[0] - 0.04, band[1] * i, band[2] * i, band[3] * i]];
+  const at = (y: number, s: number): Ring => [y, band[1] * s, band[2] * s, band[3] * s];
+  const rings: Ring[] = [[band[0] - 0.05, sz ?? 0.17, sx ?? 0.13, sx ?? 0.13], at(band[0] - 0.01, i - 0.02), at(0.012, i)];
   for (const [y, w, f, bk] of o.jacketRings) {
     if (y < 0.022 || y > o.bibTop) continue;
     const s = y < 0.05 ? i : o.bibInset;
     rings.push([y * k, Math.min(w * s, w - 0.02), Math.min(f * s, f - 0.02), Math.min(bk * s, bk - 0.02)]);
   }
-  rings.splice(1, 0, [0.012, band[1] * i, band[2] * i, band[3] * i]);
-  const geometry = ringTube(smoothRings(rings, 0.015), o.jacketSquare, JACKET_CIRC, 48, (_x, y): Weights => {
-    if (y >= 0.15) {
-      const t = smooth(mid - 0.06, mid + 0.06, y);
-      return [1, 1 - t, 2, t, 0, 0, 0, 0];
-    }
-    const t = smooth(0.04, 0.14, y); // skirt → lower spine, as the jacket
-    return [0, 1 - t, 1, t, 0, 0, 0, 0];
+  const geometry = ringTube(smoothRings(rings, 0.015), o.jacketSquare, JACKET_CIRC, 48, (_x, y, z): Weights => {
+    if (y >= 0.012) return jacketWeights(y, z, mid, 1);
+    // Hips → the jacket's skinning up the band, so above it the bibs move as the blouse does.
+    // Its lower spine is nothing this low, so the four influences hold.
+    const g = smooth(band[0] - 0.005, 0.012, y);
+    const h = 1 - smooth(0.04, 0.3, y);
+    const f = smooth(-0.04, 0.04, z);
+    return [0, 1 - g, 1, g * (1 - h), 4, g * h * f, 5, g * h * (1 - f)];
   });
   const id = (): THREE.Matrix4 => new THREE.Matrix4();
-  return skinned(geometry, material, [b.skirt, b.torso, b.chest], [id(), id(), id()]);
+  return skinned(geometry, material, [hips, b.skirt, b.torso, b.chest, b.hems[0], b.hems[1]], [id(), id(), id(), id(), id(), id()]);
 }
 
 /**
@@ -597,24 +599,29 @@ type JacketBones = { skirt: THREE.Bone; torso: THREE.Bone; chest: THREE.Bone; he
  * back either side of the mid-back joint; the band and the blouse over it hang from the skirt
  * pivot, so the cloth spring still swings them.
  */
+/**
+ * The jacket's skinning, bones in `JacketBones` order (skirt, torso, chest, hems) from index
+ * `at`. The lower body rides up on the thighs (the hems, each tilting its own side, front leg on
+ * +Z), less and less up to the chest, so the cloth bunches rather than shears.
+ */
+function jacketWeights(y: number, z: number, mid: number, at: number): Weights {
+  const h = 1 - smooth(0.04, 0.3, y);
+  const f = smooth(-0.04, 0.04, z);
+  if (y >= 0.15) {
+    const t = smooth(mid - 0.06, mid + 0.06, y);
+    return [at + 1, (1 - t) * (1 - h), at + 2, t * (1 - h), at + 3, h * f, at + 4, h * (1 - f)];
+  }
+  const t = smooth(0.04, 0.14, y); // skirt → lower spine
+  return [at, (1 - t) * (1 - h), at + 1, t * (1 - h), at + 3, h * f, at + 4, h * (1 - f)];
+}
+
 function jacket(spine: number, b: JacketBones): THREE.SkinnedMesh {
   const o = OUTFIT;
   const k = spine / REST_SPINE;
   const mid = spine * SPINE_CURL_AT;
   const rings = smoothRings(o.jacketRings.map(([y, w, f, b]): Ring => [y > 0 ? y * k : y, w, f, b]), 0.012);
   const look = jacketLook();
-  const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, 72, (_x, y, z): Weights => {
-    // The lower body rides up on the thighs (bones 3 and 4, each tilting its own side, front leg
-    // on +Z), less and less up to the chest, so the cloth bunches rather than shears.
-    const h = 1 - smooth(0.04, 0.3, y);
-    const f = smooth(-0.04, 0.04, z);
-    if (y >= 0.15) {
-      const t = smooth(mid - 0.06, mid + 0.06, y);
-      return [1, (1 - t) * (1 - h), 2, t * (1 - h), 3, h * f, 4, h * (1 - f)];
-    }
-    const t = smooth(0.04, 0.14, y); // skirt → lower spine
-    return [0, (1 - t) * (1 - h), 1, t * (1 - h), 3, h * f, 4, h * (1 - f)];
-  }, look.bump);
+  const geometry = ringTube(rings, o.jacketSquare, JACKET_CIRC, 72, (_x, y, z) => jacketWeights(y, z, mid, 0), look.bump);
   const id = (): THREE.Matrix4 => new THREE.Matrix4();
   return skinned(geometry, cloth().jacket, [b.skirt, b.torso, b.chest, b.hems[0], b.hems[1]], [id(), id(), id(), id(), id()]);
 }
@@ -1712,7 +1719,9 @@ export function dress(
   hang(seg.torso, coat);
   // Bibs under it: a crouch's thighs lift the hem (poseHem), and without them the gap between
   // hem and legs showed straight through to the jacket's inside.
-  hang(seg.torso, bibs(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone, hems }, c.pants));
+  const hipsBone = new THREE.Bone();
+  seg.pelvis.add(hipsBone);
+  hang(seg.torso, bibs(lengths.spine, { skirt: skirtBone, torso: torsoBone, chest: chestBone, hems }, hipsBone, c.pants));
   pieces.push(...coatTrims(coat.geometry, lengths.spine, lengths.spine + lengths.neck, upper, hems));
 
   // Sleeves, hanging a little out from the shoulders at rest. Their bones live in the rig
