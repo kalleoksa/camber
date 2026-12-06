@@ -17,10 +17,19 @@ export function createSkid(): Skid {
   return {
     apply(view, params, dt) {
       const r = params.rig;
-      // With the sim's skid on (two sticks, `ground.skidAngle`), the board's swing is real and
-      // only the one-stick brake is still drawn here.
-      const simSkid = params.input.scheme > 0 && params.ground.skidAngle > 0;
-      const on = view.mode === 'grounded' && view.speed > 2 && r.skidYaw > 0 && !simSkid;
+      // Two sticks with `ground.skidAngle` on: the swing is the sim's own eased number, by
+      // posture — a small tail push tucked, across neutral, nearly square stood back — drawn
+      // the same way: the tail round the front binding, onto the uphill edge, snow thrown.
+      if (params.input.scheme > 0 && params.ground.skidAngle > 0) {
+        if (view.mode !== 'grounded' || view.skidOffset === 0) return;
+        const swung = Math.min(1, Math.abs(view.skidOffset) / Math.max(params.ground.skidAngle, 1e-3));
+        view.shifty += view.skidOffset;
+        view.shiftPivot = 1;
+        view.edge = view.edge * (1 - swung) + (view.skidOffset > 0 ? -1 : 1) * r.skidEdge * swung;
+        view.scrub = Math.max(view.scrub, r.skidSpray * view.speed * swung);
+        return;
+      }
+      const on = view.mode === 'grounded' && view.speed > 2 && r.skidYaw > 0;
       // Two sticks: the right stick's skid, signed — pushed toward the toes, the tail goes
       // toward the toes (a frontside shift, on the heels). LT has no side; it takes the edge's.
       const two = params.input.scheme > 0;

@@ -31,21 +31,22 @@ export const params = {
     edgeDrag: 0.35, // fraction of scrubbed speed lost outright at full edge
     stanceYawGain: 0.55, // extra yaw authority at full nose/tail press
     stanceGripLoss: 0.35, // grip lost at full press
-    brakeDecel: 9.0, // m/s² at full LT — with skidAngle on, at the board square across the travel
+    brakeDecel: 9.0, // m/s² at full LT — two sticks with skidAngle on, at a full skid stood back (the straight brake)
     brakeGripLoss: 0.7, // grip lost at full LT — the scrub half of brake/scrub
     // A carve's turn rate is capped at this many g across the board (yaw ≤ g·this/speed, scaled
     // by posture like the yaw). Below ~45 km/h a full edge never reaches it; above, carves open
     // into long arcs instead of pulling 2 g. 0: older rule, no cap
     carveGMax: 1.3,
-    // Two sticks: the skid turns the board in the sim. Right stick X swings it this far off its
-    // line, by posture — and back in line as the stick lets go. The brake is the board across
-    // the travel (brakeDecel × how far across), so the straight brake falls out of it.
-    // 0: older rule, a flat brake with the yaw only drawn
+    // Two sticks: the skid by posture. Right stick X swings the drawn board this far off its
+    // line — and back in line as the stick lets go — and brakes by posture: all of brakeDecel
+    // stood back, skidNeutralBrake of it neutral, skidTuckBrake tucked.
+    // 0: older rule, the same brake whatever the posture
     skidAngle: 0.9, // rad off the line at full right stick, posture neutral — a skid that scrubs and turns
     skidTuckAngle: 0.3, // rad tucked (left stick forward) — the small speed check
     skidTallAngle: 1.35, // rad stood back (left stick back) — the straight brake, nearly square across
     skidRate: 6.0, // 1/s the board swings out and back
-    skidBrake: 8.0, // m/s² of brake with the board square across the travel, scaled by how far across it is; the scrub the grip takes adds to it
+    skidNeutralBrake: 1.0, // × brakeDecel at a full skid, posture neutral — all of it, as the brake was before posture came into it (the park-check bot scrubs neutral, and the parks are sized on that); lower to make standing back the stronger brake
+    skidTuckBrake: 0.25, // × brakeDecel tucked — the slight check that keeps the speed
     // Two sticks: left stick Y is posture on the snow. Forward tucks, back stands tall.
     tuckDrag: 0.6, // × air drag at full tuck — you don't speed up, you stop losing it
     tallDrag: 2.0, // × air drag standing tall — a soft speed check without skidding
@@ -604,7 +605,6 @@ export const params = {
     tallFold: 0.15, // rad the chest straightens standing tall
     driveDrop: 0.14, // m the hips drop stood back in a fully loaded carve — the sharp carve, laid into the turn
     driveFold: 0.25, // rad the chest folds over the knees doing it on the heels
-    skidCounter: 0.8, // fraction of the skid's swing the upper body turns back against it, shoulders furthest — staying on the line
     tuckArmSwing: 0.45, // rad the arms come forward at full tuck
     tuckElbow: 0.7, // rad more elbow bend at full tuck — arms pulled in
     // Side flips, drawn. The shape follows the sim's tuck — a ball turns fast, a layout slow —

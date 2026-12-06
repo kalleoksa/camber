@@ -1028,10 +1028,6 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.hipY -= drive * r.driveDrop;
     drivers.spineBend += back * heel * r.driveFold;
     drivers.kneeSplay -= back * toe * r.toeKneeDrive;
-    // The speed check: the board swings off the line under a body that stays on it, so the
-    // hips and shoulders turn back against the skid, the shoulders furthest.
-    drivers.hipYaw -= view.skidOffset * r.skidCounter * 0.4;
-    drivers.spineTwist -= view.skidOffset * r.skidCounter * 0.6;
     // Heel edge: a board goes onto its heels by the shins leaning back on the highbacks, not
     // by the ankles folding toward the toes. So with the board on that edge the shins stand
     // at the highback's lean and the bend goes to the knees and hips: sat back over the heel
