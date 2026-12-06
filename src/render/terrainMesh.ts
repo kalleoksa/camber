@@ -34,11 +34,16 @@ const NEAR = [90, 220, 500]; // m from the camera within which level 0, 1, then 
 const DROP = 260; // m beyond which a fine (level 0) chunk is freed
 const SKIRT = 1.5; // m the skirt hangs below a chunk's edge
 const RUN_OUT = 20; // m of terrain above the start (z > 0)
-// Rock by slope, on the real ground under the features. The ground is softened for snow cover,
-// so a real cliff comes through at ~40°; ridden faces (landings up to ~35°) stay snow, as snow
-// holds there.
-const ROCK_FROM = 40; // °, where snow starts giving way to rock — a couloir's 37–40° floor holds snow
-const ROCK_TO = 48; // °, all rock
+// Rock by slope and shape, on the real ground under the features (already softened for snow
+// cover). Snow holds on open slopes to ~50° and mostly sluffs off past ~60° (Avalanche Canada;
+// snow-cover models drop snow past 50–60°). Shape moves that line: a hollow — a couloir's floor,
+// the foot of a wall — collects the sluff and the wind's snow and stays white steeper, while a rib
+// or an edge is scoured and shows rock sooner.
+const ROCK_FROM = 50; // °, where snow starts giving way to rock on an open slope
+const ROCK_TO = 60; // °, all rock
+const HOLLOW_R = 12; // m, the reach a hollow or a rib is read over (a couloir's floor is 12–20 m wide)
+const HOLLOW = 15; // ° the rock line moves per unit of hollowness (ring's mean rise over its radius)
+const HOLLOW_MAX = 10; // °, the most it moves either way
 const ROCK_NOISE = 4; // ° the rock line wanders by, so it breaks up instead of following a contour
 const ROCK_PATCH = 9; // m, the size of that wander
 
@@ -107,8 +112,14 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
       return;
     }
     const off = outside(dem, x, z);
-    const s = sampleField(off > 0 && around ? around : dem, x, z, ds);
-    const slope = (Math.atan(Math.hypot(s.dx, s.dz)) * 180) / Math.PI + noise(x, z) * ROCK_NOISE;
+    const f = off > 0 && around ? around : dem;
+    const s = sampleField(f, x, z, ds);
+    const h = s.h;
+    let slope = (Math.atan(Math.hypot(s.dx, s.dz)) * 180) / Math.PI + noise(x, z) * ROCK_NOISE;
+    // Hollowness: how far the ground HOLLOW_R round stands above this point, over HOLLOW_R.
+    const ring =
+      sampleField(f, x + HOLLOW_R, z, ds).h + sampleField(f, x - HOLLOW_R, z, ds).h + sampleField(f, x, z + HOLLOW_R, ds).h + sampleField(f, x, z - HOLLOW_R, ds).h;
+    slope -= THREE.MathUtils.clamp(((ring / 4 - h) / HOLLOW_R) * HOLLOW, -HOLLOW_MAX, HOLLOW_MAX);
     out[k * 2] = THREE.MathUtils.smoothstep(slope, ROCK_FROM, ROCK_TO);
     out[k * 2 + 1] = untracked ? 0 : around ? groomedAt(dem, x, z) : 1; // as the sim rides it
   };
