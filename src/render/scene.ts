@@ -1110,10 +1110,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       const frameDt = Math.min(dt, MAX_FRAME_DT);
       rig.root.position.set(view.position.x, view.position.y, view.position.z);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
-      tumbleAngle =
-        view.mode === 'bailed'
-          ? tumbleAngle + Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate * frameDt
-          : 0;
+      // A crash that stops dead (a tree) still goes down: the tumble turns at least `fallRate`
+      // until the rider is over by `fallAngle`, however slow the slide.
+      if (view.mode === 'bailed') {
+        const slide = Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate;
+        tumbleAngle += Math.max(slide, tumbleAngle < params.bail.fallAngle ? params.bail.fallRate : 0) * frameDt;
+      } else tumbleAngle = 0;
 
       // The sim owns board orientation — grounded it is slaved to the terrain, airborne
       // it carries angular momentum. Render just reads it.

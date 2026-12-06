@@ -203,6 +203,15 @@ export function createRiderState(spawn: Spawn): RiderState {
 }
 
 /** Reachable from `tick()` via the reset button, so it writes in place (invariant 7). */
+/** Hands off the board and the board back under the body: what a landing does, for every way down. */
+export function dropGrab(state: RiderState): void {
+  state.grip = 0;
+  state.grabHeld = false;
+  state.tweak = 0;
+  state.shifty = 0;
+  state.airPitch = 0;
+}
+
 export function resetRiderState(state: RiderState): void {
   const spawn = state.spawn;
   state.tick = 0;

@@ -1,7 +1,7 @@
 import type { FieldConfig } from './heightfield.ts';
 import { liftFile, type LiftKind } from './lifts.ts';
 import type { Params } from './params.ts';
-import type { RiderState } from './state.ts';
+import { dropGrab, type RiderState } from './state.ts';
 import { treeData } from './trees.ts';
 
 /**
@@ -236,6 +236,7 @@ export function collideObstacles(state: RiderState, o: Obstacles, params: Params
           state.spinRate = 0;
           state.skid = 0;
           state.headingTarget = state.heading;
+          if (params.bail.dropGrab > 0) dropGrab(state);
         }
       }
     }

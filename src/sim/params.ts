@@ -171,7 +171,10 @@ export const params = {
     minTime: 0.9, // s before recovery is allowed at all
     tumbleRate: 8.0, // rad/s, visual tumble while down, at full slide speed
     tumbleSpeedRef: 8.0, // m/s of slide at which the tumble reaches full rate
+    fallAngle: 1.4, // rad the tumble turns at the least, so a crash that stops dead still goes down. Render only
+    fallRate: 5.0, // rad/s it goes down at when the slide is too slow to tumble it. Render only
     faceDownhill: 3.0, // 1/s, while down the board swings to the fall line — nose or tail, whichever is nearer — so you get up pointing downhill. 0: older rule, heading frozen
+    dropGrab: 1, // 1: a crash into a tree, pylon or panel in the air lets go of the grab, as a landing does. 0: older rule, the grab was held through the bail and after it
     fall: 1, // 1: a bail above the snow (off a rail, into a tree in the air) falls to it under gravity. 0: older rule, put straight down on it
   },
   // What stands on real ground (sim/obstacles.ts): trees, lift pylons and stations.
