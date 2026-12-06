@@ -146,7 +146,10 @@ export function checkLines(layout: Layout, t: Terrain, params: Params, opt: Chec
         if (speed > top) {
           // The speed check: LT on one stick, the right stick's skid on two (LT does nothing there).
           const scrub = Math.min(1, (speed - top) * 0.8);
-          if (params.input.scheme > 0) inp.rx = scrub;
+          // A skid turns the rider toward one side (ground.skidTurn), and the bot only wants
+          // the speed off: it throws the tail side to side, a few times a second, so the
+          // turns cancel and the brake is all that is left.
+          if (params.input.scheme > 0) inp.rx = ((i >> 4) & 1) === 0 ? scrub : -scrub;
           else inp.lt = scrub;
         }
       }

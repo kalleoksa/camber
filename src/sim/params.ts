@@ -47,6 +47,11 @@ export const params = {
     skidRate: 6.0, // 1/s the board swings out and back
     skidNeutralBrake: 1.0, // × brakeDecel at a full skid, posture neutral — all of it, as the brake was before posture came into it (the park-check bot scrubs neutral, and the parks are sized on that); lower to make standing back the stronger brake
     skidTuckBrake: 0.25, // × brakeDecel tucked — the slight check that keeps the speed
+    // The skid turns the rider: the travel comes round toward the side the board's nose swings
+    // to, at this rate by the stick — a skidded turn. None of it stood back (the straight brake).
+    skidTurn: 0.9, // rad/s at full right stick, posture neutral, at plateau speed. 0: the skid only brakes
+    skidTuckTurn: 0.4, // × that tucked
+    skidTurnG: 0.6, // g across the travel the skidded turn is capped at — a sliding base holds less than a carve
     // Two sticks: left stick Y is posture on the snow. Forward tucks, back stands tall.
     tuckDrag: 0.6, // × air drag at full tuck — you don't speed up, you stop losing it
     tallDrag: 2.0, // × air drag standing tall — a soft speed check without skidding

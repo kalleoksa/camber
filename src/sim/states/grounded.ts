@@ -30,6 +30,7 @@ const toeSide = vec3();
 const heelSide = vec3();
 const rotation = vec3();
 const wallUp = vec3(); // up the face, in the contact plane
+const skidTurn = vec3(); // n × v, the way a skid turns the travel
 const faceNormal = vec3(); // the surface under the board at the start of the tick
 
 /**
@@ -90,10 +91,11 @@ export function stepGrounded(
   }
   // The speed check (two sticks): right stick X swings the board off its line, as far as the
   // posture lets it — a small tail push tucked, across neutral, nearly square stood back —
-  // and back in line as the stick lets go. Drawn only (render/skid.ts): the sim's board stays
-  // on its line and brakes by posture below. Turning the sim's own heading by it was tried:
-  // the edge then bit the swung board, so the brake depended on which side of a carve the
-  // tail went, a light skid over a carve sped the rider up, and letting go scrubbed 5 m/s more.
+  // and back in line as the stick lets go. The swing is drawn only (render/skid.ts): the sim's
+  // board stays on its line, brakes by posture and turns the travel directly (both below).
+  // Turning the sim's own heading by the swing was tried: the edge then bit the swung board,
+  // so the brake depended on which side of a carve the tail went, a light skid over a carve
+  // sped the rider up, and letting go scrubbed 5 m/s more.
   // Stick toward the toes pushes the trailing end that way: + raises the drawn heading.
   const skidModel = g.skidAngle > 0 && params.input.scheme > 0;
   if (skidModel) {
@@ -260,6 +262,24 @@ export function stepGrounded(
   // Increasing `heading` swings the nose toward `n × forward`, which is the heel side.
   // A toe-edge carve goes the other way, so positive edge subtracts.
   state.heading = wrapAngle(state.heading - yaw * dt);
+  // The skid turns the rider: the tail kicked out one way, the travel comes round the other —
+  // a skidded turn. A rotation of the velocity itself, the board's line with it (invariant
+  // 2), in proportion to the stick: nothing for the edge to bite, no difference which side
+  // of a carve it is thrown on. By posture: all of it neutral, less tucked, none stood back —
+  // that is the straight brake. Capped by load like a carve, lower: a skid holds less.
+  if (skidModel && g.skidTurn > 0 && state.brake !== 0 && speed > g.pivotSpeed && !walled) {
+    const by = post > 0 ? 1 + (g.skidTuckTurn - 1) * post : 1 + post;
+    const cap = (g.skidTurnG * params.world.gravity) / speed;
+    const most = g.skidTurn * speedFactor(speed, g.speedFactorKnee);
+    const turn = state.brake * (most < cap ? most : cap) * by * dt;
+    state.heading = wrapAngle(state.heading + turn);
+    cross(skidTurn, n, v);
+    const c = dm.cos(turn);
+    const sn = dm.sin(turn);
+    v.x = v.x * c + skidTurn.x * sn;
+    v.y = v.y * c + skidTurn.y * sn;
+    v.z = v.z * c + skidTurn.z * sn;
+  }
 
   if (state.absorb > 0) state.absorb = Math.max(0, state.absorb - dt);
 

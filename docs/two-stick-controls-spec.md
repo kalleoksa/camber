@@ -50,7 +50,10 @@ Triggers and buttons:
 - **Right stick X — skid.** The lower body kicks the tail out: grip drops and the rider
   brakes, by posture — `ground.skidTuckBrake` of `brakeDecel` tucked (a slight check that
   keeps the speed), `skidNeutralBrake` neutral, all of it stood back (the straight brake).
-  In proportion to the stick, the same either side. The board's swing off its line is drawn,
+  In proportion to the stick, the same either side. It turns the rider too
+  (`ground.skidTurn`): the tail goes the stick's way and the travel comes round the other, a
+  skidded turn — all of it neutral, `skidTuckTurn` of it tucked, none stood back, so left
+  stick back plus skid brakes straight. The board's swing off its line is drawn,
   not simulated: `skidTuckAngle` tucked, `skidAngle` neutral, `skidTallAngle` stood back
   (nearly square), back in line as the stick lets go. Replaces LT brake. See
   `docs/carving-plan.md` for why the swing is not in the sim.

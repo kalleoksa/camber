@@ -50,6 +50,12 @@ Measured with `node scripts/carve-probe.ts` before the change:
    `skidTallAngle`, `skidRate`, eased in the sim as `state.skidOffset`, applied in
    `render/skid.ts`): small tucked, across neutral, nearly square stood back.
 
+   It also turns the rider (`ground.skidTurn`, `skidTuckTurn`, `skidTurnG`): the tail goes
+   the stick's way and the travel comes round the other — a skidded turn. A direct rotation
+   of the velocity, the board's line with it, in proportion to the stick, the same either
+   side. All of it neutral, less tucked, none stood back: left stick back plus skid is the
+   straight brake. The park-check bot throws its skid side to side so the turns cancel.
+
    The first version turned the sim's own heading by the swing and braked by how far across
    the travel the board was. It read well in a straight line and failed everywhere else: the
    brake depended on which side of a carve the tail went (nothing one way, three times as
@@ -84,5 +90,5 @@ Ride a slope with nothing on it.
 1. `ground.carveGMax` — how hard a fast carve can pull. Lower opens fast turns up.
 2. `ground.tallCarve` / `tuckCarve` — the spread between the sharp and the long carve.
 3. `rig.leanGain`, `rig.leanRate` — how far and how loosely the body lays into a turn.
-4. `ground.brakeDecel`, `skidNeutralBrake`, `skidTuckBrake` — how hard each skid stops; `skidTallAngle` and the other angles are the look.
+4. `ground.skidTurn`, `skidTurnG` — how hard a skid brings the rider round. `brakeDecel`, `skidNeutralBrake`, `skidTuckBrake` — how hard each skid stops; `skidTallAngle` and the other angles are the look.
 5. `rig.carveLoadFull`, `carveCrouch`, `driveDrop` — the shape inside the lean.
