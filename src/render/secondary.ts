@@ -336,8 +336,13 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   // Shoulders lead a carve: the heading's rate, from the last tick's heading.
   const hasHistory = sec.lastVx !== 0 || sec.lastVy !== 0 || sec.lastVz !== 0;
   const turn = hasHistory ? wrapPi(state.heading - sec.lastHeading) / dt : 0;
+  // Spin model 1: the shoulders wind with the arms and hips, against the spin, and stay wound
+  // when the board rolls onto the other edge under them (`air.windHold`). The older rule read
+  // the edge — right for model 0, where the carve held through the charge is the wind-up, but
+  // under model 1 it turned the chest toward the spin while the arms swung away from it.
+  const wound = r.windTwist > 0 && params.air.spinModel > 0 ? wind : state.edge * state.compress;
   const twistTarget = grounded
-    ? state.edge * state.compress * r.counterRotation + clamp(turn * r.carveLead, r.carveLeadMax)
+    ? wound * r.counterRotation + clamp(turn * r.carveLead, r.carveLeadMax)
     : airborne
       ? spinFraction * r.shoulderLead * (1 - square)
       : 0;
@@ -367,7 +372,12 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   const spinLook = sec.lookSign !== 0 ? sec.lookSign * r.rideHeadYaw - ridingLook : 0;
   // On snow the head looks along the turn, `carveLook` ahead; in the air, along the spin.
   const lookAhead = airborne ? yawRate * r.headLead : grounded ? turn * r.carveLook : 0;
-  const headTarget = spinLook + Math.max(-r.headTurnMax, Math.min(r.headTurnMax, lookAhead));
+  let headTarget = spinLook + Math.max(-r.headTurnMax, Math.min(r.headTurnMax, lookAhead));
+  if (grounded && r.windTwist > 0 && params.air.spinModel > 0) {
+    // Wound up, the eyes stay on the lip: the head turns back against the shoulders' wind, as
+    // far as the neck goes (`headTurnMax`, from square to the chest, the riding look included).
+    headTarget = Math.max(-r.headTurnMax - ridingLook, Math.min(r.headTurnMax - ridingLook, headTarget - wind * r.counterRotation));
+  }
   const ks = r.spineStiffness;
   const cs = 2 * r.spineDamping * Math.sqrt(ks);
   const kt = r.shoulderChainStiffness;

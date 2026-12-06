@@ -129,6 +129,7 @@ export const params = {
     windRelease: 8.0, // 1/s the wind-up unloads once RT is let go on the snow without popping
     windLandReset: 1, // 1: touching down clears the wind-up, so the next spin can load either way. 0: older rule — it only unloads with RT off, never to zero, and the sign it had blocks loading the other way
     windSwitch: 0.5, // the lagged stick (spinRef) past this on the other side of a wind-up switches it to that side — held over ~0.3 s, not a send flick. Above 1: never, the older rule
+    windHold: 0.6, // s a wind-up holds on the snow with the stick across it: the board rolled onto the other edge, shoulders still wound, carving the way of the spin up the lip. Past it the shoulders come round with the carve — the wind-up unwinds at windTime, then loads the new way. 0: older rule (windSwitch), which rails keep
     windSteer: 0.6, // fraction of stick X that still edges the board while winding up (was 0.2, raised by play: you can still carve crouched, the stick loading the upper body as it goes) — the rest loads the upper body
     flickGain: 0.5, // fraction of spinTakeoff a flick gives with no wind-up — stick travel across the last ~0.2 s
     windAdds: 1, // 1: wind-up adds to the flick's spin (continuous); 0: replaces it past flickMin (a short wind-up spun less than none)
@@ -144,6 +145,8 @@ export const params = {
     edgeTilt: 0.6, // rad a nose/tail flip tilts over the edge it popped off at full edge — heels or toes. 0 = off, flips go straight over the nose or tail whatever the edge
     edgeTiltDead: 0.1, // |edge| at the pop below which the flip stays straight. Winding up only edges at air.windSteer, so the edge at the pop is mostly the carve into the lip
     edgeTiltFull: 0.3, // |edge| at the pop for the full air.edgeTilt — a carve held into the load
+    carveCarry: 1.0, // fraction of the carve's own turn (heading rad/s as the board is popped) that goes into a spin thrown off it: with the carve — frontside off the heels, backside off the toes — it adds, against it it takes away. 1 = what the board was turning. 0: off, the edge does nothing to a flat spin
+    carveCarryMax: 0.5, // the most the carve adds or takes, as a fraction of the spin thrown: a small spin is never cancelled or reversed by its carve
     flipMomentum: 1, // 1: a flip with no spin in it (wildcat, tamedog, barrel roll, backflip) keeps its momentum and is only caught once coming round, as the side flip was. 0: older rule, centring Y unwinds a wildcat anywhere
     corkMomentum: 1, // 1: a cork's flip part keeps its momentum too, caught only coming round, as a flip is. 0: older rule, centring Y unwinds it anywhere
     corkSpot: 1, // 1: corks, rodeos and mistys take the flip's body shape too — open upright, tucked inverted. 0: older rule, the shape is the stick's alone
@@ -429,6 +432,7 @@ export const params = {
     terrainAbsorb: 0.012, // m the hips drop per m/s² the board is pushed up (transitions, a landing ramp's bottom); rise over knuckles and rollers
     terrainAbsorbMax: 0.16, // m either way
     edgeRoll: 0.55, // rad of board tip at full edge, drawn only
+    takeoffLean: 0.35, // s over which the rider, leaving the snow banked over an edge, comes level in the air — off the heels leaning back, off the toes out over them. Drawn only. 0: older rule, upright the frame the board leaves
     absorbPerImpact: 0.022, // m of extra hip drop per m/s of landing impact
     edgeHipShift: 0.1, // m of hip lean toward the edge at full edge
     stanceHipShift: 0.14, // m of hip travel toward nose/tail at full press
@@ -449,7 +453,8 @@ export const params = {
     bluntPitch: 0.35, // rad the board stands up on a blunt, free end high
     spineStiffness: 35.0, // ω² for the spine twist and head springs, like hipStiffness — ω ≈ 5.9 rad/s (was 55)
     spineDamping: 1.0, // ζ
-    counterRotation: 1.0, // rad (~57°) the shoulders wind against the coming spin at full charge
+    counterRotation: 0.6, // rad (~34°) the shoulders wind against the coming spin at a full wind-up (was 1.0 under the older rule, which reached ~0.45 at a wind-up's edge and crouch)
+    windTwist: 1, // 1: under spin model 1 the shoulders wind by the wind-up itself, like the arms and hips, and hold it when the board rolls onto the other edge. 0: older rule, by the edge held through the charge
     shoulderLead: 0.45, // rad, shoulders ahead of the board at full takeoff spin
     // Body sequencing (trick spec): rotation travels up the chain — arms, shoulders, hips,
     // board last. Each is a spring on its own yaw offset from the board; the arms are

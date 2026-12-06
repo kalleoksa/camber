@@ -90,13 +90,25 @@ export function tick(
       // drops and loads again the new way. A send flicked just before letting go of RT never
       // gets that far.
       const step = dt / Math.max(params.air.windTime, 1e-3);
-      if (state.windUp * state.spinRef < 0 && Math.abs(state.spinRef) > params.air.windSwitch) state.windUp = 0;
+      if (params.air.windHold > 0 && state.mode !== 'railed') {
+        // On snow the stick is the edge too, and brought across a wind-up it is the board
+        // rolling onto the other edge with the shoulders still wound: the carve up the lip
+        // the way of the spin (frontside off the heels, backside off the toes). The wind-up
+        // holds for `windHold` — a takeoff's length; held longer the shoulders come round
+        // with the carve, unwinding at the rate they wound, and then load the new way.
+        const across = input.lx * state.windUp < 0 && Math.abs(input.lx) > params.air.flickMin;
+        state.windCross = across ? state.windCross + dt : 0;
+        if (state.windCross > params.air.windHold) {
+          state.windUp = Math.abs(state.windUp) <= step ? 0 : state.windUp - (state.windUp > 0 ? step : -step);
+        }
+      } else if (state.windUp * state.spinRef < 0 && Math.abs(state.spinRef) > params.air.windSwitch) state.windUp = 0;
       const w = state.windUp;
       if (input.lx * w >= 0 && Math.abs(input.lx) > Math.abs(w)) {
         state.windUp = w < input.lx ? Math.min(input.lx, w + step) : Math.max(input.lx, w - step);
       }
-    } else if (onSnow && !state.popLatch) {
-      state.windUp = dampScalar(state.windUp, 0, params.air.windRelease, dt);
+    } else {
+      state.windCross = 0;
+      if (onSnow && !state.popLatch) state.windUp = dampScalar(state.windUp, 0, params.air.windRelease, dt);
     }
   }
 

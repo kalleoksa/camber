@@ -57,6 +57,10 @@ export type RiderState = {
   popStance: number;
   /** The edge the board was on the tick it left the snow, −1 heel .. +1 toe — tilts a popped flip over it (`air.edgeTilt`). Not hashed: only read in the pop window, and what it does there is the spin, which is. */
   popEdge: number;
+  /** rad/s the carve was turning the board (heading rate, + toward the heel) as it was popped off the snow; 0 off a rail, a wall or a pipe's lip. Feeds a thrown spin (`air.carveCarry`). Not hashed, as `popEdge`. */
+  popYaw: number;
+  /** s the stick has been held across a loaded wind-up on the snow — the board rolled onto the other edge, shoulders still wound (`air.windHold`). Not hashed: what it does is the wind-up, which is. */
+  windCross: number;
   /** m up the board to the centre of mass a flip is turning about, as the body's shape put it last tick; 0 when not flipping. Not hashed: what it does is the position, which is. */
   com: number;
   /** m the legs have drawn the board up toward the centre of mass in the air — the suck-up (`air.suckUp`). 0 on leaving the snow. Not hashed: what it does is the position, which is. */
@@ -165,6 +169,8 @@ export function createRiderState(spawn: Spawn): RiderState {
     posture: 0,
     popStance: 0,
     popEdge: 0,
+    popYaw: 0,
+    windCross: 0,
     com: 0,
     legDraw: 0,
     drawOffset: vec3(),
@@ -234,6 +240,8 @@ export function resetRiderState(state: RiderState): void {
   state.posture = 0;
   state.popStance = 0;
   state.popEdge = 0;
+  state.popYaw = 0;
+  state.windCross = 0;
   state.com = 0;
   state.legDraw = 0;
   setXYZ(state.drawOffset, 0, 0, 0);
@@ -302,6 +310,8 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.posture = src.posture;
   dst.popStance = src.popStance;
   dst.popEdge = src.popEdge;
+  dst.popYaw = src.popYaw;
+  dst.windCross = src.windCross;
   dst.com = src.com;
   dst.legDraw = src.legDraw;
   copyInto(dst.drawOffset, src.drawOffset);
