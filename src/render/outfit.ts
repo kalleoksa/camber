@@ -106,7 +106,7 @@ export const OUTFIT = {
   sleeveTop: 0.084, // m radius at the shoulder
   sleeveOut: 0.15, // the hanging sleeve's lean out from the body, rise per drop
   elbow: 0.074, // m radius
-  cuff: 0.07, // m radius at the end, cinched at the wrist onto the mitt
+  cuff: 0.054, // m radius at the end, cinched at the wrist onto the mitt: its gauntlet is 0.048 half across
   sleeveEnd: 0.9, // fraction of the forearm the sleeve reaches: over the wrist
 };
 
