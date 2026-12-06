@@ -110,9 +110,11 @@ to 26° (`src/gen/config.ts`).
 
 ---
 
-## 4. Snow on steep ground (`src/render/terrainMesh.ts`)
+## 4. Snow on steep ground (`src/sim/rock.ts`)
 
-Rock shows by slope *and* shape. This is render only; the sim rides it all the same.
+Rock shows by slope *and* shape. One rule serves the sim and the terrain mesh: what is drawn as
+rock can't be ridden. The board on rock (`rock.bail`) is a crash; down on rock you slide off it
+and only get up on snow. Groomed piste never has rock.
 
 - **Open slopes** hold snow to about 45–55°. From 50 to 60° it sloughs frequently; above ~60° it sloughs
   continually and rock shows.
@@ -126,8 +128,11 @@ Rock shows by slope *and* shape. This is render only; the sim rides it all the s
     when steep.
   - Ribs and edges are scoured, so rock shows on them earlier.
   - Laser scans of a rock face found no general fall of snow depth with slope, and snow on patches up to 80°.
-- **In the game:** rock runs from `ROCK_FROM` 50° to `ROCK_TO` 60°. The line moves up to `HOLLOW_MAX` 10° either way
-  with hollowness read over `HOLLOW_R` 12 m.
+- **In the game:** rock runs from `rock.from` 50° to `rock.to` 60°. The line moves up to `rock.hollowMax` 10° either way
+  with hollowness read over `rock.hollowR` 12 m.
+- **Cliff shape:** snow fills only what it can hold, so on import the ground goes back to the survey's own 2 m
+  where the softened slope passes 50–60° (`rock` in `scripts/import-dem.ts`, Hochwang only). Cliffs keep their
+  steps and buttresses; snow slopes stay smooth.
 - **Backdrop:** the far backdrop (`src/render/scenery.ts`) keeps 35–48°. Its 10–40 m grid flattens slopes, so the
   lower numbers make up for that.
 

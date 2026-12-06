@@ -72,6 +72,7 @@ export type Field = {
   cell: number;
   h: Float64Array;
   beyond?: Field; // the ground past the grid's edges (FieldConfig.around), handed over to across BLEND
+  real?: boolean; // built on real ground (FieldConfig.dem): its steep faces can be rock (rock.ts)
 };
 
 const MARGIN = 40; // m of grid past the zone on every side, for run-out and the bicubic stencil
@@ -129,7 +130,7 @@ export function buildField(cfg: FieldConfig): Field {
   }
   for (const form of cfg.forms ?? []) addForm(h, cols, rows, x0, z0, cell, form);
   for (const trail of cfg.trails ?? []) addTrail(h, cols, rows, x0, z0, cell, trail);
-  return { cols, rows, x0, z0, cell, h, ...(cfg.around ? { beyond: demField(cfg.around) } : {}) };
+  return { cols, rows, x0, z0, cell, h, ...(cfg.around ? { beyond: demField(cfg.around) } : {}), ...(dem ? { real: true } : {}) };
 }
 
 /**

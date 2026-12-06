@@ -18,7 +18,7 @@ import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, tileFile, tileRange } fro
 
 // Each ground a rectangle in the game's frame: x across, z down (z0 its top, z1 its bottom).
 type Ground = { name: string; x: [number, number]; z: [number, number]; cell: number; step: number };
-type Site = { source: string; tiles: string[]; top: [number, number]; bearing: number; snow: number; grounds: Ground[] };
+type Site = { source: string; tiles: string[]; top: [number, number]; bearing: number; snow: number; rock?: [number, number]; grounds: Ground[] };
 
 const SITES: Record<string, Site> = {
   laax: {
@@ -51,6 +51,9 @@ const SITES: Record<string, Site> = {
     tiles: tileRange([2764, 2769], [1192, 1198]), // the grounds' corners, and the 3 m softening past them
     ...HOCHWANG_FRAME,
     snow: 3,
+    // ° of softened slope over which the ground goes back to the survey's own 2 m: snow doesn't
+    // hold on a cliff, so it keeps its steps and buttresses instead of a smooth face.
+    rock: [50, 60],
     grounds: [
       // The zone's 1200 × 2250 m plus 60 m round it: the couloir from its col, the open bowl right
       // of it, the cliff band below both and the glades under that. ~1000 m of relief, so 2 cm a
@@ -109,7 +112,26 @@ function soften(a: Float64Array, sigma: number): Float64Array {
   };
   return pass(pass(a, 1, 0), 0, 1);
 }
-const snow = soften(src, SOURCE.snow);
+const softened = soften(src, SOURCE.snow);
+
+// Rock: where the softened ground is steep, snow isn't there to fill it, so the survey's own
+// shape comes back — faded in by slope, and the fade itself softened so there is no seam.
+function withRock(soft: Float64Array, [from, to]: [number, number]): Float64Array {
+  const w = new Float64Array(soft.length);
+  for (let j = 1; j < rows - 1; j++) {
+    for (let i = 1; i < cols - 1; i++) {
+      const gx = ((soft[j * cols + i + 1] ?? 0) - (soft[j * cols + i - 1] ?? 0)) / (2 * SRC);
+      const gz = ((soft[(j + 1) * cols + i] ?? 0) - (soft[(j - 1) * cols + i] ?? 0)) / (2 * SRC);
+      const t = Math.min(1, Math.max(0, ((Math.atan(Math.hypot(gx, gz)) * 180) / Math.PI - from) / (to - from)));
+      w[j * cols + i] = t * t * (3 - 2 * t);
+    }
+  }
+  const fade = soften(w, SOURCE?.snow ?? 3);
+  const out = new Float64Array(soft.length);
+  for (let k = 0; k < out.length; k++) out[k] = (soft[k] ?? 0) + ((src[k] ?? 0) - (soft[k] ?? 0)) * (fade[k] ?? 0);
+  return out;
+}
+const snow = SOURCE.rock ? withRock(softened, SOURCE.rock) : softened;
 
 /** Bilinear height at LV95 (e, n). */
 function at(e: number, n: number): number {

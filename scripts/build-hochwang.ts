@@ -17,7 +17,7 @@
  *   5–20 m apart on ~10°, the gentlest ground here — and steep trees again under the band.
  *
  * The lines are where the check bot rides, not marked runs. Through trees they keep 2.4 m clear of
- * each one's solid cone. The bot brakes to `cruise` the whole way, as a rider would in there, and
+ * each one's solid cone, and they keep off rock (src/sim/rock.ts), which can't be ridden. The bot brakes to `cruise` the whole way, as a rider would in there, and
  * passes a line it gets to the end of without bailing, or that it rides until the ground is too flat
  * to glide in powder (`RUNOUT`): the glades are, so a run through them ends wandering out.
  *
@@ -39,8 +39,8 @@ const RUNOUT = (3 * Math.PI) / 180; // rad over the powder's glide angle still c
 type LineDef = { name: string; cruise: number; join?: number; points: [number, number][] };
 
 const HOCHWANG = {
-  ground: { name: 'hochwang', checksum: '79c93886c0f118e1' }, // parks/ground/hochwang.json; the import prints the checksum
-  around: { name: 'hochwang-around', checksum: 'c806595587af0126' }, // the mountain round the zone, at 8 m
+  ground: { name: 'hochwang', checksum: 'e465bdd1b4f81d62' }, // parks/ground/hochwang.json; the import prints the checksum
+  around: { name: 'hochwang-around', checksum: '63716a6ec5ee2d01' }, // the mountain round the zone, at 8 m
   trees: { name: 'hochwang', checksum: '9f9e71d5ff0fae4a' }, // parks/trees/hochwang.json, solid
   length: 2250, // m down the fall line, the col to the creek banks
   width: 1200, // m across: the left chutes to the right bowl's far side
@@ -104,13 +104,13 @@ const HOCHWANG = {
       ],
     },
     {
-      // A slot through the cliff band: 35–45° among spruce 3–20 m apart, from the top of the band
-      // (joined moving, off that traverse) down onto the glades.
+      // A slot through the cliff band: 35–45° among spruce 3–20 m apart, 4–6 m between rock walls
+      // at its neck (x ≈ 254–260, z ≈ −1078), from its top (joined moving, off the traverse) onto the glades.
       name: 'slot',
       cruise: 9,
-      join: 6,
+      join: 8,
       points: [
-        [200, -984], [212, -1004], [223, -1025], [234, -1046], [246, -1066], [256, -1087], [265, -1108], [274, -1128],
+        [223, -1025], [234, -1046], [246, -1066], [251, -1073], [255, -1079], [258, -1085], [261, -1094], [265, -1108], [274, -1128],
         [284, -1149], [294, -1170], [303, -1190], [312, -1211], [322, -1232], [323, -1247], [316, -1268], [309, -1289],
         [302, -1310], [294, -1332], [287, -1353], [280, -1374], [273, -1395], [267, -1409], [254, -1428], [240, -1448],
         [241, -1463], [250, -1480], [258, -1497],

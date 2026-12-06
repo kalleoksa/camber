@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { demField } from '../sim/dem.ts';
-import { sampleField, type Field, type FieldSample } from '../sim/heightfield.ts';
+import { params } from '../sim/params.ts';
+import { rockAt } from '../sim/rock.ts';
 import { createContact, groomedAt, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
 
 /**
@@ -34,38 +35,6 @@ const NEAR = [90, 220, 500]; // m from the camera within which level 0, 1, then 
 const DROP = 260; // m beyond which a fine (level 0) chunk is freed
 const SKIRT = 1.5; // m the skirt hangs below a chunk's edge
 const RUN_OUT = 20; // m of terrain above the start (z > 0)
-// Rock by slope and shape, on the real ground under the features (already softened for snow
-// cover). Snow holds on open slopes to ~50° and mostly sluffs off past ~60° (Avalanche Canada;
-// snow-cover models drop snow past 50–60°). Shape moves that line: a hollow — a couloir's floor,
-// the foot of a wall — collects the sluff and the wind's snow and stays white steeper, while a rib
-// or an edge is scoured and shows rock sooner.
-const ROCK_FROM = 50; // °, where snow starts giving way to rock on an open slope
-const ROCK_TO = 60; // °, all rock
-const HOLLOW_R = 12; // m, the reach a hollow or a rib is read over (a couloir's floor is 12–20 m wide)
-const HOLLOW = 15; // ° the rock line moves per unit of hollowness (ring's mean rise over its radius)
-const HOLLOW_MAX = 10; // °, the most it moves either way
-const ROCK_NOISE = 4; // ° the rock line wanders by, so it breaks up instead of following a contour
-const ROCK_PATCH = 9; // m, the size of that wander
-
-/** Smooth value noise in −1..1 from position only, so chunks at every detail agree. */
-function noise(x: number, z: number): number {
-  const hash = (i: number, j: number): number => {
-    const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-    return (h - Math.floor(h)) * 2 - 1;
-  };
-  const u = x / ROCK_PATCH;
-  const v = z / ROCK_PATCH;
-  const i = Math.floor(u);
-  const j = Math.floor(v);
-  const fu = u - i;
-  const fv = v - j;
-  const su = fu * fu * (3 - 2 * fu);
-  const sv = fv * fv * (3 - 2 * fv);
-  const a = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * su;
-  const b = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * su;
-  return a + (b - a) * sv;
-}
-
 type Chunk = {
   x0: number;
   z0: number; // the chunk's uphill edge (larger z)
@@ -93,35 +62,22 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
   const xEnd = around ? around.x0 + (around.cols - 2) * around.cell : half;
   const last = CELLS.length - 1;
 
-  // What the snow is like, per vertex (the `ground` attribute: rock, groomed), from the real
-  // ground under the features — a kicker's face is snow however steep. Generated ground is all
-  // groomed piste; on real ground, the park's own ground file is groomed and the mountain round
-  // it untracked (a backcountry zone: all of it), and its steep faces show rock.
+  // What the snow is like, per vertex (the `ground` attribute: rock, groomed), from the ground
+  // under the features — a kicker's face is snow however steep. Generated ground is all groomed
+  // piste; on real ground, the park's own ground file is groomed and the mountain round it
+  // untracked (a backcountry zone: all of it), and its steep faces show rock.
   const dem = cfg.field?.dem ? demField(cfg.field.dem) : undefined;
   const untracked = cfg.field?.untracked === true;
-  const ds: FieldSample = { h: 0, dx: 0, dz: 0 };
-  const outside = (f: Field, x: number, z: number): number => {
-    const dx = Math.max(f.x0 + f.cell - x, x - (f.x0 + (f.cols - 2) * f.cell), 0);
-    const dz = Math.max(z - (f.z0 - f.cell), f.z0 - (f.rows - 2) * f.cell - z, 0);
-    return Math.hypot(dx, dz);
-  };
   const groundAt = (x: number, z: number, out: Float32Array, k: number): void => {
     if (!dem) {
       out[k * 2] = 0;
       out[k * 2 + 1] = 1;
       return;
     }
-    const off = outside(dem, x, z);
-    const f = off > 0 && around ? around : dem;
-    const s = sampleField(f, x, z, ds);
-    const h = s.h;
-    let slope = (Math.atan(Math.hypot(s.dx, s.dz)) * 180) / Math.PI + noise(x, z) * ROCK_NOISE;
-    // Hollowness: how far the ground HOLLOW_R round stands above this point, over HOLLOW_R.
-    const ring =
-      sampleField(f, x + HOLLOW_R, z, ds).h + sampleField(f, x - HOLLOW_R, z, ds).h + sampleField(f, x, z + HOLLOW_R, ds).h + sampleField(f, x, z - HOLLOW_R, ds).h;
-    slope -= THREE.MathUtils.clamp(((ring / 4 - h) / HOLLOW_R) * HOLLOW, -HOLLOW_MAX, HOLLOW_MAX);
-    out[k * 2] = THREE.MathUtils.smoothstep(slope, ROCK_FROM, ROCK_TO);
-    out[k * 2 + 1] = untracked ? 0 : around ? groomedAt(dem, x, z) : 1; // as the sim rides it
+    const groomed = untracked ? 0 : around ? groomedAt(dem, x, z) : 1; // as the sim rides it
+    // Rock by the sim's own rule (rock.ts), so what is drawn as rock is what can't be ridden.
+    out[k * 2] = terrain.field ? rockAt(terrain.field, x, z, params) * (1 - groomed) : 0;
+    out[k * 2 + 1] = groomed;
   };
   for (let z0 = zTop; z0 > zBottom; z0 -= CHUNK) {
     for (let x0 = xStart; x0 < xEnd; x0 += CHUNK) {

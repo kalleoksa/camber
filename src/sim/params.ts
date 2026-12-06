@@ -183,6 +183,21 @@ export const params = {
     bailSpeed: 2.5, // m/s straight into one above which it takes you down; slower, it just stops you
     keep: 0.25, // share of the speed kept by a hit that takes you down
   },
+  // Rock on real ground (sim/rock.ts): steep enough that snow doesn't hold. It can't be ridden —
+  // the board on it is a crash — and the terrain mesh draws the same rule.
+  rock: {
+    mix: 1, // 0..1 how much rock there is to the sim — 0 rides it as snow (it is still drawn)
+    from: 50, // ° where snow starts giving way to rock on an open slope
+    to: 60, // ° all rock
+    hollowR: 12, // m, the reach a hollow or a rib is read over (a couloir's floor is 12–20 m wide)
+    hollow: 15, // ° the rock line moves per unit of hollowness (the ring's mean rise over its radius)
+    hollowMax: 10, // °, the most it moves either way
+    noise: 4, // ° the rock line wanders by, so it breaks up instead of following a contour
+    patch: 9, // m, the size of that wander
+    bail: 0.5, // rock (0..1) under the board at which it is a crash; below it, thin snow over rock
+    scrape: 3, // × snow friction at the bail line, eased in from none: the base scraping through thin snow
+    slideDrag: 0.25, // × bail drag on rock: down on a cliff you slide off it, and only get up on snow
+  },
   // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
   tree: {
     core: 0.25, // m, trunk and the dense wood round it, solid all the way up
