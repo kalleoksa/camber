@@ -47,6 +47,31 @@ not real life and are not repeated here.
   | Glades | spruce and larch 5–20 m apart on ~10° |
   | Whole zone | 665 m drop, 16.5° mean grade |
 
+### Montana Bowl, Mount Mackenzie (Revelstoke, BC) — the contest face (`?park=montana`)
+
+- **What it is:** the north face of the ridge that closes Montana Bowl on its south side, just outside Revelstoke
+  Mountain Resort's south boundary. The Natural Selection Tour has run its Revelstoke stop on it since 2024 (west
+  side 2024, east side added 2025, both in 2026). The tour's name and its feature names are not in the game.
+- **How it was found:** the resort's 2024 backcountry-closure picture, matched to a render of the lidar by fitting the
+  camera (four fits agree to ~70 m). The closure covers E 423408–424216, N 5644344–5644816 (UTM 11N), 1863–2129 m.
+  That is the west side; the east side is taken to be the same face carried on above the trees, **unconfirmed**.
+- **Ground:** NRCan HRDEM mosaic, 1 m lidar flown August 2021, averaged to 2 m (§2).
+  - `montana` covers 1400 × 560 m plus a 60 m margin at 2 m; `montana-around` covers 2800 × 2400 m at 8 m.
+- **Frame:** the top is at UTM 11N E 424152, N 5644395, 200 m behind the crest's middle, bearing 345° — square to the
+  ridge. The face's own fall line swings from 329° (west) to 343° (east) (`MONTANA_FRAME`).
+- **Trees:** the survey is older than the venue, which I take to have been gladed since (unverified). The survey has 14,148 trees on and round the zone,
+  ~150 a hectare on the face. 3,846 stand in the game: a tree stays only if no taller one is within 12 m (`glade`,
+  `scripts/import-scenery.ts`). **A guess** until footage says which went.
+- **Not in it:** everything built for the contest — kickers, platforms, nests. No survey has them.
+- **Measured from the data** (`scripts/build-montana.ts`):
+
+  | Feature | Measured |
+  |---|---|
+  | West side (x −700 … −280) | 110–170 m of face at 35–46°; a cliff band 7–30 m high across it from x −450 east |
+  | Middle (x −280 … 300) | a headwall under the crest, up to 85 m of rock at 55–75°, broken once (gully at x ≈ 50, 45°) |
+  | East side (x 300 … 650) | open bowl at 28–40°, its crest 100 m above the west side's, onto a bench |
+  | Ground steeper than 25° | 13.7% of it is past 45°; 4% is rock by the game's rule |
+
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)
 
 - **Source:** the FIS plans of Aug 2013. The course is 635 m long with a 151 m drop: three jib sections, then three
@@ -82,6 +107,18 @@ year, so take the newest.
 - **Snow softening:** a 3 m Gaussian (`snow: 3`). Snow cover and grooming fill everything smaller than that, so the
   stored ground is an approximation of the snow surface, not summer rock.
 - **Trees under 3 m** (`treeMin`) count as buried in snow and are left out.
+
+### Canada (NRCan HRDEM)
+
+Montana Bowl comes from Natural Resources Canada's HRDEM mosaic (CanElevation series): 1 m lidar terrain and
+surface models as cloud-optimised GeoTIFFs, catalogue at `datacube.services.geo.ca/stac/api` (collection
+`hrdem-mosaic-1m`). **Contains information licensed under the Open Government Licence – Canada.**
+
+- `scripts/hrdem-tiles.py` writes it as tiles shaped like swisstopo's, on UTM 11N (EPSG:2955), so the two import
+  scripts read them unchanged. It needs Python with rasterio; nothing in the game does.
+- The zone's tiles: `python3 scripts/hrdem-tiles.py <dir> 419 428 5639 5649 423 425 5644 5645`, then
+  `node scripts/import-dem.ts <dir> montana`, `node scripts/import-scenery.ts <dir> <dir> montana`, `npm run montana`.
+- The surface model is 1 m, not 0.5 m: it is resampled to 0.5 m where trees are found, so a crown is located to 1 m.
 
 ---
 
@@ -131,7 +168,7 @@ and only get up on snow. Groomed piste never has rock.
 - **In the game:** rock runs from `rock.from` 50° to `rock.to` 60°. The line moves up to `rock.hollowMax` 10° either way
   with hollowness read over `rock.hollowR` 12 m.
 - **Cliff shape:** snow fills only what it can hold, so on import the ground goes back to the survey's own 2 m
-  where the softened slope passes 50–60° (`rock` in `scripts/import-dem.ts`, Hochwang only). Cliffs keep their
+  where the softened slope passes 50–60° (`rock` in `scripts/import-dem.ts`, Hochwang and Montana Bowl). Cliffs keep their
   steps and buttresses; snow slopes stay smooth.
 - **Backdrop:** the far backdrop (`src/render/scenery.ts`) keeps 35–48°. Its 10–40 m grid flattens slopes, so the
   lower numbers make up for that.

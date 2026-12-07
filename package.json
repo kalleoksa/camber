@@ -34,6 +34,7 @@
     "lines": "node scripts/build-lines.ts",
     "laax": "node scripts/build-laax.ts",
     "hochwang": "node scripts/build-hochwang.ts",
+    "montana": "node scripts/build-montana.ts",
     "bot-take": "node scripts/bot-take.ts",
     "powder": "node scripts/powder-check.ts"
   },

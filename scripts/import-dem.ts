@@ -8,17 +8,20 @@
  * (the same for every tile in the site's tiles; the catalogue is at data.geo.admin.ch/api/stac/v0.9,
  * and each tile's year differs — take the newest).
  *
+ * A site off the Swiss grid (montana) takes tiles of the same shape made from its own survey:
+ * scripts/hrdem-tiles.py.
+ *
  * The ground is cut out as a rectangle down the fall line, turned so that line points −Z, softened
  * for snow, and stored relative to its top. A park's FieldConfig names it (`dem`), and the bake
  * adds trails and features onto it as on any generated ground.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { demChecksum, type DemFile } from '../src/sim/dem.ts';
-import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, tileFile, tileRange } from './swisstopo.ts';
+import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, MONTANA_FRAME, tileFile, tileRange } from './swisstopo.ts';
 
 // Each ground a rectangle in the game's frame: x across, z down (z0 its top, z1 its bottom).
 type Ground = { name: string; x: [number, number]; z: [number, number]; cell: number; step: number };
-type Site = { source: string; tiles: string[]; top: [number, number]; bearing: number; snow: number; rock?: [number, number]; grounds: Ground[] };
+type Site = { source: string; grid?: string; tiles: string[]; top: [number, number]; bearing: number; snow: number; rock?: [number, number]; grounds: Ground[] };
 
 const SITES: Record<string, Site> = {
   laax: {
@@ -61,6 +64,22 @@ const SITES: Record<string, Site> = {
       { name: 'hochwang', x: [-660, 660], z: [160, -2210], cell: 2, step: 0.02 },
       // The mountain round it at 8 m: ridden only by someone leaving the zone.
       { name: 'hochwang-around', x: [-1200, 1200], z: [800, -3000], cell: 8, step: 0.05 },
+    ],
+  },
+  montana: {
+    // Tiles from scripts/hrdem-tiles.py: the 1 m lidar averaged to this script's 2 m.
+    source: 'NRCan HRDEM mosaic (CanElevation), 1 m lidar terrain model flown August 2021, averaged to 2 m: Montana Bowl, Mount Mackenzie (Revelstoke, BC). Contains information licensed under the Open Government Licence – Canada',
+    grid: 'UTM 11N',
+    tiles: tileRange([422, 425], [5642, 5646]),
+    ...MONTANA_FRAME,
+    snow: 3,
+    rock: [50, 60],
+    grounds: [
+      // The zone's 1400 × 560 m plus 60 m round it: the back of the ridge, its crest, the north face
+      // with its cliff band, and the flats under it.
+      { name: 'montana', x: [-760, 760], z: [60, -620], cell: 2, step: 0.01 },
+      // The bowl and the ridges round it at 8 m.
+      { name: 'montana-around', x: [-1400, 1400], z: [900, -1500], cell: 8, step: 0.05 },
     ],
   },
 };
@@ -173,7 +192,7 @@ for (const g of GROUNDS) {
   for (let i = 0; i < h.length; i++) bytes.writeUInt16LE(Math.round(((h[i] ?? 0) - base) / g.step), i * 2);
 
   const body = { cols: gc, rows: gr, x0, z0, cell: g.cell, base, step: g.step, data: bytes.toString('base64') };
-  const file: DemFile = { name: g.name, source: `${SOURCE.source}; top LV95 ${E} ${N}, fall line ${SOURCE.bearing}°`, ...body, checksum: demChecksum(body) };
+  const file: DemFile = { name: g.name, source: `${SOURCE.source}; top ${SOURCE.grid ?? 'LV95'} ${E} ${N}, fall line ${SOURCE.bearing}°`, ...body, checksum: demChecksum(body) };
   writeFileSync(new URL(`../parks/ground/${g.name}.json`, import.meta.url), JSON.stringify(file) + '\n');
   console.log(`${g.name}: ${gc} × ${gr} nodes at ${g.cell} m, ${(bytes.length / 1024).toFixed(0)} kB, relief ${(hi - lo).toFixed(0)} m, checksum ${file.checksum}`);
 }
