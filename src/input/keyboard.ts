@@ -13,6 +13,7 @@ import type { InputSnapshot } from './snapshot.ts';
  *   Shift        LT — speed check (one stick), tuck (two sticks); with a grab, tweak it
  *   Space        RT — hold to load, release to pop
  *   R            Y — reset
+ *   I            instant replay (read in main.ts: not input)
  *   P            pause (also the pad's Options/Start); . steps one tick while paused
  *
  * Keys are digital, so the left stick ramps at `STICK_RATE` rather than snapping: an
