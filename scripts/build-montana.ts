@@ -15,8 +15,8 @@
  *   x −450 east a cliff band crosses it part way down, 7–30 m high: no way round it there but over;
  * - the middle (x −280 … 300): a headwall, up to 85 m of rock at 55–75° straight under the crest,
  *   broken once, by a gully at x ≈ 50. Under the wall, 34–40° to the flats;
- * - the east side (x 300 … 650), above the trees: an open bowl at 28–40° from a crest 100 m
- *   higher, onto a bench.
+ * - east of it (x 300 … 650), above the trees and outside the contest's venue: an open bowl at
+ *   28–40° from a crest 100 m higher, onto a bench.
  *
  * The lines are where the check bot rides, not marked runs: each drops in off the crest and keeps
  * 2.4 m clear of every tree's solid cone and off rock (src/sim/rock.ts), which can't be ridden.
@@ -83,7 +83,7 @@ const MONTANA = {
       ],
     },
     {
-      // The east side, just past the headwall's end: 35–40° to the bench.
+      // East of the headwall's end: 35–40° to the bench.
       name: 'east',
       cruise: 12,
       points: [

@@ -54,14 +54,19 @@ not real life and are not repeated here.
   side 2024, east side added 2025, both in 2026). The tour's name and its feature names are not in the game.
 - **How it was found:** the resort's 2024 backcountry-closure picture, matched to a render of the lidar by fitting the
   camera (four fits agree to ~70 m). The closure covers E 423408–424216, N 5644344–5644816 (UTM 11N), 1863–2129 m.
-  That is the west side; the east side is taken to be the same face carried on above the trees, **unconfirmed**.
+- **Where the venue sits on it** (from the 2026 broadcast's venue graphic, a drone shot of the face from the north):
+  the whole venue, east and west, is inside that closure — roughly x −700 … +50 in the game's frame, all of it among
+  the trees. Along the crest from the east: a rock buttress (the headwall), the east start, ~100 m west of it and
+  lower the west start, under that a steep rocky rib that is closed, then the west side out to the ridge's low end.
+  The east bowl (x 300 … 650) is outside the venue. The graphic is placed along the ridge only to ±120 m: the east
+  start is either at the gully (x ≈ 50) or where the cliff under the crest ends (x ≈ −70).
 - **Ground:** NRCan HRDEM mosaic, 1 m lidar flown August 2021, averaged to 2 m (§2).
   - `montana` covers 1400 × 560 m plus a 60 m margin at 2 m; `montana-around` covers 2800 × 2400 m at 8 m.
 - **Frame:** the top is at UTM 11N E 424152, N 5644395, 200 m behind the crest's middle, bearing 345° — square to the
   ridge. The face's own fall line swings from 329° (west) to 343° (east) (`MONTANA_FRAME`).
 - **Trees:** the survey is older than the venue, which I take to have been gladed since (unverified). The survey has 14,148 trees on and round the zone,
-  ~150 a hectare on the face. 3,846 stand in the game: a tree stays only if no taller one is within 12 m (`glade`,
-  `scripts/import-scenery.ts`). **A guess** until footage says which went.
+  ~150 a hectare on the face (possibly an over-count: the tree finder is untested on ground this steep). 3,846 stand in the game: a tree stays only if no taller one is within 12 m (`glade`,
+  `scripts/import-scenery.ts`). The 2026 footage shows the face about that open (scattered trees, open lanes), denser on the closed rib; which trees went is still a guess.
 - **Not in it:** everything built for the contest — kickers, platforms, nests. No survey has them.
 - **Measured from the data** (`scripts/build-montana.ts`):
 
@@ -69,7 +74,7 @@ not real life and are not repeated here.
   |---|---|
   | West side (x −700 … −280) | 110–170 m of face at 35–46°; a cliff band 7–30 m high across it from x −450 east |
   | Middle (x −280 … 300) | a headwall under the crest, up to 85 m of rock at 55–75°, broken once (gully at x ≈ 50, 45°) |
-  | East side (x 300 … 650) | open bowl at 28–40°, its crest 100 m above the west side's, onto a bench |
+  | East bowl (x 300 … 650), outside the venue | open bowl at 28–40°, its crest 100 m above the west side's, onto a bench |
   | Ground steeper than 25° | 13.7% of it is past 45°; 4% is rock by the game's rule |
 
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)
