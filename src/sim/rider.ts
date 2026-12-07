@@ -64,7 +64,11 @@ export function tick(
     const v = state.velocity;
     const buttering = onSnow && butterAmount(state.stance, Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), params) > 0;
     const grabbing = state.mode === 'airborne' && (input.lb || input.rb);
-    const target = grabbing ? 0 : (pressLeft && onSnow ? input.ly : input.ry) * dir;
+    // On a butter the left stick holds the end that is pressed, whichever way the board comes
+    // round: past 180° the stick's ↑ would be the other end (it follows travel), so only how
+    // hard it is pushed counts. Let go through the middle and the butter is over.
+    const held = Math.abs(input.ly) * (state.stance >= 0 ? 1 : -1);
+    const target = grabbing ? 0 : pressLeft && onSnow ? (buttering ? held : input.ly * dir) : input.ry * dir;
     const easing = target * state.stance <= 0 || Math.abs(target) < Math.abs(state.stance);
     const locked = buttering && input.rt > params.pop.trigger && easing;
     if (!locked) state.stance = dampScalar(state.stance, target, params.ground.stanceResponse, dt);

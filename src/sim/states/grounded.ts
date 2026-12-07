@@ -169,7 +169,9 @@ export function stepGrounded(
     // butter halfway round with the board across.
     if (state.switchRide !== was && params.ground.switchCarry > 0) {
       state.edge = -state.edge;
-      state.stance = -state.stance;
+      // A butter pressed on the left stick stays on its end of the board (rider.ts).
+      const held = params.input.scheme > 0 && params.butter.turnStick > 0 && butterAmount(state.stance, Math.sqrt(vf * vf + vl * vl), params) > 0;
+      if (!held) state.stance = -state.stance;
     }
   }
 
