@@ -75,13 +75,14 @@ not real life and are not repeated here.
 - **Built on it:** the contest's log platforms, which the winter's snow settles on as pillows (a pallet on two
   posts with a 2 m cap, platforms a few metres wide, cribbed shelves up to ~9 m; 1.5–3 m of drop each, in staggered
   rows down both sides — sizes read off the preview flight, against the trees). No survey has them and the footage
-  doesn't place them one by one, so the 73 in the game are placed by rule on both sides of the rib and each is
+  doesn't place them one by one, so the 68 in the game are placed by rule on both sides of the rib and each is
   checked by dropping the rider onto it (`pillows` in `scripts/build-montana.ts`). They are snow shapes only: the
   timber under them isn't drawn.
-  - One "nest" so far, a prototype under the east gate: a small kicker, an 8 m gap and a deck standing out of the
-    slope (5 × 4.5 m, 1.9 m up at its near end, 4.2 m at the far one) to land on, press across and drop off. The
-    contest's are a pallet on two posts under a cap of snow, about 2 m across, below a platform. The check rider
-    lands on it at 8, 9 and 10 m/s (`nests` in `scripts/build-montana.ts`).
+  - Four "nests", two each side of the rib, the first under the east gate: a small kicker, an 8 m gap and a deck
+    standing out of the slope (5 × 4.5 m, 1.9–2.3 m up at its near end, 3.9–4.4 m at the far one) to land on, press
+    across and drop off. The contest's are a pallet on two posts under a cap of snow, about 2 m across, below a
+    platform. The check rider lands on each at 8 and 9 m/s, and on three of them at 10 (`nests` in
+    `scripts/build-montana.ts`).
 - **Not in it:** the start gates' structures, the kickers, the banners, and the real platforms' own positions.
 - **Measured from the data** (`scripts/build-montana.ts`):
 

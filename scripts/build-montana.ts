@@ -24,11 +24,10 @@
  * kept where the ground under its edge is 30–47°, its run-in and landing are clear of rock and of
  * every tree, and the rider dropped onto it at `speed` rides away (`dropsClean`).
  *
- * One nest so far, a prototype under the east gate (30 m to the rider's right of the spawn): a
- * small kicker, a gap, and a deck standing out of the slope to land on, press across and drop off
- * the end of (`nests`; the deck is a `table`, src/sim/features.ts). The contest's are a pallet on
- * two posts under its cap of snow, 2 m across; this one is 5 × 4.5 m, to be ridden before more
- * are placed.
+ * Four nests, two each side of the rib (the first under the east gate, 30 m to the rider's right
+ * of the spawn): a small kicker, a gap, and a deck standing out of the slope to land on, press
+ * across and drop off the end of (`nests`; the deck is a `table`, src/sim/features.ts, drawn as a
+ * cap of snow on a pallet on posts). The contest's are about 2 m across; these are 5 × 4.5 m.
  *
  * All of it is untracked powder (`untracked`). The ridge runs across the zone, its crest
  * 130–200 m below the top edge on the west side and in the middle, rising to the top edge on the
@@ -190,7 +189,7 @@ const MONTANA = {
   // The deck is sized from the flight: where the rider off the kicker at `speed` is `aim` of the
   // way along it, its top is `under` m below them.
   nests: {
-    at: [[-78, -204]] as [number, number][], // each one's kicker, moved like a platform to the nearest clear spot
+    at: [[-78, -204], [-200, -330], [-350, -285], [-430, -270]] as [number, number][], // each one's kicker, moved like a platform to the nearest clear spot
     kicker: { height: 1.2, angle: 25, back: 1.5, width: 4, taper: 1.5 }, // m, ° at the lip off the ground's own fall, m of roll-off behind it
     gap: 8, // m of air from the lip to the deck
     length: 5, // m of deck
