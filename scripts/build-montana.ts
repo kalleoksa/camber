@@ -71,7 +71,7 @@ type LineDef = { name: string; cruise: number; join?: number; points: [number, n
 const MONTANA = {
   ground: { name: 'montana', checksum: 'c5b813d3ad5e665c' }, // parks/ground/montana.json; the import prints the checksum
   around: { name: 'montana-around', checksum: 'b9b3553022397c93' }, // the bowl and the ridges round the zone, at 8 m
-  trees: { name: 'montana', checksum: '2552d5a13b4231cc' }, // parks/trees/montana.json, solid
+  trees: { name: 'montana', checksum: 'ecca85f2ab1c6fa7' }, // parks/trees/montana.json, solid
   length: 560, // m down the frame: the back of the ridge, its crest, the face, the flats under it
   width: 1400, // m along the ridge
   cell: 2, // m between heightfield nodes: the source's own, as nothing is built
@@ -122,7 +122,7 @@ const MONTANA = {
       points: [
         [-590, -172], [-610, -182], [-625, -192], [-643, -202], [-653, -212], [-664, -222], [-667, -232], [-675, -242],
         [-678, -252], [-688, -262], [-694, -272], [-696, -282], [-691, -292], [-694, -302], [-684, -312], [-674, -322],
-        [-664, -332], [-654, -342], [-652, -352], [-659, -362], [-660, -372], [-652, -382], [-646, -392], [-646, -402],
+        [-664, -332], [-659, -342], [-660, -352], [-660, -362], [-660, -372], [-652, -382], [-646, -392], [-646, -402],
         [-644, -412], [-646, -420],
       ],
     },
@@ -192,15 +192,15 @@ const MONTANA = {
   nests: {
     at: [[-78, -204]] as [number, number][], // each one's kicker, moved like a platform to the nearest clear spot
     kicker: { height: 1.2, angle: 25, back: 1.5, width: 4, taper: 1.5 }, // m, ° at the lip off the ground's own fall, m of roll-off behind it
-    gap: 4, // m of air from the lip to the deck
+    gap: 8, // m of air from the lip to the deck
     length: 5, // m of deck
     width: 4.5, // m
     tilt: 12, // ° the deck tips downhill off level: level, its far end on this face would be 5 m up
     face: 80, // ° of its sides
-    speed: 7, // m/s it is sized for and checked at; 1 m/s either side is reported
+    speed: 9, // m/s it is sized for and checked at; 1 m/s either side is reported
     aim: 0.3,
     under: 0.2, // m
-    landing: 34, // m below the lip kept clear: the gap, the deck and the drop off its end
+    landing: 38, // m below the lip kept clear: the gap, the deck and the drop off its end
   },
 };
 

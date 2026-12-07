@@ -37,6 +37,7 @@ type Scenery = {
   crown: number;
   peak: number;
   glade?: number; // m: a tree stands only if no taller one is within this of it
+  valley?: { from: number; to: number; glade: number }; // glade widening from `glade` at z `from` to this at z `to` and below
 };
 const SITES: Record<string, Scenery> = {
   laax: {
@@ -88,6 +89,8 @@ const SITES: Record<string, Scenery> = {
     // isn't in any open data, so the big ones stay and what stood close under them goes. A guess,
     // to be set from footage.
     glade: 12,
+    // The flats at the foot of the face thinned harder, so the valley reads open (by eye, not data).
+    valley: { from: -340, to: -420, glade: 24 },
   },
 };
 
@@ -260,11 +263,14 @@ const backdrop = S.levels.map((l) => grid(l.extent, l.cell));
 if (S.glade !== undefined) {
   const order = Array.from({ length: trees.length / 3 }, (_, k) => k).sort((a, b) => (trees[3 * b + 2] ?? 0) - (trees[3 * a + 2] ?? 0) || a - b);
   const kept: number[] = [];
+  const V = S.valley;
   for (const k of order) {
     const x = trees[3 * k] ?? 0;
     const z = trees[3 * k + 1] ?? 0;
+    const f = V ? Math.min(1, Math.max(0, (V.from - z) / (V.from - V.to))) : 0;
+    const g = S.glade + f * ((V?.glade ?? S.glade) - S.glade);
     let clear = true;
-    for (let m = 0; m < kept.length && clear; m += 3) clear = ((kept[m] ?? 0) - x) ** 2 + ((kept[m + 1] ?? 0) - z) ** 2 >= S.glade ** 2;
+    for (let m = 0; m < kept.length && clear; m += 3) clear = ((kept[m] ?? 0) - x) ** 2 + ((kept[m + 1] ?? 0) - z) ** 2 >= g ** 2;
     if (clear) kept.push(x, z, trees[3 * k + 2] ?? 0);
   }
   console.log(`gladed to ${S.glade} m: ${kept.length / 3} of ${trees.length / 3} trees stand`);

@@ -29,7 +29,7 @@
    },
    "trees": {
     "name": "montana",
-    "checksum": "2552d5a13b4231cc"
+    "checksum": "ecca85f2ab1c6fa7"
    },
    "untracked": true
   }
@@ -62,13 +62,13 @@
    "kind": "shape",
    "cfg": {
     "kind": "table",
-    "x": -82,
-    "z": -212.6,
+    "x": -81.7,
+    "z": -216.9,
     "yaw": -0.273,
-    "height": 1.4,
+    "height": 1.9,
     "length": 5,
     "width": 4.5,
-    "grade": 0.43,
+    "grade": 0.423,
     "face": 1.3962634015954636
    },
    "meta": {
@@ -631,10 +631,10 @@
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -171.9,
-    "z": -343.3,
-    "yaw": -0.74,
-    "height": 1.6,
+    "x": -173.9,
+    "z": -345.3,
+    "yaw": -0.737,
+    "height": 1.7,
     "rise": 3.5,
     "top": 0.6,
     "face": 1.3962634015954636,
@@ -746,27 +746,27 @@
    "cfg": {
     "kind": "shelf",
     "x": -201.8,
-    "z": -372.4,
-    "yaw": -0.779,
-    "height": 1.3,
-    "rise": 3.5,
-    "top": 0.6,
+    "z": -374.4,
+    "yaw": -0.794,
+    "height": 1.8,
+    "rise": 5,
+    "top": 1,
     "face": 1.3962634015954636,
-    "width": 2.6,
+    "width": 5,
     "taper": 0.8
    },
    "meta": {
     "type": "drop",
-    "lip": 4.1
+    "lip": 6
    }
   },
   {
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -189.4,
+    "x": -191.4,
     "z": -365.2,
-    "yaw": -0.751,
+    "yaw": -0.742,
     "height": 1.4,
     "rise": 3.5,
     "top": 0.6,
@@ -821,9 +821,9 @@
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -211.1,
-    "z": -383.9,
-    "yaw": -0.843,
+    "x": -132.1,
+    "z": -370.6,
+    "yaw": -0.881,
     "height": 1.3,
     "rise": 3.5,
     "top": 0.6,
@@ -840,9 +840,47 @@
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -195.8,
+    "x": -114.5,
+    "z": -361,
+    "yaw": -0.611,
+    "height": 2.3,
+    "rise": 5,
+    "top": 1,
+    "face": 1.3962634015954636,
+    "width": 5,
+    "taper": 0.8
+   },
+   "meta": {
+    "type": "drop",
+    "lip": 6
+   }
+  },
+  {
+   "kind": "shape",
+   "cfg": {
+    "kind": "shelf",
+    "x": -207.1,
+    "z": -385.9,
+    "yaw": -0.866,
+    "height": 1.8,
+    "rise": 5,
+    "top": 1,
+    "face": 1.3962634015954636,
+    "width": 5,
+    "taper": 0.8
+   },
+   "meta": {
+    "type": "drop",
+    "lip": 6
+   }
+  },
+  {
+   "kind": "shape",
+   "cfg": {
+    "kind": "shelf",
+    "x": -193.8,
     "z": -387.1,
-    "yaw": -0.825,
+    "yaw": -0.793,
     "height": 2.1,
     "rise": 6,
     "top": 1,
@@ -859,19 +897,19 @@
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -125.9,
-    "z": -377.7,
-    "yaw": -1.051,
-    "height": 2,
-    "rise": 5,
-    "top": 1,
+    "x": -131,
+    "z": -389.5,
+    "yaw": -1.382,
+    "height": 1.3,
+    "rise": 3.5,
+    "top": 0.6,
     "face": 1.3962634015954636,
-    "width": 5,
+    "width": 2.6,
     "taper": 0.8
    },
    "meta": {
     "type": "drop",
-    "lip": 6
+    "lip": 4.1
    }
   },
   {
@@ -1372,9 +1410,9 @@
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -356.8,
-    "z": -319.1,
-    "yaw": -0.517,
+    "x": -352.8,
+    "z": -321.1,
+    "yaw": -0.558,
     "height": 1.2,
     "rise": 3.5,
     "top": 0.6,
@@ -2034,17 +2072,17 @@
      0
     ],
     [
-     -654,
+     -659,
      -342,
      0
     ],
     [
-     -652,
+     -660,
      -352,
      0
     ],
     [
-     -659,
+     -660,
      -362,
      0
     ],

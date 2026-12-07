@@ -70,18 +70,18 @@ not real life and are not repeated here.
 - **Frame:** the top is at UTM 11N E 424152, N 5644395, 200 m behind the crest's middle, bearing 345° — square to the
   ridge. The face's own fall line swings from 329° (west) to 343° (east) (`MONTANA_FRAME`).
 - **Trees:** the survey is older than the venue, which I take to have been gladed since (unverified). The survey has 14,148 trees on and round the zone,
-  ~150 a hectare on the face (possibly an over-count: the tree finder is untested on ground this steep). 3,846 stand in the game: a tree stays only if no taller one is within 12 m (`glade`,
-  `scripts/import-scenery.ts`). The 2026 footage shows the face about that open (scattered trees, open lanes), denser on the closed rib; which trees went is still a guess.
+  ~150 a hectare on the face (possibly an over-count: the tree finder is untested on ground this steep). 2,739 stand in the game: a tree stays only if no taller one is within 12 m (`glade`,
+  `scripts/import-scenery.ts`), widening to 24 m on the flats at the foot, below z −340 to −420 (`valley`; by eye). The 2026 footage shows the face about that open (scattered trees, open lanes), denser on the closed rib; which trees went is still a guess.
 - **Built on it:** the contest's log platforms, which the winter's snow settles on as pillows (a pallet on two
   posts with a 2 m cap, platforms a few metres wide, cribbed shelves up to ~9 m; 1.5–3 m of drop each, in staggered
   rows down both sides — sizes read off the preview flight, against the trees). No survey has them and the footage
-  doesn't place them one by one, so the 71 in the game are placed by rule on both sides of the rib and each is
+  doesn't place them one by one, so the 73 in the game are placed by rule on both sides of the rib and each is
   checked by dropping the rider onto it (`pillows` in `scripts/build-montana.ts`). They are snow shapes only: the
   timber under them isn't drawn.
-  - One "nest" so far, a prototype under the east gate: a small kicker, a 4 m gap and a deck standing out of the
-    slope (5 × 4.5 m, 1.4 m up at its near end, 3.7 m at the far one) to land on, press across and drop off. The
+  - One "nest" so far, a prototype under the east gate: a small kicker, an 8 m gap and a deck standing out of the
+    slope (5 × 4.5 m, 1.9 m up at its near end, 4.2 m at the far one) to land on, press across and drop off. The
     contest's are a pallet on two posts under a cap of snow, about 2 m across, below a platform. The check rider
-    lands on it at 7 and 8 m/s and comes up short at 6 (`nests` in `scripts/build-montana.ts`).
+    lands on it at 8, 9 and 10 m/s (`nests` in `scripts/build-montana.ts`).
 - **Not in it:** the start gates' structures, the kickers, the banners, and the real platforms' own positions.
 - **Measured from the data** (`scripts/build-montana.ts`):
 
