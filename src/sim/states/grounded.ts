@@ -252,7 +252,7 @@ export function stepGrounded(
   // The carve's own turn, before the butter's pivot: what a spin popped off this edge takes with it.
   let carved = yaw;
   // The butter pivot is not speed-scaled: on one end of the board you can turn on the spot.
-  yaw += state.edge * params.butter.yawRate * butter;
+  yaw += butterTurn(state, input, params) * params.butter.yawRate * butter;
   // Tail first, an edge bends the travel toward its side the other way round: the nose
   // swings the opposite way for the same edge.
   if (params.ground.switchEdges > 0 && state.switchRide) {
@@ -284,7 +284,7 @@ export function stepGrounded(
   if (state.absorb > 0) state.absorb = Math.max(0, state.absorb - dt);
 
   if (chargePop(state, input, params, dt)) {
-    const bias = popBias(state.stance, params);
+    const bias = popBias(popPress(state, input, params), params);
     const impulse = (params.pop.base + params.pop.charged * state.compress) * bias;
     state.charge = 0;
     // Popping on a wall's transition on the way in, heading up or along it, drives you up
@@ -309,7 +309,7 @@ export function stepGrounded(
       // Two sticks: popped out of a butter, the board is already turning — that pivot goes
       // into the spin. Heading and spin rate share a sign (see rideOff).
       if (params.input.scheme > 0 && butter > 0) {
-        let pivot = state.edge * params.butter.yawRate * butter;
+        let pivot = butterTurn(state, input, params) * params.butter.yawRate * butter;
         if (params.ground.switchEdges > 0 && state.switchRide) pivot = -pivot;
         addSpin(state, -pivot * params.butter.popCarry, params);
       }
@@ -404,6 +404,25 @@ export function chargePop(state: RiderState, input: InputSnapshot, params: Param
   state.charge = 0;
   state.compress = dampScalar(state.compress, 0, params.pop.compressResponse, dt);
   return false;
+}
+
+/**
+ * What turns a butter, −1..1 toward the right: the edge, or with `butter.turnStick` the right
+ * stick's X, read like the edge through the switch latch so the turn carries on through it.
+ */
+function butterTurn(state: RiderState, input: InputSnapshot, params: Params): number {
+  if (params.input.scheme <= 0 || params.butter.turnStick <= 0) return state.edge;
+  return params.ground.switchEdges > 0 && state.switchRide ? -input.rx : input.rx;
+}
+
+/**
+ * The press a pop reads for ollie or nollie. With the press on the left stick
+ * (`butter.turnStick`) the right stick's Y still loads one too, whichever is pushed further.
+ */
+function popPress(state: RiderState, input: InputSnapshot, params: Params): number {
+  if (params.input.scheme <= 0 || params.butter.turnStick <= 0) return state.stance;
+  const ry = params.ground.switchEdges > 0 && state.switchRide ? -input.ry : input.ry;
+  return Math.abs(ry) > Math.abs(state.stance) ? ry : state.stance;
 }
 
 /**

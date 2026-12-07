@@ -54,10 +54,10 @@ const rowsFor = (rows: [string, string, string][]): [string, string, string][] =
 /** Two sticks (input.scheme 1): left is the upper body, right the lower body. */
 const TWO_STICK: [string, string, string][] = [
   ['Carve', 'Left stick ← →', 'A / D'],
-  ['Tuck (carry speed) / stand tall (slow down)', 'Left stick ↑ / ↓', 'W / S'],
+  ['Tuck (carry speed)', 'Hold L2 / LT', 'Shift'],
   ['Skid — speed check', 'Right stick ← →', '← / →'],
-  ['Nose / tail press', 'Right stick ↑ ↓', '↑ / ↓'],
-  ['Butter', 'Press + left stick ← →', 'arrows ↑↓ + A/D'],
+  ['Nose / tail press', 'Left stick ↑ ↓', 'W / S'],
+  ['Butter', 'Press, then right stick ← → — it turns on the pressed end as long as you hold it: 180, 360, more', 'W/S + ← / →'],
   ['Lock a butter', 'Hold R2 / RT while pressed — the press holds, the left stick winds up', 'Space'],
   ['Crouch, then pop', 'Hold R2 / RT, release', 'Space'],
   ['Ollie / nollie', 'Right stick ↓ / ↑ at the pop (ollie is higher)', '↓ / ↑'],

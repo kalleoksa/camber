@@ -329,6 +329,7 @@ export const params = {
     yawRate: 3.2, // rad/s of pivot at full butter and full edge stick, independent of speed
     edgeGrip: 0, // 0..1 of the edge's grip (and its carve drag) kept at full butter — the edge stick steers the pivot instead of biting
     pitch: 0.2, // rad the board tips onto the pressed end at full butter — render only
+    turnStick: 1, // two sticks: 1 the press is the left stick ↑↓ (the legs), the pivot the right stick ←→ (the shoulders), the tuck L2. 0 the older mapping: press on the right stick, pivot on the edge, tuck and stand tall on the left stick ↑↓
   },
   /**
    * Grab timing. `reach` and `release` are the real feel numbers — the rate the rider blends

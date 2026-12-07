@@ -5,12 +5,12 @@ import type { InputSnapshot } from './snapshot.ts';
  * can't tell them apart.
  *
  *   A / D        left stick X — carve, spin; tapped at the pop with nothing wound up, a side flip
- *   W / S        left stick Y — one stick: nose / tail press, flips. Two sticks: tuck /
- *                stand tall, flip flicks
+ *   W / S        left stick Y — nose / tail press, flips (two sticks: flip flicks)
  *   Q / E        LB / RB — left / right hand; alone, shifty (one stick) and rail slide
  *   arrows       right stick — with Q or E held, grab where they point. Alone, full
- *                deflection: two sticks' press (↑↓) and skid or shifty (←→); revert and save
- *   Shift        LT — speed check (one stick); with a grab, tweak it
+ *                deflection: two sticks' ollie / nollie (↑↓) and skid, butter turn or shifty
+ *                (←→); revert and save
+ *   Shift        LT — speed check (one stick), tuck (two sticks); with a grab, tweak it
  *   Space        RT — hold to load, release to pop
  *   R            Y — reset
  *   P            pause (also the pad's Options/Start); . steps one tick while paused
