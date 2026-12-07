@@ -10,6 +10,7 @@ import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight, type Light } from './light.ts';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
@@ -737,6 +738,52 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     const roof = new THREE.Mesh(geometry, roofMaterial);
     roof.receiveShadow = true;
     group.add(roof);
+  }
+  // A nest's deck (features.ts `table`): ridden as solid down to the snow, drawn as what it is — a
+  // pillow of snow on a pallet on posts, with air under it.
+  const capMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+  const postMaterial = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.85 });
+  const contact = createContact();
+  const CAP = 1; // m of snow on the pallet
+  const OVER = 0.25; // m the cap bulges past the pallet's edge
+  for (const t of cfg.shapes ?? []) {
+    if (t.kind !== 'table') continue;
+    const ax = Math.sin(t.yaw);
+    const az = -Math.cos(t.yaw);
+    const cx = Math.cos(t.yaw);
+    const cz = Math.sin(t.yaw);
+    const topAt = (m: number): number => terrain.sample(t.x + ax * m, t.z + az * m, contact).height;
+    const y0 = topAt(0.05);
+    const y1 = topAt(t.length - 0.05);
+    const across = new THREE.Vector3(cx, 0, cz);
+    const back = new THREE.Vector3(-ax * t.length, y0 - y1, -az * t.length).normalize(); // uphill along the deck
+    const up = new THREE.Vector3().crossVectors(back, across);
+    const turn = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(across, up, back));
+    const mid = new THREE.Vector3(t.x + (ax * t.length) / 2, (y0 + y1) / 2, t.z + (az * t.length) / 2);
+    const cap = new THREE.Mesh(new RoundedBoxGeometry(t.width + 2 * OVER, CAP, t.length + 2 * OVER, 4, 0.45), capMaterial);
+    cap.quaternion.copy(turn);
+    cap.position.copy(mid).addScaledVector(up, -CAP / 2 + 0.05);
+    cap.castShadow = cap.receiveShadow = true;
+    group.add(cap);
+    const pallet = new THREE.Mesh(new THREE.BoxGeometry(t.width, 0.16, t.length), wood);
+    pallet.quaternion.copy(turn);
+    pallet.position.copy(mid).addScaledVector(up, -CAP - 0.03);
+    pallet.castShadow = true;
+    group.add(pallet);
+    // Posts at the corners and halfway along, from under the pallet into the snow.
+    for (const m of [0.4, t.length / 2, t.length - 0.4]) {
+      for (const w of [-t.width / 2 + 0.4, t.width / 2 - 0.4]) {
+        const px = t.x + ax * m + cx * w;
+        const pz = t.z + az * m + cz * w;
+        const top = y0 + ((y1 - y0) * m) / t.length - CAP - 0.1;
+        const foot = (terrain.snow ?? terrain.sample)(px, pz, contact).height - 0.3;
+        if (top <= foot) continue;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, top - foot, 8), postMaterial);
+        post.position.set(px, (top + foot) / 2, pz);
+        post.castShadow = true;
+        group.add(post);
+      }
+    }
   }
   return group;
 }

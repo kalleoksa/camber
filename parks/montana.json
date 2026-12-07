@@ -2412,10 +2412,11 @@
  ],
  "links": [],
  "light": {
-  "golden": 1,
-  "sunElevation": 0.2,
+  "golden": 0,
+  "sunny": 1,
+  "sunElevation": 0.3,
   "sunAzimuth": -1.5707963267948966,
-  "exposure": 0.7,
+  "exposure": 0.75,
   "treeSnow": 0.9
  }
 }

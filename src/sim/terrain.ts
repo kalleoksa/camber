@@ -303,6 +303,19 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   // Roofs: a block's top, its height above the snow under it, flat to that snow, a sharp drop at
   // its edges (no difference across them: the edge is a drop, not a steep slope to ride).
   const roofs = (cfg.blocks ?? []).map((b) => inFrame(b.x, b.z, b.yaw, (s, w) => (Math.abs(s) <= b.length / 2 && Math.abs(w) <= b.width / 2 ? b.height : 0)));
+  // Nests' decks (features.ts `table`): ridden as solid, drawn as a cap on posts (render/scene.ts),
+  // so the snow under them is the ground and the other features alone.
+  const decks = (cfg.shapes ?? []).filter((c) => c.kind === 'table').map(shapeProfile);
+  const rest: Profile[] = [...kickers, ...walls, ...corners, ...quarters, ...shapes.filter((_, i) => cfg.shapes?.[i]?.kind !== 'table'), ...ramps];
+  const bare = (x: number, z: number): number => {
+    let h = 0;
+    for (let i = 0; i < rest.length; i++) h = Math.max(h, rest[i]?.(x, z) ?? 0);
+    return groundAt(x, z) + h + (grades ? grades(x, z) : 0);
+  };
+  const onDeck = (x: number, z: number): boolean => {
+    for (let i = 0; i < decks.length; i++) if ((decks[i]?.(x, z) ?? 0) > 0) return true;
+    return false;
+  };
   const roofAt = (x: number, z: number): number => {
     let h = 0;
     for (let i = 0; i < roofs.length; i++) h = Math.max(h, roofs[i]?.(x, z) ?? 0);
@@ -315,6 +328,14 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
     snow(x, z, out) {
       terrain.sample(x, z, out);
       if (roofs.length > 0) out.height -= Math.max(0, roofAt(x, z) - featureHeight(x, z));
+      const e = 0.05;
+      if (decks.length > 0 && (onDeck(x, z) || onDeck(x + e, z) || onDeck(x - e, z) || onDeck(x, z + e) || onDeck(x, z - e))) {
+        out.height = bare(x, z);
+        out.normal.x = -(bare(x + e, z) - bare(x - e, z)) / (2 * e);
+        out.normal.y = 1;
+        out.normal.z = -(bare(x, z + e) - bare(x, z - e)) / (2 * e);
+        normalize(out.normal);
+      }
       return out;
     },
     ...(field ? { field } : {}),

@@ -233,11 +233,12 @@ const [nx, nz] = first[1] ?? [0, -1];
 const spawn = { x: sx, z: sz, heading: Math.PI - Math.atan2(nx - sx, -(nz - sz)) }; // on the crest, facing down the first line
 const path = (pts: [number, number][]): [number, number, number][] => pts.map(([x, z]) => [x, z, 0]);
 const lines: LineSpec[] = MONTANA.lines.map((l) => ({ name: l.name, features: [], speed: [], path: path(l.points) }));
-// A March afternoon, when the contest is held: the sun low in the west-south-west (bearing ~255°),
+// A clear March afternoon, when the contest is held (yellow sun, blue shadows; `sunny`, render/light.ts):
+// the sun low in the west-south-west (bearing ~255°),
 // along the ridge from the left looking down, so this north face is lit at a grazing angle and
 // every roll and cliff throws a shadow. (Before noon the ridge itself shades the face.)
 const SUN_BEARING = 255; // °
-const light = { golden: 1, sunElevation: 0.2, sunAzimuth: ((SUN_BEARING - 345) * Math.PI) / 180, exposure: 0.7, treeSnow: 0.9 };
+const light = { golden: 0, sunny: 1, sunElevation: 0.3, sunAzimuth: ((SUN_BEARING - 345) * Math.PI) / 180, exposure: 0.75, treeSnow: 0.9 };
 /** A platform site: a shelf from (x, z) along the ground's fall line there, (ax, az); `edge` m on, its drop. */
 type Site<C = ShelfConfig> = { cfg: C; ax: number; az: number; edge: number };
 const P = MONTANA.pillows;
