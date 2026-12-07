@@ -7,19 +7,35 @@
  * the venue was gladed after the survey). A freeride contest has been held on this face since
  * 2024; the resort's closure map for it is how the face was found.
  *
- * Nothing is built: the contest's kickers and platforms aren't in any survey, and the survey
- * (August 2021) is older than the venue. All of it is untracked powder (`untracked`). The ridge
- * runs across the zone, its crest 130–200 m below the top edge on the west side and in the
- * middle, rising to the top edge on the right (east):
- * - the west side (x −700 … −280): 110–170 m of face at 35–46°, onto flats at its foot. From
- *   x −450 east a cliff band crosses it part way down, 7–30 m high: no way round it there but over;
- * - the middle (x −280 … 300): a headwall, up to 85 m of rock at 55–75° straight under the crest,
- *   broken once, by a gully at x ≈ 50. Under the wall, 34–40° to the flats;
- * - east of it (x 300 … 650), above the trees and outside the contest's venue: an open bowl at
- *   28–40° from a crest 100 m higher, onto a bench.
+ * The venue is the 400 m of the face between x ≈ −470 and −70, placed from the 2026 broadcast's
+ * course graphics and preview flight (docs/real-world-reference.md §1), to ±30 m along the ridge:
+ * - the east start gate on the crest at x ≈ −108, the west one 115 m along and 20 m lower, at
+ *   x ≈ −222, on a shoulder at the top of the closed rib between the two sides;
+ * - that rib (x −300 … −235): rock from the crest to the cliff band, ridden by nobody;
+ * - a cliff band across both sides two thirds of the way down (z −220 … −300), 7–30 m high, with
+ *   two ways through that aren't a drop: a hallway 10 m wide at x ≈ −115 and a gap at x ≈ −420;
+ * - the finish in the flat meadow at the foot, x −400 … −300, z ≈ −380, under the rib.
  *
- * The lines are where the check bot rides, not marked runs: each drops in off the crest and keeps
- * 2.4 m clear of every tree's solid cone and off rock (src/sim/rock.ts), which can't be ridden.
+ * What the contest builds on it is in none of the surveys (August 2021, before the venue): log
+ * platforms the winter's snow settles on as pillows, a metre and a half to three metres of drop
+ * each, in staggered rows down both sides. Here they are `shelf` drops (src/sim/features.ts) in
+ * three sizes, placed by rule rather than from the footage, which shows what they are and
+ * roughly how many, not where each one stands: a jittered staggered grid over each side, a site
+ * kept where the ground under its edge is 30–47°, its run-in and landing are clear of rock and of
+ * every tree, and the rider dropped onto it at `speed` rides away (`dropsClean`).
+ *
+ * All of it is untracked powder (`untracked`). The ridge runs across the zone, its crest
+ * 130–200 m below the top edge on the west side and in the middle, rising to the top edge on the
+ * right (east):
+ * - the west side (x −700 … −280): 110–170 m of face at 35–46°, onto flats at its foot;
+ * - the middle (x −280 … 300): east of the venue a headwall, up to 85 m of rock at 55–75°
+ *   straight under the crest, broken once, by a gully at x ≈ 50. Under the wall, 34–40° to the flats;
+ * - east of it (x 300 … 650), above the trees: an open bowl at 28–40° from a crest 100 m higher,
+ *   onto a bench.
+ *
+ * The lines are where the check bot rides, not marked runs: each drops in off the crest, keeps
+ * 2.4 m clear of every tree's solid cone and off rock (src/sim/rock.ts), which can't be ridden,
+ * and passes beside the pillows, which are the rider's to take.
  * The bot brakes to `cruise` the whole way and passes a line it gets to the end of without
  * bailing, or that it rides until the ground is too flat to glide in powder (`RUNOUT`).
  *
@@ -32,10 +48,14 @@ import { TICK_DT } from '../src/core/loop.ts';
 import { neutralInput } from '../src/input/snapshot.ts';
 import { toSlopeConfig, type Layout, type LineSpec } from '../src/park/layout.ts';
 import { buildField, roundPath, type FieldConfig } from '../src/sim/heightfield.ts';
+import type { ShelfConfig } from '../src/sim/features.ts';
 import { params } from '../src/sim/params.ts';
 import { tick } from '../src/sim/rider.ts';
+import { createRng, next } from '../src/sim/rng.ts';
+import { rockAt } from '../src/sim/rock.ts';
 import { createRiderState } from '../src/sim/state.ts';
 import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts';
+import { treeData } from '../src/sim/trees.ts';
 import { loadGround } from './load-ground.ts';
 
 const RUNOUT = (3 * Math.PI) / 180; // rad over the powder's glide angle still counted as run out
@@ -49,11 +69,39 @@ const MONTANA = {
   length: 560, // m down the frame: the back of the ridge, its crest, the face, the flats under it
   width: 1400, // m along the ridge
   cell: 2, // m between heightfield nodes: the source's own, as nothing is built
-  // Each routed on the 2 m grid, off rock and through the trees' gaps, a point every 16 m.
+  // Each routed on the 2 m grid, never uphill, off rock and through the trees' gaps, a point every 10 or 16 m.
   lines: [
     {
-      // The west side where its cliff band is thinnest: off the crest, past the band's west end.
-      name: 'west',
+      // From the east gate, started where the crest rolls over (on its flat top powder doesn't
+      // let go of a standing rider): the lane under it, the hallway through the cliff band, then across
+      // the foot of the east side to the meadow.
+      name: 'east gate',
+      cruise: 10,
+      points: [
+        [-108, -196], [-108, -206], [-111, -215], [-113, -225], [-116, -234], [-117, -244], [-121, -253],
+        [-119, -262], [-116, -271], [-115, -281], [-119, -289], [-127, -296], [-134, -302], [-141, -309], [-148, -316],
+        [-156, -324], [-163, -329], [-173, -328], [-182, -331], [-191, -335], [-200, -340], [-209, -344], [-217, -350],
+        [-225, -356], [-235, -358], [-244, -361], [-253, -365], [-262, -370], [-271, -374], [-280, -379], [-289, -383],
+        [-298, -387], [-307, -388], [-317, -388], [-327, -388], [-337, -388], [-345, -388],
+      ],
+    },
+    {
+      // From the west gate: behind the crest over the top of the closed rib, down the west side,
+      // through the band's gap and to the meadow.
+      name: 'west gate',
+      cruise: 10,
+      points: [
+        [-222, -166], [-232, -165], [-241, -161], [-249, -156], [-258, -151], [-267, -149], [-276, -145], [-286, -142],
+        [-296, -142], [-305, -144], [-314, -148], [-323, -153], [-332, -156], [-342, -156], [-351, -160], [-360, -164],
+        [-370, -166], [-379, -169], [-388, -174], [-397, -178], [-402, -185], [-406, -194], [-410, -203], [-415, -212],
+        [-418, -221], [-417, -231], [-411, -239], [-406, -247], [-398, -252], [-389, -257], [-384, -265], [-384, -275],
+        [-384, -285], [-384, -295], [-383, -305], [-379, -314], [-376, -323], [-375, -333], [-371, -342], [-367, -351],
+        [-363, -360], [-357, -368], [-354, -377], [-354, -379],
+      ],
+    },
+    {
+      // The venue's west edge, where the cliff band is thinnest: off the crest, past the band's end.
+      name: 'west side',
       cruise: 11, // m/s: braked to it from the top, as at 40° nothing else holds a line
       points: [
         [-450, -150], [-457, -166], [-459, -182], [-470, -198], [-483, -214], [-486, -230], [-477, -246], [-471, -262],
@@ -84,7 +132,7 @@ const MONTANA = {
     },
     {
       // East of the headwall's end: 35–40° to the bench.
-      name: 'east',
+      name: 'east shoulder',
       cruise: 12,
       points: [
         [356, -122], [350, -138], [358, -154], [366, -170], [368, -186], [370, -202], [371, -218], [376, -234],
@@ -102,6 +150,35 @@ const MONTANA = {
       ],
     },
   ] as LineDef[],
+  pillows: {
+    seed: 2026,
+    // The two sides of the venue, either side of the closed rib.
+    fields: [
+      { x: [-232, -70], z: [-196, -392] },
+      { x: [-480, -305], z: [-176, -344] },
+    ] as { x: [number, number]; z: [number, number] }[],
+    rows: 24, // m down the face between rows
+    cols: 18, // m across between sites of a row, every other row shifted half of it
+    jitter: 5, // m a site is moved off the grid, each way, before the search
+    search: 6, // m round that, searched on the 2 m grid for the nearest spot that is clear
+    slope: [30, 50] as [number, number], // ° of ground under the edge: steep enough to land on, not a cliff
+    // The platform's rise to its edge is a smoothstep `rise` m long, steepest 1.5 · height / rise
+    // half way up; `level` is how much of the ground's own fall there that takes out (1: level).
+    level: 0.85,
+    sizes: [
+      { width: 2.6, rise: 3.5, top: 0.6, height: 1.8 }, // a pallet on two posts and its cap of snow
+      { width: 5, rise: 5, top: 1, height: 2.6 }, // a platform
+      { width: 9, rise: 6, top: 1, height: 3.2 }, // a long cribbed shelf
+    ],
+    face: 80, // ° of the snow's face under the edge
+    taper: 0.8, // m over which its sides fall away
+    runIn: 10, // m above the platform kept clear of trees and rock
+    landing: 18, // m below the edge kept clear
+    clear: 1.5, // m from the strip's side to a tree's solid cone
+    apart: 12, // m at least between two platforms' middles
+    off: 6, // m kept between a platform and a bot line
+    speed: 8, // m/s the check rider is braked to on the way in
+  },
 };
 
 loadGround();
@@ -138,8 +215,138 @@ const lines: LineSpec[] = MONTANA.lines.map((l) => ({ name: l.name, features: []
 // every roll and cliff throws a shadow. (Before noon the ridge itself shades the face.)
 const SUN_BEARING = 255; // °
 const light = { golden: 1, sunElevation: 0.2, sunAzimuth: ((SUN_BEARING - 345) * Math.PI) / 180, exposure: 0.7, treeSnow: 0.9 };
-const layout: Layout = { version: 1, name: 'montana', ground, spawn, features: [], lines, links: [], light };
-const terrain: Terrain = createSlope(toSlopeConfig(layout), baked);
+/** A platform site: a shelf from (x, z) along the ground's fall line there, (ax, az); `edge` m on, its drop. */
+type Site = { cfg: ShelfConfig; ax: number; az: number; edge: number };
+const P = MONTANA.pillows;
+const DEG = Math.PI / 180;
+const base: Layout = { version: 1, name: 'montana', ground, spawn, features: [], lines, links: [], light };
+const bare: Terrain = createSlope(toSlopeConfig(base), baked);
+const trees = treeData(MONTANA.trees);
+
+let sites: Site[] = [];
+
+/** The ground's slope (°) at a point and, into `out`, the unit fall line there. */
+function fall(x: number, z: number, out: { x: number; z: number }): number {
+  bare.sample(x, z, contact);
+  const flat = Math.hypot(contact.normal.x, contact.normal.z);
+  out.x = flat > 0 ? contact.normal.x / flat : 0; // the normal leans downhill
+  out.z = flat > 0 ? contact.normal.z / flat : -1;
+  return Math.atan2(flat, contact.normal.y) / DEG;
+}
+
+function siteAt(x: number, z: number, size: (typeof P.sizes)[number]): Site | undefined {
+  const a = { x: 0, z: 0 };
+  const edge = size.rise + size.top;
+  if (fall(x, z, a) < P.slope[0]) return undefined;
+  const ax = a.x;
+  const az = a.z;
+  const under = fall(x + ax * edge, z + az * edge, a);
+  const below = fall(x + ax * (edge + P.landing / 2), z + az * (edge + P.landing / 2), a);
+  if (under < P.slope[0] || under > P.slope[1] || below < P.slope[0] || below > P.slope[1]) return undefined;
+  // Across the axis (ax, az) is (−az, ax). The strip: run-in, platform and landing, its own width.
+  const half = size.width / 2;
+  for (let s = -P.runIn; s <= edge + P.landing; s += 2) {
+    for (const w of [-half, 0, half]) if (rockAt(baked, x + ax * s - az * w, z + az * s + ax * w, params) > 0.1) return undefined;
+  }
+  for (let k = 0; k < trees.count; k++) {
+    const dx = (trees.x[k] ?? 0) - x;
+    const dz = (trees.z[k] ?? 0) - z;
+    const s = dx * ax + dz * az;
+    const w = Math.abs(-dx * az + dz * ax);
+    if (s > -P.runIn && s < edge + P.landing && w < half + P.clear + params.tree.core + params.tree.crown * (trees.h[k] ?? 0)) return undefined;
+  }
+  const mx = x + (ax * edge) / 2;
+  const mz = z + (az * edge) / 2;
+  for (const o of sites) if (Math.hypot(o.cfg.x + (o.ax * o.edge) / 2 - mx, o.cfg.z + (o.az * o.edge) / 2 - mz) < P.apart) return undefined;
+  // Beside the bot's lines, not on them.
+  for (const l of MONTANA.lines) {
+    for (let i = 1; i < l.points.length; i++) {
+      const [px, pz] = l.points[i - 1] ?? [0, 0];
+      const [qx, qz] = l.points[i] ?? [0, 0];
+      const t = Math.max(0, Math.min(1, ((mx - px) * (qx - px) + (mz - pz) * (qz - pz)) / ((qx - px) ** 2 + (qz - pz) ** 2)));
+      if (Math.hypot(px + (qx - px) * t - mx, pz + (qz - pz) * t - mz) < P.off + half) return undefined;
+    }
+  }
+  const height = Math.min(size.height, (P.level * size.rise * Math.tan(under * DEG)) / 1.5);
+  const r1 = (v: number): number => Math.round(v * 10) / 10;
+  const cfg: ShelfConfig = { kind: 'shelf', x: r1(x), z: r1(z), yaw: Math.round(Math.atan2(ax, -az) * 1000) / 1000, height: r1(height), rise: size.rise, top: size.top, face: P.face * DEG, width: size.width, taper: P.taper };
+  return { cfg, ax: Math.sin(cfg.yaw), az: -Math.cos(cfg.yaw), edge };
+}
+
+/**
+ * Drops a rider onto the platform from `runIn` above it, braked to `speed`, steering down its
+ * axis: true if it rides away below — off the edge and landed, or rolled over it — without a bail.
+ */
+function dropsClean(t: Terrain, site: Site): boolean {
+  const { cfg, ax, az, edge } = site;
+  const x0 = cfg.x - ax * P.runIn;
+  const z0 = cfg.z - az * P.runIn;
+  const r = createRiderState({ position: { x: x0, y: t.sample(x0, z0, contact).height + 0.05, z: z0 }, heading: Math.PI - cfg.yaw, speed: 3 });
+  let down = 0; // ticks on the snow below the edge
+  for (let i = 0; i < 120 * 20; i++) {
+    const s = (r.position.x - cfg.x) * ax + (r.position.z - cfg.z) * az;
+    const w = -(r.position.x - cfg.x) * az + (r.position.z - cfg.z) * ax;
+    const inp = neutralInput();
+    const speed = Math.hypot(r.velocity.x, r.velocity.y, r.velocity.z);
+    if (r.mode === 'grounded') {
+      // Aim at the axis 10 m ahead.
+      const vh = Math.atan2(r.velocity.x, -r.velocity.z);
+      const aim = Math.atan2(ax * 10 + az * w, -(az * 10 - ax * w));
+      const err = Math.atan2(Math.sin(aim - vh), Math.cos(aim - vh));
+      inp.lx = Math.max(-1, Math.min(1, err * 2.5));
+      if (speed > P.speed) {
+        const scrub = Math.min(1, (speed - P.speed) * 0.8);
+        if (params.input.scheme > 0) inp.rx = scrub;
+        else inp.lt = scrub;
+      }
+      down = s > edge ? down + 1 : 0;
+    } else down = 0;
+    tick(r, inp, params, t, TICK_DT);
+    if (r.mode === 'bailed') return false;
+    if (down > 90 || s > edge + P.landing) return true;
+  }
+  return false;
+}
+
+const rng = createRng(P.seed);
+for (const f of P.fields) {
+  let row = 0;
+  for (let z = f.z[0]; z >= f.z[1]; z -= P.rows, row++) {
+    for (let x = f.x[0] + (row % 2 ? P.cols / 2 : 0); x <= f.x[1]; x += P.cols) {
+      const jx = (next(rng) * 2 - 1) * P.jitter;
+      const jz = (next(rng) * 2 - 1) * P.jitter;
+      const pick = Math.floor(next(rng) * P.sizes.length);
+      // The nearest clear spot to the jittered one, the drawn size first and then the smaller ones.
+      let best: Site | undefined;
+      let near = Infinity;
+      for (let k = pick; k >= 0 && !best; k--) {
+        const size = P.sizes[k];
+        for (let dx = -P.search; size && dx <= P.search; dx += 2) {
+          for (let dz = -P.search; dz <= P.search; dz += 2) {
+            if (dx * dx + dz * dz >= near) continue;
+            const site = siteAt(x + jx + dx, z + jz + dz, size);
+            if (!site) continue;
+            best = site;
+            near = dx * dx + dz * dz;
+          }
+        }
+      }
+      if (best) sites.push(best);
+    }
+  }
+}
+const placed = sites.length;
+const build = (): Layout => ({ ...base, features: sites.map((s) => ({ kind: 'shape', cfg: s.cfg, meta: { type: 'drop', lip: s.edge } })) });
+let layout = build();
+let terrain: Terrain = createSlope(toSlopeConfig(layout), baked);
+// Until every platform left is one the rider drops clean: taking one out changes the ground only there.
+for (;;) {
+  const keep = sites.filter((s) => dropsClean(terrain, s));
+  if (keep.length === sites.length) break;
+  sites = keep;
+  layout = build();
+  terrain = createSlope(toSlopeConfig(layout), baked);
+}
 
 /**
  * Rides a line the way check.ts's `follow` does: steers at a point on the rounded path a little
@@ -211,6 +418,7 @@ for (const l of MONTANA.lines) {
   const fall = terrain.sample(ax, az, contact).height - terrain.sample(bx, bz, contact).height;
   console.log(`${l.name}: ${got.how} ${got.along.toFixed(0)} of ${got.length.toFixed(0)} m, ${fall.toFixed(0)} m down, top ${got.top.toFixed(1)} m/s (${(got.top * 3.6).toFixed(0)} km/h), cruise ${l.cruise}`);
 }
+console.log(`${sites.length} platforms (${placed} sites clear of rock, trees and lines; ${placed - sites.length} the rider didn't drop clean)`);
 console.log(`grade ${((field.pitch * 180) / Math.PI).toFixed(1)}° mean, drop ${drop.toFixed(0)} m, ${terrain.obstacles?.trees ?? 0} trees on it`);
 console.log(failures ? `${failures} failed` : 'all passed');
 if (failures) process.exitCode = 1;

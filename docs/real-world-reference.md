@@ -54,12 +54,17 @@ not real life and are not repeated here.
   side 2024, east side added 2025, both in 2026). The tour's name and its feature names are not in the game.
 - **How it was found:** the resort's 2024 backcountry-closure picture, matched to a render of the lidar by fitting the
   camera (four fits agree to ~70 m). The closure covers E 423408–424216, N 5644344–5644816 (UTM 11N), 1863–2129 m.
-- **Where the venue sits on it** (from the 2026 broadcast's venue graphic, a drone shot of the face from the north):
-  the whole venue, east and west, is inside that closure — roughly x −700 … +50 in the game's frame, all of it among
-  the trees. Along the crest from the east: a rock buttress (the headwall), the east start, ~100 m west of it and
-  lower the west start, under that a steep rocky rib that is closed, then the west side out to the ridge's low end.
-  The east bowl (x 300 … 650) is outside the venue. The graphic is placed along the ridge only to ±120 m: the east
-  start is either at the gully (x ≈ 50) or where the cliff under the crest ends (x ≈ −70).
+- **Where the venue sits on it** (from the 2026 broadcast's venue graphic, a drone shot of the face from the
+  north or north-west, and its course-preview flight): 400 m of the face among the trees, x −470 … −70 in the game's frame,
+  inside that closure. Along the crest from the east: a rock buttress (the headwall), the east start gate (x ≈ −108),
+  115 m west of it and 20 m lower the west start gate (x ≈ −222), under that a steep rocky rib that is closed
+  (x −300 … −235), then the west side. A cliff band crosses both sides two thirds of the way down; the finish is in
+  the meadow at the foot, under the rib. The east bowl (x 300 … 650) and the headwall are outside the venue.
+  - **What fixes it along the ridge**, to about ±30 m: the finish is the one flat, treeless meadow at the face's
+    foot (x −400 … −300, z ≈ −380; 4–14°, no canopy in the lidar), with a track leaving it to the west as in the
+    footage; the rib above it is the one place rock runs from the crest to the cliff band; and the cliff band lies
+    under both sides as it does in the footage. The other two readings tried (east gate at the gully, x ≈ 50, or
+    at x ≈ −250) put the finish in forest or the west side on a face half the height.
 - **Ground:** NRCan HRDEM mosaic, 1 m lidar flown August 2021, averaged to 2 m (§2).
   - `montana` covers 1400 × 560 m plus a 60 m margin at 2 m; `montana-around` covers 2800 × 2400 m at 8 m.
 - **Frame:** the top is at UTM 11N E 424152, N 5644395, 200 m behind the crest's middle, bearing 345° — square to the
@@ -67,12 +72,19 @@ not real life and are not repeated here.
 - **Trees:** the survey is older than the venue, which I take to have been gladed since (unverified). The survey has 14,148 trees on and round the zone,
   ~150 a hectare on the face (possibly an over-count: the tree finder is untested on ground this steep). 3,846 stand in the game: a tree stays only if no taller one is within 12 m (`glade`,
   `scripts/import-scenery.ts`). The 2026 footage shows the face about that open (scattered trees, open lanes), denser on the closed rib; which trees went is still a guess.
-- **Not in it:** everything built for the contest — kickers, platforms, nests. No survey has them.
+- **Built on it:** the contest's log platforms, which the winter's snow settles on as pillows (a pallet on two
+  posts with a 2 m cap, platforms a few metres wide, cribbed shelves up to ~9 m; 1.5–3 m of drop each, in staggered
+  rows down both sides — sizes read off the preview flight, against the trees). No survey has them and the footage
+  doesn't place them one by one, so the 75 in the game are placed by rule on both sides of the rib and each is
+  checked by dropping the rider onto it (`pillows` in `scripts/build-montana.ts`). They are snow shapes only: the
+  timber under them isn't drawn.
+- **Not in it:** the start gates' structures, the kickers, the banners, and the real platforms' own positions.
 - **Measured from the data** (`scripts/build-montana.ts`):
 
   | Feature | Measured |
   |---|---|
-  | West side (x −700 … −280) | 110–170 m of face at 35–46°; a cliff band 7–30 m high across it from x −450 east |
+  | West side (x −700 … −280) | 110–170 m of face at 35–46°; a cliff band 7–30 m high across it from x −470 east |
+  | The venue (x −470 … −70) | 215–230 m from the gates down to the meadow; the face mostly 38–50°; two narrow ways through the band that aren't a drop |
   | Middle (x −280 … 300) | a headwall under the crest, up to 85 m of rock at 55–75°, broken once (gully at x ≈ 50, 45°) |
   | East bowl (x 300 … 650), outside the venue | open bowl at 28–40°, its crest 100 m above the west side's, onto a bench |
   | Ground steeper than 25° | 13.7% of it is past 45°; 4% is rock by the game's rule |
