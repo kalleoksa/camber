@@ -6,7 +6,7 @@ import * as dm from './dmath.ts';
  * axis from (x, z) — the axis points down the fall line at yaw 0 and turns toward +X as yaw
  * grows — and `w` metres across it.
  */
-export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | WedgeConfig | BermConfig;
+export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig;
 
 /** A smooth bump across the run: pump it for speed or pop a small air off it. */
 export type RollerConfig = { kind: 'roller'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number };
@@ -47,6 +47,16 @@ export type KnollConfig = { kind: 'knoll'; x: number; z: number; yaw: number; he
  * below is the landing, so it goes where the ground is already steep.
  */
 export type ShelfConfig = { kind: 'shelf'; x: number; z: number; yaw: number; height: number; rise: number; top: number; face: number; width: number; taper: number };
+
+/**
+ * A deck standing out of a slope, to land on from above and ride off the end of — a platform on
+ * posts under its cap of snow. From (x, z) along the axis, `length` m of top, `width` across,
+ * `height` above the snow at its uphill end and rising off the ground at `grade` rad from there:
+ * with the ground's own fall for `grade` the top is level, with less it tips downhill by the
+ * difference. Faces at `face` rad on all four sides, the uphill one included: come up short and
+ * you ride into it.
+ */
+export type TableConfig = { kind: 'table'; x: number; z: number; yaw: number; height: number; length: number; width: number; grade: number; face: number };
 
 /**
  * A raised block whose faces work as takeoff or landing depending on the approach: head-on a
@@ -175,6 +185,17 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
       return bank(u) * ends;
     });
   }
+  if (cfg.kind === 'table') {
+    const t = cfg;
+    const rise = dm.tan(t.grade);
+    const fall = dm.tan(t.face);
+    return inFrame(t.x, t.z, t.yaw, (s, w) => {
+      // m outside the top's rectangle, and the top's height at the nearest point of it.
+      const out = Math.max(-s, s - t.length, Math.abs(w) - t.width / 2, 0);
+      const top = t.height + Math.min(t.length, Math.max(0, s)) * rise;
+      return Math.max(0, top - out * fall);
+    });
+  }
   if (cfg.kind === 'shelf') {
     const f = cfg;
     const edge = f.rise + f.top;
@@ -203,6 +224,7 @@ export function shapeLip(cfg: ShapeConfig): number {
   if (cfg.kind === 'roller') return cfg.length / 2;
   if (cfg.kind === 'knoll') return 0;
   if (cfg.kind === 'shelf') return cfg.rise + cfg.top;
+  if (cfg.kind === 'table') return cfg.length;
   if (cfg.kind === 'wedge') {
     // The uphill face's top edge.
     const a = cfg.faceAngle;

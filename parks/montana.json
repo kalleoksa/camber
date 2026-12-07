@@ -43,6 +43,42 @@
   {
    "kind": "shape",
    "cfg": {
+    "kind": "sideHit",
+    "x": -78,
+    "z": -204,
+    "yaw": -0.273,
+    "height": 1.2,
+    "angle": 0.4363323129985824,
+    "back": 1.5,
+    "width": 4,
+    "taper": 1.5
+   },
+   "meta": {
+    "type": "sideHit",
+    "lip": 5.412850204394466
+   }
+  },
+  {
+   "kind": "shape",
+   "cfg": {
+    "kind": "table",
+    "x": -82,
+    "z": -212.6,
+    "yaw": -0.273,
+    "height": 1.4,
+    "length": 5,
+    "width": 4.5,
+    "grade": 0.43,
+    "face": 1.3962634015954636
+   },
+   "meta": {
+    "type": "drop",
+    "lip": 5
+   }
+  },
+  {
+   "kind": "shape",
+   "cfg": {
     "kind": "shelf",
     "x": -216.8,
     "z": -201.5,
@@ -142,44 +178,6 @@
     "x": -117.3,
     "z": -201,
     "yaw": 0.061,
-    "height": 1.8,
-    "rise": 3.5,
-    "top": 0.6,
-    "face": 1.3962634015954636,
-    "width": 2.6,
-    "taper": 0.8
-   },
-   "meta": {
-    "type": "drop",
-    "lip": 4.1
-   }
-  },
-  {
-   "kind": "shape",
-   "cfg": {
-    "kind": "shelf",
-    "x": -81.6,
-    "z": -195.3,
-    "yaw": -0.219,
-    "height": 1.5,
-    "rise": 3.5,
-    "top": 0.6,
-    "face": 1.3962634015954636,
-    "width": 2.6,
-    "taper": 0.8
-   },
-   "meta": {
-    "type": "drop",
-    "lip": 4.1
-   }
-  },
-  {
-   "kind": "shape",
-   "cfg": {
-    "kind": "shelf",
-    "x": -68.3,
-    "z": -196.9,
-    "yaw": -0.456,
     "height": 1.8,
     "rise": 3.5,
     "top": 0.6,
@@ -310,25 +308,6 @@
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -75.3,
-    "z": -217.3,
-    "yaw": -0.791,
-    "height": 2.2,
-    "rise": 5,
-    "top": 1,
-    "face": 1.3962634015954636,
-    "width": 5,
-    "taper": 0.8
-   },
-   "meta": {
-    "type": "drop",
-    "lip": 6
-   }
-  },
-  {
-   "kind": "shape",
-   "cfg": {
-    "kind": "shelf",
     "x": -177.2,
     "z": -246.2,
     "yaw": -0.284,
@@ -405,29 +384,10 @@
    "kind": "shape",
    "cfg": {
     "kind": "shelf",
-    "x": -86.7,
-    "z": -237,
-    "yaw": -0.862,
-    "height": 2.2,
-    "rise": 5,
-    "top": 1,
-    "face": 1.3962634015954636,
-    "width": 5,
-    "taper": 0.8
-   },
-   "meta": {
-    "type": "drop",
-    "lip": 6
-   }
-  },
-  {
-   "kind": "shape",
-   "cfg": {
-    "kind": "shelf",
-    "x": -74.8,
-    "z": -237.9,
-    "yaw": -0.798,
-    "height": 2.2,
+    "x": -72.8,
+    "z": -235.9,
+    "yaw": -0.784,
+    "height": 2.3,
     "rise": 5,
     "top": 1,
     "face": 1.3962634015954636,

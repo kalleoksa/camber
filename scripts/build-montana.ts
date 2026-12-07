@@ -24,6 +24,12 @@
  * kept where the ground under its edge is 30–47°, its run-in and landing are clear of rock and of
  * every tree, and the rider dropped onto it at `speed` rides away (`dropsClean`).
  *
+ * One nest so far, a prototype under the east gate (30 m to the rider's right of the spawn): a
+ * small kicker, a gap, and a deck standing out of the slope to land on, press across and drop off
+ * the end of (`nests`; the deck is a `table`, src/sim/features.ts). The contest's are a pallet on
+ * two posts under its cap of snow, 2 m across; this one is 5 × 4.5 m, to be ridden before more
+ * are placed.
+ *
  * All of it is untracked powder (`untracked`). The ridge runs across the zone, its crest
  * 130–200 m below the top edge on the west side and in the middle, rising to the top edge on the
  * right (east):
@@ -48,7 +54,7 @@ import { TICK_DT } from '../src/core/loop.ts';
 import { neutralInput } from '../src/input/snapshot.ts';
 import { toSlopeConfig, type Layout, type LineSpec } from '../src/park/layout.ts';
 import { buildField, roundPath, type FieldConfig } from '../src/sim/heightfield.ts';
-import type { ShelfConfig } from '../src/sim/features.ts';
+import type { ShelfConfig, SideHitConfig, TableConfig } from '../src/sim/features.ts';
 import { params } from '../src/sim/params.ts';
 import { tick } from '../src/sim/rider.ts';
 import { createRng, next } from '../src/sim/rng.ts';
@@ -179,6 +185,23 @@ const MONTANA = {
     off: 6, // m kept between a platform and a bot line
     speed: 8, // m/s the check rider is braked to on the way in
   },
+  // A nest: a small kicker, a gap, and a deck standing out of the slope to land on, press across
+  // and drop off the end of. (Off a platform's edge the flight hugs the slope: no gap to clear.)
+  // The deck is sized from the flight: where the rider off the kicker at `speed` is `aim` of the
+  // way along it, its top is `under` m below them.
+  nests: {
+    at: [[-78, -204]] as [number, number][], // each one's kicker, moved like a platform to the nearest clear spot
+    kicker: { height: 1.2, angle: 25, back: 1.5, width: 4, taper: 1.5 }, // m, ° at the lip off the ground's own fall, m of roll-off behind it
+    gap: 4, // m of air from the lip to the deck
+    length: 5, // m of deck
+    width: 4.5, // m
+    tilt: 12, // ° the deck tips downhill off level: level, its far end on this face would be 5 m up
+    face: 80, // ° of its sides
+    speed: 7, // m/s it is sized for and checked at; 1 m/s either side is reported
+    aim: 0.3,
+    under: 0.2, // m
+    landing: 34, // m below the lip kept clear: the gap, the deck and the drop off its end
+  },
 };
 
 loadGround();
@@ -216,7 +239,7 @@ const lines: LineSpec[] = MONTANA.lines.map((l) => ({ name: l.name, features: []
 const SUN_BEARING = 255; // °
 const light = { golden: 1, sunElevation: 0.2, sunAzimuth: ((SUN_BEARING - 345) * Math.PI) / 180, exposure: 0.7, treeSnow: 0.9 };
 /** A platform site: a shelf from (x, z) along the ground's fall line there, (ax, az); `edge` m on, its drop. */
-type Site = { cfg: ShelfConfig; ax: number; az: number; edge: number };
+type Site<C = ShelfConfig> = { cfg: C; ax: number; az: number; edge: number };
 const P = MONTANA.pillows;
 const DEG = Math.PI / 180;
 const base: Layout = { version: 1, name: 'montana', ground, spawn, features: [], lines, links: [], light };
@@ -224,6 +247,8 @@ const bare: Terrain = createSlope(toSlopeConfig(base), baked);
 const trees = treeData(MONTANA.trees);
 
 let sites: Site[] = [];
+const taken: [number, number][] = []; // the middle of everything placed so far
+const mid = (o: Site): [number, number] => [o.cfg.x + (o.ax * o.edge) / 2, o.cfg.z + (o.az * o.edge) / 2];
 
 /** The ground's slope (°) at a point and, into `out`, the unit fall line there. */
 function fall(x: number, z: number, out: { x: number; z: number }): number {
@@ -234,7 +259,7 @@ function fall(x: number, z: number, out: { x: number; z: number }): number {
   return Math.atan2(flat, contact.normal.y) / DEG;
 }
 
-function siteAt(x: number, z: number, size: (typeof P.sizes)[number]): Site | undefined {
+function siteAt(x: number, z: number, size: (typeof P.sizes)[number], landing = P.landing): Site | undefined {
   const a = { x: 0, z: 0 };
   const edge = size.rise + size.top;
   if (fall(x, z, a) < P.slope[0]) return undefined;
@@ -245,7 +270,7 @@ function siteAt(x: number, z: number, size: (typeof P.sizes)[number]): Site | un
   if (under < P.slope[0] || under > P.slope[1] || below < P.slope[0] || below > P.slope[1]) return undefined;
   // Across the axis (ax, az) is (−az, ax). The strip: run-in, platform and landing, its own width.
   const half = size.width / 2;
-  for (let s = -P.runIn; s <= edge + P.landing; s += 2) {
+  for (let s = -P.runIn; s <= edge + landing; s += 2) {
     for (const w of [-half, 0, half]) if (rockAt(baked, x + ax * s - az * w, z + az * s + ax * w, params) > 0.1) return undefined;
   }
   for (let k = 0; k < trees.count; k++) {
@@ -253,11 +278,11 @@ function siteAt(x: number, z: number, size: (typeof P.sizes)[number]): Site | un
     const dz = (trees.z[k] ?? 0) - z;
     const s = dx * ax + dz * az;
     const w = Math.abs(-dx * az + dz * ax);
-    if (s > -P.runIn && s < edge + P.landing && w < half + P.clear + params.tree.core + params.tree.crown * (trees.h[k] ?? 0)) return undefined;
+    if (s > -P.runIn && s < edge + landing && w < half + P.clear + params.tree.core + params.tree.crown * (trees.h[k] ?? 0)) return undefined;
   }
   const mx = x + (ax * edge) / 2;
   const mz = z + (az * edge) / 2;
-  for (const o of sites) if (Math.hypot(o.cfg.x + (o.ax * o.edge) / 2 - mx, o.cfg.z + (o.az * o.edge) / 2 - mz) < P.apart) return undefined;
+  for (const [ox, oz] of taken) if (Math.hypot(ox - mx, oz - mz) < P.apart) return undefined;
   // Beside the bot's lines, not on them.
   for (const l of MONTANA.lines) {
     for (let i = 1; i < l.points.length; i++) {
@@ -274,38 +299,106 @@ function siteAt(x: number, z: number, size: (typeof P.sizes)[number]): Site | un
 }
 
 /**
- * Drops a rider onto the platform from `runIn` above it, braked to `speed`, steering down its
- * axis: true if it rides away below — off the edge and landed, or rolled over it — without a bail.
+ * Drops a rider onto a platform from `runIn` above it, moving at `speed` and braked to it,
+ * steering down its axis.
+ * `ok` if it rides away below `from` m along — 0.75 s on the snow there, or `past` reached —
+ * without a bail. `touch`: where each touchdown was, [m along, m across]; `air`, if given, is
+ * filled with the flight, [m along, m across, height] a tick.
  */
-function dropsClean(t: Terrain, site: Site): boolean {
-  const { cfg, ax, az, edge } = site;
+function dropIn(t: Terrain, site: Site<{ x: number; z: number; yaw: number }>, speed: number, from: number, past: number, air?: number[]): { ok: boolean; touch: [number, number][] } {
+  const { cfg, ax, az } = site;
   const x0 = cfg.x - ax * P.runIn;
   const z0 = cfg.z - az * P.runIn;
-  const r = createRiderState({ position: { x: x0, y: t.sample(x0, z0, contact).height + 0.05, z: z0 }, heading: Math.PI - cfg.yaw, speed: 3 });
-  let down = 0; // ticks on the snow below the edge
+  const r = createRiderState({ position: { x: x0, y: t.sample(x0, z0, contact).height + 0.05, z: z0 }, heading: Math.PI - cfg.yaw, speed });
+  const touch: [number, number][] = [];
+  let down = 0; // ticks on the snow below `from`
   for (let i = 0; i < 120 * 20; i++) {
     const s = (r.position.x - cfg.x) * ax + (r.position.z - cfg.z) * az;
     const w = -(r.position.x - cfg.x) * az + (r.position.z - cfg.z) * ax;
     const inp = neutralInput();
-    const speed = Math.hypot(r.velocity.x, r.velocity.y, r.velocity.z);
+    const v = Math.hypot(r.velocity.x, r.velocity.y, r.velocity.z);
+    const was = r.mode;
     if (r.mode === 'grounded') {
       // Aim at the axis 10 m ahead.
       const vh = Math.atan2(r.velocity.x, -r.velocity.z);
       const aim = Math.atan2(ax * 10 + az * w, -(az * 10 - ax * w));
       const err = Math.atan2(Math.sin(aim - vh), Math.cos(aim - vh));
       inp.lx = Math.max(-1, Math.min(1, err * 2.5));
-      if (speed > P.speed) {
-        const scrub = Math.min(1, (speed - P.speed) * 0.8);
+      if (v > speed) {
+        const scrub = Math.min(1, (v - speed) * 0.8);
         if (params.input.scheme > 0) inp.rx = scrub;
         else inp.lt = scrub;
       }
-      down = s > edge ? down + 1 : 0;
-    } else down = 0;
+      down = s > from ? down + 1 : 0;
+    } else {
+      down = 0;
+      if (s > 0) air?.push(s, w, r.position.y);
+    }
     tick(r, inp, params, t, TICK_DT);
-    if (r.mode === 'bailed') return false;
-    if (down > 90 || s > edge + P.landing) return true;
+    if (was === 'airborne' && r.mode !== 'airborne' && s > 0) touch.push([s, w]);
+    if (r.mode === 'bailed') return { ok: false, touch };
+    if (down > 90 || s > past) return { ok: true, touch };
   }
-  return false;
+  return { ok: false, touch };
+}
+const dropsClean = (t: Terrain, site: Site): boolean => dropIn(t, site, P.speed, site.edge, site.edge + P.landing).ok;
+
+const N = MONTANA.nests;
+type Nest = { take: Site<SideHitConfig>; table: TableConfig; from: number; to: number; side: number }; // the deck runs from `from` to `to` m along the kicker's axis, its middle `side` m across it
+const shape = (o: Site<ShelfConfig | SideHitConfig>): Layout['features'][number] => ({ kind: 'shape', cfg: o.cfg, meta: { type: o.cfg.kind === 'shelf' ? 'drop' : 'sideHit', lip: o.edge } });
+
+function nestAt(x: number, z: number): Nest | undefined {
+  const K = N.kicker;
+  // The kicker's run up to its lip (features.ts): placed as a platform that long would be.
+  const lip = (K.height / (1 - Math.cos(K.angle * DEG))) * Math.sin(K.angle * DEG);
+  const spot = siteAt(x, z, { width: K.width, rise: lip, top: 0, height: K.height }, N.landing);
+  if (!spot) return undefined;
+  const take: Site<SideHitConfig> = { ...spot, cfg: { kind: 'sideHit', x: spot.cfg.x, z: spot.cfg.z, yaw: spot.cfg.yaw, height: K.height, angle: K.angle * DEG, back: K.back, width: K.width, taper: K.taper } };
+  const from = take.edge + N.gap;
+  const to = from + N.length;
+  // The flight off the takeoff with nothing under it yet.
+  const air: number[] = [];
+  if (!dropIn(createSlope(toSlopeConfig({ ...base, features: [shape(take)] }), baked), take, N.speed, to, to + 20, air).ok) return undefined;
+  const at = from + N.aim * N.length;
+  let y = NaN;
+  let side = 0; // the lip doesn't throw dead along its axis on ground that also falls across it
+  for (let i = 3; i < air.length && y !== y; i += 3) {
+    const s0 = air[i - 3] ?? 0;
+    const s1 = air[i] ?? 0;
+    if (s0 > at || s1 <= at) continue;
+    const f = (at - s0) / (s1 - s0);
+    side = (air[i - 2] ?? 0) + ((air[i + 1] ?? 0) - (air[i - 2] ?? 0)) * f;
+    y = (air[i - 1] ?? 0) + ((air[i + 2] ?? 0) - (air[i - 1] ?? 0)) * f;
+  }
+  if (y !== y) return undefined; // it comes down short of there
+  const spotAt = (m: number): [number, number] => [take.cfg.x + take.ax * m - take.az * side, take.cfg.z + take.az * m + take.ax * side];
+  const snow = (m: number): number => bare.sample(...spotAt(m), contact).height;
+  const grade = Math.atan((snow(from) - snow(to)) / N.length) - N.tilt * DEG;
+  const height = y - N.under - snow(at) - N.aim * N.length * Math.tan(grade);
+  if (height < 0.5) return undefined;
+  const r1 = (v: number): number => Math.round(v * 10) / 10;
+  const table: TableConfig = { kind: 'table', x: r1(spotAt(from)[0]), z: r1(spotAt(from)[1]), yaw: take.cfg.yaw, height: r1(height), length: N.length, width: N.width, grade: Math.round(grade * 1000) / 1000, face: N.face * DEG };
+  return { take, table, from, to, side };
+}
+
+const nests: Nest[] = [];
+for (const [x, z] of N.at) {
+  let best: Nest | undefined;
+  let near = Infinity;
+  for (let dx = -P.search; dx <= P.search; dx += 2) {
+    for (let dz = -P.search; dz <= P.search; dz += 2) {
+      if (dx * dx + dz * dz >= near) continue;
+      const nest = nestAt(x + dx, z + dz);
+      if (!nest) continue;
+      best = nest;
+      near = dx * dx + dz * dz;
+    }
+  }
+  if (!best) throw new Error(`no clear spot for the nest at ${x}, ${z}`);
+  nests.push(best);
+  // Its run-in, its kicker, its deck and where the drop off the deck comes down: no platform near any of it.
+  const { take, to } = best;
+  for (let m = -P.runIn; m <= to + 18; m += 6) taken.push([take.cfg.x + take.ax * m, take.cfg.z + take.az * m]);
 }
 
 const rng = createRng(P.seed);
@@ -331,12 +424,18 @@ for (const f of P.fields) {
           }
         }
       }
-      if (best) sites.push(best);
+      if (best) {
+        sites.push(best);
+        taken.push(mid(best));
+      }
     }
   }
 }
 const placed = sites.length;
-const build = (): Layout => ({ ...base, features: sites.map((s) => ({ kind: 'shape', cfg: s.cfg, meta: { type: 'drop', lip: s.edge } })) });
+const build = (): Layout => ({
+  ...base,
+  features: [...nests.flatMap((n): Layout['features'] => [shape(n.take), { kind: 'shape', cfg: n.table, meta: { type: 'drop', lip: n.table.length } }]), ...sites.map(shape)],
+});
 let layout = build();
 let terrain: Terrain = createSlope(toSlopeConfig(layout), baked);
 // Until every platform left is one the rider drops clean: taking one out changes the ground only there.
@@ -417,6 +516,16 @@ for (const l of MONTANA.lines) {
   const [bx, bz] = l.points[l.points.length - 1] ?? [0, 0];
   const fall = terrain.sample(ax, az, contact).height - terrain.sample(bx, bz, contact).height;
   console.log(`${l.name}: ${got.how} ${got.along.toFixed(0)} of ${got.length.toFixed(0)} m, ${fall.toFixed(0)} m down, top ${got.top.toFixed(1)} m/s (${(got.top * 3.6).toFixed(0)} km/h), cruise ${l.cruise}`);
+}
+for (const n of nests) {
+  const t = n.table;
+  console.log(`nest at ${n.take.cfg.x}, ${n.take.cfg.z}: deck ${t.length} × ${t.width} m, ${t.height} m up at its near end, ${(t.height + t.length * Math.tan(t.grade)).toFixed(1)} m at the far one`);
+  for (const v of [N.speed - 1, N.speed, N.speed + 1]) {
+    const got = dropIn(terrain, n.take, v, n.to, n.to + 25);
+    const on = got.touch.some(([m, w]) => m >= n.from && m <= n.to && Math.abs(w - n.side) <= t.width / 2);
+    console.log(`  at ${v} m/s: ${got.ok ? 'rode away' : 'BAIL'}, ${on ? 'on the deck' : 'missed the deck'}; touchdowns ${got.touch.map(([m]) => m.toFixed(1)).join(', ')} m along (deck ${n.from.toFixed(1)}–${n.to.toFixed(1)})`);
+    if (v === N.speed && !(got.ok && on)) failures++;
+  }
 }
 console.log(`${sites.length} platforms (${placed} sites clear of rock, trees and lines; ${placed - sites.length} the rider didn't drop clean)`);
 console.log(`grade ${((field.pitch * 180) / Math.PI).toFixed(1)}° mean, drop ${drop.toFixed(0)} m, ${terrain.obstacles?.trees ?? 0} trees on it`);
