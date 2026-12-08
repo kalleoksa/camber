@@ -132,7 +132,7 @@ export function createPanel(
   feedback: FeedbackState,
   handlers: PanelHandlers,
 ): Panel {
-  const pane = new Pane({ title: 'camber' });
+  const pane = new Pane({ title: 'camber', expanded: false }); // closed to its title: click it for the panel
   // Tweakpane's default box is fixed top-right with no height limit, so a long folder (pose
   // mode's sliders) ran off the bottom of the screen. Cap it to the window and let it scroll;
   // `contain` keeps a scroll at its end from moving the page behind.
