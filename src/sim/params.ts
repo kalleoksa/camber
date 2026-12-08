@@ -460,6 +460,9 @@ export const params = {
     hipWidth: 0.18, // m between leg roots
     shoulderWidth: 0.36, // m between arm roots, along the board
     stanceWidth: 0.52, // m between bindings
+    stanceFront: 15, // ° front binding angle, + toe toward the nose. Each knee aims off its own foot (kneeSplay is the offset, set at ±15)
+    stanceBack: -15, // ° back binding angle, + toe toward the nose: −15 is duck, +6 a forward stance
+    stanceTurn: 0.5, // fraction of the feet's mean angle the hips turn with them toward the nose: duck stays square, forward opens up
     hipHeight: 0.86, // m above the deck, uncompressed
     spine: 0.52, // m hips to shoulders
     neck: 0.16, // m shoulders to head
