@@ -43,6 +43,7 @@ const levelAxis = vec3();
 const stickW = vec3();
 const spinW = vec3();
 const levelQ = quat();
+const steerQ = quat();
 const composed = quat();
 const grabForward = vec3();
 const upBefore = vec3();
@@ -139,6 +140,20 @@ export function stepAirborne(
   }
   if (state.spinRate > params.air.spinMax) state.spinRate = params.air.spinMax;
   if (state.spinRate < -params.air.spinMax) state.spinRate = -params.air.spinMax;
+
+  // Steering the air: with no spin to speak of, the left stick held turns the rider slowly
+  // about up — arms and hips reorienting the body, not a spin started, so it turns only while
+  // held and stops when let go. Lines a straight air up with a landing that isn't straight
+  // ahead. Armed like the spin (the thumb back through centre since the pop), so a carve still
+  // held off the lip doesn't steer.
+  const steer = params.air.steerRate;
+  if (steer > 0 && state.popWindow <= 0 && state.spinArmed && input.lx !== 0 && Math.abs(state.spinRate) < params.air.steerBelow) {
+    const turn = -input.lx * steer * dt; // + raises heading, as a spin the same way would
+    setFromAxisAngle(steerQ, state.airUp, turn);
+    multiply(state.spinFrame, steerQ, state.spinFrame);
+    normalizeQuat(state.spinFrame);
+    state.airYaw += Math.abs(turn);
+  }
 
   updateGrab(state, input, params, dt);
 

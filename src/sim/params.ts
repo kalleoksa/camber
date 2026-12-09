@@ -98,6 +98,8 @@ export const params = {
     levelWhole: 1, // 1: level the whole rotation (corks land too). 0: older board-up rule, fades on corks
     levelTiltMax: 0.3, // rad of cork tilt at which the older rule (levelWhole 0) has faded out
     authority: 1.2, // 1/s, how fast in-air stick pulls spin toward its target
+    steerRate: 1.2, // rad/s (~70°/s) the rider turns in the air at full left stick X with no spin on — slow, held: lining up a landing. 0 = off
+    steerBelow: 1.0, // rad/s of spin below which the stick steers; above it, it speeds or slows the spin as before
     tuckMultiplier: 1.25, // spin rate while grabbed — with grabSpinByPlace, a grab between the feet
     tipMultiplier: 1.0, // spin rate grabbing a tip (nose, tail) — the body stretched along the board
     grabSpinByPlace: 1, // 1: a grab's spin rate comes from where on the board it is (tuck mid-board, tip at the ends). 0: tuckMultiplier for every grab
