@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { demField } from '../sim/dem.ts';
 import { params } from '../sim/params.ts';
 import { rockAt } from '../sim/rock.ts';
+import { cliffHeight } from './cliffs.ts';
 import { createContact, groomedAt, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
 
 /**
@@ -118,8 +119,26 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
         uv[k * 2] = x / 4; // one texture tile per 4 m, whatever the detail
         uv[k * 2 + 1] = z / 4;
         groundAt(x, z, ground, k);
+        pos[k * 3 + 1] = cliffHeight(x, z, contact.height, ground[k * 2] ?? 0, params); // rock stepped into ledges (cliffs.ts)
       }
       yield;
+    }
+    // Stepped rock shades by its steps, not by the smooth ground under it: its normals from the
+    // mesh's own heights. Everywhere else they stay the terrain's, so chunks still agree.
+    const dxCell = w / nx;
+    const dzCell = d / nz;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const k = j * cols + i;
+        if ((ground[k * 2] ?? 0) <= params.cliff.from) continue;
+        const hAt = (ii: number, jj: number): number => pos[(Math.min(rows - 1, Math.max(0, jj)) * cols + Math.min(cols - 1, Math.max(0, ii))) * 3 + 1] ?? 0;
+        const gx = (hAt(i + 1, j) - hAt(i - 1, j)) / (dxCell * (i > 0 && i < cols - 1 ? 2 : 1));
+        const gz = (hAt(i, j - 1) - hAt(i, j + 1)) / (dzCell * (j > 0 && j < rows - 1 ? 2 : 1)); // row j−1 is uphill, larger z
+        const n = Math.hypot(gx, 1, gz);
+        nor[k * 3] = -gx / n;
+        nor[k * 3 + 1] = 1 / n;
+        nor[k * 3 + 2] = -gz / n;
+      }
     }
     const index: number[] = [];
     for (let j = 0; j < nz; j++) {

@@ -247,21 +247,17 @@ export const params = {
     scrape: 3, // × snow friction at the bail line, eased in from none: the base scraping through thin snow
     slideDrag: 0.25, // × bail drag on rock: down on a cliff you slide off it, and only get up on snow
   },
-  // Rock drawn as blocks (render/rocks.ts) where the sim has rock past `rock.bail`. Render only:
-  // where they stand changes nothing the rider meets.
-  rockBlocks: {
-    on: 1, // 0 off, 1 drawn
-    spacing: 4, // m between the tries at placing a block
-    density: 0.8, // 0..1 the chance a try on full rock places one
-    size: 6, // m, a typical block down the fall line; along the contour it is 1.2–2.6× that
-    from: 0.7, // rock (0..1) under a block's middle for it to stand there
-    proud: 0.3, // how far a block's level top stands over the slope at its middle, × the fall across its half depth
-    follow: 0.15, // 0 level ledges .. 1 blocks lying along the slope
-    tower: 2, // m a point stands over the ground 12 m round it to grow a tower there; 0 none
-    seed: 7, // another seed, another arrangement
-    cap: 2, // m, the snow pillow on a block's top at its thickest; 0 none
-    snowFrom: 0.5, // world-up of a face (normal y) where snow starts on it
-    snowTo: 0.7, // where snow covers it
+  // Rock drawn as cliff (render/cliffs.ts): the drawn ground stepped into ledges and risers where
+  // it is rock, snow on what faces up. Render only — the sim rides the unstepped ground.
+  cliff: {
+    mix: 1, // 0 smooth rock .. 1 fully stepped
+    from: 0.3, // rock (0..1, sim/rock.ts) where the steps start fading in
+    step: 10, // m, the height of one ledge and its riser
+    sharp: 5, // how much of a step is ledge: 1 an even ramp, higher a flatter ledge and a steeper riser
+    warp: 5, // m the steps wander off the contours by
+    warpSize: 25, // m, the size of that wander
+    snowFrom: 0.6, // world-up of the ground (normal y) on rock where snow starts holding
+    snowTo: 0.8, // where it covers
   },
   // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
   tree: {

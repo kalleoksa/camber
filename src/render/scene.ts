@@ -12,8 +12,8 @@ import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts
 import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createRocks, rocksKey, snowRocks, type Rocks } from './rocks.ts';
-import { params as liveParams } from '../sim/params.ts';
+import { cliffKey } from './cliffs.ts';
+import { params } from '../sim/params.ts';
 import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
@@ -316,9 +316,8 @@ function snowTexture(groomed: boolean): THREE.Texture {
 }
 
 /**
- * Rock, one tile per 8 m (sampled at half the snow's rate): grey-blue granite in blocks, dark
- * cracks along a dip, and snow held on the ledges, so a face reads as wintry rock rather than
- * as grey paint. Seeded.
+ * Rock, one tile per 8 m (sampled at half the snow's rate): grey granite in blocks and dark
+ * cracks along a dip. Snow on its ledges is the ground shader's, by what faces up. Seeded.
  */
 function rockTexture(): THREE.Texture {
   const size = 512;
@@ -328,7 +327,7 @@ function rockTexture(): THREE.Texture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const rnd = lcg(23);
-    ctx.fillStyle = '#5d6676';
+    ctx.fillStyle = '#625f60';
     ctx.fillRect(0, 0, size, size);
     const wrapped = (draw: (ox: number, oy: number) => void): void => {
       for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) draw(ox, oy);
@@ -359,17 +358,6 @@ function rockTexture(): THREE.Texture {
         ctx.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
         ctx.stroke();
       });
-      // Snow on the ledge just above a crack along the dip.
-      if (!across) {
-        ctx.strokeStyle = 'rgba(240,245,252,0.75)';
-        ctx.lineWidth = 3 + rnd() * 5;
-        wrapped((ox, oy) => {
-          ctx.beginPath();
-          ctx.moveTo(x + ox, y + oy - 4);
-          ctx.lineTo(x + ox + Math.cos(a) * len * 0.8, y + oy - 4 + Math.sin(a) * len * 0.8);
-          ctx.stroke();
-        });
-      }
     }
     // Grit.
     for (let i = 0; i < 3000; i++) {
@@ -390,7 +378,7 @@ function rockTexture(): THREE.Texture {
  * piste has had flattened out of it: wind drifts a few metres across, as light and shade in the
  * normal. Set from params.surface each frame.
  */
-const SURFACE = { drift: { value: 0 }, driftSize: { value: 1 } };
+const SURFACE = { drift: { value: 0 }, driftSize: { value: 1 }, cliffSnowFrom: { value: 0.6 }, cliffSnowTo: { value: 0.8 } };
 
 function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
   const groomed = snowTexture(true);
@@ -403,8 +391,8 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
     shader.uniforms.rockMap = { value: rock };
     Object.assign(shader.uniforms, SURFACE);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;\nvarying vec3 vWorldN;\nvarying vec3 vWorldP;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;\nvWorldN = normal;\nvWorldP = position; // the terrain mesh is in world space');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -413,7 +401,11 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
         uniform sampler2D rockMap;
         uniform float drift;
         uniform float driftSize;
+        uniform float cliffSnowFrom;
+        uniform float cliffSnowTo;
         varying vec2 vGround;
+        varying vec3 vWorldN;
+        varying vec3 vWorldP;
         float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vnoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -430,7 +422,14 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
       .replace(
         '#include <map_fragment>',
         `vec4 snowColour = mix(texture2D(freshMap, vMapUv), texture2D(map, vMapUv), vGround.y);
-        diffuseColor *= mix(snowColour, texture2D(rockMap, vMapUv * 0.5), vGround.x);
+        // Rock projected from the side it faces, so a riser isn't the top texture stretched down
+        // it; snow on whatever faces up — the ledges of stepped rock (cliffs.ts).
+        vec3 wn = normalize(vWorldN);
+        vec3 bw = pow(abs(wn), vec3(4.0));
+        bw /= bw.x + bw.y + bw.z;
+        vec4 rockColour = texture2D(rockMap, vWorldP.zy / 8.0) * bw.x + texture2D(rockMap, vWorldP.xz / 8.0) * bw.y + texture2D(rockMap, vWorldP.xy / 8.0) * bw.z;
+        float ledge = smoothstep(cliffSnowFrom, cliffSnowTo, wn.y + (vnoise(vWorldP.xz * 0.35) - 0.5) * 0.15);
+        diffuseColor *= mix(snowColour, rockColour, vGround.x * (1.0 - ledge));
         vec2 worldXZ = vMapUv * 4.0; // uv is one tile per 4 m (terrainMesh.ts)
         float untracked = (1.0 - vGround.y) * (1.0 - vGround.x);`,
       )
@@ -829,20 +828,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let trees: THREE.InstancedMesh | undefined;
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
-  // Rock blocks (rocks.ts) on the terrain's rock, rebuilt with it and when their sliders move.
-  let rocks: Rocks | undefined;
-  let parkCfg = cfg;
-  let standing = terrain;
-  let rocksBuilt = ''; // rocksKey of the sliders they were last built with
-  const setRocks = (p: Params = liveParams): void => {
-    rocks?.dispose();
-    rocks = createRocks(parkCfg, standing, p);
-    rocksBuilt = rocksKey(p);
-    if (rocks) {
-      rocks.group.visible = !staged;
-      scene.add(rocks.group);
-    }
-  };
+  let standing = terrain; // what the terrain mesh was last built from
+  let cliffBuilt = cliffKey(params); // the cliff sliders it was built with
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
@@ -858,14 +845,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
     if (trees) scene.add(trees);
     if (lifts) scene.add(lifts.near);
-    standing = t;
-    setRocks();
     placeFar();
     showStanding();
   };
   const showStanding = (): void => {
     if (trees) trees.visible = !staged;
-    if (rocks) rocks.group.visible = !staged;
     if (lifts) lifts.near.visible = lifts.far.visible = !staged;
   };
   setStanding(terrain);
@@ -1400,10 +1384,14 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       light.update(camera, params);
       treeSnow = params.light.treeSnow;
       if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
-      snowRocks(params);
-      if (rocksKey(params) !== rocksBuilt) setRocks(params);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
+      SURFACE.cliffSnowFrom.value = params.cliff.snowFrom;
+      SURFACE.cliffSnowTo.value = params.cliff.snowTo;
+      if (cliffKey(params) !== cliffBuilt) {
+        cliffBuilt = cliffKey(params);
+        slope.invalidate(standing);
+      }
     },
 
     setScenery(file) {
@@ -1439,7 +1427,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
-      parkCfg = next;
+      standing = nextTerrain;
       setStanding(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);
