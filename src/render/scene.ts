@@ -12,6 +12,8 @@ import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts
 import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
+import { createRocks, rocksKey, snowRocks, type Rocks } from './rocks.ts';
+import { params as liveParams } from '../sim/params.ts';
 import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
@@ -827,6 +829,20 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let trees: THREE.InstancedMesh | undefined;
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
+  // Rock blocks (rocks.ts) on the terrain's rock, rebuilt with it and when their sliders move.
+  let rocks: Rocks | undefined;
+  let parkCfg = cfg;
+  let standing = terrain;
+  let rocksBuilt = ''; // rocksKey of the sliders they were last built with
+  const setRocks = (p: Params = liveParams): void => {
+    rocks?.dispose();
+    rocks = createRocks(parkCfg, standing, p);
+    rocksBuilt = rocksKey(p);
+    if (rocks) {
+      rocks.group.visible = !staged;
+      scene.add(rocks.group);
+    }
+  };
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
@@ -842,11 +858,14 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
     if (trees) scene.add(trees);
     if (lifts) scene.add(lifts.near);
+    standing = t;
+    setRocks();
     placeFar();
     showStanding();
   };
   const showStanding = (): void => {
     if (trees) trees.visible = !staged;
+    if (rocks) rocks.group.visible = !staged;
     if (lifts) lifts.near.visible = lifts.far.visible = !staged;
   };
   setStanding(terrain);
@@ -1381,6 +1400,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       light.update(camera, params);
       treeSnow = params.light.treeSnow;
       if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
+      snowRocks(params);
+      if (rocksKey(params) !== rocksBuilt) setRocks(params);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
     },
@@ -1418,6 +1439,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
+      parkCfg = next;
       setStanding(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);

@@ -247,6 +247,22 @@ export const params = {
     scrape: 3, // × snow friction at the bail line, eased in from none: the base scraping through thin snow
     slideDrag: 0.25, // × bail drag on rock: down on a cliff you slide off it, and only get up on snow
   },
+  // Rock drawn as blocks (render/rocks.ts) where the sim has rock past `rock.bail`. Render only:
+  // where they stand changes nothing the rider meets.
+  rockBlocks: {
+    on: 1, // 0 off, 1 drawn
+    spacing: 4, // m between the tries at placing a block
+    density: 0.8, // 0..1 the chance a try on full rock places one
+    size: 6, // m, a typical block down the fall line; along the contour it is 1.2–2.6× that
+    from: 0.7, // rock (0..1) under a block's middle for it to stand there
+    proud: 0.3, // how far a block's level top stands over the slope at its middle, × the fall across its half depth
+    follow: 0.15, // 0 level ledges .. 1 blocks lying along the slope
+    tower: 2, // m a point stands over the ground 12 m round it to grow a tower there; 0 none
+    seed: 7, // another seed, another arrangement
+    cap: 2, // m, the snow pillow on a block's top at its thickest; 0 none
+    snowFrom: 0.5, // world-up of a face (normal y) where snow starts on it
+    snowTo: 0.7, // where snow covers it
+  },
   // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
   tree: {
     core: 0.25, // m, trunk and the dense wood round it, solid all the way up
