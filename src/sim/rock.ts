@@ -1,5 +1,6 @@
 import type { Params } from './params.ts';
 import { sampleField, type Field, type FieldSample } from './heightfield.ts';
+import type { Contact } from './terrain.ts';
 import * as dm from './dmath.ts';
 
 /**
@@ -23,6 +24,24 @@ export function rockAt(f: Field, x: number, z: number, params: Params): number {
   const r = R.hollowR;
   const ring = sampleField(f, x + r, z, s).h + sampleField(f, x - r, z, s).h + sampleField(f, x, z + r, s).h + sampleField(f, x, z - r, s).h;
   slope -= Math.min(R.hollowMax, Math.max(-R.hollowMax, ((ring / 4 - h) / r) * R.hollow));
+  const t = Math.min(1, Math.max(0, (slope - R.from) / Math.max(R.to - R.from, 1e-6)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Rock under a contact at (x, z). On stepped cliff (cliff.ts) the step's own face decides: a
+ * ledge is level enough to hold snow and is ridden, a riser is rock. Elsewhere `rockAt`.
+ */
+export function rockUnder(f: Field, x: number, z: number, contact: Contact, params: Params): number {
+  const r = rockAt(f, x, z, params);
+  if (contact.cliff <= 0 || !f.real) return r;
+  return r + (stoneAt(contact.normal.y, params) - r) * contact.cliff;
+}
+
+/** Rock, 0..1, of a face by its steepness alone: `ny`, the y of its unit normal. */
+export function stoneAt(ny: number, params: Params): number {
+  const R = params.rock;
+  const slope = dm.acos(Math.min(1, Math.max(-1, ny))) * DEG;
   const t = Math.min(1, Math.max(0, (slope - R.from) / Math.max(R.to - R.from, 1e-6)));
   return t * t * (3 - 2 * t);
 }

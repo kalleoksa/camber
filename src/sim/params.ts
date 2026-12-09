@@ -247,15 +247,9 @@ export const params = {
     scrape: 3, // × snow friction at the bail line, eased in from none: the base scraping through thin snow
     slideDrag: 0.25, // × bail drag on rock: down on a cliff you slide off it, and only get up on snow
   },
-  // Rock drawn as cliff (render/cliffs.ts): the drawn ground stepped into ledges and risers where
-  // it is rock, snow on what faces up. Render only — the sim rides the unstepped ground.
+  // Snow on stepped cliff (sim/cliff.ts) as drawn: the ground shader whitens rock by what faces up,
+  // finer than the mesh can show which ledge is ridden snow.
   cliff: {
-    mix: 1, // 0 smooth rock .. 1 fully stepped
-    from: 0.3, // rock (0..1, sim/rock.ts) where the steps start fading in
-    step: 10, // m, the height of one ledge and its riser
-    sharp: 5, // how much of a step is ledge: 1 an even ramp, higher a flatter ledge and a steeper riser
-    warp: 5, // m the steps wander off the contours by
-    warpSize: 25, // m, the size of that wander
     snowFrom: 0.6, // world-up of the ground (normal y) on rock where snow starts holding
     snowTo: 0.8, // where it covers
   },

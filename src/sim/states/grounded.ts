@@ -2,7 +2,7 @@ import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
 import { axisY, setFromBasis } from '../quat.ts';
 import { dropGrab, type RiderState } from '../state.ts';
-import { rockAt } from '../rock.ts';
+import { rockUnder } from '../rock.ts';
 import { tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
 import { createContact, type Terrain } from '../terrain.ts';
@@ -61,7 +61,7 @@ export function stepGrounded(
   const powder = params.powder.mix * (1 - contact.groomed);
   // Rock under the board (rock.ts) — never on the piste. Past `rock.bail` the board is on rock and
   // that is a crash; short of it, thin snow over rock, and the base scrapes.
-  const rock = terrain.field && params.rock.mix > 0 ? rockAt(terrain.field, p.x, p.z, params) * params.rock.mix * (1 - contact.groomed) : 0;
+  const rock = terrain.field && params.rock.mix > 0 ? rockUnder(terrain.field, p.x, p.z, contact, params) * params.rock.mix * (1 - contact.groomed) : 0;
   if (rock >= params.rock.bail) {
     state.mode = 'bailed';
     state.landing = 'bail';

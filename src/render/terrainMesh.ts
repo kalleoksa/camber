@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { demField } from '../sim/dem.ts';
 import { params } from '../sim/params.ts';
-import { rockAt } from '../sim/rock.ts';
-import { cliffHeight } from './cliffs.ts';
+import { rockAt, rockUnder, stoneAt } from '../sim/rock.ts';
 import { createContact, groomedAt, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
 
 /**
@@ -77,7 +76,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     }
     const groomed = untracked ? 0 : around ? groomedAt(dem, x, z) : 1; // as the sim rides it
     // Rock by the sim's own rule (rock.ts), so what is drawn as rock is what can't be ridden.
-    out[k * 2] = terrain.field ? rockAt(terrain.field, x, z, params) * (1 - groomed) : 0;
+    out[k * 2] = terrain.field ? rockUnder(terrain.field, x, z, contact, params) * (1 - groomed) : 0; // `contact` is this vertex's, just sampled
     out[k * 2 + 1] = groomed;
   };
   for (let z0 = zTop; z0 > zBottom; z0 -= CHUNK) {
@@ -102,6 +101,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     const nor = new Float32Array(count * 3);
     const uv = new Float32Array(count * 2);
     const ground = new Float32Array(count * 2);
+    const stepped = new Float32Array(count); // how much cliff (sim/cliff.ts) each vertex is on
     for (let j = 0; j < rows; j++) {
       const z = c.z0 - (d * j) / nz;
       for (let i = 0; i < cols; i++) {
@@ -119,25 +119,42 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
         uv[k * 2] = x / 4; // one texture tile per 4 m, whatever the detail
         uv[k * 2 + 1] = z / 4;
         groundAt(x, z, ground, k);
-        pos[k * 3 + 1] = cliffHeight(x, z, contact.height, ground[k * 2] ?? 0, params); // rock stepped into ledges (cliffs.ts)
+        stepped[k] = contact.cliff;
+        if (contact.cliff > 0 && terrain.ground) {
+          // On cliff, the height averaged over the vertex's own cell: a riser is narrower than the
+          // cells, and point heights land on ledge or riser by chance, in teeth along it.
+          let sum = 0;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sum += terrain.ground(x + (a * cell) / 3, z + (b * cell) / 3);
+          pos[k * 3 + 1] = sum / 9;
+        }
       }
       yield;
     }
-    // Stepped rock shades by its steps, not by the smooth ground under it: its normals from the
-    // mesh's own heights. Everywhere else they stay the terrain's, so chunks still agree.
-    const dxCell = w / nx;
-    const dzCell = d / nz;
+    // Cliff shades by its steps as this mesh has them: a riser is sharper than the vertices can
+    // follow, and its point normal would flicker ledge-riser-ledge along it in teeth.
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const k = j * cols + i;
-        if ((ground[k * 2] ?? 0) <= params.cliff.from) continue;
+        const c = stepped[k] ?? 0;
+        if (c <= 0) continue;
         const hAt = (ii: number, jj: number): number => pos[(Math.min(rows - 1, Math.max(0, jj)) * cols + Math.min(cols - 1, Math.max(0, ii))) * 3 + 1] ?? 0;
-        const gx = (hAt(i + 1, j) - hAt(i - 1, j)) / (dxCell * (i > 0 && i < cols - 1 ? 2 : 1));
-        const gz = (hAt(i, j - 1) - hAt(i, j + 1)) / (dzCell * (j > 0 && j < rows - 1 ? 2 : 1)); // row j−1 is uphill, larger z
-        const n = Math.hypot(gx, 1, gz);
-        nor[k * 3] = -gx / n;
-        nor[k * 3 + 1] = 1 / n;
-        nor[k * 3 + 2] = -gz / n;
+        const gx = (hAt(i + 1, j) - hAt(i - 1, j)) / ((w / nx) * (i > 0 && i < cols - 1 ? 2 : 1));
+        const gz = (hAt(i, j - 1) - hAt(i, j + 1)) / ((d / nz) * (j > 0 && j < rows - 1 ? 2 : 1)); // row j−1 is uphill
+        const nx0 = (nor[k * 3] ?? 0) * (1 - c) - gx * c;
+        const ny0 = (nor[k * 3 + 1] ?? 1) * (1 - c) + c;
+        const nz0 = (nor[k * 3 + 2] ?? 0) * (1 - c) - gz * c;
+        const l = Math.hypot(nx0, ny0, nz0);
+        nor[k * 3] = nx0 / l;
+        nor[k * 3 + 1] = ny0 / l;
+        nor[k * 3 + 2] = nz0 / l;
+        // Rock by the sim's rule, on the slope as drawn: by the point slope a ledge's vertices and a
+        // riser's would alternate snow-rock in the same teeth. (On cliff nothing is groomed.)
+        if (terrain.field) {
+          const x = pos[k * 3] ?? 0;
+          const z = pos[k * 3 + 2] ?? 0;
+          const r = rockAt(terrain.field, x, z, params);
+          ground[k * 2] = r + (stoneAt(ny0 / l, params) - r) * c;
+        }
       }
     }
     const index: number[] = [];

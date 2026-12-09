@@ -31,7 +31,15 @@
     "name": "montana",
     "checksum": "ecca85f2ab1c6fa7"
    },
-   "untracked": true
+   "untracked": true,
+   "cliff": {
+    "step": 10,
+    "sharp": 5,
+    "warp": 5,
+    "warpSize": 25,
+    "from": 55,
+    "to": 62
+   }
   }
  },
  "spawn": {

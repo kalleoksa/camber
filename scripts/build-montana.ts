@@ -218,6 +218,8 @@ const field: FieldConfig = {
   around: MONTANA.around,
   trees: MONTANA.trees,
   untracked: true,
+  // Its rock faces stepped into ledges and risers (src/sim/cliff.ts): snow on the ledges, ridden.
+  cliff: { step: 10, sharp: 5, warp: 5, warpSize: 25, from: 55, to: 62 },
 };
 // The nominal grade, for anything that asks the ground for one: its mean down the middle.
 const plain = createSlope({ length: MONTANA.length, width: MONTANA.width, pitch: 0, field }, buildField(field));
