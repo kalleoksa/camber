@@ -11,6 +11,9 @@ import * as dm from './dmath.ts';
  * floor, the foot of a wall) collects the slough and the wind's snow and stays white steeper,
  * a rib or an edge is scoured and shows rock sooner (docs/real-world-reference.md §4). Only
  * real ground (`field.real`) has rock; groomed piste never does, which the caller applies.
+ *
+ * Those angles are a continental snowpack's. Wet coastal snow sticks to far steeper ground — it
+ * is what a spine wall is made of — so a ground can carry its own line (`field.rock`).
  */
 const s: FieldSample = { h: 0, dx: 0, dz: 0 };
 const DEG = 180 / Math.PI;
@@ -23,8 +26,14 @@ export function rockAt(f: Field, x: number, z: number, params: Params): number {
   let slope = dm.atan(Math.sqrt(s.dx * s.dx + s.dz * s.dz)) * DEG + valueNoise(x / R.patch, z / R.patch) * R.noise;
   const r = R.hollowR;
   const ring = sampleField(f, x + r, z, s).h + sampleField(f, x - r, z, s).h + sampleField(f, x, z + r, s).h + sampleField(f, x, z - r, s).h;
-  slope -= Math.min(R.hollowMax, Math.max(-R.hollowMax, ((ring / 4 - h) / r) * R.hollow));
-  const t = Math.min(1, Math.max(0, (slope - R.from) / Math.max(R.to - R.from, 1e-6)));
+  let held = Math.min(R.hollowMax, Math.max(-R.hollowMax, ((ring / 4 - h) / r) * R.hollow));
+  // Under 0 on a rib or an edge: scoured, by the rule. A ground can say how much of that is so
+  // on it — where snow builds on its ribs instead (a spine), none.
+  if (held < 0 && f.rock && f.rock.scour !== undefined) held *= f.rock.scour;
+  slope -= held;
+  const from = f.rock ? f.rock.from : R.from;
+  const to = f.rock ? f.rock.to : R.to;
+  const t = Math.min(1, Math.max(0, (slope - from) / Math.max(to - from, 1e-6)));
   return t * t * (3 - 2 * t);
 }
 

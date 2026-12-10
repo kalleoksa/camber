@@ -30,6 +30,15 @@ export const HOCHWANG_FRAME = { top: [2767758, 1194385] as [number, number], bea
  */
 export const MONTANA_FRAME = { top: [424152, 5644395] as [number, number], bearing: 345 };
 
+/**
+ * Marushka, in the north-east Tordrillo Mountains (Alaska), on UTM zone 5N (WGS 84, EPSG:32605): a
+ * 1,355 m top with a ridge running north from it and ribbed faces off both sides of that ridge
+ * (docs/plan.md §15). The origin is below the west face's foot and the bearing crosses the ridge,
+ * so the zone is the west and north-west faces climbing to the ridge and then the big north-east
+ * fan falling from it: the ridge lies about 940 m down the zone.
+ */
+export const MARUSHKA_FRAME = { top: [556080, 6855450] as [number, number], bearing: 60 };
+
 /** Every km tile from `e[0]`–`e[1]` × `n[0]`–`n[1]`, named like '2735-1188'. */
 export function tileRange(e: [number, number], n: [number, number]): string[] {
   const out: string[] = [];

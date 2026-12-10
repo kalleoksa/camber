@@ -38,6 +38,7 @@
     "park-map": "node scripts/park-map.ts",
     "hochwang": "node scripts/build-hochwang.ts",
     "montana": "node scripts/build-montana.ts",
+    "marushka": "node scripts/build-marushka.ts",
     "bot-take": "node scripts/bot-take.ts",
     "powder": "node scripts/powder-check.ts"
   },

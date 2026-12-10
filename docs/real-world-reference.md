@@ -23,6 +23,10 @@ not real life and are not repeated here.
 - **Lifts:** swissTLM3D 2026-02, layer `TLM_UEBRIGE_BAHN`. Station and pylon positions are real. Their sizes are
   typical for the kind of lift, e.g. a chair has 11 m pylons, a 5 m gauge and an 18 × 8 × 8 m station
   (`scripts/import-lifts.ts`).
+- **The park itself:** the Pro Kicker Line, the Superpipe and the MiniPipe are built on the ground's own
+  earthworks, placed from OpenStreetMap's outlines (`parks/reference/laax.json`, `npm run osm`). The rest is
+  invented so far. Where each real feature sits in this frame, what the ground holds of it, and what is left
+  to build are in `docs/laax-park-plan.md`.
 
 ### Hochwang, Schanfigg (Graubünden) — the backcountry zone (`?park=hochwang`)
 
@@ -94,6 +98,48 @@ not real life and are not repeated here.
   | East bowl (x 300 … 650), outside the venue | open bowl at 28–40°, its crest 100 m above the west side's, onto a bench |
   | Ground steeper than 25° | 13.7% of it is past 45°; 4% is rock by the game's rule |
 
+### Marushka, north-east Tordrillo Mountains (Alaska) — the big-mountain face (`?park=marushka`)
+
+- **What it is:** a 1,355 m top at 61.8276° N, 151.9232° W with a ridge running north from it and ribbed faces
+  off both sides — spines, the wide rounded kind. Flown from the lodges either side of the range and ridden in
+  snowboard films; "Marushka" is the guides' name for it. No film, event or rider names are in the game.
+- **How it was found:** a guide's trip report (SnowBrains, April 2022) whose phone photos still carry GPS: two taken
+  on the mountain, a third at the lodge that checks them. `docs/plan.md` §15 has the search and the measurements.
+- **Ground:** the snow itself, not the rock under it — ArcticDEM's strip of 28 March 2017, a 2 m surface model made
+  from a pair of satellite photos taken that day (§2). `marushka` is 1820 × 2220 m at 2 m; `marushka-around`
+  3400 × 3900 m at 8 m.
+- **Frame:** the origin is at UTM 5N E 556080, N 6855450, below the west face's foot; bearing 60° (`MARUSHKA_FRAME`).
+  The zone crosses the mountain: the west and north-west faces climb to the ridge about 940 m down it, and the
+  north-east fan falls from there to the valley floor.
+- **Softened 3 m**, as the other grounds are, but here to take the survey's speckle off (smooth snow in shade gives
+  a photo pair little to match), not to lay snow on. No rock brought back on steep ground: that would be the speckle.
+- **The north-east fan departs from the survey on purpose:** softened 1 m, and its ribs made 1.5 times as tall
+  (`sharp` in `scripts/import-dem.ts`: what stands out of the ground's shape 20 m wide, times `relief`). Softening
+  less did almost nothing by itself — the 2 m survey is smooth — so the edges a satellite pair rounds off are put
+  back by hand. `relief: 1` is the fan as surveyed.
+- **Fins, drawn:** every rib on the fan that stands 1.5 m or more out of the face carries a crest of snow along
+  its own crest line (`sharp.fin`): set 4 m high and 10 m through its foot, which on the game's ground — 2 m
+  between heights — stands about 2.7 m. Its ends taper over 6 m. A survey at 2 m can't hold one. Not on ground
+  over 42°.
+- **Its own rock line: 58–68°**, not the rule's 50–60°, **and no rock-sooner-on-ribs** (`rock` in
+  `scripts/build-marushka.ts`; `FieldConfig.rock`, with `scour: 0`). Coastal Alaskan snow holds on walls a
+  continental range sheds it from, and builds up on ribs where a dry range's are scoured: that is what a spine is.
+  Under the rule as it stands the fins' edges were rock, and slipping off a crest was a crash.
+- **Nothing on it:** no trees (it stands above them), no scenery file, nothing built. Lit as a late-March morning,
+  the sun in the east-south-east, so the fan's ribs throw shadows; the photos of the place are evening ones.
+- **Measured from the data** (`docs/plan.md` §15; lines in `scripts/build-marushka.ts`):
+
+  | | Measured |
+  |---|---|
+  | North-east fan | 680–700 m of fall in 1–1.2 km, 30–35° on average, 46–49° at the steepest |
+  | Its ribs, as surveyed | 4–5 m from crest to trough (9–11 m the big ones), one every 55–100 m; the same on 4 March 2017 |
+  | Its ribs, in the game | 6.5–8 m from crest to trough (12–17 m the big ones), sides to 45–56°; 6 % of the fan over 50° (2 % as surveyed) |
+  | North-west side | 330 m of fall in 560 m onto a bench; a guide's account of a run there gives "1,000 ft at 40°" |
+  | Rock by the game's rule | a 63° step 100 m under where that party was set down; the bot's line starts 55 m along |
+
+- **The check rider** rides four lines top to bottom braked to 12–14 m/s: two down the fan's troughs, one down the
+  north-west side, and one down a fin's crest for its whole 490 m.
+
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)
 
 - **Source:** the FIS plans of Aug 2013. The course is 635 m long with a 151 m drop: three jib sections, then three
@@ -142,6 +188,25 @@ surface models as cloud-optimised GeoTIFFs, catalogue at `datacube.services.geo.
   `node scripts/import-dem.ts <dir> montana`, `node scripts/import-scenery.ts <dir> <dir> montana`, `npm run montana`.
 - The surface model is 1 m, not 0.5 m: it is resampled to 0.5 m where trees are found, so a crown is located to 1 m.
 
+### Alaska (ArcticDEM, and USGS 3DEP to look with)
+
+Marushka comes from ArcticDEM (Polar Geospatial Center): 2 m surface models of everything north of 60°, made from
+pairs of satellite photos, as single-day strips and as a mosaic of all dates. Catalogue at `stac.pgc.umn.edu/api/v1`
+(collections `arcticdem-strips-s2s041-2m`, `arcticdem-mosaics-v4.1-2m`). **DEMs provided by the Polar Geospatial
+Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685.**
+
+- A late-winter strip is the snow as it lay: what is ridden. The mosaic blends dates and is smoother; it only fills
+  the strip's holes (none on this zone).
+- `scripts/arcticdem-tiles.py` writes it as tiles shaped like swisstopo's, on UTM 5N (EPSG:32605). It needs Python
+  with rasterio; nothing in the game does.
+- The zone's tiles: `python3 scripts/arcticdem-tiles.py <dir> 554 559 6853 6858 2017-03-28`, then
+  `node scripts/import-dem.ts <dir> marushka`, `npm run marushka`.
+- Heights are above the ellipsoid and each strip has its own offset of a few metres; ground is stored relative to
+  its own top, so neither matters.
+- USGS 3DEP's elevation service (`elevation.nationalmap.gov/…/3DEPElevation/ImageServer/exportImage`, public
+  domain) has the bare ground at about 5 m. It was used to find the mountain and to check the strip against, not
+  imported: `docs/plan.md` §15 has how to read it without a library.
+
 ---
 
 ## 3. Physics
@@ -175,6 +240,9 @@ Rock shows by slope *and* shape. One rule serves the sim and the terrain mesh: w
 rock can't be ridden. The board on rock (`rock.bail`) is a crash; down on rock you slide off it
 and only get up on snow. Groomed piste never has rock.
 
+- **A ground can carry its own line** (`FieldConfig.rock`): those angles are a continental snowpack's. Marushka's is
+  58–68°, and with `scour: 0` its ribs are not read as scoured — coastal Alaskan snow sticks to far steeper walls
+  and builds on ribs, which is what a spine is (§1). Not cited: set so a rib's sides and a fin's edge stay snow.
 - **Open slopes** hold snow to about 45–55°. From 50 to 60° it sloughs frequently; above ~60° it sloughs
   continually and rock shows.
   - Avalanche Canada: loose avalanches at 50–60°, small slabs at 45–55°, constant small sloughs at 60–90°.

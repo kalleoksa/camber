@@ -393,3 +393,204 @@ braking into kickers, scrubbing into rails at their design speed.
   m/s a 9° line delivers; small lips 0.9 / 1.2 / 1.6 m (doc 0.8 / 1.0 / 1.0) to clear the
   knuckle. Jump line ends at z −234; the lower hill is open.
 - Later: big air, halfpipe, cross-overs/side hits, atmosphere.
+
+## 15. A famous Alaska line — wanted, to plan (2026-12-10)
+
+Asked for on 2026-12-10: the game needs a famous Alaska line. Nothing is built or chosen yet;
+this is the note that it is wanted, and what has to be settled before building.
+
+What it is, as a place in the game: a big-mountain face ridden top to bottom as one line —
+steep (45–55°), spines and flutes, a cliff band or two, sluff, a long runout. A third kind of
+place beside the park (Laax) and the two backcountry zones (Hochwang's couloir, Montana Bowl's
+contest face). No tricks-per-feature, no score: the line itself is the thing.
+
+What is already there to build it on:
+
+- Real ground from open elevation data, imported and framed (`scripts/import-dem.ts`,
+  `docs/real-world-reference.md` §1–2), with trees and backdrop.
+- Snow on steep ground, rock and stepped cliffs (`src/sim/rock.ts`, `src/sim/cliff.ts`),
+  powder, drops ridden by the bot (`scripts/build-montana.ts`).
+- The way Montana Bowl was found and placed: a picture matched to a render of the ground.
+
+To settle first:
+
+1. **Which line.** Not named yet. Needs a face that can be found on a map from footage.
+2. **Ground data.** Not checked. Hochwang is 2 m and Montana 1 m; a spine wall is a few
+   metres wide, so coarse data would have the face's size and pitch but not its spines, and
+   those would be shaped by hand from footage (as Laax's park was from video).
+3. **Whether the sim holds on 50°.** Edge grip, speed and sluff on ground steeper than
+   anything ridden so far; what a fall does there.
+4. **Names.** As with Montana Bowl: the place by its geography, no film, event or rider names
+   in the game.
+5. **Where it sits in the milestones** (CLAUDE.md): it is terrain as data, like the other
+   zones, not a new mode.
+
+### Where the films go (searched 2026-12-10)
+
+Four zones carry nearly all of it. Named faces are the ones a source names; none has been
+located on a map yet, and no elevation data has been checked.
+
+| Zone | Films and events | Faces named in sources |
+|---|---|---|
+| **Tordrillo Mountains**, 100 km north-west of Anchorage | The Art of Flight (2011); the Natural Selection Tour's finals at Tordrillo Mountain Lodge, 2021 and 2022; ski films | **Marushka Spines** — in The Art of Flight by a trip report, north-facing, about 300 m tall, 42° at most. **Montrachet spines** — the 2021 finals' backdrop |
+| **Valdez / Thompson Pass**, Chugach | Standard Films' Totally Board series, early 1990s; the King of the Hill contest from 1993, back in 2010; The Fourth Phase (2016) — the avalanche line was near Valdez; the tour's 2023 finals | Pontoon Peak (a 45° ridge), Mount Dimond's couloirs, Meteorite, Python Peak, Bro Bowl (the 2010 contest) |
+| **Haines**, south-east Alaska | Absinthe and Burton crews for two decades; TGR | **Tomahawk** — a big face many pros have ridden, a short flight from town. Dirty Needle, Storm Troopers, the faces round "Powdah Mountain" |
+| **Expedition ranges** | Jeremy Jones' Deeper (2010): Glacier Bay, outside Haines. Further (2012): Wrangell–St. Elias. Higher (2014): eastern Alaska Range | None by name |
+
+- **That's It, That's All (2008)**: its Alaska part's location was not confirmed by any source
+  found. To check from the film itself.
+- **First pick to look into: Marushka Spines.** Named, in the best-known of the films, and the
+  size of a zone the game already has (Montana Bowl's face is about 270 m tall). Tomahawk is
+  the second.
+- **Next:** find each on a map, and see what elevation data covers it.
+
+### Marushka Spines: found (2026-12-10)
+
+![Marushka from above, 5 km across, north up](reference/marushka/ground-5km.png)
+
+*USGS 3DEP heights at 5 m: light from the north-west, slopes over 35° tinted, over 45° dark,
+a contour every 100 m, the cross at the picture's centre (61.8290° N, 151.9210° W).*
+
+**Where:** the top is at **61.8276° N, 151.9232° W**, 1,355 m in the data (the trip report
+says 4,474 ft, 1,364 m). 20 km south-south-east of Winterlake Lodge, 35 km north-west of
+Tordrillo Mountain Lodge, on the north-east edge of the Tordrillos with the Skwentna
+lowland behind it.
+
+**How it was found:** the trip report's phone photos still carry their GPS. Two taken on the
+mountain at 19:25 on 20 March 2022 are at 61.82985° N, 151.91932° W, 1,325–1,330 m; a third
+in the same set is at the lodge, which checks the positions. A scan of the 1 arc-second
+heights for tops of 1,300–1,430 m with a steep north side had already listed this one, 250 m
+from the photo spot.
+
+**What it is, in the data:**
+
+- A ridge running north from the top, with steep sides all round: 300–700 m of fall at
+  32–35° on average and 43–50° at the steepest.
+- **The run in the report** fits the fall line from the photo spot: 297 m down over 445 m,
+  34° mean and 44° steepest, to a bench at 1,000 m. It heads west-north-west (302°), not
+  north as the report says.
+- **The north-east side is the big one**: 700 m down over 1 km at 35°, to 560 m.
+- **The spines are in the ground**: on the north and east sides the 5 m heights show ribs
+  fanning out from the ridge. They are the rock under the snow.
+
+![The same ground seen from the north](reference/marushka/from-north.png)
+
+**Data:**
+
+- **USGS 3DEP** (bare ground, about 5 m here): read through
+  `elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage`
+  with `format=bsq&pixelType=F32&f=image` — raw little-endian floats, rows from the north,
+  then a 1-bit mask. No library needed. Asked for in Web Mercator (`bboxSR=3857&imageSR=3857`)
+  the pixels are square; true metres are Mercator metres × cos(latitude). Requests over
+  about 2,000 px a side fail; ask in tiles.
+- **ArcticDEM** (2 m, from satellite photo pairs, the surface as it was on the day):
+  mosaic tile `50_11_1_1` covers it, and so do nine single-day strips — three of them in
+  late winter, **4 March, 28 March and 12 April 2017**, 95–99.8 % valid. Those are the snow
+  itself, spines and all, at 2 m. Catalogue: `stac.pgc.umn.edu/api/v1`, collections
+  `arcticdem-mosaics-v4.1-2m` and `arcticdem-strips-s2s041-2m`; files are GeoTIFF on
+  `pgc-opendata-dems.s3.us-west-2.amazonaws.com`, in polar stereographic (EPSG:3413). Not
+  read yet: it needs a GeoTIFF reader (rasterio, as `scripts/hrdem-tiles.py` uses for
+  Canada, is not installed on this machine).
+- Photos to check a build against: `snowbrains.com/wp-content/uploads/2022/04/` —
+  `PXL_20220321_032559676.jpg` (from the photo spot along the ridge to the top, a rider
+  below), `Maruska-FI-scaled.jpg` (down a spine), `DSC07632.jpg` (a wide bowl with a
+  helicopter at its foot; not matched to this mountain yet).
+
+**The winter surface against the bare ground** (read 2026-12-10; 3 km across, north up):
+
+| Snow, 28 March 2017, 2 m | Bare ground, 5 m |
+|---|---|
+| ![winter](reference/marushka/winter-2m-3km.png) | ![ground](reference/marushka/ground-5m-3km.png) |
+
+Ribs counted along a line across the fall line, heights less their 80 m running mean, a
+crest counted where the line turns by more than 1.5 m:
+
+| Line | Bare ground, 5 m | Snow, 4 March 2017 | Snow, 28 March 2017 |
+|---|---|---|---|
+| North-east fan, high (853 m across) | 8 crests, one every 97 m, 7.0 m crest to trough (8.9 m the big ones) | 14, every 55 m, 4.7 m (10.9 m) | 11, every 70 m, 4.9 m (9.2 m) |
+| North-east fan, lower (955 m) | 8, every 109 m, 4.1 m (6.5 m) | 9, every 97 m, 4.5 m (6.0 m) | 10, every 88 m, 4.2 m (6.6 m) |
+| North-west face, the report's run (614 m) | 3, every 178 m, 4.2 m (5.5 m) | 8, every 67 m, 4.1 m (6.4 m) | 6, every 89 m, 2.8 m (7.8 m) |
+
+- **The spines are real in both.** The two winter days, surveyed apart, agree with each
+  other (the wiggle along each line correlates 0.82, 0.91 and 0.63) and with the ground
+  under them (0.76–0.88): the snow's spines sit on the rock's ribs.
+- **What they are:** ribs 4–5 m from crest to trough, 9–11 m the big ones, one every
+  55–100 m. Wide and rounded — the report's "large, lumbering limbs", not Haines' fins.
+- **What the 2 m winter data adds:** the crests between the rock ribs — up to twice as many
+  high on the fan and on the north-west face — and a crisper edge on all of them. It also
+  carries noise on the steep west side (speckle in the picture), where a satellite pair
+  finds little to match on smooth snow in shade.
+- **What neither has:** a fin a couple of metres wide. Those would be drawn or shaped by
+  hand if wanted.
+- **Heights differ by a constant**: the winter surfaces read 14–21 m above the ground's.
+  Most of that is the two surveys' different zero (ellipsoid against sea level) and each
+  strip's own offset, not snow depth; only shapes can be compared.
+- **How it was read:** rasterio (installed for the user on this machine, 2026-12-10)
+  straight from the strips' GeoTIFFs over the network, warped to local metres round the
+  mountain. The mosaic tile blends dates and is smoother; use a single March strip.
+- **Credit when used:** USGS 3DEP is public domain. ArcticDEM asks for an acknowledgement of
+  the Polar Geospatial Center and its NSF awards (wording on the PGC's site).
+
+**Not settled:**
+
+- Which of its faces the film rode. The report's run is the north-west one; the wide-bowl
+  photo is not matched. The north-east fan is the biggest and the most ribbed.
+- Whether the sim holds on 35–45°.
+
+**Imported (2026-12-10): `?park=marushka`.**
+
+- `scripts/arcticdem-tiles.py` (the 28 March 2017 strip as km tiles on UTM 5N; all 36 tiles
+  whole, nothing needed from the mosaic) → `scripts/import-dem.ts marushka` →
+  `npm run marushka` (`scripts/build-marushka.ts`, modelled on Hochwang's). The place, the
+  frame and the pipeline are in `docs/real-world-reference.md` §1–2.
+- **The sim holds on it.** The check rider rides three lines top to bottom, braked to
+  14 m/s: two down the north-east fan (690–700 m of fall, 46–49° at the steepest) and one
+  down the north-west side (314 m). No sim change was needed.
+- **Rock:** the fall line from the guide's party's own spot crosses a 63° step, which the
+  game counts as rock and the bot bails on; the north-west line starts 55 m along instead.
+- **Light:** a morning, so the fan's ribs throw shadows. In the evening light of the photos
+  the fan is all shade.
+
+**Left:**
+
+1. **The pad**: does 35–45° in ribs ride like a big-mountain face — speed, edge hold,
+   what a fall does, whether the ribs are felt.
+2. **Ribs sharpened (2026-12-10).** Less softening on the fan was tried first and does
+   almost nothing: from 3 m to none, 9–15 crests across it become 11–16, their sides 3–7°
+   steeper and their height the same — the 2 m survey is itself smooth. So the fan is
+   softened 1 m and its ribs are made 1.5 times as tall (`sharp.relief`, a new setting in
+   `scripts/import-dem.ts`):
+
+   | | As surveyed | ×1.5 (in the game) | ×2 |
+   |---|---|---|---|
+   | Crest to trough | 5–6 m | 6.5–8 m | 8–9 m |
+   | The big ones | 8–13 m | 12–17 m | 15–22 m |
+   | Rib sides up to | 36–46° | 45–56° | 52–63° |
+   | Fan over 50° (rock by the game's rule) | 2 % | 6 % | 12 % |
+
+   The check rider still rides all three lines.
+3. **Fins on the crests (2026-12-10).** Drawn by the importer along every rib's crest line
+   on the fan (`sharp.fin`): 2 m high, 3 m either side, on ribs standing 1.5 m or more out,
+   off ground over 42°. The crest line is found from each rib's cross-section (the top of
+   a parabola through three points across it); marking the highest nodes instead made a
+   row of cones. Two things came with them:
+   - **The zone has its own rock line, 58–68°** (`FieldConfig.rock`, new; the rule's is
+     50–60°). With fins on, slipping off a crest on the upper fan put the board on "rock"
+     and the bot crashed 13 m down the first fin it tried. Coastal snow holding steeper
+     than the rule is also simply true of the place.
+   - **A fourth bot line, `down a fin`**: 490 m along the biggest rib's crest, ridden whole.
+   6 m through the foot is as narrow as a fin comes on ground with 2 m between heights;
+   seen across a diagonal its edge is slightly stepped.
+4. **Fins taller (2026-12-10).** The "2 m" fins stood 1.5 m in the game's ground (a point
+   that narrow loses a quarter to a third between heights). Now set 4 m high and 10 m
+   through the foot: about 2.7 m standing. What it took:
+   - **Ends taper over 6 m.** A fin that stops where its rib stops qualifying ends in a
+     wall as tall as itself; at 3 m that crashed the bot where a trough line crosses one.
+   - **No rock-sooner-on-ribs here** (`rock.scour: 0`, new). The rule adds up to 10° to a
+     convex spot's slope as wind-scoured, which put specks of rock on the taller fins'
+     edges; the bot crashed on one 250 m down a crest. On a spine it is the other way
+     round: the snow builds on the rib.
+   - Sizes tried, with the bot: 4 m × 8 m and 3 m × 8 m through the foot failed the same
+     way before those two changes; 4 m × 10 m passes all four lines after them.
+5. Sluff, and a backdrop: the valleys round it are 8 m ground and nothing beyond.
+6. Which face the film rode is still not known; the wide-bowl photo is not matched.
