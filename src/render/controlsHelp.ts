@@ -7,6 +7,13 @@ import { params } from '../sim/params.ts';
  */
 export type ControlsHelp = { toggle(): void; isOpen(): boolean };
 
+/** The same on either mapping: the face is steered by the edge, which is the left stick on both. */
+const WALLRIDE: [string, string, string] = [
+  'Wallride',
+  'Come at a wall along it with speed and the board takes the face (square on, you bounce off). Left stick ← → steers the run on it, R2 / RT pops off. On a snow wall or quarter pipe, pop on the way up to drive up the face',
+  'A / D, Space',
+];
+
 /** One-stick mapping (input.scheme 0): the left stick edges, presses and flips. */
 const ONE_STICK: [string, string, string][] = [
   ['Carve', 'Left stick ← →', 'A / D'],
@@ -25,6 +32,7 @@ const ONE_STICK: [string, string, string][] = [
   ['Revert', 'Right after landing, flick the right stick the way you were spinning', '← / →'],
   ['Save a sketchy landing', 'Right after landing, push the right stick the way that lines the board up', '← / →'],
   ['Rail slide', 'L1 / R1 on a rail', 'Q / E'],
+  WALLRIDE,
   ['Reset', 'Triangle / Y', 'R'],
   ['Instant replay', 'B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
@@ -82,6 +90,7 @@ const TWO_STICK: [string, string, string][] = [
   ['Rail: nose / tail press', 'Right stick ↑ ↓', '↑ / ↓'],
   ['Into a boardslide', 'Shifty (right stick ← →) as you land on the rail', '← / → in the air'],
   ['Rail slide', 'Right stick ← → or L1 / R1 on a rail — turns the board across', '← / → or Q / E'],
+  WALLRIDE,
   ['Reset', 'Triangle / Y', 'R'],
   ['Instant replay', 'B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
