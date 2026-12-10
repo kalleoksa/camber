@@ -151,6 +151,30 @@ does all the work.
 **Why first:** your own reference footage, a known place, one stair primitive plus existing
 rails and blocks, and the drop-in-from-a-pile is the simplest speed source. A winch isn't needed.
 
+**Both mouths (Kalle):** the east mouth is almost identical — wing walls and rails running up
+from the east flat to the footpath. So the embankment is a spine with a rail pair on each face,
+and the north rails (and the south ones) sit roughly in line across the 3–4.5 m footpath.
+
+**Add-on: winch lines over the top.** Winch on the west side, rope through the tunnel, rider
+starts on the east flat and lets go before the embankment. Numbers below use the measured spot
+(3.2 m rise, 26°, 7.3 m rail, 3–4.5 m path) and current params (`rail.friction` 1.0,
+`rail.slideFriction` 2.0, gravity 9.81); air drag ignored, so real needs are a little higher.
+
+| Line | What | Speed at let-go |
+|---|---|---|
+| **Spine transfer** | Up the snowed stairs or slope, fly the footpath, land on the far snowed slope | ~10–11 m/s (≈7.5 m/s at the lip clears 4.5 m and lands on a downslope — soft) |
+| **Up rail → gap → down rail** | 50-50 up the east rail, pop off its top, gap the path, catch the west rail down | ~11.5 m/s for a 50-50; ~12.5 m/s for a boardslide up (slides scrape: 3 m/s² vs 1) |
+| **Up rail → off the top** | Up the rail, pop out over the path, land on the far slope | ~11 m/s |
+
+All are inside the planned winch range (6–13 m/s) but near its top — this is the spot where
+winch speed and let-go timing really matter. The pop onto the up rail starts from its bottom
+end, ~0.8 m above the snow, so it's an ollie onto a rail that is climbing.
+
+**Sim checks before building it:** `railed.ts` already slows the board on an up rail (gravity
+along the tangent, line 49), but nothing says what happens when `railSpeed` reaches zero on the
+way up — decide that (slide back down, or drop off the rail) before a winch spot exists. Catching
+a down rail at the top after a gap is a normal capture.
+
 ### 1. Hollywood High 16 — Los Angeles (down rail)
 The classic skate handrail: a 16-stair set with a handrail on Highland Avenue. Snowboarded with
 snow trucked from Mt. Baldy and a pallet drop-in
