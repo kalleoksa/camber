@@ -98,6 +98,8 @@ export const params = {
     levelWhole: 1, // 1: level the whole rotation (corks land too). 0: older board-up rule, fades on corks
     levelTiltMax: 0.3, // rad of cork tilt at which the older rule (levelWhole 0) has faded out
     authority: 1.2, // 1/s, how fast in-air stick pulls spin toward its target
+    steerRate: 1.2, // rad/s (~70°/s) the rider turns in the air at full left stick X with no spin on — slow, held: lining up a landing. 0 = off
+    steerBelow: 1.0, // rad/s of spin below which the stick steers; above it, it speeds or slows the spin as before
     tuckMultiplier: 1.25, // spin rate while grabbed — with grabSpinByPlace, a grab between the feet
     tipMultiplier: 1.0, // spin rate grabbing a tip (nose, tail) — the body stretched along the board
     grabSpinByPlace: 1, // 1: a grab's spin rate comes from where on the board it is (tuck mid-board, tip at the ends). 0: tuckMultiplier for every grab
@@ -247,6 +249,12 @@ export const params = {
     scrape: 3, // × snow friction at the bail line, eased in from none: the base scraping through thin snow
     slideDrag: 0.25, // × bail drag on rock: down on a cliff you slide off it, and only get up on snow
   },
+  // Snow on stepped cliff (sim/cliff.ts) as drawn: the ground shader whitens rock by what faces up,
+  // finer than the mesh can show which ledge is ridden snow.
+  cliff: {
+    snowFrom: 0.6, // world-up of the ground (normal y) on rock where snow starts holding
+    snowTo: 0.8, // where it covers
+  },
   // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
   tree: {
     core: 0.25, // m, trunk and the dense wood round it, solid all the way up
@@ -329,6 +337,7 @@ export const params = {
     yawRate: 3.2, // rad/s of pivot at full butter and full edge stick, independent of speed
     edgeGrip: 0, // 0..1 of the edge's grip (and its carve drag) kept at full butter — the edge stick steers the pivot instead of biting
     pitch: 0.2, // rad the board tips onto the pressed end at full butter — render only
+    turnStick: 1, // two sticks: 1 the press is the left stick ↑↓ (the legs), the pivot the right stick ←→ (the shoulders), the tuck L2. 0 the older mapping: press on the right stick, pivot on the edge, tuck and stand tall on the left stick ↑↓
   },
   /**
    * Grab timing. `reach` and `release` are the real feel numbers — the rate the rider blends
@@ -459,6 +468,9 @@ export const params = {
     hipWidth: 0.18, // m between leg roots
     shoulderWidth: 0.36, // m between arm roots, along the board
     stanceWidth: 0.52, // m between bindings
+    stanceFront: 15, // ° front binding angle, + toe toward the nose. Each knee aims off its own foot (kneeSplay is the offset, set at ±15)
+    stanceBack: -15, // ° back binding angle, + toe toward the nose: −15 is duck, +6 a forward stance
+    stanceTurn: 0.5, // fraction of the feet's mean angle the hips turn with them toward the nose: duck stays square, forward opens up
     hipHeight: 0.86, // m above the deck, uncompressed
     spine: 0.52, // m hips to shoulders
     neck: 0.16, // m shoulders to head
@@ -657,6 +669,7 @@ export const params = {
     sunAzimuth: 1.75, // rad from straight down the hill round toward +X: 0 is into the sun riding down, π behind you
     sunIntensity: 5.5,
     golden: 0, // 0 day .. 1 golden hour: sun, sky, shadows and haze toward the low sun's pink and lavender. A park can set its own light (Layout.light)
+    sunny: 0, // 0 .. 1 a clear afternoon: the sun yellow, the haze pale gold, shadows staying sky blue. Over `golden`
     treeSnow: 0, // 0 bare green .. 1 rimed white: snow on the trees' branches, the undersides and every other tip left dark
     fill: 1.6, // blue sky fill: how light the shadows are
     toneMap: 1, // 0 none (clips), 1 Neutral, 2 ACES, 3 AgX. Neutral is linear to ~0.8 and only rolls off the top, so snow keeps its texture and hue
@@ -669,6 +682,13 @@ export const params = {
     // With real mountains round the park (render/scenery.ts) the haze is the air's, not a wall:
     hazeNear: 600, // m where it starts
     hazeFar: 26000, // m where it is total
+  },
+  // Render resolution follows the frame rate: on a slow GPU it drops until frames keep up, and
+  // never climbs back to a ratio that was too slow. Render only.
+  quality: {
+    maxPixelRatio: 2, // × CSS pixels at best; capped at the screen's own
+    minPixelRatio: 0.6, // × CSS pixels at worst
+    fps: 50, // frames/s under which the resolution steps down
   },
   // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
   surface: {

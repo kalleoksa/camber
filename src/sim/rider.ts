@@ -20,9 +20,9 @@ export function tick(
 ): void {
   state.tick++;
   const two = params.input.scheme > 0;
-  // Two sticks: the speed check is the right stick sideways, a skid, signed toward the side
-  // it pushes the tail. Not in the landing window, where the same stick reverts and saves.
-  state.brake = two ? (state.absorb > 0 ? 0 : input.rx) : input.lt;
+  // Two sticks, `butter.turnStick`: on the snow the press is the left stick's Y and the right
+  // stick's X turns a butter, so the stick that is the skid is the pivot while on a press.
+  const pressLeft = two && params.butter.turnStick > 0;
 
   if (input.y) {
     if (!state.resetLatch) {
@@ -64,18 +64,32 @@ export function tick(
     const v = state.velocity;
     const buttering = onSnow && butterAmount(state.stance, Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), params) > 0;
     const grabbing = state.mode === 'airborne' && (input.lb || input.rb);
-    const target = grabbing ? 0 : input.ry * dir;
+    // On a butter the left stick holds the end that is pressed, whichever way the board comes
+    // round: past 180° the stick's ↑ would be the other end (it follows travel), so only how
+    // hard it is pushed counts. Let go through the middle and the butter is over.
+    const held = Math.abs(input.ly) * (state.stance >= 0 ? 1 : -1);
+    const target = grabbing ? 0 : pressLeft && onSnow ? (buttering ? held : input.ly * dir) : input.ry * dir;
     const easing = target * state.stance <= 0 || Math.abs(target) < Math.abs(state.stance);
     const locked = buttering && input.rt > params.pop.trigger && easing;
     if (!locked) state.stance = dampScalar(state.stance, target, params.ground.stanceResponse, dt);
-    // Left stick Y on the snow is posture, the speed control: forward tucks, back stands tall.
-    state.posture = dampScalar(state.posture, onSnow ? input.ly : 0, params.ground.stanceResponse, dt);
+    // Posture, the speed control: left stick Y on the snow, forward tucks, back stands tall —
+    // or, with the press on that stick, L2 held is the tuck.
+    state.posture = dampScalar(state.posture, onSnow ? (pressLeft ? input.lt : input.ly) : 0, params.ground.stanceResponse, dt);
     // Flips read a flick of left stick Y against this, so a held tuck pops straight. Held
     // through the pop window, so the flick is measured from before the pop.
     if (!(state.mode === 'airborne' && state.popWindow > 0)) {
       state.flipRef = dampScalar(state.flipRef, input.ly, params.air.spinRefRate, dt);
     }
   }
+
+  // Two sticks: the speed check is the right stick sideways, a skid, signed toward the side
+  // it pushes the tail. Not in the landing window, where the same stick reverts and saves,
+  // nor on a butter when that stick turns it.
+  if (two) {
+    const v = state.velocity;
+    const butter = pressLeft && onSnow ? butterAmount(state.stance, Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), params) : 0;
+    state.brake = state.absorb > 0 ? 0 : input.rx * (1 - butter);
+  } else state.brake = input.lt;
 
   // The baseline takeoff measures the spin whip against — "the carve you are already
   // holding". Its own rate rather than a reuse of `state.edge`, so widening the whip window

@@ -268,6 +268,21 @@ export function pollPause(): boolean {
   return edge;
 }
 
+let replayHeld = false;
+
+/**
+ * B / Circle (standard button 1) pressed this frame: the instant replay. Not input — like a
+ * mark or the pause, it never reaches the snapshot or a take.
+ */
+export function pollReplay(): boolean {
+  const pad = findPad();
+  if (!pad || pad.mapping !== 'standard') return false;
+  const down = pressed(pad, 1);
+  const edge = down && !replayHeld;
+  replayHeld = down;
+  return edge;
+}
+
 let helpHeld = false;
 
 /**

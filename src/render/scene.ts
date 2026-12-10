@@ -10,8 +10,9 @@ import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight, type Light } from './light.ts';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTrees, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
@@ -313,69 +314,13 @@ function snowTexture(groomed: boolean): THREE.Texture {
 }
 
 /**
- * Rock, one tile per 8 m (sampled at half the snow's rate): grey-blue granite in blocks, dark
- * cracks along a dip, and snow held on the ledges, so a face reads as wintry rock rather than
- * as grey paint. Seeded.
+ * Rock: a photograph of fractured rock, 2 m of it per tile — "Rock Face 04" by Dimitrios Savva,
+ * Poly Haven, CC0 (textures/). Drawn larger than life and blended with itself at another scale
+ * (groundMaterial), so a cliff doesn't show the tile repeating.
  */
 function rockTexture(): THREE.Texture {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const rnd = lcg(23);
-    ctx.fillStyle = '#5d6676';
-    ctx.fillRect(0, 0, size, size);
-    const wrapped = (draw: (ox: number, oy: number) => void): void => {
-      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) draw(ox, oy);
-    };
-    // Blocks: tilted slabs, lighter faces and darker ones.
-    for (let i = 0; i < 70; i++) {
-      const x = rnd() * size, y = rnd() * size, w = 40 + rnd() * 120, h = 20 + rnd() * 50, a = -0.35 + rnd() * 0.2;
-      const shade = 70 + rnd() * 55;
-      ctx.fillStyle = `rgba(${shade - 8},${shade},${shade + 14},0.55)`;
-      wrapped((ox, oy) => {
-        ctx.save();
-        ctx.translate(x + ox, y + oy);
-        ctx.rotate(a);
-        ctx.fillRect(-w / 2, -h / 2, w, h);
-        ctx.restore();
-      });
-    }
-    // Cracks along the dip, and a few across it.
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 46; i++) {
-      const x = rnd() * size, y = rnd() * size, len = 40 + rnd() * 160, across = rnd() < 0.3;
-      const a = across ? 1.2 + rnd() * 0.4 : -0.3 + rnd() * 0.15;
-      ctx.strokeStyle = `rgba(38,44,56,${0.45 + rnd() * 0.35})`;
-      ctx.lineWidth = 1.5 + rnd() * 3;
-      wrapped((ox, oy) => {
-        ctx.beginPath();
-        ctx.moveTo(x + ox, y + oy);
-        ctx.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
-        ctx.stroke();
-      });
-      // Snow on the ledge just above a crack along the dip.
-      if (!across) {
-        ctx.strokeStyle = 'rgba(240,245,252,0.75)';
-        ctx.lineWidth = 3 + rnd() * 5;
-        wrapped((ox, oy) => {
-          ctx.beginPath();
-          ctx.moveTo(x + ox, y + oy - 4);
-          ctx.lineTo(x + ox + Math.cos(a) * len * 0.8, y + oy - 4 + Math.sin(a) * len * 0.8);
-          ctx.stroke();
-        });
-      }
-    }
-    // Grit.
-    for (let i = 0; i < 3000; i++) {
-      const v = 60 + rnd() * 120;
-      ctx.fillStyle = `rgba(${v},${v + 4},${v + 12},0.5)`;
-      ctx.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2);
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = new THREE.TextureLoader().load(new URL('./textures/rock_face_04.jpg', import.meta.url).href);
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   return texture;
@@ -387,7 +332,7 @@ function rockTexture(): THREE.Texture {
  * piste has had flattened out of it: wind drifts a few metres across, as light and shade in the
  * normal. Set from params.surface each frame.
  */
-const SURFACE = { drift: { value: 0 }, driftSize: { value: 1 } };
+const SURFACE = { drift: { value: 0 }, driftSize: { value: 1 }, cliffSnowFrom: { value: 0.6 }, cliffSnowTo: { value: 0.8 } };
 
 function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
   const groomed = snowTexture(true);
@@ -400,8 +345,8 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
     shader.uniforms.rockMap = { value: rock };
     Object.assign(shader.uniforms, SURFACE);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;\nvarying vec3 vWorldN;\nvarying vec3 vWorldP;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;\nvWorldN = normal;\nvWorldP = position; // the terrain mesh is in world space');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -410,7 +355,11 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
         uniform sampler2D rockMap;
         uniform float drift;
         uniform float driftSize;
+        uniform float cliffSnowFrom;
+        uniform float cliffSnowTo;
         varying vec2 vGround;
+        varying vec3 vWorldN;
+        varying vec3 vWorldP;
         float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vnoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -418,6 +367,14 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
           return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
         }
         // Drift height in m at world xz: ridges stretched across a fixed wind, two sizes.
+        // The rock photo at two scales, one turned, so its 2 m tile doesn't repeat across a face;
+        // a little greyer than the photo's brown, toward granite.
+        vec4 rockAt(vec2 p) {
+          vec3 a = texture2D(rockMap, p / 4.0).rgb;
+          vec3 b = texture2D(rockMap, mat2(0.8, -0.6, 0.6, 0.8) * p / 11.0 + 0.37).rgb;
+          vec3 c = mix(a, b, 0.4);
+          return vec4(mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35), 1.0);
+        }
         float driftAt(vec2 p) {
           vec2 w = mat2(0.8, 0.6, -0.6, 0.8) * p / driftSize;
           w.y *= 0.35;
@@ -427,7 +384,14 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
       .replace(
         '#include <map_fragment>',
         `vec4 snowColour = mix(texture2D(freshMap, vMapUv), texture2D(map, vMapUv), vGround.y);
-        diffuseColor *= mix(snowColour, texture2D(rockMap, vMapUv * 0.5), vGround.x);
+        // Rock projected from the side it faces, so a riser isn't the top texture stretched down
+        // it; snow on whatever faces up — the ledges of stepped rock (cliffs.ts).
+        vec3 wn = normalize(vWorldN);
+        vec3 bw = pow(abs(wn), vec3(4.0));
+        bw /= bw.x + bw.y + bw.z;
+        vec4 rockColour = rockAt(vWorldP.zy) * bw.x + rockAt(vWorldP.xz) * bw.y + rockAt(vWorldP.xy) * bw.z;
+        float ledge = smoothstep(cliffSnowFrom, cliffSnowTo, wn.y + (vnoise(vWorldP.xz * 0.35) - 0.5) * 0.15);
+        diffuseColor *= mix(snowColour, rockColour, vGround.x * (1.0 - ledge));
         vec2 worldXZ = vMapUv * 4.0; // uv is one tile per 4 m (terrainMesh.ts)
         float untracked = (1.0 - vGround.y) * (1.0 - vGround.x);`,
       )
@@ -738,13 +702,62 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     roof.receiveShadow = true;
     group.add(roof);
   }
+  // A nest's deck (features.ts `table`): ridden as solid down to the snow, drawn as what it is — a
+  // pillow of snow on a pallet on posts, with air under it.
+  const capMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+  const postMaterial = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.85 });
+  const contact = createContact();
+  const CAP = 1; // m of snow on the pallet
+  const OVER = 0.25; // m the cap bulges past the pallet's edge
+  for (const t of cfg.shapes ?? []) {
+    if (t.kind !== 'table') continue;
+    const ax = Math.sin(t.yaw);
+    const az = -Math.cos(t.yaw);
+    const cx = Math.cos(t.yaw);
+    const cz = Math.sin(t.yaw);
+    const topAt = (m: number): number => terrain.sample(t.x + ax * m, t.z + az * m, contact).height;
+    const y0 = topAt(0.05);
+    const y1 = topAt(t.length - 0.05);
+    const across = new THREE.Vector3(cx, 0, cz);
+    const back = new THREE.Vector3(-ax * t.length, y0 - y1, -az * t.length).normalize(); // uphill along the deck
+    const up = new THREE.Vector3().crossVectors(back, across);
+    const turn = new THREE.Quaternion().setFromRotationMatrix(basis.makeBasis(across, up, back));
+    const mid = new THREE.Vector3(t.x + (ax * t.length) / 2, (y0 + y1) / 2, t.z + (az * t.length) / 2);
+    const cap = new THREE.Mesh(new RoundedBoxGeometry(t.width + 2 * OVER, CAP, t.length + 2 * OVER, 4, 0.45), capMaterial);
+    cap.quaternion.copy(turn);
+    cap.position.copy(mid).addScaledVector(up, -CAP / 2 + 0.05);
+    cap.castShadow = cap.receiveShadow = true;
+    group.add(cap);
+    const pallet = new THREE.Mesh(new THREE.BoxGeometry(t.width, 0.16, t.length), wood);
+    pallet.quaternion.copy(turn);
+    pallet.position.copy(mid).addScaledVector(up, -CAP - 0.03);
+    pallet.castShadow = true;
+    group.add(pallet);
+    // Posts at the corners and halfway along, from under the pallet into the snow.
+    for (const m of [0.4, t.length / 2, t.length - 0.4]) {
+      for (const w of [-t.width / 2 + 0.4, t.width / 2 - 0.4]) {
+        const px = t.x + ax * m + cx * w;
+        const pz = t.z + az * m + cz * w;
+        const top = y0 + ((y1 - y0) * m) / t.length - CAP - 0.1;
+        const foot = (terrain.snow ?? terrain.sample)(px, pz, contact).height - 0.3;
+        if (top <= foot) continue;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, top - foot, 8), postMaterial);
+        post.position.set(px, (top + foot) / 2, pz);
+        post.castShadow = true;
+        group.add(post);
+      }
+    }
+  }
   return group;
 }
 
 /** `cell` is the coarse grid size in m — larger for a park scaled up, whose features are too. */
 export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.PerspectiveCamera): SceneView {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // On a 2× screen the pixels are small enough to go without multisampling, which costs an
+  // integrated GPU dearly at that size. ?aa=1 or ?aa=0 forces it.
+  const aa = new URLSearchParams(location.search).get('aa');
+  const renderer = new THREE.WebGLRenderer({ antialias: aa ? aa === '1' : devicePixelRatio < 2 });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // then `scale` follows the frame rate
   // CSS sizes the canvas to the screen (index.html); `resize` matches the drawing buffer to
   // it. Sized from innerHeight instead, iPad Safari left a band at the bottom when its
   // toolbars changed the visible height without a resize event.
@@ -777,7 +790,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let staged = false;
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
-  let trees: THREE.InstancedMesh | undefined;
+  let trees: Trees | undefined;
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
@@ -785,21 +798,19 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   };
   const setStanding = (t: Terrain): void => {
     if (trees) {
-      scene.remove(trees);
-      trees.geometry.dispose();
-      (trees.material as THREE.Material).dispose();
+      scene.remove(trees.group);
       trees.dispose();
     }
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
-    if (trees) scene.add(trees);
+    if (trees) scene.add(trees.group);
     if (lifts) scene.add(lifts.near);
     placeFar();
     showStanding();
   };
   const showStanding = (): void => {
-    if (trees) trees.visible = !staged;
+    if (trees) trees.group.visible = !staged;
     if (lifts) lifts.near.visible = lifts.far.visible = !staged;
   };
   setStanding(terrain);
@@ -1167,6 +1178,59 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.stanceScale = neutral.stanceScale;
   };
 
+  // Resolution against the frame rate: the mean frame time, checked once a second. Down a step
+  // when slow, kept only if the frames got faster (a slow CPU isn't helped by fewer pixels); up a
+  // step after a long fast spell, but never back to a ratio that was too slow, so it settles
+  // instead of hunting. Long gaps (a pause, a hidden tab) are not frames.
+  let ratio = renderer.getPixelRatio();
+  let ceiling = Infinity;
+  let floor = 0;
+  let stepFrom = 0; // the ratio before the last step down, until it is judged
+  let stepMs = 0;
+  let sumMs = 0;
+  let frames = 0;
+  let lastFrame = 0;
+  let checked = performance.now() + 3000; // shaders compile and terrain builds in the first seconds: not judged
+  let fastFor = 0;
+  const setRatio = (r: number): void => {
+    ratio = r;
+    renderer.setPixelRatio(r);
+  };
+  const scale = (params: Params): void => {
+    const now = performance.now();
+    const gap = now - lastFrame;
+    lastFrame = now;
+    if (gap > 0 && gap < 1000) {
+      sumMs += gap;
+      frames++;
+    }
+    if (now - checked < 1000 || frames < 4) return;
+    checked = now;
+    const frameMs = sumMs / frames;
+    sumMs = 0;
+    frames = 0;
+    const q = params.quality;
+    const top = Math.min(devicePixelRatio, q.maxPixelRatio, ceiling);
+    if (stepFrom > 0) {
+      if (frameMs > stepMs * 0.93) {
+        floor = stepFrom; // fewer pixels didn't help: the time goes elsewhere
+        setRatio(stepFrom);
+      }
+      stepFrom = 0;
+    } else if (frameMs > 1000 / q.fps && ratio * 0.85 >= Math.max(q.minPixelRatio, floor)) {
+      ceiling = ratio * 0.95;
+      stepFrom = ratio;
+      stepMs = frameMs;
+      setRatio(ratio * 0.85);
+      fastFor = 0;
+    } else if (frameMs < 1000 / 58 && ++fastFor >= 5 && ratio * 1.1 <= top) {
+      setRatio(ratio * 1.1);
+      fastFor = 0;
+    } else if (ratio > top || ratio < q.minPixelRatio) {
+      setRatio(Math.max(q.minPixelRatio, Math.min(top, ratio))); // the panel moved the limits
+    }
+  };
+
   return {
     get ground() {
       return slope;
@@ -1333,9 +1397,13 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     updateLight(camera, params) {
       light.update(camera, params);
       treeSnow = params.light.treeSnow;
-      if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
+      if (trees && trees.snow !== treeSnow) trees.setSnow(treeSnow);
+      trees?.update(camera.position);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
+      SURFACE.cliffSnowFrom.value = params.cliff.snowFrom;
+      SURFACE.cliffSnowTo.value = params.cliff.snowTo;
+
     },
 
     setScenery(file) {
@@ -1346,6 +1414,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     draw(camera, params) {
+      scale(params);
       if (!scenery || staged) {
         renderer.render(scene, camera);
         return;

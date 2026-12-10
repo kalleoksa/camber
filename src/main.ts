@@ -1,5 +1,5 @@
 import { createLoop, TICK_DT } from './core/loop.ts';
-import { padRawSummary, padSummary, pollGamepad, pollHelp, pollMark, pollPause, rumble } from './input/gamepad.ts';
+import { padRawSummary, padSummary, pollGamepad, pollHelp, pollMark, pollPause, pollReplay, rumble } from './input/gamepad.ts';
 import { mergeKeyboard } from './input/keyboard.ts';
 import {
   buildTake,
@@ -35,6 +35,7 @@ import { createInputOverlay } from './render/inputOverlay.ts';
 import {
   copySecondary,
   createSecondary,
+  type Secondary,
   hashSecondary,
   resetSecondary,
   sampleSecondary,
@@ -135,6 +136,18 @@ const secondary = createSecondary();
 const secondaryPrevious = createSecondary();
 const secondaryView = createSecondary();
 
+// Instant replay (B / Circle, or I): the run's last REPLAY_SECONDS ridden again from a
+// snapshot of the sim taken each second, then back to riding exactly where it was left. The
+// run keeps recording across it; the replayed ticks are not captured.
+const REPLAY_SECONDS = 8;
+const SNAP_TICKS = Math.round(1 / TICK_DT);
+type Snap = { frame: number; state: RiderState; secondary: Secondary };
+const snaps: Snap[] = Array.from({ length: REPLAY_SECONDS + 2 }, () => ({ frame: -1, state: cloneRiderState(state), secondary: createSecondary() }));
+let snapNext = 0;
+const held = { state: cloneRiderState(state), secondary: createSecondary() };
+let instant = false;
+let pendingReplay = false;
+
 let liveHashes: string[] = [];
 let liveSecondaryHashes: string[] = [];
 let currentTake: Take | null = null;
@@ -155,6 +168,7 @@ let pendingMark: NoteTag | null = null;
 const feedback: FeedbackState = { tester: '', status: 'none yet — View/Back or M to mark' };
 
 const readout: Readout = {
+  frame: '—',
   rail: '—',
   mode: state.mode,
   session: 'live',
@@ -428,7 +442,11 @@ function step(): void {
   let input = quantizeInput(mergeKeyboard(pollGamepad(liveInput), TICK_DT), tickInput);
   if (cursor) {
     const frame = cursor.next();
-    if (!frame) {
+    if (!frame && instant) {
+      // Ridden again to the tick it was called from, the sim must be where it was left.
+      readout.determinism = hashState(state) === hashState(held.state) ? 'instant replay matches live' : 'instant replay DRIFTED from live';
+      endInstant();
+    } else if (!frame) {
       cursor = null;
       replaying = null;
       readout.session = 'live — reset (Y) to record a new run';
@@ -444,6 +462,7 @@ function step(): void {
   if (recorder.recording && !replay) {
     liveHashes.push(hashState(state));
     liveSecondaryHashes.push(hashSecondary(secondary));
+    if (recorder.frames.length % SNAP_TICKS === 0) snapshot();
   }
 
   inputOverlay.push(input);
@@ -484,6 +503,55 @@ function startRun(latched: boolean): void {
   runTricks = [];
   tricks.reset();
   recorder.start();
+  instant = false;
+  for (const s of snaps) s.frame = -1;
+  snapNext = 0;
+  snapshot();
+  readout.session = `live — run ${run.index} recording`;
+}
+
+function snapshot(): void {
+  const s = snaps[snapNext % snaps.length];
+  if (!s) return;
+  s.frame = recorder.frames.length;
+  copyRiderState(s.state, state);
+  copySecondary(s.secondary, secondary);
+  snapNext++;
+}
+
+/** The last REPLAY_SECONDS of the run being ridden, from the latest snapshot at or before then. */
+function startInstant(): void {
+  if (!recorder.recording || cursor) return;
+  const want = Math.max(0, recorder.frames.length - REPLAY_SECONDS / TICK_DT);
+  // The latest snapshot at or before `want`: the ring keeps REPLAY_SECONDS + 2 of them, so one is.
+  let from: Snap | undefined;
+  for (const s of snaps) if (s.frame >= 0 && s.frame <= want && (!from || s.frame > from.frame)) from = s;
+  if (!from) return;
+  copyRiderState(held.state, state);
+  copySecondary(held.secondary, secondary);
+  copyRiderState(state, from.state);
+  copyRiderState(previous, state);
+  copySecondary(secondary, from.secondary);
+  copySecondary(secondaryPrevious, secondary);
+  cursor = createReplayCursor(recorder.frames);
+  for (let i = 0; i < from.frame; i++) cursor.next();
+  instant = true;
+  tricks.reset();
+  chase.snap(interpolateRider(previous, state, 1), params);
+  readout.session = 'instant replay';
+}
+
+/** Back to riding: the state the replay was called from, exactly. */
+function endInstant(): void {
+  if (!instant) return;
+  instant = false;
+  cursor = null;
+  copyRiderState(state, held.state);
+  copyRiderState(previous, held.state);
+  copySecondary(secondary, held.secondary);
+  copySecondary(secondaryPrevious, held.secondary);
+  tricks.reset();
+  chase.snap(interpolateRider(previous, state, 1), params);
   readout.session = `live — run ${run.index} recording`;
 }
 
@@ -521,6 +589,7 @@ function watchAgain(target: Run, note: Note): void {
   state.resetLatch = take.startLatched === true;
   resetSecondary(secondary);
   cursor = createReplayCursor(take.frames);
+  instant = false;
   replaying = target;
   const from = Math.max(0, note.tick - 2 / TICK_DT);
   for (let i = 0; i < from; i++) {
@@ -593,6 +662,7 @@ addEventListener('keydown', (ev) => {
   const t = ev.target as HTMLElement | null;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
   if (!editing && (ev.key === 'm' || ev.key === 'M')) pendingMark = 'note';
+  if (!editing && (ev.key === 'i' || ev.key === 'I')) pendingReplay = true;
 });
 
 let lastLanding: RiderState['landing'] = 'none';
@@ -602,6 +672,11 @@ let refreshCounter = 0;
 function render(alpha: number): void {
   if (pollPause() && !poseMode) pausePressed();
   if (pollHelp() && !poseMode) help.toggle();
+  if ((pollReplay() || pendingReplay) && !poseMode && !editing) {
+    if (instant) endInstant();
+    else startInstant();
+  }
+  pendingReplay = false;
   // Paused, the last tick exactly: blending toward it from the one before would shake.
   if (paused) alpha = 1;
   const now = performance.now();
@@ -692,7 +767,7 @@ function render(alpha: number): void {
     readout.spin = state.spinRate;
     readout.rotated = (state.airYaw * 180) / Math.PI;
     readout.landing = state.landing;
-    panel.refresh();
+    if (panel.pane.expanded) panel.refresh(); // ~400 bindings: not for a closed panel
   }
 }
 
@@ -720,6 +795,7 @@ function startReplay(): void {
   resetSecondary(secondary);
   copySecondary(secondaryPrevious, secondary);
   cursor = createReplayCursor(currentTake.frames);
+  instant = false;
   replaying = kept.find((r) => r.take === currentTake) ?? null;
   readout.session = `replay (${currentTake.frames.length} ticks, live params)`;
 }
@@ -980,4 +1056,26 @@ function restart(): void {
 
 startRun(false);
 chase.snap(interpolateRider(previous, state, 1), params);
-createLoop(step, render).start();
+// Where a frame's time goes, for a slow machine: the sim's ticks and the drawing's JavaScript,
+// against the frame interval. Time the two don't account for is the GPU (or the browser).
+const cost = { sim: 0, draw: 0, frames: 0, since: performance.now() };
+createLoop(
+  () => {
+    const t = performance.now();
+    step();
+    cost.sim += performance.now() - t;
+  },
+  (alpha) => {
+    const t = performance.now();
+    render(alpha);
+    cost.draw += performance.now() - t;
+    cost.frames++;
+    const span = t - cost.since;
+    if (span >= 1000) {
+      const n = cost.frames;
+      readout.frame = `${Math.round((n * 1000) / span)} fps · ${view.renderer.getPixelRatio().toFixed(2)}× res\nsim ${(cost.sim / n).toFixed(1)} draw ${(cost.draw / n).toFixed(1)} /${(span / n).toFixed(0)}ms`;
+      cost.sim = cost.draw = cost.frames = 0;
+      cost.since = t;
+    }
+  },
+).start();

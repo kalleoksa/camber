@@ -1,6 +1,7 @@
 import * as dm from './dmath.ts';
 import { createRng, next } from './rng.ts';
 import { demField, type DemRef } from './dem.ts';
+import type { CliffConfig } from './cliff.ts';
 
 /**
  * Generated ground: a plane at `pitch` reshaped by band patches and smooth noise, baked into
@@ -24,6 +25,7 @@ export type FieldConfig = {
   trees?: DemRef; // real trees standing on it, solid (trees.ts)
   lifts?: DemRef; // real lifts, their pylons and stations solid (lifts.ts)
   untracked?: boolean; // true: no piste anywhere, the whole ground is untracked powder — a backcountry zone
+  cliff?: CliffConfig; // steep ground stepped into ledges and risers (cliff.ts)
 };
 
 /**

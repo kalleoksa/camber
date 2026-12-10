@@ -3,6 +3,7 @@ import * as dm from './dmath.ts';
 import { inFrame, shapeProfile, turned, type ShapeConfig } from './features.ts';
 import { hipProfile, type HipShape } from './hip.ts';
 import { demField } from './dem.ts';
+import { cliffStep, cliffWeight } from './cliff.ts';
 import { buildField, sampleField, type Field, type FieldConfig, type FieldSample } from './heightfield.ts';
 import { placeObstacles, type Obstacles, type PlacedLift } from './obstacles.ts';
 import { buildRail, type Rail, type RailConfig } from './rails.ts';
@@ -23,6 +24,8 @@ export type Contact = {
   faceZ: number;
   /** 1 on groomed piste, 0 in untracked powder, between across the edge of the park's ground. */
   groomed: number;
+  /** How stepped into cliff the ground is here (cliff.ts), 0..1: 0 off cliffs. */
+  cliff: number;
 };
 
 /**
@@ -49,6 +52,8 @@ export type Terrain = {
   rails: readonly Rail[];
   /** Built wallride panels in world space. Empty when there are none. */
   panels: readonly Panel[];
+  /** The ground's height alone, cliff steps (cliff.ts) included, without features — for drawing. */
+  ground?(x: number, z: number): number;
   /** The snow alone, without the roofs of blocks — what the terrain mesh draws and features stand on. */
   snow?(x: number, z: number, out: Contact): Contact;
   /** The baked heightfield, when the config has one: pass it back to `createSlope` to skip the bake. */
@@ -221,7 +226,7 @@ export type KickerConfig = {
 };
 
 export function createContact(): Contact {
-  return { height: 0, normal: vec3(0, 1, 0), surface: 'snow', faceX: 0, faceZ: 0, groomed: 1 };
+  return { height: 0, normal: vec3(0, 1, 0), surface: 'snow', faceX: 0, faceZ: 0, groomed: 1, cliff: 0 };
 }
 
 /**
@@ -290,7 +295,17 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   // A backcountry zone (`untracked`) has no piste at all.
   const untracked = cfg.field?.untracked === true;
   const piste = cfg.field?.dem && cfg.field.around && !untracked ? demField(cfg.field.dem) : undefined;
-  const groundAt = (x: number, z: number): number => (field ? sampleField(field, x, z, fs).h : z * slope + bank(x));
+  // Cliff (cliff.ts): the field stepped where it is steep. Its slope limits as rise over run, once.
+  const cliff = field ? cfg.field?.cliff : undefined;
+  const gFrom = cliff ? dm.tan((cliff.from * Math.PI) / 180) : 0;
+  const gTo = cliff ? dm.tan((cliff.to * Math.PI) / 180) : 0;
+  /** The field's height at (x, z), stepped where it is cliff. Leaves the unstepped sample in `fs`. */
+  const fieldAt = (f: Field, x: number, z: number): number => {
+    sampleField(f, x, z, fs);
+    if (!cliff) return fs.h;
+    return cliffStep(cliff, x, z, fs.h, cliffWeight(Math.sqrt(fs.dx * fs.dx + fs.dz * fs.dz), gFrom, gTo));
+  };
+  const groundAt = (x: number, z: number): number => (field ? fieldAt(field, x, z) : z * slope + bank(x));
   const heightAt = (x: number, z: number): number => groundAt(x, z) + featureHeight(x, z);
   // Ridden ground: the field's grid, or the ground beyond it where there is one.
   const reach = field?.beyond ?? field;
@@ -303,6 +318,19 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   // Roofs: a block's top, its height above the snow under it, flat to that snow, a sharp drop at
   // its edges (no difference across them: the edge is a drop, not a steep slope to ride).
   const roofs = (cfg.blocks ?? []).map((b) => inFrame(b.x, b.z, b.yaw, (s, w) => (Math.abs(s) <= b.length / 2 && Math.abs(w) <= b.width / 2 ? b.height : 0)));
+  // Nests' decks (features.ts `table`): ridden as solid, drawn as a cap on posts (render/scene.ts),
+  // so the snow under them is the ground and the other features alone.
+  const decks = (cfg.shapes ?? []).filter((c) => c.kind === 'table').map(shapeProfile);
+  const rest: Profile[] = [...kickers, ...walls, ...corners, ...quarters, ...shapes.filter((_, i) => cfg.shapes?.[i]?.kind !== 'table'), ...ramps];
+  const bare = (x: number, z: number): number => {
+    let h = 0;
+    for (let i = 0; i < rest.length; i++) h = Math.max(h, rest[i]?.(x, z) ?? 0);
+    return groundAt(x, z) + h + (grades ? grades(x, z) : 0);
+  };
+  const onDeck = (x: number, z: number): boolean => {
+    for (let i = 0; i < decks.length; i++) if ((decks[i]?.(x, z) ?? 0) > 0) return true;
+    return false;
+  };
   const roofAt = (x: number, z: number): number => {
     let h = 0;
     for (let i = 0; i < roofs.length; i++) h = Math.max(h, roofs[i]?.(x, z) ?? 0);
@@ -312,9 +340,18 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   const terrain: Terrain = {
     rails,
     panels,
+    ground: groundAt,
     snow(x, z, out) {
       terrain.sample(x, z, out);
       if (roofs.length > 0) out.height -= Math.max(0, roofAt(x, z) - featureHeight(x, z));
+      const e = 0.05;
+      if (decks.length > 0 && (onDeck(x, z) || onDeck(x + e, z) || onDeck(x - e, z) || onDeck(x, z + e) || onDeck(x, z - e))) {
+        out.height = bare(x, z);
+        out.normal.x = -(bare(x + e, z) - bare(x - e, z)) / (2 * e);
+        out.normal.y = 1;
+        out.normal.z = -(bare(x, z + e) - bare(x, z - e)) / (2 * e);
+        normalize(out.normal);
+      }
       return out;
     },
     ...(field ? { field } : {}),
@@ -322,12 +359,23 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
     ...(standing?.lifts.length ? { lifts: standing.lifts } : {}),
     sample(x, z, out) {
       const eps = 0.05;
+      out.cliff = 0;
       if (field) {
         sampleField(field, x, z, fs);
         out.height = fs.h;
         out.normal.x = -fs.dx;
         out.normal.y = 1;
         out.normal.z = -fs.dz;
+        const w = cliff ? cliffWeight(Math.sqrt(fs.dx * fs.dx + fs.dz * fs.dz), gFrom, gTo) : 0;
+        if (cliff && w > 0) {
+          // Stepped: the height, and the slope by central difference — a ledge is near level, a
+          // riser near vertical, whatever the ground under them.
+          out.height = cliffStep(cliff, x, z, fs.h, w);
+          out.cliff = w;
+          const e = 0.1;
+          out.normal.x = -(fieldAt(field, x + e, z) - fieldAt(field, x - e, z)) / (2 * e);
+          out.normal.z = -(fieldAt(field, x, z + e) - fieldAt(field, x, z - e)) / (2 * e);
+        }
       } else {
         out.height = z * slope + bank(x);
         // Analytic gradient: dh/dx from the bank, dh/dz from the pitch.
