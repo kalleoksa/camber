@@ -310,6 +310,21 @@ Check that kickers and landings can stand on flat ground; today the kit sizes ki
 The let-go matters more here: too early and you come up short, too late and the rope pulls you
 off line at the lip. That's the skill a winch spot asks for.
 
+**Movable winch and start.** Real crews carry the winch to the line they want; a fixed winch per
+spot would kill most of what a winch opens up (Kouvola alone has three lines and many approach
+angles). Proposal, no menu (CLAUDE.md "no UI chrome"):
+- *Plant:* stop where you want the winch and press a button — the winch drops at your feet,
+  facing where you face. One per spot; planting again moves it.
+- *Hook on:* ride or walk away from it and press again — that's the start. The rope's length is
+  the distance; the pull points at the winch. Respawn returns to this start, hooked on.
+- *State:* winch anchor and start live in `RiderState`, like `spawn` does today
+  (`state.ts:135`). Plant and hook-on are inputs, so a recorded take replays them —
+  determinism holds.
+- *Authoring:* a spot's JSON can still carry a default winch and start, so every spot rides out of
+  the box; the park editor places them like any feature.
+- *Limits:* max rope length (param, e.g. 150 m); the rope pulls in a straight line — it doesn't
+  wrap around obstacles or snag, which is fine as long as the pull ends at let-go.
+
 A spot then picks drop-in, winch or both. Rail Gardens-type sloped spots need neither.
 
 **Order:** stairs + drop-in → Kouvola tunnel stairs → ride it until it feels right →
