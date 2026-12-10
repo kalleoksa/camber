@@ -753,7 +753,10 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
 
 /** `cell` is the coarse grid size in m — larger for a park scaled up, whose features are too. */
 export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.PerspectiveCamera): SceneView {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // On a 2× screen the pixels are small enough to go without multisampling, which costs an
+  // integrated GPU dearly at that size. ?aa=1 or ?aa=0 forces it.
+  const aa = new URLSearchParams(location.search).get('aa');
+  const renderer = new THREE.WebGLRenderer({ antialias: aa ? aa === '1' : devicePixelRatio < 2 });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // then `scale` follows the frame rate
   // CSS sizes the canvas to the screen (index.html); `resize` matches the drawing buffer to
   // it. Sized from innerHeight instead, iPad Safari left a band at the bottom when its

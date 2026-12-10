@@ -168,6 +168,7 @@ let pendingMark: NoteTag | null = null;
 const feedback: FeedbackState = { tester: '', status: 'none yet — View/Back or M to mark' };
 
 const readout: Readout = {
+  frame: '—',
   rail: '—',
   mode: state.mode,
   session: 'live',
@@ -1055,4 +1056,26 @@ function restart(): void {
 
 startRun(false);
 chase.snap(interpolateRider(previous, state, 1), params);
-createLoop(step, render).start();
+// Where a frame's time goes, for a slow machine: the sim's ticks and the drawing's JavaScript,
+// against the frame interval. Time the two don't account for is the GPU (or the browser).
+const cost = { sim: 0, draw: 0, frames: 0, since: performance.now() };
+createLoop(
+  () => {
+    const t = performance.now();
+    step();
+    cost.sim += performance.now() - t;
+  },
+  (alpha) => {
+    const t = performance.now();
+    render(alpha);
+    cost.draw += performance.now() - t;
+    cost.frames++;
+    const span = t - cost.since;
+    if (span >= 1000) {
+      const n = cost.frames;
+      readout.frame = `${Math.round((n * 1000) / span)} fps · ${view.renderer.getPixelRatio().toFixed(2)}× res\nsim ${(cost.sim / n).toFixed(1)} draw ${(cost.draw / n).toFixed(1)} /${(span / n).toFixed(0)}ms`;
+      cost.sim = cost.draw = cost.frames = 0;
+      cost.since = t;
+    }
+  },
+).start();

@@ -41,6 +41,7 @@ const DRIVER_RANGE: Record<keyof RigDrivers, { min: number; max: number }> = {
 };
 
 export type Readout = {
+  frame: string;
   mode: string;
   rail: string;
   session: string;
@@ -145,6 +146,7 @@ export function createPanel(
   }
 
   const status = pane.addFolder({ title: 'status', expanded: false });
+  status.addBinding(readout, 'frame', { readonly: true, multiline: true, rows: 2 });
   status.addBinding(readout, 'session', { readonly: true });
   status.addBinding(readout, 'pad', { readonly: true });
   status.addBinding(readout, 'padRaw', { readonly: true, label: 'pad raw' });
