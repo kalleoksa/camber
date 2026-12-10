@@ -325,6 +325,12 @@ angles). Proposal, no menu (CLAUDE.md "no UI chrome"):
 - *Limits:* max rope length (param, e.g. 150 m); the rope pulls in a straight line — it doesn't
   wrap around obstacles or snag, which is fine as long as the pull ends at let-go.
 
+**Getting around on flat.** Planting a winch and walking away from it needs some way to move
+at low speed; camber has none today. Order: (1) place winch and start in the park editor —
+no new mechanics; (2) **skating**: rear foot out, push along at 1–3 m/s on flat, a grounded mode —
+it's how riders really move between spots; (3) walking with the board off only if (2) isn't
+enough — a procedural gait is a big rig job.
+
 A spot then picks drop-in, winch or both. Rail Gardens-type sloped spots need neither.
 
 **Order:** stairs + drop-in → Kouvola tunnel stairs → ride it until it feels right →
