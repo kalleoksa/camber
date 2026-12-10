@@ -766,7 +766,7 @@ function render(alpha: number): void {
     readout.spin = state.spinRate;
     readout.rotated = (state.airYaw * 180) / Math.PI;
     readout.landing = state.landing;
-    panel.refresh();
+    if (panel.pane.expanded) panel.refresh(); // ~400 bindings: not for a closed panel
   }
 }
 

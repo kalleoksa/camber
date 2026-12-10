@@ -683,6 +683,13 @@ export const params = {
     hazeNear: 600, // m where it starts
     hazeFar: 26000, // m where it is total
   },
+  // Render resolution follows the frame rate: on a slow GPU it drops until frames keep up, and
+  // never climbs back to a ratio that was too slow. Render only.
+  quality: {
+    maxPixelRatio: 2, // × CSS pixels at best; capped at the screen's own
+    minPixelRatio: 0.6, // × CSS pixels at worst
+    fps: 50, // frames/s under which the resolution steps down
+  },
   // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
   surface: {
     drift: 0.3, // m height of wind drifts — light and shade only, the ground itself doesn't move

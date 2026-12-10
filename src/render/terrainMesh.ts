@@ -39,6 +39,7 @@ type Chunk = {
   x0: number;
   z0: number; // the chunk's uphill edge (larger z)
   cx: number;
+  dist: number; // m from the camera at the last update
   cz: number;
   coarse: number; // the coarsest level it is drawn at
   levels: (THREE.Mesh | undefined)[];
@@ -51,6 +52,9 @@ type Chunk = {
 export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: THREE.Material): TerrainMesh {
   let terrain = initial;
   const group = new THREE.Group();
+  // The ground never moves: three needn't walk ~1,700 chunks' matrices every frame.
+  group.matrixAutoUpdate = false;
+  group.matrixWorldAutoUpdate = false;
   const contact = createContact();
   const chunks: Chunk[] = [];
   // The park, or the whole mountain round it when the ground goes on past it (FieldConfig.around).
@@ -82,7 +86,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
   for (let z0 = zTop; z0 > zBottom; z0 -= CHUNK) {
     for (let x0 = xStart; x0 < xEnd; x0 += CHUNK) {
       const off = x0 + CHUNK <= -half || x0 >= half || z0 - CHUNK >= RUN_OUT || z0 <= -cfg.length - RUN_OUT;
-      chunks.push({ x0, z0, cx: x0 + CHUNK / 2, cz: z0 - CHUNK / 2, coarse: off ? last : last - 1, levels: [], shown: undefined, building: undefined, stale: false });
+      chunks.push({ x0, z0, cx: x0 + CHUNK / 2, dist: 0, cz: z0 - CHUNK / 2, coarse: off ? last : last - 1, levels: [], shown: undefined, building: undefined, stale: false });
     }
   }
 
@@ -200,6 +204,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     geometry.setIndex(index);
     geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, material);
+    mesh.matrixAutoUpdate = false;
     mesh.receiveShadow = true;
     mesh.castShadow = true; // lips, rolls and ridges shade the snow below them
     return mesh;
@@ -223,8 +228,8 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     if (mesh) group.add(mesh);
     c.shown = mesh;
   };
-  const want = (c: Chunk, camera: THREE.Vector3): number => {
-    const d = Math.hypot(c.cx - camera.x, c.cz - camera.z);
+  const want = (c: Chunk): number => {
+    const d = c.dist;
     const l = d < (NEAR[0] ?? 90) ? 0 : d < (NEAR[1] ?? 220) ? 1 : d < (NEAR[2] ?? 500) ? 2 : last;
     return Math.min(l, c.coarse);
   };
@@ -234,9 +239,10 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     update(camera, budget) {
       const until = performance.now() + budget;
       // Nearest first, so what's under the rider sharpens before the distance does.
-      const order = chunks.slice().sort((a, b) => Math.hypot(a.cx - camera.x, a.cz - camera.z) - Math.hypot(b.cx - camera.x, b.cz - camera.z));
-      for (const c of order) {
-        const level = want(c, camera);
+      for (const c of chunks) c.dist = Math.hypot(c.cx - camera.x, c.cz - camera.z);
+      chunks.sort((a, b) => a.dist - b.dist);
+      for (const c of chunks) {
+        const level = want(c);
         // Build what's wanted, in slices, within the budget.
         if (!c.levels[level] && performance.now() < until) {
           if (!c.building || c.building.level !== level) c.building = { level, rows: build(c, level) };
@@ -261,7 +267,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
         show(c, shown);
         // Free fine detail left far behind.
         const fine = c.levels[0];
-        if (fine && fine !== c.shown && Math.hypot(c.cx - camera.x, c.cz - camera.z) > DROP) {
+        if (fine && fine !== c.shown && c.dist > DROP) {
           fine.geometry.dispose();
           c.levels[0] = undefined;
         }
