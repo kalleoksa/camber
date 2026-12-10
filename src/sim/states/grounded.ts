@@ -1,7 +1,8 @@
 import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
 import { axisY, setFromBasis } from '../quat.ts';
-import type { RiderState } from '../state.ts';
+import { dropGrab, type RiderState } from '../state.ts';
+import { rockAt } from '../rock.ts';
 import { tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
 import { createContact, type Terrain } from '../terrain.ts';
@@ -29,6 +30,7 @@ const toeSide = vec3();
 const heelSide = vec3();
 const rotation = vec3();
 const wallUp = vec3(); // up the face, in the contact plane
+const skidTurn = vec3(); // n × v, the way a skid turns the travel
 const faceNormal = vec3(); // the surface under the board at the start of the tick
 
 /**
@@ -55,6 +57,22 @@ export function stepGrounded(
   const g = params.ground;
 
   terrain.sample(p.x, p.z, contact);
+  // How far into untracked powder the board is: 0 on the piste.
+  const powder = params.powder.mix * (1 - contact.groomed);
+  // Rock under the board (rock.ts) — never on the piste. Past `rock.bail` the board is on rock and
+  // that is a crash; short of it, thin snow over rock, and the base scrapes.
+  const rock = terrain.field && params.rock.mix > 0 ? rockAt(terrain.field, p.x, p.z, params) * params.rock.mix * (1 - contact.groomed) : 0;
+  if (rock >= params.rock.bail) {
+    state.mode = 'bailed';
+    state.landing = 'bail';
+    state.bailTime = 0;
+    state.spinRate = 0;
+    state.skid = 0;
+    state.headingTarget = state.heading;
+    dropGrab(state);
+    return;
+  }
+  const scrape = 1 + (params.rock.scrape - 1) * (rock / Math.max(params.rock.bail, 1e-6));
   damp(state.groundNormal, contact.normal, g.normalSmoothing, dt);
   const n = contact.normal;
 
@@ -70,6 +88,20 @@ export function stepGrounded(
     // Finish off a landing correction, if one is pending, before the carve reads heading.
     const delta = wrapAngle(state.headingTarget - state.heading);
     state.heading = wrapAngle(state.heading + delta * (1 - dm.exp(-params.land.headingSnap * dt)));
+  }
+  // The speed check (two sticks): right stick X swings the board off its line, as far as the
+  // posture lets it — a small tail push tucked, across neutral, nearly square stood back —
+  // and back in line as the stick lets go. The swing is drawn only (render/skid.ts): the sim's
+  // board stays on its line, brakes by posture and turns the travel directly (both below).
+  // Turning the sim's own heading by the swing was tried: the edge then bit the swung board,
+  // so the brake depended on which side of a carve the tail went, a light skid over a carve
+  // sped the rider up, and letting go scrubbed 5 m/s more.
+  // Stick toward the toes pushes the trailing end that way: + raises the drawn heading.
+  const skidModel = g.skidAngle > 0 && params.input.scheme > 0;
+  if (skidModel) {
+    const post = state.posture;
+    const reach = post > 0 ? g.skidAngle + (g.skidTuckAngle - g.skidAngle) * post : g.skidAngle + (g.skidTallAngle - g.skidAngle) * -post;
+    state.skidOffset = dampScalar(state.skidOffset, state.brake * reach, g.skidRate, dt);
   }
 
   // Wallride (§9): a face steeper than `wall.minAngle`, taken fast enough, is ridden with
@@ -162,6 +194,7 @@ export function stepGrounded(
   // and the travel keeps its line rather than following the turning board.
   const skidding = state.skid !== 0 ? 1 : 0;
   grip *= 1 + (params.land.skidGrip - 1) * skidding;
+  grip *= 1 + (params.powder.grip - 1) * powder;
   const vlAfter = vl * dm.exp(-Math.max(grip, 0) * dt);
   const scrubbed = Math.abs(vl) - Math.abs(vlAfter);
 
@@ -179,11 +212,15 @@ export function stepGrounded(
   let speed = Math.sqrt(vf * vf + vl * vl);
   if (speed > 0) {
     // Snow friction on the normal load, then air drag, brake and wall drag.
-    const friction = g.friction * params.world.gravity * n.y;
+    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * scrape * params.world.gravity * n.y;
     // Posture (two sticks): a tuck cuts the air drag, standing tall adds to it. 1 on one stick.
     const post = state.posture;
     const airDrag = post > 0 ? 1 + post * (g.tuckDrag - 1) : 1 - post * (g.tallDrag - 1);
-    const drag = (g.drag * speed * speed * airDrag + brake * g.brakeDecel + (walled ? params.wall.drag : 0) + friction) * dt;
+    // The skid brakes by posture: all of `brakeDecel` stood back (the straight brake), part of
+    // it neutral, a slight check tucked. In proportion to the stick, either side, at once.
+    const hard = !skidModel ? 1 : post > 0 ? g.skidNeutralBrake + (g.skidTuckBrake - g.skidNeutralBrake) * post : g.skidNeutralBrake + (1 - g.skidNeutralBrake) * -post;
+    const braking = brake * g.brakeDecel * hard;
+    const drag = (g.drag * speed * speed * airDrag + braking + (walled ? params.wall.drag : 0) + friction) * dt;
     const carveCost = g.edgeDrag * edgeMag * edgeGrip * scrubbed;
     const keep = Math.max(0, speed - drag - carveCost) / speed;
     vf *= keep;
@@ -202,18 +239,47 @@ export function stepGrounded(
   const post = state.posture;
   const postureYaw = post > 0 ? 1 + post * (g.tuckCarve - 1) : 1 - post * (g.tallCarve - 1);
   let yaw = state.edge * g.carveYaw * speedFactor(speed, g.speedFactorKnee) * (1 + stanceMag * g.stanceYawGain) * postureYaw;
+  // The load a carve can hold: past `carveGMax` g across the board the turn opens up rather
+  // than tightening with speed. ω·v is the load, so the cap on ω falls as speed rises.
+  if (g.carveGMax > 0 && speed > 1e-3) {
+    const cap = ((g.carveGMax * params.world.gravity) / speed) * postureYaw;
+    yaw = yaw > cap ? cap : yaw < -cap ? -cap : yaw;
+  }
   if (speed < g.pivotSpeed) {
     // Low-authority skid pivot so a stopped rider isn't stuck facing the wrong way.
     yaw += state.edge * g.pivotYaw * (1 - speed / g.pivotSpeed);
   }
+  // The carve's own turn, before the butter's pivot: what a spin popped off this edge takes with it.
+  let carved = yaw;
   // The butter pivot is not speed-scaled: on one end of the board you can turn on the spot.
   yaw += state.edge * params.butter.yawRate * butter;
   // Tail first, an edge bends the travel toward its side the other way round: the nose
   // swings the opposite way for the same edge.
-  if (params.ground.switchEdges > 0 && state.switchRide) yaw = -yaw;
+  if (params.ground.switchEdges > 0 && state.switchRide) {
+    yaw = -yaw;
+    carved = -carved;
+  }
   // Increasing `heading` swings the nose toward `n × forward`, which is the heel side.
   // A toe-edge carve goes the other way, so positive edge subtracts.
   state.heading = wrapAngle(state.heading - yaw * dt);
+  // The skid turns the rider: the tail kicked out one way, the travel comes round the other —
+  // a skidded turn. A rotation of the velocity itself, the board's line with it (invariant
+  // 2), in proportion to the stick: nothing for the edge to bite, no difference which side
+  // of a carve it is thrown on. By posture: all of it neutral, less tucked, none stood back —
+  // that is the straight brake. Capped by load like a carve, lower: a skid holds less.
+  if (skidModel && g.skidTurn > 0 && state.brake !== 0 && speed > g.pivotSpeed && !walled) {
+    const by = post > 0 ? 1 + (g.skidTuckTurn - 1) * post : 1 + post;
+    const cap = (g.skidTurnG * params.world.gravity) / speed;
+    const most = g.skidTurn * speedFactor(speed, g.speedFactorKnee);
+    const turn = state.brake * (most < cap ? most : cap) * by * dt;
+    state.heading = wrapAngle(state.heading + turn);
+    cross(skidTurn, n, v);
+    const c = dm.cos(turn);
+    const sn = dm.sin(turn);
+    v.x = v.x * c + skidTurn.x * sn;
+    v.y = v.y * c + skidTurn.y * sn;
+    v.z = v.z * c + skidTurn.z * sn;
+  }
 
   if (state.absorb > 0) state.absorb = Math.max(0, state.absorb - dt);
 
@@ -236,7 +302,10 @@ export function stepGrounded(
     } else {
       // Along the contact normal, not world up — ramp geometry then needs no special case.
       addScaled(v, n, impulse);
-      popTakeoff(state, input, params);
+      // The turn the carve had: heading falls as `yaw` rises, so −carved — on the edge the
+      // board was set on going into this tick (`popEdge`), since the send flick has already
+      // started moving `edge` and the carve's turn is proportional to it.
+      popTakeoff(state, input, params, state.edge !== 0 ? -carved * (state.popEdge / state.edge) : 0);
       // Two sticks: popped out of a butter, the board is already turning — that pivot goes
       // into the spin. Heading and spin rate share a sign (see rideOff).
       if (params.input.scheme > 0 && butter > 0) {
@@ -352,6 +421,8 @@ function enterAir(state: RiderState): void {
   state.mode = 'airborne';
   state.airTime = 0;
   state.popStance = 0;
+  state.legDraw = 0;
+  set(state.drawOffset, 0, 0, 0);
   state.tuck = 1;
   state.airYaw = 0;
   state.landing = 'none';
@@ -363,8 +434,9 @@ function enterAir(state: RiderState): void {
  * A pop is where rotation is set (§5). The axis is board-local and lerped by stick Y, so
  * cork, rodeo and misty all fall out of one number instead of being special-cased.
  */
-export function popTakeoff(state: RiderState, input: InputSnapshot, params: Params): void {
+export function popTakeoff(state: RiderState, input: InputSnapshot, params: Params, carveTurn = 0): void {
   enterAir(state);
+  state.popYaw = carveTurn;
   // Read by render (the ollie's nose-up, the nollie's tail-up) and the trick names. Not a
   // sim input: nothing in the sim reads it back.
   state.popStance = state.stance;
@@ -395,16 +467,29 @@ export function takeoffSpinRate(state: RiderState, input: InputSnapshot, params:
     const w = state.windUp;
     let amount: number;
     let way: number;
-    if (a.windAdds > 0) {
+    if (a.loadToward > 0 && Math.abs(w) > a.flickMin) {
+      // Loaded the way of the spin: RT let go sends it all, unless the stick is pushed back
+      // against it at the pop — as far as it is pushed, that much is held back.
+      const against = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      // A flick on further the same way still counts, so a short load never spins less than none.
+      const travel = (input.lx - state.spinRef) * (w > 0 ? 1 : -1);
+      amount = Math.max(Math.abs(w) * (1 - against), Math.min(1, Math.max(0, travel) * 0.5) * a.flickGain);
+      way = w;
+    } else if (a.windAdds > 0) {
       // The wind-up adds to the flick rather than replacing it: a send with no wind-up is the
       // flick's share of the spin, each bit of wind-up adds the rest on top, up to the full
       // rate. Replacing it made a short wind-up spin *less* than none — flick 0.5, then 0.15
       // the moment the wind-up passed `flickMin`.
       const travel = input.lx - state.spinRef;
       const flick = Math.min(1, Math.abs(travel) * 0.5) * a.flickGain;
-      const send = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      // Toward the spin, as far as it points; let go to centre (or nearly, on the wind-up side),
+      // `centreSend` of it — what the shoulders give back unwinding on their own.
+      const toward = Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
+      // A flick ↑/↓ isn't letting go: it is a flip, and the steering loaded on the way in stays put.
+      const flip = a.flipStraight > 0 && corkStick1(popFlipStick(state, input, params), params) !== 0;
+      const send = Math.abs(input.lx) < a.releaseBand && !flip ? a.centreSend + (1 - a.centreSend) * toward : toward;
       const wound = w !== 0 && send > 0;
-      amount = flick + Math.abs(w) * send * (1 - a.flickGain);
+      amount = a.windFull > 0 ? flick + (1 - flick) * Math.abs(w) * send : flick + Math.abs(w) * send * (1 - a.flickGain);
       way = wound ? -w : travel;
     } else if (Math.abs(w) > a.flickMin) {
       amount = Math.abs(w) * Math.min(1, Math.max(0, (w > 0 ? -input.lx : input.lx) / Math.max(a.fullStick, 1e-3)));
@@ -452,13 +537,65 @@ function corkStick1(ly: number, params: Params): number {
  * roll.) A diagonal mixes the two, its tilt falling out of the ratio. One vector, so spin,
  * flip and everything off-axis between are one rule, not four.
  */
-export function stickRotation(out: Vec3, yawRate: number, ly: number, state: RiderState, params: Params): Vec3 {
+export function stickRotation(out: Vec3, yawRate: number, ly: number, state: RiderState, params: Params, lx = 0): Vec3 {
   // Riding switch the tail leads, so the same flip about +X is the other way over relative
   // to travel: mirror it, as the stance stick is mirrored on the ground.
   const dir = params.air.switchFlips > 0 && state.switchRide ? -1 : 1;
   // Model 1: full at `fullStick`, past a lower deadzone, so a diagonal at the pop is a full cork.
   const flip = params.air.spinModel > 0 ? corkStick1(ly, params) : corkStick(ly, params);
-  return set(out, flip * params.air.flipRate * dir, yawRate, 0);
+  // Side flip (`lx`, only when `sideFlipsOn`): about the board's length, the head going over
+  // the side of travel the stick points to. + about +Z takes board up toward −X, the toes:
+  // riding regular the toes are on the right, so right is a toeside barrel roll; riding
+  // switch the heels are, so the same right is a heelside one.
+  const side = lx === 0 ? 0 : corkStick1(lx, params) * params.air.flipRate * dir;
+  return set(out, flip * params.air.flipRate * dir, yawRate, side);
+}
+
+/** Two sticks, spin model 1, flips on, `air.sideFlips` 1: stick X can ask for a side flip. */
+export function sideFlipsOn(params: Params): boolean {
+  const a = params.air;
+  return a.sideFlips > 0 && params.input.scheme > 0 && a.spinModel > 0 && a.flipRate > 0;
+}
+
+/**
+ * Stick X as a side flip reads it at the pop: a flick with nothing wound up. Wound up, X is
+ * the spin (counter-rotation) and this is 0; a steady carve has no travel and is 0 too.
+ * Measured against `spinRef` like the spin's flick, never more than where the stick points.
+ */
+function popSideStick(state: RiderState, input: InputSnapshot): number {
+  const d = input.lx - state.spinRef;
+  if (d * input.lx <= 0) return 0;
+  const m = Math.min(Math.abs(d), Math.abs(input.lx), 1);
+  return d < 0 ? -m : m;
+}
+
+/** No wind-up past `air.flickMin`: stick X at the pop is a side flip, not a spin. */
+function sideFlipPop(state: RiderState, params: Params): boolean {
+  return sideFlipsOn(params) && Math.abs(state.windUp) <= params.air.flickMin;
+}
+
+/**
+ * The rotation the sticks ask for at the pop, before the pop's own pitch: spin, flip, side
+ * flip. Also what the takeoff window measures a late stick against.
+ */
+export function takeoffAsk(out: Vec3, state: RiderState, input: InputSnapshot, params: Params): Vec3 {
+  if (sideFlipPop(state, params)) return stickRotation(out, 0, popFlipStick(state, input, params), state, params, popSideStick(state, input));
+  return stickRotation(out, carveCarry(takeoffSpinRate(state, input, params), state, params), popFlipStick(state, input, params), state, params);
+}
+
+/**
+ * The takeoff edge (`air.carveCarry`). A board on an edge is turning, and a spin thrown off
+ * it leaves with that turn in it: popped with the carve — frontside off the heels, backside
+ * off the toes, the everyday set-up — the spin goes further for the same wind-up; popped
+ * against it — frontside off the toes, backside off the heels — the edge is only something
+ * to push off and its turn comes out of the spin. Only a spin that was thrown: a carve
+ * popped with no spin asked still goes straight. Spin rate and heading rate share a sign.
+ */
+function carveCarry(yawRate: number, state: RiderState, params: Params): number {
+  const a = params.air;
+  if (a.carveCarry <= 0 || yawRate === 0) return yawRate;
+  const most = Math.abs(yawRate) * a.carveCarryMax;
+  return yawRate + Math.min(most, Math.max(-most, state.popYaw * a.carveCarry));
 }
 
 /**
@@ -485,6 +622,10 @@ export function setRotation(state: RiderState, w: Vec3, params: Params): void {
  */
 export function popFlipStick(state: RiderState, input: InputSnapshot, params: Params): number {
   if (params.input.scheme <= 0) return input.ly;
+  // A spin loaded the way it goes: the cork is where Y points at the pop, held or pushed late
+  // — the X of the stick is the spin, so Y is no longer the tuck into the lip.
+  const a = params.air;
+  if (a.spinModel > 0 && a.loadToward > 0 && Math.abs(state.windUp) > a.flickMin) return input.ly;
   const d = input.ly - state.flipRef;
   if (d * input.ly <= 0) return 0;
   const m = Math.min(Math.abs(d), Math.abs(input.ly), 1);
@@ -510,8 +651,8 @@ export function addSpin(state: RiderState, yawRate: number, params: Params): voi
 function preRotation(out: Vec3, state: RiderState, input: InputSnapshot, params: Params): boolean {
   const a = params.air;
   const w = state.windUp;
-  if (params.input.scheme <= 0 || a.preRotateGain <= 0 || a.spinModel <= 0) return false;
-  if (Math.abs(w) <= a.flickMin || input.lx * w <= 0) return false;
+  if (params.input.scheme <= 0 || a.preRotateGain <= 0 || a.spinModel <= 0 || a.loadToward > 0) return false;
+  if (Math.abs(w) <= a.flickMin || input.lx * w <= 0 || Math.abs(input.lx) < a.releaseBand) return false;
   const held = Math.min(1, Math.abs(input.lx) / Math.max(a.fullStick, 1e-3));
   const amount = Math.abs(w) * held * a.preRotateGain;
   const dir = a.switchFlips > 0 && state.switchRide ? -1 : 1;
@@ -530,10 +671,24 @@ export function setTakeoffSpin(state: RiderState, input: InputSnapshot, params: 
       setRotation(state, rotation, params);
       return;
     }
-    stickRotation(rotation, takeoffSpinRate(state, input, params), popFlipStick(state, input, params), state, params);
+    takeoffAsk(rotation, state, input, params);
     // Two sticks: the pop's pitch goes into a flip — off the tail the nose comes up, so a
     // backflip comes round faster; off the nose, a frontflip. Board frame, so no switch mirror.
     if (params.input.scheme > 0 && rotation.x !== 0) rotation.x += state.stance * params.pop.flipAssist * params.air.flipRate;
+    // Off a set edge a nose/tail flip tilts over it — over the heels off the heel edge, the
+    // toes off the toe edge — by how hard the edge is set: a wildcat becomes the laid-out
+    // backflip, a cork off the heels a backside rodeo. Only an asked flip: a carved spin
+    // with no flick stays flat. Board frame (+Z takes board up toward the toes).
+    if (params.air.edgeTilt > 0 && rotation.x !== 0) {
+      const a = params.air;
+      const f = Math.min(1, Math.max(0, (Math.abs(state.popEdge) - a.edgeTiltDead) / Math.max(a.edgeTiltFull - a.edgeTiltDead, 1e-6)));
+      if (f > 0) {
+        const t = f * a.edgeTilt;
+        const px = rotation.x;
+        rotation.x = px * dm.cos(t);
+        rotation.z += Math.abs(px) * dm.sin(t) * (state.popEdge < 0 ? -1 : 1);
+      }
+    }
     setRotation(state, rotation, params);
     return;
   }
@@ -566,10 +721,17 @@ export function rideOff(state: RiderState, input: InputSnapshot, params: Params,
   state.spinAxis.y = 1;
   state.spinAxis.z = 0;
   state.spinRate = headingRate;
+  state.popYaw = headingRate;
   // Pre-rotation (two sticks) needs no pop: wound up and still holding as the board leaves
   // the lip, the takeoff releases it — a slow spin set off the edge. Also what makes RT let
   // go a moment after the lip, rather than on it, still spin.
   if (preRotation(rotation, state, input, params)) setRotation(state, rotation, params);
+  // Loaded the way of the spin, rolling off the lip with RT still held sends it as a pop would.
+  const a = params.air;
+  if (a.spinModel > 0 && a.loadToward > 0 && params.input.scheme > 0 && Math.abs(state.windUp) > a.flickMin) {
+    state.popWindow = a.flickWindow;
+    setTakeoffSpin(state, input, params);
+  }
 }
 
 const travel = vec3();

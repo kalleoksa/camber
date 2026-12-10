@@ -7,14 +7,21 @@ import type { HipConfig, KickerConfig, SlopeConfig, Terrain } from '../sim/terra
 import { createContact } from '../sim/terrain.ts';
 import { railAt } from '../sim/rails.ts';
 import { length, vec3, type Vec3 } from '../sim/vec3.ts';
-import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
+import { boardAttitude, GRABS, grabAttitude, legGrip } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
+import { createLight, type Light } from './light.ts';
+import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
+import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
-import { BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers } from './rig.ts';
-import { carveLoad, type Secondary } from './secondary.ts';
-import { flutter, lcg } from './toon.ts';
+import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
+import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
+import { BOARD } from './board.ts';
+import { flutter, lcg } from './fabric.ts';
 import { TICK_DT } from '../core/loop.ts';
+
+/** Half the board's waist: rolled onto an edge, the board is lifted by this × sin(roll). */
+const BOARD_WAIST_HALF = BOARD.waist / 2;
 
 /**
  * The hip spring moved to `secondary.ts` and is stepped on the sim tick, which is what makes
@@ -23,6 +30,7 @@ import { TICK_DT } from '../core/loop.ts';
  * lag rather than spin.
  */
 const MAX_FRAME_DT = 1 / 30;
+const LEG_SET: ReadonlySet<keyof RigDrivers> = new Set(LEG_KEYS);
 
 export type RiderView = {
   position: Vec3;
@@ -37,9 +45,14 @@ export type RiderView = {
   popStance: number; // the press the last pop went off: − ollie, + nollie, 0 not popped
   airTime: number; // s since leaving the snow
   airPitch: number; // rad of board poke under the body in the air, nose up +
+  flipRoll: number; // rad/s about the board's length in the air (a side flip), + head over the toes
+  com: number; // m up the board to the centre of mass a flip turns about; 0 when not flipping
+  flipPitch: number; // rad/s end over end in the air (wildcat / tamedog, or a cork's flip part)
+  tuck: number; // spin model 1: the body's tuck in the air, × on the rotation — above 1 tucked, below opened out
   compress: number;
   scrub: number;
   brake: number;
+  skidOffset: number; // rad the speed check has swung the board off its line (sim)
   shiftPivot: number; // 0 an air shifty about the board's centre, 1 a speed check's tail pushed round the front binding
   speed: number;
   mode: RiderMode;
@@ -83,9 +96,14 @@ const view: RiderView = {
   popStance: 0,
   airTime: 0,
   airPitch: 0,
+  flipRoll: 0,
+  flipPitch: 0,
+  com: 0,
+  tuck: 1,
   compress: 0,
   scrub: 0,
   brake: 0,
+  skidOffset: 0,
   shiftPivot: 0,
   speed: 0,
   mode: 'airborne',
@@ -130,10 +148,15 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.onPanel = cur.panelIndex >= 0;
   view.popStance = cur.popStance;
   view.airPitch = prev.airPitch + (cur.airPitch - prev.airPitch) * alpha;
+  view.flipRoll = cur.mode === 'airborne' ? cur.spinAxis.z * cur.spinRate : 0;
+  view.flipPitch = cur.mode === 'airborne' ? cur.spinAxis.x * cur.spinRate : 0;
+  view.tuck = prev.tuck + (cur.tuck - prev.tuck) * alpha;
+  view.com = prev.com > 0 && cur.com > 0 ? prev.com + (cur.com - prev.com) * alpha : cur.com;
   view.airTime = cur.mode === prev.mode ? prev.airTime + (cur.airTime - prev.airTime) * alpha : cur.airTime;
   view.compress = prev.compress + (cur.compress - prev.compress) * alpha;
   view.scrub = cur.scrub;
   view.brake = cur.brake;
+  view.skidOffset = prev.skidOffset + (cur.skidOffset - prev.skidOffset) * alpha;
   view.shiftPivot = 0;
   view.speed = length(cur.velocity);
   view.time = (prev.tick + (cur.tick - prev.tick) * alpha) * TICK_DT;
@@ -164,6 +187,8 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
 
 export type SceneView = {
   renderer: THREE.WebGLRenderer;
+  /** The sun and sky fill, for effects that light themselves (the spray). */
+  light: Light;
   scene: THREE.Scene;
   /** The terrain mesh, chunked; `update` each frame sharpens it round the camera. */
   ground: TerrainMesh;
@@ -174,6 +199,8 @@ export type SceneView = {
   strain: { front: number; back: number };
   /** How far each hand falls short of its grab point, m. 0 when it reaches. */
   shortfall: { front: number; back: number };
+  /** Joint positions in the rider's frame (rig.ts). A diagnostic for scripts/grab-path.ts. */
+  joints: RigJoints;
   /** Solved elbow positions in the rider's frame, as rig.ts reports them. A diagnostic. */
   elbowAt: { front: THREE.Vector3; back: THREE.Vector3 };
   /** Hip-to-foot distance per leg. The knee angle it implies is what boardPitch tunes. */
@@ -192,6 +219,12 @@ export type SceneView = {
    * moving horizon and invites reading a flat board as resting on the ground.
    */
   setStage(clean: boolean): void;
+  /** Sun, shadow square and sky follow the camera being drawn from. */
+  updateLight(camera: THREE.PerspectiveCamera, params: Params): void;
+  /** The real mountains round a park on real ground (render/scenery.ts); none for other parks. */
+  setScenery(file: SceneryFile | undefined): void;
+  /** One frame from `camera`: the scenery's far pass first, when there is one, then the park over it. */
+  draw(camera: THREE.PerspectiveCamera, params: Params): void;
   setDressed(on: boolean): void;
   /**
    * Show another park, or this one edited. `changed`: where the ground moved (a feature's old
@@ -204,10 +237,10 @@ export type SceneView = {
 /**
  * Snow, one tile per 4 m. What sells speed is texture streaming past near the board, so it
  * carries detail at two sizes: fine speckle (cm-scale crust and sparkle) for the near field
- * and soft patches for the middle distance, over groomer corduroy running down the fall line.
- * Seeded, so it is the same every load.
+ * and soft patches for the middle distance. `groomed`: over groomer corduroy running down the
+ * fall line; else untracked, with wind ripples across it. Seeded, so it is the same every load.
  */
-function snowTexture(): THREE.Texture {
+function snowTexture(groomed: boolean): THREE.Texture {
   const size = 512; // px per 4 m tile: ~8 mm a pixel
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -228,10 +261,39 @@ function snowTexture(): THREE.Texture {
         ctx.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
       }
     }
-    // Corduroy along the fall line (v is z): ~5 cm ribs.
-    for (let x = 0; x < size; x += 6) {
-      ctx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(205,218,232,0.45)' : 'rgba(255,255,255,0.35)';
-      ctx.fillRect(x, 0, 3, size);
+    if (groomed) {
+      // Corduroy along the fall line (v is z): ~5 cm ribs.
+      for (let x = 0; x < size; x += 6) {
+        ctx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(205,218,232,0.45)' : 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x, 0, 3, size);
+      }
+    } else {
+      // Wind ripples, roughly across the fall line: soft waves 20–40 cm apart, each a shaded
+      // lee under a lit crest, wandering so the tile doesn't read as stripes. Whole periods of
+      // the tile, so it stays seamless.
+      for (let n = 0; n < 14; n++) {
+        const y0 = (n / 14) * size + rnd() * 10;
+        const a1 = 3 + rnd() * 6;
+        const a2 = 2 + rnd() * 4;
+        const p1 = rnd() * Math.PI * 2;
+        const p2 = rnd() * Math.PI * 2;
+        for (const [dy, colour, width] of [
+          [3, 'rgba(186,204,224,0.3)', 4],
+          [0, 'rgba(255,255,255,0.4)', 2],
+        ] as const) {
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = width;
+          for (const oy of [-size, 0, size]) {
+            ctx.beginPath();
+            for (let x = 0; x <= size; x += 8) {
+              const y = y0 + oy + dy + a1 * Math.sin((x / size) * Math.PI * 2 + p1) + a2 * Math.sin((x / size) * Math.PI * 6 + p2);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+        }
+      }
     }
     // Speckle: crust and sparkle, dark and light.
     for (let i = 0; i < 2600; i++) {
@@ -242,14 +304,151 @@ function snowTexture(): THREE.Texture {
       ctx.ellipse(rnd() * size, rnd() * size, r, r * (0.6 + rnd() * 0.8), rnd() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(201,216,230,0.6)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, size, size);
+    if (groomed) {
+      ctx.strokeStyle = 'rgba(201,216,230,0.6)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, size, size);
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   return texture;
+}
+
+/**
+ * Rock, one tile per 8 m (sampled at half the snow's rate): grey-blue granite in blocks, dark
+ * cracks along a dip, and snow held on the ledges, so a face reads as wintry rock rather than
+ * as grey paint. Seeded.
+ */
+function rockTexture(): THREE.Texture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const rnd = lcg(23);
+    ctx.fillStyle = '#5d6676';
+    ctx.fillRect(0, 0, size, size);
+    const wrapped = (draw: (ox: number, oy: number) => void): void => {
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) draw(ox, oy);
+    };
+    // Blocks: tilted slabs, lighter faces and darker ones.
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * size, y = rnd() * size, w = 40 + rnd() * 120, h = 20 + rnd() * 50, a = -0.35 + rnd() * 0.2;
+      const shade = 70 + rnd() * 55;
+      ctx.fillStyle = `rgba(${shade - 8},${shade},${shade + 14},0.55)`;
+      wrapped((ox, oy) => {
+        ctx.save();
+        ctx.translate(x + ox, y + oy);
+        ctx.rotate(a);
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.restore();
+      });
+    }
+    // Cracks along the dip, and a few across it.
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      const x = rnd() * size, y = rnd() * size, len = 40 + rnd() * 160, across = rnd() < 0.3;
+      const a = across ? 1.2 + rnd() * 0.4 : -0.3 + rnd() * 0.15;
+      ctx.strokeStyle = `rgba(38,44,56,${0.45 + rnd() * 0.35})`;
+      ctx.lineWidth = 1.5 + rnd() * 3;
+      wrapped((ox, oy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+        ctx.stroke();
+      });
+      // Snow on the ledge just above a crack along the dip.
+      if (!across) {
+        ctx.strokeStyle = 'rgba(240,245,252,0.75)';
+        ctx.lineWidth = 3 + rnd() * 5;
+        wrapped((ox, oy) => {
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + oy - 4);
+          ctx.lineTo(x + ox + Math.cos(a) * len * 0.8, y + oy - 4 + Math.sin(a) * len * 0.8);
+          ctx.stroke();
+        });
+      }
+    }
+    // Grit.
+    for (let i = 0; i < 3000; i++) {
+      const v = 60 + rnd() * 120;
+      ctx.fillStyle = `rgba(${v},${v + 4},${v + 12},0.5)`;
+      ctx.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+/**
+ * The terrain's material: groomed snow, untracked snow and rock, mixed per vertex by the mesh's
+ * `ground` attribute (terrainMesh.ts: x rock, y groomed). Untracked snow also carries what the
+ * piste has had flattened out of it: wind drifts a few metres across, as light and shade in the
+ * normal. Set from params.surface each frame.
+ */
+const SURFACE = { drift: { value: 0 }, driftSize: { value: 1 } };
+
+function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
+  const groomed = snowTexture(true);
+  const fresh = snowTexture(false);
+  const rock = rockTexture();
+  for (const t of [groomed, fresh, rock]) t.anisotropy = anisotropy;
+  const material = new THREE.MeshStandardMaterial({ map: groomed, roughness: 0.95, metalness: 0 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.freshMap = { value: fresh };
+    shader.uniforms.rockMap = { value: rock };
+    Object.assign(shader.uniforms, SURFACE);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 ground;\nvarying vec2 vGround;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGround = ground;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D freshMap;
+        uniform sampler2D rockMap;
+        uniform float drift;
+        uniform float driftSize;
+        varying vec2 vGround;
+        float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        // Drift height in m at world xz: ridges stretched across a fixed wind, two sizes.
+        float driftAt(vec2 p) {
+          vec2 w = mat2(0.8, 0.6, -0.6, 0.8) * p / driftSize;
+          w.y *= 0.35;
+          return drift * (vnoise(w) + 0.45 * vnoise(w * 2.7 + 17.0));
+        }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `vec4 snowColour = mix(texture2D(freshMap, vMapUv), texture2D(map, vMapUv), vGround.y);
+        diffuseColor *= mix(snowColour, texture2D(rockMap, vMapUv * 0.5), vGround.x);
+        vec2 worldXZ = vMapUv * 4.0; // uv is one tile per 4 m (terrainMesh.ts)
+        float untracked = (1.0 - vGround.y) * (1.0 - vGround.x);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if (untracked * drift > 0.0) {
+          // Tilt the normal by the drift's slope, faded out before it shimmers in the distance.
+          float e = 0.05 * driftSize;
+          float h = driftAt(worldXZ);
+          vec2 g = vec2(driftAt(worldXZ + vec2(e, 0.0)) - h, driftAt(worldXZ + vec2(0.0, e)) - h) / e;
+          g *= untracked * (1.0 - smoothstep(150.0, 400.0, length(vViewPosition)));
+          normal = normalize(normal - mat3(viewMatrix) * vec3(g.x, 0.0, g.y));
+        }`,
+      );
+  };
+  return material;
 }
 
 /**
@@ -268,9 +467,13 @@ function takeoffs(cfg: SlopeConfig): Array<KickerConfig | HipConfig> {
   return [...(cfg.kickers ?? []), ...(cfg.corners ?? [])];
 }
 
-/** Side markers every 20 m — a fixed reference for reading speed and turn shape. */
+/**
+ * Side markers every 20 m — a fixed reference for reading speed and turn shape. Not on real
+ * ground: its trees and lifts are the reference, and the poles would stand in its backcountry.
+ */
 function slopeMarkers(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
+  if (cfg.field?.dem) return group;
   const geometry = new THREE.CylinderGeometry(0.06, 0.06, 1.6, 6);
   const material = new THREE.MeshStandardMaterial({ color: 0xe2582f, roughness: 0.7 });
   const contact = createContact();
@@ -655,19 +858,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9db6cc);
-  scene.fog = new THREE.Fog(0x9db6cc, 60, 320);
+  const light = createLight(scene, renderer);
 
-  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
-  sun.position.set(-40, 80, 30);
-  scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xbcd7f0, 0xe8eef4, 1.1));
-
-  const snowMap = snowTexture();
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
   // texture smears to flat white a few metres out and the ground stops showing speed.
-  snowMap.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const snow = new THREE.MeshStandardMaterial({ map: snowMap, roughness: 0.95, metalness: 0 });
+  const snow = groundMaterial(renderer.capabilities.getMaxAnisotropy());
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
   let rails = railMeshes(cfg, terrain);
@@ -681,9 +876,39 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const downhill = downhillArrow();
   downhill.visible = false;
   scene.add(downhill);
-  const skyColour = new THREE.Color(0x9db6cc);
+  const skyColour = scene.background as THREE.Color;
   const stageColour = new THREE.Color(0xeef2f6);
   const fog = scene.fog;
+  let scenery: Scenery | undefined;
+  let staged = false;
+  // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
+  // far part goes in the scenery's far pass when there is one.
+  let trees: THREE.InstancedMesh | undefined;
+  let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
+  let lifts: LiftMeshes | undefined;
+  const placeFar = (): void => {
+    if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
+  };
+  const setStanding = (t: Terrain): void => {
+    if (trees) {
+      scene.remove(trees);
+      trees.geometry.dispose();
+      (trees.material as THREE.Material).dispose();
+      trees.dispose();
+    }
+    lifts?.dispose();
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
+    lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
+    if (trees) scene.add(trees);
+    if (lifts) scene.add(lifts.near);
+    placeFar();
+    showStanding();
+  };
+  const showStanding = (): void => {
+    if (trees) trees.visible = !staged;
+    if (lifts) lifts.near.visible = lifts.far.visible = !staged;
+  };
+  setStanding(terrain);
 
   const rig = createRig();
   scene.add(rig.root);
@@ -696,6 +921,9 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const railAxis = new THREE.Vector3();
   const tumbleAxis = new THREE.Vector3(1, 0.3, 0).normalize();
   let tumbleAngle = 0;
+  const edgeUp = new THREE.Vector3();
+  let flipAmount = 0; // 0..1 how far into any flip's tuck/layout shape the body is, eased
+  let flipShape = 0; // −1 barrel roll over the heels .. +1 over the toes, the side flip's body shape, eased in and out
   // Touchdown: the board is drawn from its air attitude onto the slope over a short blend
   // instead of jumping there in one tick. Render only — the sim judged the landing at contact.
   const landOffset = new THREE.Quaternion();
@@ -703,6 +931,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const baseInverse = new THREE.Quaternion();
   const noTurn = new THREE.Quaternion();
   let lastMode = '';
+  let leanRoll = 0; // rad of the body's edge roll last drawn on snow, carried into the air off it
+  let edgeRel = 0; // rad the board was rolled past it under the body, carried with it
 
   const neutral = neutralDrivers();
   const base = neutralDrivers();
@@ -728,6 +958,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
    * sim tick (secondary.ts), never a per-frame integration (§7.6).
    */
   const pressScratch = neutralDrivers();
+  const baseMirror = neutralDrivers();
   const slideScratch = neutralDrivers();
   /** Blend the body keys toward a pose; elbow poles the short way round, since they wrap. */
   const blendToward = (out: RigDrivers, to: RigDrivers, w: number): void => {
@@ -735,6 +966,17 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       let d = to[k] - out[k];
       if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
       out[k] += d * w;
+    }
+  };
+
+  // Riding pose to grab pose: legs on their ramp, the rest on the body's; elbow poles the
+  // short way round — mirrored, a riding pole at +π against a grab's near −π swept the
+  // elbow through a whole turn.
+  const blendGrab = (from: RigDrivers, to: RigDrivers, legs: number, rest: number): void => {
+    for (const k of BODY_KEYS) {
+      let d = to[k] - from[k];
+      if (k === 'frontElbowPole' || k === 'backElbowPole') d = Math.atan2(Math.sin(d), Math.cos(d));
+      drivers[k] = from[k] + d * (LEG_SET.has(k) ? legs : rest);
     }
   };
 
@@ -785,21 +1027,42 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     base.headYaw = view.switchRide ? -r.rideHeadYaw : r.rideHeadYaw;
 
     // Body leads, hand commits later — the grab path stays reachable the whole way (rig.ts).
+    // Within the body the legs lead: the knees pull the board up, then the chest folds to it.
     const bodyWeight = smoothstep(view.grip);
+    const legWeight = smoothstep(legGrip(view.grip, params));
     const handWeight = gripWeight(view.grip, params.grab.gripDelay);
     // Stick model 2 names its grab: that anchor's pose exactly, hand where it was authored.
     const named = params.grab.stickModel >= 2 ? GRABS[view.grabId]?.name : undefined;
     const anchor = named ? ANCHORS[named] : undefined;
     if (named && anchor) namedGrabBody(body, named, view.tweak);
     else grabBody(body, view.grabEdge, view.grabT, view.tweak);
-    // A switch grab: the regular grab's pose (and hands, below) mirrored nose-for-tail.
-    if (view.grabSwitch) mirrorDrivers(body);
-    for (const k of BODY_KEYS) drivers[k] = base[k] + (body[k] - base[k]) * bodyWeight;
     // The gripping arm's drivers were authored for a hand on the board, where they only steer
     // the elbow; as a free arm they fling the hand out wide. So that arm stays in the riding
     // pose until the hand commits and moves into the grab with it, elbow the short way round.
-    const frontReaches = view.grabFront !== view.grabSwitch;
-    armToward(frontReaches, base, body, handWeight);
+    if (!view.grabSwitch) {
+      blendGrab(base, body, legWeight, bodyWeight);
+      armToward(view.grabFront, base, body, handWeight);
+    } else {
+      // A switch grab is the regular grab mirrored nose-for-tail — the whole way in, not just
+      // its end pose. So the blend runs in the regular grab's frame (the riding pose mirrored
+      // into it) and the result is mirrored back, carrying the grip it is drawn with: the
+      // mirror turns a gripping arm's elbow pole differently from a free arm's. Mirroring only
+      // the grab pose, grip-less, broke the held elbow the wrong way on every switch grab, and
+      // blending two differently-mirrored poles swung it backward on the way in.
+      copyDrivers(baseMirror, base);
+      baseMirror.frontGrip = 0;
+      baseMirror.backGrip = 0;
+      mirrorDrivers(baseMirror);
+      blendGrab(baseMirror, body, legWeight, bodyWeight);
+      armToward(view.grabFront, baseMirror, body, handWeight);
+      // The gripping arm mirrors by the gripping rule throughout; the rig turns its free-arm
+      // bend by π to match (Rig.poleFlip). Grips are set for real further down.
+      drivers.frontGrip = view.grabFront ? 1 : 0;
+      drivers.backGrip = view.grabFront ? 0 : 1;
+      mirrorDrivers(drivers);
+    }
+    rig.poleFlip.front = view.grabSwitch && !view.grabFront;
+    rig.poleFlip.back = view.grabSwitch && view.grabFront;
     if (trick) {
       // Slide poses (poses.ts): across the rail toward the toes is the backside
       // boardslide (open), toward the heels the frontside (blind) — travel in board frame is (sin slide, ·, cos slide)
@@ -846,6 +1109,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.headYaw += secondary.head;
     drivers.hipX += secondary.swayX;
     drivers.hipZ += secondary.swayZ;
+    // The body lags the board's tilt on the snow and folds over the knees on a landing,
+    // bending at the hips (secondary.ts, stepLanding).
+    drivers.hipRoll += secondary.landNose;
+    drivers.pelvisPitch += secondary.landHeel;
+    drivers.spineBend += secondary.landFold;
     // Carving posture (two-stick spec §8): legs and torso shape the turn apart. Heelside you
     // sit toward the heel and fold the chest forward over the toes; toeside the knees drive
     // at the snow while the hips stay over the board and the chest stays tall. The torso
@@ -857,14 +1125,59 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.hipX += heel * r.heelSit + toe * r.toeHipBack;
     drivers.spineBend += load * r.angulation;
     drivers.kneeSplay -= toe * r.toeKneeDrive;
-    // Posture: the tuck folds the chest over the knees, standing tall straightens it.
-    drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold;
+    // Posture: the tuck folds the chest over the knees, standing tall straightens it. Stood
+    // back in a loaded carve is the sharp carve instead: the hips drop and the body lays into
+    // the turn, folded over on the heels, knees driven on the toes — standing tall fades out.
+    const back = Math.max(0, -view.posture);
+    const drive = back * Math.abs(load);
+    drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold * (1 - Math.abs(load));
+    drivers.hipY -= drive * r.driveDrop;
+    drivers.spineBend += back * heel * r.driveFold;
+    drivers.kneeSplay -= back * toe * r.toeKneeDrive;
+    // Heel edge: a board goes onto its heels by the shins leaning back on the highbacks, not
+    // by the ankles folding toward the toes. So with the board on that edge the shins stand
+    // at the highback's lean and the bend goes to the knees and hips: sat back over the heel
+    // edge — part of the way the hips' height asks (`rig.highback`; all of it is a chair) —
+    // the knees opening along the board, the chest coming forward to stay over it.
+    // The feet are bolted in, so where the hips sit is what sets the shin: knee off the ankle
+    // along the shin, hip off the knee by the thigh, at the height the hips already have.
+    const heelEdge = grounded ? Math.max(0, -(leanRoll + edgeRel)) : 0;
+    const onHighbacks = r.highback * smoothstep(heelEdge / Math.max(r.highbackEdge, 1e-3)) * (1 - secondary.inAir);
+    if (onHighbacks > 0) {
+      // The shin's lean toward the toes, from the body's up: the board is rolled `edgeRel`
+      // under the body, and the highback with it.
+      const shinLean = r.highbackLean + edgeRel;
+      const rise = r.hipHeight + drivers.hipY - ANKLE_HEIGHT - r.shin * Math.cos(shinLean);
+      const back = Math.sqrt(Math.max(0, r.thigh * r.thigh - rise * rise));
+      const sit = BOARD.bootSetback - r.shin * Math.sin(shinLean) + back;
+      if (sit > drivers.hipX) {
+        const moved = Math.min((sit - drivers.hipX) * onHighbacks, r.highbackSitMax);
+        drivers.hipX += moved;
+        drivers.spineBend += moved * r.highbackFold;
+      }
+      // Knees apart: the pole swings from the toes toward the board's ends.
+      drivers.kneeSplay += (onHighbacks / Math.max(r.highback, 1e-3)) * r.highbackSplay;
+    }
     // Skating: each push a dip and a lean over the front foot, up again by the next.
     if (grounded && view.push > 0 && params.skate.interval > 0) {
       const bob = Math.sin(Math.PI * Math.min(1, view.push / params.skate.interval));
       drivers.hipY -= bob * r.pushDrop;
       drivers.spineBend += bob * r.pushFold;
     }
+    // Flip, drawn. The shape is the rotation speed, as it is in the sim: tucked (stick
+    // toward the flip, or over the top) is a ball and turns fast, opened out is long and slow.
+    // On top, which way over: a heelside roll arches back with the head thrown back looking for the
+    // landing, a toeside roll folds toward the toes, chin in. A grab takes over from all of it.
+    const side = flipShape * (1 - view.grip);
+    const flipping = flipAmount * (1 - view.grip);
+    const wild = Math.max(0, -side);
+    const tame = Math.max(0, side);
+    const compact = flipping * Math.max(0, Math.min(1, (view.tuck - 1) / Math.max(params.air.tuckGain, 1e-3)));
+    const opened = flipping * Math.max(0, Math.min(1, (1 - view.tuck) / Math.max(params.air.openGain, 1e-3)));
+    drivers.hipY += opened * r.flipOpenStretch - compact * r.flipTuckDrop;
+    drivers.spineBend += compact * r.flipTuckFold + tame * r.toeFlipFold - wild * r.heelFlipArch;
+    drivers.spineCurl += tame * r.toeFlipCurl - wild * r.heelFlipCurl;
+    drivers.headPitch += wild * r.heelFlipHead - tame * r.toeFlipHead;
 
     const front = view.grabFront;
     const handEdge = anchor ? (front ? anchor.frontHandEdge : anchor.backHandEdge) : view.grabEdge;
@@ -916,6 +1229,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.backShoulderSwing += tucked * r.tuckArmSwing * bg;
     drivers.frontElbow += tucked * r.tuckElbow * fg;
     drivers.backElbow += tucked * r.tuckElbow * bg;
+    // Flip arms (above): reaching for the shins tucked, up over the head opened out.
+    const flipArms = compact * r.flipTuckArms + opened * r.flipOpenArms;
+    drivers.frontShoulderSwing += flipArms * fg;
+    drivers.backShoulderSwing += flipArms * bg;
+    drivers.frontElbow += compact * r.tuckElbow * fg;
+    drivers.backElbow += compact * r.tuckElbow * bg;
     // Carving arms: forward as counterweight to a heelside sit; past `handDragLoad` the
     // trailing hand reaches toward the snow inside the turn — behind on the heel side, out
     // over the toes on the toe side — and the lead arm lifts against it. + Swing is toward
@@ -933,7 +1252,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // A butter tips the board onto the pressed end: nose press is nose down.
     const butter = grounded ? butterAmount(view.stance, view.speed, params) : 0;
     const butterTip = butter > 0 ? Math.sign(view.stance) : 0;
-    drivers.boardPitch = (view.grabSwitch ? -a.pitch : a.pitch) - butterTip * butter * params.butter.pitch;
+    drivers.boardPitch = view.grabSwitch ? -a.pitch : a.pitch;
     pinZ = butterTip * BOARD_HALF;
     // Ollie and nollie, drawn: crouching on a press the board tips onto that end, and just
     // after the pop the other end snaps up — nose up off the tail, tail up off the nose —
@@ -941,15 +1260,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // sim's board, and the snap is gone `rig.popPitchTime` into the air.
     // The poke (two sticks, right stick Y in the air): the board the landing test judges.
     drivers.boardPitch += view.airPitch;
-    let popTip = 0;
-    if (grounded && butter === 0) popTip = -view.stance * view.compress * r.popLoadPitch;
-    else if (view.mode === 'airborne' && view.popStance !== 0 && view.airTime < r.popPitchTime) {
-      // A grab coming on takes the board's attitude over, pivoting on the hand.
-      popTip = -view.popStance * r.popPitch * Math.sin((Math.PI * view.airTime) / r.popPitchTime) * (1 - view.grip);
-    }
+    // The butter and the pop's tip, one eased value (secondary.ts), so takeoff carries the
+    // press into the snap. A grab coming on takes the board's attitude over, pivoting on the hand.
+    const popTip = trick ? 0 : secondary.tip;
     if (popTip !== 0) {
       drivers.boardPitch += popTip;
-      if (view.grip === 0) pinZ = popTip > 0 ? -BOARD_HALF : BOARD_HALF;
+      if (butter === 0 && view.grip === 0) pinZ = popTip > 0 ? -BOARD_HALF : BOARD_HALF;
     }
     if (trick) {
       // A press tips the board onto its contact point: nose press, nose down.
@@ -968,22 +1284,33 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       return slope;
     },
     renderer,
+    light,
     scene,
     rider: rig.root,
     drivers,
     strain: rig.strain,
+    joints: rig.joints,
     shortfall: rig.shortfall,
     legSpan: rig.legSpan,
     elbowAt: rig.elbowAt,
 
     updateRider(view, params, poseMode, secondary, dt) {
       const frameDt = Math.min(dt, MAX_FRAME_DT);
-      rig.root.position.set(view.position.x, view.position.y, view.position.z);
+      // The suck-up draws the board up off the body's path (air.suckUp); the hips came down by as much.
+      rig.root.position.set(view.position.x + secondary.drawX, view.position.y + secondary.drawY, view.position.z + secondary.drawZ);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
-      tumbleAngle =
-        view.mode === 'bailed'
-          ? tumbleAngle + Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate * frameDt
-          : 0;
+      // A crash that stops dead (a tree) still goes down: the tumble turns at least `fallRate`
+      // until the rider is over by `fallAngle`, however slow the slide.
+      if (view.mode === 'bailed') {
+        const slide = Math.min(view.speed / params.bail.tumbleSpeedRef, 1) * params.bail.tumbleRate;
+        tumbleAngle += Math.max(slide, tumbleAngle < params.bail.fallAngle ? params.bail.fallRate : 0) * frameDt;
+      } else tumbleAngle = 0;
+      // How far into a side flip's shape the body is: the roll rate against a full flip's,
+      // eased so it comes on after the pop and lets go after touchdown rather than snapping.
+      const flipTarget = view.mode === 'airborne' ? Math.max(-1, Math.min(1, view.flipRoll / Math.max(params.air.flipRate, 1e-6))) : 0;
+      flipShape = poseMode ? 0 : flipShape + (flipTarget - flipShape) * (1 - Math.exp(-params.rig.flipShapeRate * frameDt));
+      const amountTarget = view.mode === 'airborne' ? Math.min(1, Math.hypot(view.flipRoll, view.flipPitch) / Math.max(params.air.flipRate, 1e-6)) : 0;
+      flipAmount = poseMode ? 0 : flipAmount + (amountTarget - flipAmount) * (1 - Math.exp(-params.rig.flipShapeRate * frameDt));
 
       // The sim owns board orientation — grounded it is slaved to the terrain, airborne
       // it carries angular momentum. Render just reads it.
@@ -1002,11 +1329,34 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         rig.root.quaternion.premultiply(landOffset);
       }
 
-      // Edge roll is cosmetic and only means anything on snow.
+      // Edge roll is cosmetic and only means anything on snow — and for the first of an air
+      // off it: the rider leaves the lip still banked over the edge they left from, back over
+      // the heels or out over the toes, and comes level over `rig.takeoffLean`.
       if ((view.mode === 'grounded' || view.mode === 'walled') && !view.onPanel) {
-        // Local +X is the heel side (design §1), so a toe edge tips −X down.
-        roll.setFromAxisAngle(zAxis, view.edge * params.rig.edgeRoll);
+        // Local +X is the heel side (design §1), so a toe edge tips −X down. The board is on
+        // the edge the stick asks for at once; the body stands along the felt up and follows
+        // (secondary.ts, edgeTilt). The root carries the body's lean, the rig rolls the board
+        // the rest. Rolled about its middle the low edge would sink into the snow, so the
+        // board is lifted onto it, along the slope's own up.
+        const r = params.rig;
+        const tilt = edgeTilt(view.edge, secondary, params);
+        leanRoll = tilt.body;
+        edgeRel = tilt.board - tilt.body;
+        edgeUp.set(0, 1, 0).applyQuaternion(rig.root.quaternion);
+        roll.setFromAxisAngle(zAxis, leanRoll);
         rig.root.quaternion.multiply(roll);
+        rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(tilt.board)) * BOARD_WAIST_HALF * r.edgeLift);
+        rig.edgeTip = edgeRel;
+      } else if (view.mode === 'airborne' && (leanRoll !== 0 || edgeRel !== 0) && view.airTime < params.rig.takeoffLean) {
+        const t = view.airTime / params.rig.takeoffLean;
+        const left = 1 - t * t * (3 - 2 * t);
+        roll.setFromAxisAngle(zAxis, leanRoll * left);
+        rig.root.quaternion.multiply(roll);
+        rig.edgeTip = edgeRel * left;
+      } else {
+        leanRoll = 0;
+        edgeRel = 0;
+        rig.edgeTip = 0;
       }
       if (view.mode === 'railed') {
         // Tip the whole rider about the rail toward the side the lean is falling to —
@@ -1080,13 +1430,52 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setStage(clean) {
+      staged = clean;
+      showStanding();
       slope.group.visible = !clean;
       markers.visible = !clean;
       scene.fog = clean ? null : fog;
       scene.background = clean ? stageColour : skyColour;
+      light.sky.visible = !clean;
       // Reach diagnostics belong to authoring, not to play.
       rig.showReach(clean);
       downhill.visible = clean;
+    },
+
+    updateLight(camera, params) {
+      light.update(camera, params);
+      treeSnow = params.light.treeSnow;
+      if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
+      SURFACE.drift.value = params.surface.drift;
+      SURFACE.driftSize.value = params.surface.driftSize;
+    },
+
+    setScenery(file) {
+      scenery?.dispose();
+      scenery = file ? createScenery(file, light) : undefined;
+      if (!scenery) scene.add(light.sky); // without scenery the sky is the park's own again
+      placeFar();
+    },
+
+    draw(camera, params) {
+      if (!scenery || staged) {
+        renderer.render(scene, camera);
+        return;
+      }
+      scenery.drawFar(renderer, camera, params);
+      // The park's haze matches the mountains' so it doesn't fade out in front of them.
+      if (fog instanceof THREE.Fog) {
+        fog.near = params.light.hazeNear;
+        fog.far = params.light.hazeFar;
+      }
+      // A colour background clears the frame even with autoClear off: drop it for this pass.
+      const background = scene.background;
+      scene.background = null;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+      scene.background = background;
     },
 
     setDressed(on) {
@@ -1094,6 +1483,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
+      setStanding(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);
       } else {

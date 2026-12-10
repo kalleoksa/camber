@@ -16,13 +16,14 @@ import {
 import { neutralInput, quantizeInput } from './input/snapshot.ts';
 import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
-import { createSpray } from './render/effects.ts';
+import { createPowder, createSpray, createTracks } from './render/effects.ts';
 import { createWinchView } from './render/winch.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
   blendToGrab,
   copyDrivers,
   gripWeight,
+  legWeight,
   neutralDrivers,
   smoothstep,
   type RigDrivers,
@@ -62,7 +63,7 @@ import type { Rect } from './render/terrainMesh.ts';
 import { toSlopeConfig, type Layout } from './park/layout.ts';
 import { localCopy, parkKey } from './editor/store.ts';
 import type { Editor } from './editor/editor.ts';
-import { HOME, PARKS } from './park/parks.ts';
+import { HOME, PARKS, sceneryFor } from './park/parks.ts';
 import { length } from './sim/vec3.ts';
 import { addParkFolder } from './tuning/parkPanel.ts';
 import { createOverlays } from './render/debugOverlays.ts';
@@ -71,15 +72,15 @@ import { createSkid } from './render/skid.ts';
 import { createPanel, download, type FeedbackState, type Readout } from './tuning/panel.ts';
 
 const SEED = 1;
-// Parks are layouts (src/park/layout.ts). By default the Talma-style park (parks/talma-reference.json,
-// built by scripts/build-talma.ts). ?park=gen or ?seed=N for a generated park (src/gen) — the same
+// Parks are layouts (src/park/layout.ts). By default the ridge park (parks/ridge.json, built by
+// scripts/build-ridge.ts). ?park=flow for the staircase park (scripts/build-flow.ts), ?park=talma for the Talma-style park (scripts/build-talma.ts), ?park=gen or ?seed=N for a generated park (src/gen) — the same
 // seed always builds the same park. ?park=home for the old hand-built park
 // (src/park/park.ts), ?park=sochi for Sochi 2014, ?park=slopestyle for the first park,
 // ?park=file for a layout loaded from a JSON file (park folder). All full size under real
 // gravity. A take stores its terrain and params, so takes from before (16 m/s², 0.61-scale
 // parks) replay as they were.
 const query = new URLSearchParams(location.search);
-const parkName = query.get('park') ?? (query.has('seed') ? 'gen' : 'talma');
+const parkName = query.get('park') ?? (query.has('seed') ? 'gen' : 'ridge');
 const seed = Math.max(1, Math.round(Number(query.get('seed') ?? 1)) || 1);
 // The park as shipped, and what is ridden: the park editor's local copy of it when this browser
 // has one (src/editor/store.ts), until "reset to the shipped park" drops it.
@@ -89,6 +90,8 @@ let layout: Layout = edited ? edited.layout : structuredClone(shipped);
 let slopeConfig: SlopeConfig = toSlopeConfig(layout);
 // ?spin=0 starts on the older spin model (air.spinModel in the panel switches live).
 if (query.get('spin') === '0') params.air.spinModel = 0;
+// The park's own light — its time of day — over the defaults; the panel's light folder moves it live.
+Object.assign(params.light, layout.light ?? shipped.light);
 
 /** A layout JSON loaded from the park folder, kept in this browser until another replaces it. */
 function loadedLayout(): Layout | undefined {
@@ -193,6 +196,20 @@ const chase = createChaseCamera(params);
 const view = createScene(slopeConfig, terrain, chase.camera);
 let terrainSharp = false;
 const sceneFog = view.scene.fog;
+// Mountains round a park on real ground; the latest request wins if parks change quickly.
+let sceneryAsked = 0;
+function loadScenery(): void {
+  const ask = ++sceneryAsked;
+  const pending = sceneryFor(layout);
+  if (!pending) {
+    view.setScenery(undefined);
+    return;
+  }
+  void pending.then((file) => {
+    if (ask === sceneryAsked) view.setScenery(file);
+  });
+}
+loadScenery();
 const overview = { on: false };
 const trajectory = createTrajectoryPreview(view.scene, slopeConfig, terrain, params);
 const skid = createSkid();
@@ -202,8 +219,11 @@ addEventListener('resize', view.resize);
 new ResizeObserver(() => view.resize()).observe(view.renderer.domElement);
 view.resize();
 
-const spray = createSpray();
+const spray = createSpray(view.light);
+const powder = createPowder();
+const tracks = createTracks();
 view.scene.add(spray.object);
+view.scene.add(tracks.object);
 const winchView = createWinchView(view.scene);
 
 // AudioContext can only start from a gesture, and the pad alone doesn't count as one.
@@ -290,18 +310,19 @@ function previewTotal(): number {
   return Math.max(g.reachTime + g.holdTime + g.releaseTime, 1e-3);
 }
 
-/** Envelope position → body blend weight. Ramp in, flat, ramp out. */
-function previewWeight(phase: number): number {
+/** Envelope position → raw grip, 0..1: ramp in, flat, ramp out — as the sim moves it. */
+function previewGrip(phase: number): number {
   const g = params.grab;
   const t = phase * previewTotal();
-  if (t < g.reachTime) return smoothstep(t / Math.max(g.reachTime, 1e-3));
+  if (t < g.reachTime) return t / Math.max(g.reachTime, 1e-3);
   if (t < g.reachTime + g.holdTime) return 1;
-  return 1 - smoothstep((t - g.reachTime - g.holdTime) / Math.max(g.releaseTime, 1e-3));
+  return 1 - Math.min(1, (t - g.reachTime - g.holdTime) / Math.max(g.releaseTime, 1e-3));
 }
 
 function applyPreview(): void {
-  const body = previewWeight(preview.phase);
-  blendToGrab(view.drivers, previewBase, previewTarget, body, gripWeight(body, params.grab.gripDelay));
+  const grip = previewGrip(preview.phase);
+  const body = smoothstep(grip);
+  blendToGrab(view.drivers, previewBase, previewTarget, body, gripWeight(body, params.grab.gripDelay), legWeight(grip, params.grab.legLead));
 }
 
 function startPreview(): void {
@@ -604,12 +625,15 @@ function render(alpha: number): void {
   if (editing && editor) {
     editor.update(dt);
     view.ground.update(editor.camera.position, 3);
-    view.renderer.render(view.scene, editor.camera);
+    view.updateLight(editor.camera, params);
+    view.draw(editor.camera, params);
     return;
   }
 
   const rider = interpolateRider(previous, state, alpha);
   if (!poseMode) skid.apply(rider, params, dt);
+  if (!poseMode && !paused) tracks.update(rider, terrain, params);
+  const snow = poseMode ? 0 : powder.apply(rider, terrain, params, dt);
   // The preview is authoring state, not sim state, so it keeps the real render dt. The hip
   // spring no longer does — it is stepped on the sim tick and sampled here.
   if (poseMode) updatePreview(dt);
@@ -619,7 +643,7 @@ function render(alpha: number): void {
   if (poseMode) {
     orbit.update(rider);
   } else {
-    spray.update(rider, params, paused ? 0 : dt);
+    spray.update(rider, params, paused ? 0 : dt, snow);
     winchView.update(state, rider.position);
     chase.update(rider, params, dt);
     // Debug overview: high above and behind, looking down the hill past the rider, no fog.
@@ -641,7 +665,8 @@ function render(alpha: number): void {
   // Terrain detail round the camera: all of it on the first frame, then a few ms a frame.
   view.ground.update(chase.camera.position, terrainSharp ? 3 : 2000);
   terrainSharp = true;
-  view.renderer.render(view.scene, chase.camera);
+  view.updateLight(chase.camera, params);
+  view.draw(chase.camera, params);
   inputOverlay.draw();
 
   if (++refreshCounter % 6 === 0) {
@@ -874,7 +899,9 @@ export function setPark(next: Layout, changed?: readonly Rect[]): void {
   slopeConfig = cfg;
   terrain = createSlope(cfg, sameGround ? terrain.field : undefined);
   view.setPark(cfg, terrain, sameGround ? changed : undefined);
+  if (!sameGround) loadScenery();
   trajectory.setPark(cfg, terrain);
+  tracks.clear(); // they lay on the old snow
   overlays.setPark(terrain, layout, speedMapOf(terrain, cfg));
 }
 
@@ -922,6 +949,7 @@ async function edit(): Promise<void> {
   editing = true;
   view.rider.visible = false;
   spray.object.visible = false;
+  tracks.object.visible = false;
   showPanel(false);
   view.scene.fog = null; // the whole park in view
   editor.enter();
@@ -934,6 +962,7 @@ function ride(from?: Spawn): void {
   if (paused) togglePause();
   view.rider.visible = true;
   spray.object.visible = true;
+  tracks.object.visible = true;
   showPanel(true);
   view.scene.fog = overview.on ? null : sceneFog;
   const s = from ?? spawn;

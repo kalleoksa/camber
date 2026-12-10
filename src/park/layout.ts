@@ -1,3 +1,4 @@
+import type { Params } from '../sim/params.ts';
 import type { RailConfig } from '../sim/rails.ts';
 import type { BlockConfig, PanelConfig } from '../sim/walls.ts';
 import type { PropConfig, ShapeConfig } from '../sim/features.ts';
@@ -23,6 +24,8 @@ export type Layout = {
   features: FeatureSpec[];
   lines: LineSpec[];
   links: LinkSpec[];
+  /** The park's own light, over the defaults (params.light): its time of day. */
+  light?: Partial<Params['light']>;
 };
 
 /** The base slope: a plane at `pitch` reshaped by grades down the hill, or a generated field. */
