@@ -94,16 +94,34 @@ approach — that's the consequence that makes it read big.
 `Ilmakuva 2008`, `Ilmakuva 2014`, `Ilmakuva 2018 Kouvola`. The pin is at ETRS-TM35FIN
 E 484379, N 6748496. Google's imagery is after the renovation.
 
+**Plan (marked by Kalle on an aerial photo, measured on the 2008 city aerial at 25 px/m):**
+the tunnel runs east–west under a north–south footpath that sits on the embankment, between the
+baseball stadium (west) and the athletics stadium's west stand (east). The mouth faces west.
+Both rails run east → west, down from the footpath to the flat on the baseball-field side.
+
+| Measured (2008 aerial, ±0.5 m) | |
+|---|---|
+| Wing walls / rails, horizontal run | ~6.5–7 m, east → west |
+| Tunnel approach between the walls | ~6 m wide |
+| Stair flight beside the south wall | ~6.8 m run, ~2 m wide |
+| Footpath on top (the "short flat") | ~3–4.5 m from the athletics stand's wall to the rail start |
+| Run-out west | 15 m+ of flat before the field (now built over by the new stand) |
+
+Cross-check: a 6.65 m run at 19 treads × 0.35 m with 20 risers × 0.16 m gives a 3.2 m drop at
+~26°, which matches the footage and a pedestrian tunnel (≈2.7 m clearance + deck). The drop-in
+pile sits on the footpath against the stand, so the run-in is only 3–4 m — the pile's height
+does all the work.
+
 **Sizes (estimated from frames; measure on site or Street View):**
 
 | Part | Estimate |
 |---|---|
 | Stairs | 18–20 steps, riser ~0.16 m, tread ~0.35 m, ~25° |
 | Embankment height | ~3–3.5 m (tunnel clearance + deck) |
-| Rail | square tube ~50–60 mm, ~1.0 m above the nosing (guard rail, not handrail), ~7 m down |
+| Rail | square tube ~50–60 mm, ~1.0 m above the nosing (guard rail, not handrail), ~7.3 m along the slope (6.65 m run) |
 | Post spacing | ~2 m |
-| Stair width | ~2.5–3 m |
-| Top flat | ~3–4 m to the rail start |
+| Stair width | ~2 m (aerial) |
+| Top flat | ~3–4.5 m to the rail start (aerial) |
 | Drop-in pile | ~1.5–2 m above the top flat |
 | Wing wall drop beside the rail | ~3 m at the top, to ground at the bottom |
 
