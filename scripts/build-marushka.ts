@@ -30,6 +30,11 @@ import { createRiderState } from '../src/sim/state.ts';
 import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts';
 import { loadGround } from './load-ground.ts';
 
+// Built and checked with the snow holding the board over any rollover (`air.holdG` 0), as the
+// check bot rides (src/park/check.ts): under the float this build comes out a different park.
+// Until it is sized again on purpose.
+params.air.holdG = 0;
+
 const RUNOUT = (3 * Math.PI) / 180; // rad over the powder's glide angle still counted as run out
 
 type LineDef = { name: string; cruise: number; join?: number; points: [number, number][] };

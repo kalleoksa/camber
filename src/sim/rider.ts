@@ -53,6 +53,11 @@ export function tick(
   // The speed check's swing is the board against its line on the snow; off it there is no
   // line, so it lets go without turning the board.
   if (!onSnow) state.skidOffset = 0;
+  // The stick that yaws the board (right stick X; the bumpers on one stick) mirrors riding
+  // switch, so the same push is the same named shifty. The sense is taken while the stick is
+  // near centre and kept while it is held: see `yawSense`.
+  const yawStick = two ? input.rx : (input.rb ? 1 : 0) - (input.lb ? 1 : 0);
+  if (Math.abs(yawStick) < params.land.revertStick * 0.5) state.yawSense = params.air.switchShifty > 0 ? dir : 1;
   if (!two) {
     state.stance = dampScalar(state.stance, input.ly * dir, params.ground.stanceResponse, dt);
   } else {
@@ -91,7 +96,7 @@ export function tick(
     const v = state.velocity;
     const butter = pressLeft && onSnow ? butterAmount(state.stance, Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), params) : 0;
     const window = state.absorb > 0 && !state.slash;
-    state.brake = window ? 0 : input.rx * (1 - butter);
+    state.brake = window ? 0 : input.rx * state.yawSense * (1 - butter);
   } else state.brake = input.lt;
 
   // The baseline takeoff measures the spin whip against — "the carve you are already

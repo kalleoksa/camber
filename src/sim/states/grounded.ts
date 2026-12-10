@@ -137,6 +137,11 @@ export function stepGrounded(
     }
   }
 
+  // Floating over ground that fell away (`air.holdG`, the end of this step), the board's
+  // velocity has a part off the snow or back toward it. Everything from here to there works in
+  // the snow's plane, so that part is set aside now and given back then.
+  const off0 = !walled && params.air.holdG > 0 ? dot(v, n) : 0;
+  const floatV = state.clearance > 0 || off0 > 0 ? off0 : 0;
   // Tangential component of gravity on the contact plane: g*(down − n*(down·n)).
   const gravity = params.world.gravity * (walled ? params.wall.gravityScale : 1);
   v.x += gravity * (n.x * n.y) * dt;
@@ -197,6 +202,10 @@ export function stepGrounded(
   const skidding = state.skid !== 0 ? 1 : 0;
   grip *= 1 + (params.land.skidGrip - 1) * skidding;
   grip *= 1 + (params.powder.grip - 1) * powder;
+  // Floating over ground that fell away (`air.holdG`), the edge has less and less snow to
+  // hold: none of it a leg's reach up, where it becomes an air.
+  const weight = state.clearance > 0 ? Math.max(0, 1 - state.clearance / Math.max(params.air.detachClearance, 1e-3)) : 1;
+  grip *= weight;
   const vlAfter = vl * dm.exp(-Math.max(grip, 0) * dt);
   const scrubbed = Math.abs(vl) - Math.abs(vlAfter);
 
@@ -214,7 +223,7 @@ export function stepGrounded(
   let speed = Math.sqrt(vf * vf + vl * vl);
   if (speed > 0) {
     // Snow friction on the normal load, then air drag, brake and wall drag.
-    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * scrape * params.world.gravity * n.y;
+    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * scrape * params.world.gravity * n.y * weight;
     // Posture (two sticks): a tuck cuts the air drag, standing tall adds to it. 1 on one stick.
     const post = state.posture;
     const airDrag = post > 0 ? 1 + post * (g.tuckDrag - 1) : 1 - post * (g.tallDrag - 1);
@@ -321,6 +330,7 @@ export function stepGrounded(
   }
 
   addScaled(p, v, dt);
+  if (floatV !== 0) addScaled(p, n, floatV * dt);
   if (tryCapture(state, params, terrain, true)) return;
   if (terrain.panels.length > 0 && tryPanel(state, params, terrain)) return;
 
@@ -342,6 +352,8 @@ export function stepGrounded(
     // With `wall.vertExit` the way in is the face last climbed, and it counts on any exit
     // going up off the pipe — the common one is a few cm past the coping, already on the
     // deck's curve, which the older rule (steep face only) missed and sent onto the deck.
+    // What the board was already doing off the snow goes with it.
+    if (floatV !== 0) addScaled(v, contact.normal, floatV);
     const climbed = params.wall.vertExit > 0 && fromQuarter && (state.faceX !== 0 || state.faceZ !== 0);
     const vert = climbed || (fromQuarter && faceNormal.y < minNy);
     if (vert) {
@@ -366,6 +378,25 @@ export function stepGrounded(
     return;
   }
 
+  // The ground under the board now. Where it fell away, the board's travel (still along the
+  // old surface) leaves it at `away`; gravity brings it back at `pull` a tick, and the snow
+  // can do no more than that (`air.holdG`). Faster, and the board floats: it keeps the speed
+  // off the snow that gravity has not taken, at a height of `clearance` — riding on within a
+  // leg's reach, an air (above) past `detachClearance`. Not on a wall, which holds the board
+  // by its own rule.
+  const hold = walled ? 0 : params.air.holdG;
+  if (hold > 0) {
+    const off = floatV + dot(v, contact.normal) - hold * params.world.gravity * contact.normal.y * dt;
+    if (state.clearance > 0 || off > 0) {
+      if (state.clearance < 0) {
+        p.y = contact.height;
+        state.clearance = 0;
+      }
+      projectOntoPlane(v, contact.normal);
+      addScaled(v, contact.normal, off);
+      return;
+    }
+  }
   p.y = contact.height;
   state.clearance = 0;
   projectOntoPlane(v, contact.normal);

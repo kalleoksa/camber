@@ -145,6 +145,14 @@ export type RiderState = {
   balanceVel: number;
   railContact: number; // where the rail sits under the board, −1 tail … +1 nose; past ±1 you slip off the end (rail.trickModel)
   railContactVel: number;
+  // rail.lockModel 1 (docs/rail-lock-plan.md): where the board sits across the rail's top. Not
+  // hashed — position and velocity carry both, and takes from before them keep their hashes.
+  railX: number; // m from the rail's centre line to the board's centre, + toward S
+  railXVel: number; // m/s
+  railTwist: number; // rad of the slide angle that is the board turned under the body, as a shifty (rail.twistOut). Not hashed
+  railLock: number; // 1 locked, 0 slipping (rail.lockAngle, lockPlace, lockLean). Not hashed, as the two above
+  /** −1 while the board's yaw stick is mirrored for riding switch (`air.switchShifty`), else 1. Taken as a push starts and kept while it is held, so a shifty held through a landing that changes stance stays the slash it was. Not hashed. */
+  yawSense: number;
 
   resetLatch: boolean; // debounces the reset button
   popLatch: boolean; // true while RT is held past pop.trigger
@@ -220,6 +228,11 @@ export function createRiderState(spawn: Spawn): RiderState {
     balanceVel: 0,
     railContact: 0,
     railContactVel: 0,
+    railX: 0,
+    railXVel: 0,
+    railTwist: 0,
+    railLock: 0,
+    yawSense: 1,
     resetLatch: false,
     popLatch: false,
     spawn: spawn.speed ? { position: copy(spawn.position), heading: spawn.heading, speed: spawn.speed } : { position: copy(spawn.position), heading: spawn.heading },
@@ -308,6 +321,11 @@ export function resetRiderState(state: RiderState): void {
   state.balanceVel = 0;
   state.railContact = 0;
   state.railContactVel = 0;
+  state.railX = 0;
+  state.railXVel = 0;
+  state.railTwist = 0;
+  state.railLock = 0;
+  state.yawSense = 1;
 }
 
 /** Copy without allocating — the render loop keeps one previous-state buffer. */
@@ -379,6 +397,11 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.balanceVel = src.balanceVel;
   dst.railContact = src.railContact;
   dst.railContactVel = src.railContactVel;
+  dst.railX = src.railX;
+  dst.railXVel = src.railXVel;
+  dst.railTwist = src.railTwist;
+  dst.railLock = src.railLock;
+  dst.yawSense = src.yawSense;
   dst.resetLatch = src.resetLatch;
   dst.popLatch = src.popLatch;
 }

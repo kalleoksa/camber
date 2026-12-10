@@ -74,6 +74,7 @@ export type RiderView = {
   balance: number;
   slide: number;
   railContact: number;
+  railX: number;
 };
 
 function shortestAngleLerp(a: number, b: number, t: number): number {
@@ -125,6 +126,7 @@ const view: RiderView = {
   balance: 0,
   slide: 0,
   railContact: 0,
+  railX: 0,
 };
 
 function lerpInto(out: Vec3, a: Vec3, b: Vec3, t: number): void {
@@ -177,6 +179,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.balance = prev.balance + (cur.balance - prev.balance) * alpha;
   view.slide = cur.slide;
   view.railContact = prev.railContact + (cur.railContact - prev.railContact) * alpha;
+  view.railX = prev.railX + (cur.railX - prev.railX) * alpha;
   view.course =
     Math.abs(cur.velocity.x) + Math.abs(cur.velocity.z) > 1e-4
       ? Math.atan2(cur.velocity.x, cur.velocity.z)
@@ -954,7 +957,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     // In the rail trick model the balance is already over the edges (+ heel, board +X) and
     // the hips sit over the contact point instead of following the stick.
     const railed = view.mode === 'railed';
-    const trick = railed && params.rail.trickModel >= 0.5;
+    const trick = railed && (params.rail.trickModel >= 0.5 || params.rail.lockModel >= 0.5); // the lock model leans as the trick model
     const c = railed ? Math.cos(view.slide) : 0;
     const sn = railed ? Math.sin(view.slide) : 0;
     if (trick) {
@@ -1215,6 +1218,9 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       // A blunt stands the board up on the rail: the free end high.
       drivers.boardPitch -= Math.sign(view.railContact) * railBlunt * r.bluntPitch;
       pinZ = view.railContact * params.rail.boardHalf; // where the sim put the contact
+      // Lock model: the sim puts the board where it is across the rail, so across it the rail
+      // sits under the board at −railX along it; along it the press still picks the point.
+      if (params.rail.lockModel >= 0.5) pinZ = pinZ * c * c - view.railX * sn * sn * sn;
     }
     drivers.tweakRoll = a.roll;
     drivers.shifty = view.shifty;
@@ -1305,7 +1311,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         // the balance you are fighting, readable at a glance. The rail in board-local
         // axes is (sin slide, 0, cos slide).
         // Trick model: the lean is over the edges, so the tip is about the board's own axis.
-        if (params.rail.trickModel >= 0.5) railAxis.set(0, 0, -1);
+        if (params.rail.trickModel >= 0.5 || params.rail.lockModel >= 0.5) railAxis.set(0, 0, -1);
         else railAxis.set(Math.sin(view.slide), 0, Math.cos(view.slide));
         roll.setFromAxisAngle(railAxis, view.balance * params.rig.railTilt);
         rig.root.quaternion.multiply(roll);

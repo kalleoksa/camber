@@ -249,6 +249,14 @@ export function createTrickReader(): TrickReader {
 
       if (mode === 'airborne') {
         if (prevMode !== 'airborne') startAir(state);
+        // Off a rail the rider's frame can go back to where the body faces in one tick
+        // (`rail.twistOut`): the board did not turn, so that tick is not spin.
+        if (prevMode === 'railed') {
+          prevQ.x = q.x;
+          prevQ.y = q.y;
+          prevQ.z = q.z;
+          prevQ.w = q.w;
+        }
         airTime += dt;
         // Rotation this tick, dq = q · prev⁻¹ in world frame for the spin, and
         // prev⁻¹ · q in board frame for the flip.

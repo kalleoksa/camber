@@ -1,7 +1,7 @@
 import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
 import { boardAttitude, GRABS, grabAttitude, nearestSpotFront, pickGrab, stickT } from '../grabs.ts';
-import { axisY, axisZ, multiply, normalizeQuat, quat, rotate, setFromAxisAngle, type Quat } from '../quat.ts';
+import { axisX, axisY, axisZ, multiply, normalizeQuat, quat, rotate, setFromAxisAngle, type Quat } from '../quat.ts';
 import type { RiderState } from '../state.ts';
 import { tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
@@ -165,7 +165,7 @@ export function stepAirborne(
   const shifting = params.grab.stickModel < 2 || !state.grabHeld;
   const two = params.input.scheme > 0;
   const shiftyStick = two ? (input.lb || input.rb ? 0 : input.rx) : (input.rb ? 1 : 0) - (input.lb ? 1 : 0);
-  const shiftyTarget = shifting ? shiftyStick * params.air.shiftyMax : 0;
+  const shiftyTarget = shifting ? shiftyStick * state.yawSense * params.air.shiftyMax : 0;
   state.shifty = dampScalar(state.shifty, shiftyTarget, params.air.shiftyRate, dt);
   // Two sticks: right stick Y, no bumper, pokes the board — up the leading end down, as the
   // press it also sets for the landing. Judged at contact with the rest of the drawn board.
@@ -588,7 +588,18 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   let slash = 0;
   if (l.slashAir > 0 && params.input.scheme > 0 && params.ground.skidAngle > 0 && !onWall && state.shifty !== 0) {
     const over = state.airTime - l.slashAir;
-    const share = over <= 0 ? 1 : l.slashFade > 0 ? Math.max(0, 1 - over / l.slashFade) : 0;
+    let share = over <= 0 ? 1 : l.slashFade > 0 ? Math.max(0, 1 - over / l.slashFade) : 0;
+    if (l.slashAway > 0) {
+      // Only a shifty that turns the board off its line. With the board itself across the
+      // travel (off a boardslide) the shifty is what lines it up: that is judged, not taken.
+      // Either end leading counts as in line, so the measure is |board · travel|.
+      axisZ(boardForward, state.spinFrame);
+      axisX(boardUp, state.spinFrame); // the heel axis, in a scratch the landing fills below
+      const plain = boardForward.x * v.x + boardForward.y * v.y + boardForward.z * v.z;
+      const side = boardUp.x * v.x + boardUp.y * v.y + boardUp.z * v.z;
+      const turned = plain * dm.cos(state.shifty) + side * dm.sin(state.shifty);
+      if (Math.abs(turned) > Math.abs(plain)) share = 0;
+    }
     slash = state.shifty * share;
     state.shifty -= slash;
   }

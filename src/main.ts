@@ -390,7 +390,9 @@ function feel(before: RiderState, after: RiderState): void {
   // Wind-up gauge: a tick each time it passes a third.
   if (Math.floor(Math.abs(after.windUp) * 3 + 1e-6) > Math.floor(Math.abs(before.windUp) * 3 + 1e-6)) rumble(0, h.wind, h.ms * 0.6);
   if (before.popLatch && !after.popLatch && after.mode === 'airborne') rumble(h.pop * 0.4, h.pop, h.ms);
-  if (before.mode !== 'railed' && after.mode === 'railed') rumble(h.rail, h.rail * 0.6, h.ms);
+  // A rail: the moment it is caught — or, with the lock model, the moment the board locks.
+  const onto = params.rail.lockModel >= 0.5 ? before.railLock <= 0 && after.railLock > 0 : before.mode !== 'railed' && after.mode === 'railed';
+  if (onto) rumble(h.rail, h.rail * 0.6, h.ms);
   if (before.mode !== 'bailed' && after.mode === 'bailed') rumble(h.bail, h.bail * 0.5, h.ms * 3);
   else if (before.mode === 'airborne' && (after.mode === 'grounded' || after.mode === 'walled')) {
     const m = after.landing === 'sketchy' ? h.sketchy : h.land;
@@ -825,7 +827,8 @@ function render(alpha: number): void {
     readout.mode = state.mode;
     readout.rail =
       state.mode === 'railed'
-        ? `slide ${Math.round((state.slide * 180) / Math.PI)}°  lean ${state.balance.toFixed(2)} / ${params.rail.balanceMax}`
+        ? `slide ${Math.round((state.slide * 180) / Math.PI)}°  lean ${state.balance.toFixed(2)} / ${params.rail.balanceMax}` +
+          (params.rail.lockModel >= 0.5 ? `  across ${Math.round(state.railX * 100)} cm  ${state.railLock > 0 ? 'locked' : 'slipping'}` : '')
         : '—';
     readout.speed = length(state.velocity);
     readout.tick = state.tick;

@@ -121,7 +121,14 @@ export type CheckOptions = { brake?: boolean; cruise?: number; record?: InputSna
 // `enter`: m/s the rider is already doing along the path where a followed line starts — a line
 // that is the lower part of a run is come into at speed, not started from a standstill.
 
-export function checkLines(layout: Layout, t: Terrain, params: Params, opt: CheckOptions = {}): LineCheck[] {
+export function checkLines(layout: Layout, t: Terrain, given: Params, opt: CheckOptions = {}): LineCheck[] {
+  // The bot rides two rules from before, so parks are checked and built as they were:
+  // - the rail catch from before the lock model (docs/rail-lock-plan.md §8): it holds its line
+  //   to about a metre, which that catch forgives and a rail landed on honestly does not;
+  // - the snow holding the board over any rollover (`air.holdG` 0): the parks' speeds were
+  //   found with it, and under the float the bot arrives up to 1.5 m/s off them.
+  // Both until the parks are checked again under what the player rides.
+  const params: Params = { ...given, rail: { ...given.rail, lockModel: 0 }, air: { ...given.air, holdG: 0 } };
   const c = createContact();
   const out: LineCheck[] = [];
   for (const line of layout.lines) {

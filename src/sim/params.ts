@@ -94,6 +94,10 @@ export const params = {
     comGrabDrop: 0.15, // m it comes down holding a grab, the board pulled up to the hand
     bodyReach: 0.85, // m from the board to the far side of the body, upside down — the head or back reaching the snow first is contact
     detachSpeed: 1.5, // m/s of velocity into the air off the new surface normal — a lip launches you
+    // Where the ground falls away under a moving board (a rollover, a knuckle, the corner of a
+    // kicker's side), it can only come down after it as fast as gravity brings it: past that
+    // the board floats off the snow — still riding within `detachClearance`, an air beyond.
+    holdG: 1.0, // × gravity that brings the board down after ground falling away. 1: gravity alone, as a real board. Higher: held on harder, the legs pushing it down. 0: older rule — the board follows any shape short of a lip (detachSpeed)
     levelRate: 3.0, // 1/s, board pitch/roll brought round to the ground below in flight. 0 = off
     levelWhole: 1, // 1: level the whole rotation (corks land too). 0: older board-up rule, fades on corks
     levelTiltMax: 0.3, // rad of cork tilt at which the older rule (levelWhole 0) has faded out
@@ -112,6 +116,7 @@ export const params = {
     // flip about the board's length toward that side — over the heels a barrel roll, over the toes
     // a toeside barrel roll. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
     sideFlips: 1,
+    switchShifty: 1, // 1: riding switch the stick that yaws the board mirrors — the air shifty, the snow skid, the turn on a rail — so the same push is the same named shifty, as the butter's turn and the landing's revert already were. 0: older rule, the same way round on screen
     switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back over the trailing end is still a wildcat
     corkDeadzone: 0.25, // |stick Y| below which a cork comes out in the air (and, one stick, a flat spin at takeoff). Was 0.5, from one stick where Y was also the tail press; it dropped corks thrown at a shallow diagonal
     corkCarry: 1, // 1: a cork let go of while the board is further than corkRightMax from the ground keeps its flip and carries round until it is back within it; 0: older rule, the flip part was stripped at once and left the board stuck on its side
@@ -222,6 +227,7 @@ export const params = {
     // does. Small is the air's time: all of the shifty up to slashAir, less of it over the
     // next slashFade, none past that — there the rest of the angle is judged as before.
     slashAir: 1.6, // s of air a held shifty still lands out of as a slash — every pop off flat snow, not a kicker. 0: older rule, a shifty at contact is always judged
+    slashAway: 1, // 1: the slash only takes a shifty that turns the board off its line. One that brings a board that is across back into line — off a boardslide the whole rider turned onto — is judged like any board, so it can be landed. 0: older rule, any shifty at contact is taken
     slashFade: 0.6, // s past slashAir over which the slash fades out: what it no longer takes is judged, so a little too big is sketchy and a kicker still a bail
   },
   bail: {
@@ -304,6 +310,27 @@ export const params = {
     pressTip: 0.7, // contact past which the end outweighs you and runs away
     tipInstability: 60.0, // 1/s² runaway past pressTip — above pressStiffness, a deep entry must be fought back
     slidePull: 2.0, // 1/s² lean toward travel × sin slide: the rail grabs the board, the body keeps going — push back
+    // Lock model (docs/rail-lock-plan.md; 0 is the catch above). 1: a rail is a strip you land
+    // on. It is touched only under the board's own footprint, never moves the board sideways,
+    // and the board keeps a sideways position and speed on top — past the footprint it is off
+    // the side, in the air. Step 1 of the plan: lean and press are still the trick model's.
+    lockModel: 1,
+    reach: 0.05, // m past the board's own footprint that still touches — the forgiveness in the aim. 0: the footprint alone
+    boardHalfWidth: 0.125, // m, centre line to an edge: what a 50-50 covers either side of the rail
+    touchBand: 0.15, // m the board may be below the rail's top, coming down, and still land on it — under that it has missed
+    touchSettle: 0.3, // fraction of the sideways speed the legs take as the board touches
+    crossFriction: 3.0, // m/s² the rail takes off the board's sideways speed on top
+    // The lock (plan §3.3): three reads, each against its tolerance. Inside all three the board
+    // is locked — the lean comes back by itself and nothing pulls at it. Outside any one it is
+    // slipping, and the lean runs away as above (`instability`, `slidePull`).
+    lockAngle: 0.35, // rad (20°) the board may be off along the rail or square across it
+    lockLean: 0.4, // lean (of balanceMax's units) inside which the base counts as flat
+    lockPlace: 0.3, // across the rail: how far the rail may sit from the weight along the board, in half-board lengths (0.3 ≈ 23 cm: between the feet with the sticks quiet)
+    relock: 0.8, // fraction of the tolerances to come back inside before a slipping board locks again — so it doesn't flicker at the edge
+    lockSettle: 16.0, // 1/s² the legs bring the lean back at when locked; correctionGain / this is how far a full stick still leans you
+    lockDamping: 0.7, // ζ on that
+    twistOut: 1, // 1 (two sticks): the turn the lower body put the board through under the rider — a shifty onto the rail, the stick on it — is a shifty again as the board leaves: let go and it swings back in line, held it lands as a slash. 0: the board leaves as it sat, as if the whole rider had turned
+    shuffleRate: 0.6, // half-board lengths per s the legs walk the board along under a held press, across the rail, until the rail is under the weight (0.6 ≈ 0.45 m/s). 0: a position can only be landed
   },
   wall: {
     minAngle: 1.13, // rad ≈ 65° from up — surface steeper than this, fast enough, is a wallride
@@ -569,8 +596,9 @@ export const params = {
     suckUp: 0.32, // m the hips come toward the board while climbing and over the top — the knees to the chest. Replaces airCrouch's depth there; airCrouch is held on the way down. 0: older rule, the air crouch alone
     suckUpRate: 6.0, // 1/s the suck-up comes on after the extension and eases back to airCrouch past the top
     suckUpFall: 2.0, // m/s of falling past the top the suck-up holds until — about 0.2 s
-    landFollow: 0.7, // 0..1 of a change in the board's tilt on the snow (touchdown onto the slope, a lip, a knuckle) the body doesn't take at once: it bends at the hips over the board, then comes back. 0: off, the body turns rigidly with the board
-    landFollowMax: 0.5, // rad cap on that bend, each axis
+    landFollow: 1.0, // 0..1 of a change in the board's tilt on the snow (touchdown onto the slope, a lip, a knuckle, a bank met suddenly) the body doesn't take at once: it bends at the hips over the board, then comes back. Was 0.7: the 0.3 it took at once was a jerk at every sudden change of ground. 0: off, the body turns rigidly with the board
+    landFollowMax: 0.7, // rad cap on that bend, each axis (was 0.5: a steeper change than that jerked the body by the rest)
+    sideStiffness: 20.0, // ω² of the bend toward the heels or toes coming back — ω ≈ 4.5 rad/s, slower than landStiffness: met with a sudden side slope the rider stays upright over a board tipped under them, and only comes round to it if it lasts. What the felt lean takes over, the hips give back. 0: older rule, landStiffness on both axes and no hand-over
     landFold: 1.8, // rad of fold at the hips per m of landing absorb (absorbPerImpact): the chest comes over the knees. 0: off
     landStiffness: 60.0, // ω² of the bend's and the fold's spring — ω ≈ 7.7 rad/s; damped at chainDamping
     headLead: 0.18, // s, head looks where the board will be this far ahead

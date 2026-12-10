@@ -25,6 +25,8 @@
     "kit-check": "node scripts/kit-check.ts",
     "line-check": "node scripts/line-check.ts",
     "slash": "node scripts/slash-probe.ts",
+    "rail-lock": "node scripts/rail-lock-probe.ts",
+    "rollover": "node scripts/rollover-probe.ts",
     "obstacle-check": "node scripts/obstacle-check.ts",
     "hip-quarter": "node scripts/hip-quarter.ts",
     "redesign-check": "node scripts/redesign-check.ts",
