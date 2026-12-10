@@ -71,6 +71,50 @@ Each type below is a pattern that real spots share. Names are the common riders'
 Ordered by how useful each is as a first build. All are public places; build the architecture,
 leave out signage, logos and business names.
 
+### 0. Kouvola tunnel stairs — Kouvola sports park (twin down rails) · *first build*
+From *Storbis VI* (Storbis, 2006), around 19:12–19:17 on the Lost Snowboard Videos upload.
+Kalle's screenshots in `reference/kouvola/`. The kiosk sign reads "Kouvolan urheilupuiston …".
+
+**Layout (observed):** a pedestrian tunnel runs through an embankment. On each side of the
+tunnel portal, a stair flight climbs the embankment from flat ground to a short flat on top. On
+the tunnel side of each flight a concrete wing wall carries a guard rail: square steel tube,
+posts, mesh infill. The two flights mirror each other. Snowed grass slope beside the stairs on
+the outer side. Flat snow field at the bottom of both, school buildings and a grandstand with a
+truss roof behind; a tall office block on the other side.
+
+**How it's ridden (observed):** a shovelled snow pile on the top flat by the lamp post is the
+drop-in; short run across the top, ollie onto the rail, boardslide down, land on the flat field.
+The railing also runs flat over the portal; on the second side the rider pops on at the kink, so
+the ridden part is straight down. Outside the rail is the wing wall's full drop to the tunnel
+approach — that's the consequence that makes it read big.
+
+**Sizes (estimated from frames; measure on site or Street View):**
+
+| Part | Estimate |
+|---|---|
+| Stairs | 18–20 steps, riser ~0.16 m, tread ~0.35 m, ~25° |
+| Embankment height | ~3–3.5 m (tunnel clearance + deck) |
+| Rail | square tube ~50–60 mm, ~1.0 m above the nosing (guard rail, not handrail), ~7 m down |
+| Post spacing | ~2 m |
+| Stair width | ~2.5–3 m |
+| Top flat | ~3–4 m to the rail start |
+| Drop-in pile | ~1.5–2 m above the top flat |
+| Wing wall drop beside the rail | ~3 m at the top, to ground at the bottom |
+
+**Build in camber:**
+- Ground flat (pitch 0). Embankment as a ridge across the spot: flat top, snow slopes. The tunnel
+  isn't ridden; draw the portal as a dark recess in the wing walls, keep the embankment solid
+  (the heightfield can't hold a hole anyway).
+- Two stair flights (stairs primitive), wing walls as blocks, two rails mirrored, flat section
+  over the portal as a third rail segment — or the same rail as a flat-down.
+- Drop-in: a snow pile on the top flat. Its height sets the speed at the rail: tune that first.
+- Square rail: render-only profile. A square top locks a boardslide a bit more than a round one —
+  worth a param later, not now.
+- Context: kiosk, grandstand truss, school blocks, office tower as boxes.
+
+**Why first:** your own reference footage, a known place, one stair primitive plus existing
+rails and blocks, and the drop-in-from-a-pile is the simplest speed source. A winch isn't needed.
+
 ### 1. Hollywood High 16 — Los Angeles (down rail)
 The classic skate handrail: a 16-stair set with a handrail on Highland Avenue. Snowboarded with
 snow trucked from Mt. Baldy and a pallet drop-in
@@ -200,9 +244,18 @@ off line at the lip. That's the skill a winch spot asks for.
 
 A spot then picks drop-in, winch or both. Rail Gardens-type sloped spots need neither.
 
-**Order:** stairs + drop-in → Hollywood-High-type down rail → ride it until it feels right →
+**Order:** stairs + drop-in → Kouvola tunnel stairs → ride it until it feels right →
 kinked rail → ledge → winch (flat ledge or up rail) → Helsinki Cathedral build → double kink. One spot at a time; each gets a
 bot check in the style of `kit-check` before the next.
 
 **Milestone note:** this is park content (milestone 7). Milestone 6 (wallrides + butters) has not
 been marked passed.
+
+## Kouvola reference frames
+
+![Top: kiosk, rail start, snow beside the stairs (Storbis VI, 19:12)](reference/kouvola/01-top-drop-in-pile.jpg)
+![Boardslide down the tunnel-side rail](reference/kouvola/02-boardslide-tunnel-side.jpg)
+![Runout: flat field, grandstand, school (19:17)](reference/kouvola/03-runout-flat-field.jpg)
+![Other side: rail flat over the portal, pop on at the kink](reference/kouvola/04-other-side-rail-over-wall.jpg)
+![Other side: boardslide above the wing wall](reference/kouvola/05-other-side-boardslide.jpg)
+![Runout buildings](reference/kouvola/06-runout-buildings.jpg)
