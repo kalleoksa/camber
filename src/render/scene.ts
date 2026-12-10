@@ -1341,10 +1341,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         }
         // An air shifty is the body splitting, not the board turning under a still one: the
         // hips go part of the way with the board and the shoulders counter-rotate against it.
-        // Not the speed check's skid (shiftPivot), where the body stays down the line.
-        if (view.mode === 'airborne' && view.shiftPivot === 0) {
-          drivers.hipYaw += drivers.shifty * params.rig.shiftyHipFollow;
-          drivers.spineTwist -= drivers.shifty * (params.rig.shiftyHipFollow + params.rig.shiftyCounter);
+        // Not the speed check's skid (shiftPivot), where the body stays down the line — but a
+        // slash lands in that skid from the air, and the body comes back as its pivot settles.
+        const split = view.mode === 'airborne' ? (view.shiftPivot === 0 ? 1 : 0) : view.skidOffset !== 0 ? 1 - view.shiftPivot : 0;
+        if (split > 0) {
+          drivers.hipYaw += drivers.shifty * params.rig.shiftyHipFollow * split;
+          drivers.spineTwist -= drivers.shifty * (params.rig.shiftyHipFollow + params.rig.shiftyCounter) * split;
         }
       }
       if (pinZ !== 0) {

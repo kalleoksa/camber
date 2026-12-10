@@ -115,6 +115,8 @@ export type RiderState = {
   reverted: boolean;
   /** The right stick has been near centre since touchdown, so a flick now is meant. */
   stickArmed: boolean;
+  /** This landing put a held shifty down as a skid (`land.slashAir`): the right stick, still held from the air, goes on being the skid through the landing window. Not hashed: what it does is the skid's swing and the speed, which are. */
+  slash: boolean;
   /** Riding tail first, latched with `ground.switchSpeed` of hysteresis. The sticks follow it. */
   switchRide: boolean;
   grip: number; // 0 = hand at rest, 1 = locked to the board
@@ -194,6 +196,7 @@ export function createRiderState(spawn: Spawn): RiderState {
     saveable: false,
     reverted: false,
     stickArmed: false,
+    slash: false,
     switchRide: false,
     grip: 0,
     tweak: 0,
@@ -275,6 +278,7 @@ export function resetRiderState(state: RiderState): void {
   state.saveable = false;
   state.reverted = false;
   state.stickArmed = false;
+  state.slash = false;
   state.switchRide = false;
   state.grip = 0;
   state.tweak = 0;
@@ -346,6 +350,7 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.saveable = src.saveable;
   dst.reverted = src.reverted;
   dst.stickArmed = src.stickArmed;
+  dst.slash = src.slash;
   dst.switchRide = src.switchRide;
   dst.grip = src.grip;
   dst.tweak = src.tweak;

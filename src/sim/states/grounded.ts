@@ -783,6 +783,8 @@ function aimAtTravel(state: RiderState, params: Params, n: Vec3, hip: number): v
  * `land.revertAngle` further; pushed the way that lines a sketchy-for-rotation landing up,
  * it is saved to clean and the speed it cost comes back. Stick right turns the board as a
  * toe edge does (heading down), mirrored riding switch like the edges.
+ * A slash (`land.slashAir`) holds the same stick through the landing: told apart because a
+ * flick only counts once the stick has been back near centre, which a held one never has.
  */
 function landingWindow(state: RiderState, input: InputSnapshot, params: Params, n: Vec3): void {
   const l = params.land;
@@ -800,6 +802,7 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
     if (off * turn > 0) {
       state.landing = 'clean';
       state.saveable = false;
+      state.slash = false; // the stick is the save now, not the skid the board landed in
       state.skid = 0;
       const keep = 1 - l.sketchySpeedLoss;
       if (keep > 1e-3) {
@@ -824,5 +827,6 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
     state.skid = (turn > 0 ? 1 : -1) * Math.sqrt(2 * l.skidDecel * angle);
     state.reverted = true;
     state.saveable = false;
+    state.slash = false;
   }
 }

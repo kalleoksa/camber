@@ -216,6 +216,13 @@ export const params = {
     revertStick: 0.6, // right-stick X past which the flick counts
     save: 1, // 1: a landing sketchy only for its rotation is saved to clean by a right-stick counter-push in the landing window
     saveStick: 0.5, // right-stick X past which the counter-push counts
+    // The slash (two sticks, with ground.skidAngle on): off a small air a shifty still held at
+    // contact isn't judged — the board lands across the travel as the skid it already is, the
+    // right stick goes on holding it, and it scrubs, turns and comes back in line as a skid
+    // does. Small is the air's time: all of the shifty up to slashAir, less of it over the
+    // next slashFade, none past that — there the rest of the angle is judged as before.
+    slashAir: 1.6, // s of air a held shifty still lands out of as a slash — every pop off flat snow, not a kicker. 0: older rule, a shifty at contact is always judged
+    slashFade: 0.6, // s past slashAir over which the slash fades out: what it no longer takes is judged, so a little too big is sketchy and a kicker still a bail
   },
   bail: {
     drag: 16.0, // m/s² while tumbling
@@ -454,6 +461,7 @@ export const params = {
     skidRate: 8, // 1/s it swings round and back
     skidEdge: 0.5, // edge it shows at full skid, of full
     skidSpray: 0.6, // spray, as m/s² of scrub per m/s of speed at full skid
+    slashSettle: 8, // 1/s a slash, landed, goes from the air shifty's shape (board about its centre, hips round with it) to the skid's (tail round the front binding, body down the line). 0: at once
     thigh: 0.44, // m
     // The arm kept off the legs (rig.ts clearLegs): dressed radii, and how much of the overlap is pushed out.
     armClear: 1, // 0..1 of an arm–leg overlap pushed out, elbow fully, the hand by what it isn't yet gripping. 0: off

@@ -85,10 +85,13 @@ export function tick(
   // Two sticks: the speed check is the right stick sideways, a skid, signed toward the side
   // it pushes the tail. Not in the landing window, where the same stick reverts and saves,
   // nor on a butter when that stick turns it.
+  // A slash is the exception in that window: the stick held from the air is still the skid it
+  // landed in, until a flick there turns the landing into a revert or a save (grounded.ts).
   if (two) {
     const v = state.velocity;
     const butter = pressLeft && onSnow ? butterAmount(state.stance, Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), params) : 0;
-    state.brake = state.absorb > 0 ? 0 : input.rx * (1 - butter);
+    const window = state.absorb > 0 && !state.slash;
+    state.brake = window ? 0 : input.rx * (1 - butter);
   } else state.brake = input.lt;
 
   // The baseline takeoff measures the spin whip against — "the carve you are already

@@ -89,6 +89,7 @@ const TWO_STICK: [string, string, string][] = [
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],
   ['Turn slowly (no spin)', 'In the air with no spin on, left stick ← → held — lines a straight air up with the landing', 'A / D'],
   ['Shifty', 'Right stick ← → in the air, no bumper', '← / →'],
+  ['Slash', 'Off a small air, keep holding the shifty through the landing — the board lands across as a skid. Ease the stick back and it comes in line', 'hold ← / →'],
   ['Nose / tail poke', 'Right stick ↑ ↓ in the air, no bumper — bring it back before you land', '↑ / ↓'],
   ['Grab', 'Hold L1 (front hand) or R1 (back hand) + right stick', 'Q / E + arrows'],
   ['Tweak', 'Push the right stick all the way', '+ Shift'],

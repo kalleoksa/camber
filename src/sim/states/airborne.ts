@@ -580,6 +580,19 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
 
   state.impact = Math.abs(dot(v, n));
 
+  // The slash: off a small air the shifty isn't judged — the board comes down across the
+  // travel as the skid it lands in (`skidOffset`, which the right stick goes on holding).
+  // All of it up to `land.slashAir` of air, less over the next `slashFade`, and what is left
+  // is judged with the rest of the board. Not onto a wall, which has no skid.
+  const l = params.land;
+  let slash = 0;
+  if (l.slashAir > 0 && params.input.scheme > 0 && params.ground.skidAngle > 0 && !onWall && state.shifty !== 0) {
+    const over = state.airTime - l.slashAir;
+    const share = over <= 0 ? 1 : l.slashFade > 0 ? Math.max(0, 1 - over / l.slashFade) : 0;
+    slash = state.shifty * share;
+    state.shifty -= slash;
+  }
+
   // A method still hanging off axis at contact fails θ and φ both — hold it for style,
   // pull it back in time, or eat it.
   composeBoard(composed, state, params);
@@ -627,6 +640,7 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   state.saveable = false;
   state.reverted = false;
   state.stickArmed = false;
+  state.slash = false;
   if (!broken && !hard && theta < params.land.clean && phi < params.land.rollClean) {
     state.landing = 'clean';
   } else if (!broken && theta < params.land.sketchy && phi < params.land.rollSketchy) {
@@ -664,6 +678,12 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   // A positive turn about the normal raises heading, so it goes in as is.
   rotate(spinWorld, state.spinFrame, state.spinAxis);
   state.skid = wall ? 0 : params.land.skidCarry * state.spinRate * dot(spinWorld, n);
+
+  // Stood up: the part of the shifty the slash took is the skid's swing from the first tick.
+  if (slash !== 0 && !wall) {
+    state.skidOffset = slash;
+    state.slash = true;
+  }
 
   state.mode = wall ? 'walled' : 'grounded';
   state.airTime = 0;
