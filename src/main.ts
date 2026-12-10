@@ -120,6 +120,7 @@ const [spawnX, spawnZ] = custom ? [at[0] ?? 0, at[1] ?? 0] : [layout.spawn.x, la
 let spawn: Spawn = {
   position: { x: spawnX, y: terrain.sample(spawnX, spawnZ, createContact()).height + 1.5, z: spawnZ },
   heading: custom && at.length === 3 ? Math.PI - ((at[2] ?? 0) * Math.PI) / 180 : layout.spawn.heading,
+  ...(!custom && layout.spawn.speed ? { speed: layout.spawn.speed } : {}),
 };
 
 const state = createRiderState(spawn);

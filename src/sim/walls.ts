@@ -19,6 +19,9 @@ export type PanelConfig = {
   side: 1 | -1;
   foot: number; // m the bottom edge sits above the snow at its base (the ramp's top included)
   ramp?: { height: number; length: number }; // snow ramp at the foot on the ridden side
+  /** m up the face at the far end, when the top slopes (a wing wall falling with its stairs); `height` is then the near end's. */
+  heightEnd?: number;
+  color?: number; // render only: 0xRRGGBB of the face; plywood when absent
 };
 
 /** World-space panel, built once: base corner P0, unit along `a`, up the face `e`, normal `n` (out of the ridden face). */
@@ -36,8 +39,14 @@ export type Panel = {
   ny: number;
   nz: number;
   length: number; // m along `a`
-  height: number; // m along `e`
+  height: number; // m along `e` at the start
+  heightEnd: number; // m along `e` at the far end; the top is straight between
 };
+
+/** The face's top, m up it, at `along` m from its start. */
+export function panelTop(p: Panel, along: number): number {
+  return p.height + ((p.heightEnd - p.height) * along) / (p.length > 0 ? p.length : 1);
+}
 
 export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) => number): Panel {
   const s = dm.sin(cfg.yaw);
@@ -78,7 +87,7 @@ export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) =>
   nx = (nx / nl) * flip;
   ny = (ny / nl) * flip;
   nz = (nz / nl) * flip;
-  return { x0: cfg.x, y0, z0: cfg.z, ax, ay, az, ex, ey, ez, nx, ny, nz, length, height: cfg.height };
+  return { x0: cfg.x, y0, z0: cfg.z, ax, ay, az, ex, ey, ez, nx, ny, nz, length, height: cfg.height, heightEnd: cfg.heightEnd ?? cfg.height };
 }
 
 /**
@@ -87,7 +96,7 @@ export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) =>
  * Its roof is a raised flat in the terrain height (terrain.ts), ridden like snow. `ramp`: a snow
  * ramp up to the roof against the uphill end (−axis), `length` m long (`blockRamp`).
  */
-export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number } };
+export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number }; color?: number /* render only */ };
 
 /** The four outward faces of a block, each a panel standing on the snow. */
 export function blockFaces(b: BlockConfig): PanelConfig[] {

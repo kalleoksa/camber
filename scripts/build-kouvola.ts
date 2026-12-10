@@ -1,0 +1,126 @@
+/**
+ * The Kouvola tunnel stairs (docs/street-spots-reference.md, spot 0), built as layouts:
+ * `node scripts/build-kouvola.ts` writes parks/kouvola.json (drop in off the snow pile at the
+ * top of each west rail) and parks/kouvola-winch.json (no piles; towed from the athletics field
+ * through the tunnel at the east rails). Every number is in SPOT below; the script only places.
+ *
+ * Frame: flat ground, +X north, −Z west (heading π faces west). A footpath runs north–south on an
+ * embankment; the tunnel runs east–west under it. Each mouth is an approach cut into the
+ * embankment, a white wing wall either side carrying a pale green railing down to the flat; south
+ * of the south wall a flight of stairs (snowed over), north of the north wall the bank itself.
+ * The railing runs on flat over the portal. The east mouth is the west one mirrored.
+ */
+import { writeFileSync } from 'node:fs';
+import type { FeatureSpec, Layout } from '../src/park/layout.ts';
+import type { RailConfig } from '../src/sim/rails.ts';
+
+const SPOT = {
+  z: -70, // m, the path's centre line: 90 m of flat east of it (the athletics field), 130 m west
+  ground: { length: 200, width: 200 }, // flat; the banks start 40 m out either side
+  bank: { height: 3.2, top: 4, run: 6.8, length: 90, taper: 10 }, // 19 treads × 0.35, 20 risers × 0.16: ~25°
+  cut: 6, // m between the wing walls
+  wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
+  portal: 0x15181c, // the tunnel's dark
+  rail: { above: 1.0, end: 0.8, flat: 0.5, size: 0.055, color: 0xa9c9a4, posts: 2 }, // m above the wall top, at the bottom end, onto the path
+  stairs: { width: 2, steps: 19 }, // south of the south wall
+  pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
+  kiosk: { depth: 1.6, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile
+  // Context, all solid: the athletics stadium's west stand (east, north of the run-up), the old
+  // baseball stand (west, south of the run-out), the school (west, north). x, dz from the path, size.
+  context: [
+    { name: 'athletics stand', x: 30, dz: 16, width: 30, length: 8, height: 7, color: 0x8d8f8a },
+    { name: 'baseball stand', x: -28, dz: -30, width: 26, length: 6, height: 5, color: 0x9a7b5c },
+    { name: 'school', x: 30, dz: -45, width: 24, length: 20, height: 9, color: 0xc9b89a },
+  ],
+};
+
+const b = SPOT.bank;
+const half = SPOT.cut / 2;
+const railX = half + SPOT.wall.thickness / 2;
+
+/** One mouth's parts: `side` +1 west (−Z), −1 east. `rails`: its two railings ridden. */
+function mouth(side: 1 | -1, group: number): FeatureSpec[] {
+  const edge = SPOT.z - side * (b.top / 2); // the path's edge above the portal
+  const toe = SPOT.z - side * (b.top / 2 + b.run);
+  const yaw = side > 0 ? 0 : Math.PI; // a wall's axis runs out from the portal
+  const parts: FeatureSpec[] = [];
+  const wall = (x: number, face: 1 | -1): FeatureSpec => ({
+    kind: 'panel',
+    // Its top just under the bank behind it, so a rider on the bank isn't taken for one inside the wall.
+    cfg: { x, z: edge, yaw, length: b.run, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, color: SPOT.wall.color },
+    meta: { type: 'wing wall', group },
+  });
+  // Faces look into the cut: the north wall's toward −X. At yaw π "across" is −X, so the sign flips.
+  parts.push(wall(half, side > 0 ? -1 : 1), wall(-half, side > 0 ? 1 : -1));
+  parts.push({
+    kind: 'panel',
+    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, color: SPOT.portal },
+    meta: { type: 'portal', group },
+  });
+  const r = SPOT.rail;
+  const look = { size: r.size, color: r.color, posts: r.posts, fence: true };
+  for (const x of [railX, -railX]) {
+    const cfg: RailConfig = {
+      points: [
+        [x, r.above, edge + side * r.flat],
+        [x, r.above, edge],
+        [x, r.end, toe + side * 0.2],
+      ],
+      look,
+    };
+    parts.push({ kind: 'rail', cfg, meta: { type: 'handrail', group } });
+  }
+  // Over the portal, flat: where the crowd stands.
+  parts.push({ kind: 'rail', cfg: { points: [[-railX, r.above, edge + side * 0.1], [railX, r.above, edge + side * 0.1]], look }, meta: { type: 'railing', group } });
+  const sx = -(railX + SPOT.wall.thickness / 2 + SPOT.stairs.width / 2);
+  parts.push({ kind: 'prop', cfg: { kind: 'stairs', x: sx, z: edge, yaw, width: SPOT.stairs.width, run: b.run, steps: SPOT.stairs.steps }, meta: { type: 'stairs', group } });
+  return parts;
+}
+
+/** The snow pile at the top of a west railing, against its kiosk: ride down it straight onto the rail. */
+function dropIn(x: number, group: number): FeatureSpec[] {
+  const p = SPOT.pile;
+  const k = SPOT.kiosk;
+  const front = SPOT.z + 0.4; // the kiosk's front, on the path's east half
+  const out = Math.sign(x) * (railX + p.offset);
+  return [
+    {
+      kind: 'shape',
+      // Heights merge by max from the ground, so the pile is measured from there: the path plus its own.
+      cfg: { kind: 'shelf', x: out, z: front, yaw: 0, height: b.height + p.above, rise: 0.05, top: p.top, face: p.face, width: p.width, taper: p.taper },
+      meta: { type: 'snow pile', group },
+    },
+    { kind: 'block', cfg: { x: out, z: front + k.depth / 2, yaw: 0, length: k.depth, width: k.width, height: k.height, color: k.color }, meta: { type: 'kiosk', group } },
+  ];
+}
+
+function spot(name: string, drop: boolean): Layout {
+  const features: FeatureSpec[] = [];
+  features.push({
+    kind: 'shape',
+    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut }] },
+    meta: { type: 'embankment', group: 1 },
+  });
+  features.push(...mouth(1, 1));
+  // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
+  // whose kiosks stand where the east railings top out.
+  if (!drop) features.push(...mouth(-1, 1));
+  else features.push(...mouth(-1, 1).filter((f) => f.kind !== 'rail' || f.meta?.type === 'railing'));
+  if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
+  SPOT.context.forEach((c, i) =>
+    features.push({ kind: 'block', cfg: { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, color: c.color }, meta: { type: c.name, group: 10 + i } }),
+  );
+  // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, facing the tunnel.
+  const spawn = drop ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } : { x: railX, z: SPOT.z + 40, heading: Math.PI };
+  return { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
+}
+
+for (const [file, layout] of [
+  ['kouvola.json', spot('kouvola', true)],
+  ['kouvola-winch.json', spot('kouvola-winch', false)],
+] as const) {
+  writeFileSync(new URL(`../parks/${file}`, import.meta.url), JSON.stringify(layout, null, 1) + '\n');
+  console.log(`parks/${file}: ${layout.features.length} features`);
+}
+
+export { SPOT };

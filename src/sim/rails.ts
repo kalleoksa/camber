@@ -10,6 +10,12 @@ export type RailConfig = {
   points: [number, number, number][];
   /** m across the top: set it and this is a box — caught across its width, easier to balance. */
   width?: number;
+  /**
+   * Render only — what it's drawn as, never what the sim catches (rail.captureRadius): a street
+   * railing's square tube and colour, a post every `posts` m down to the ground, chain-link
+   * fence under it. Without it, the park's 8 cm grey bar with a post at each point.
+   */
+  look?: { size?: number; color?: number; posts?: number; fence?: boolean };
 };
 
 /** World-space rail, built once. Flat arrays so queries on the tick path don't allocate. */

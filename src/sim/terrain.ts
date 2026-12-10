@@ -1,6 +1,6 @@
 import { normalize, vec3, type Vec3 } from './vec3.ts';
 import * as dm from './dmath.ts';
-import { inFrame, shapeProfile, turned, type ShapeConfig } from './features.ts';
+import { inFrame, shapeProfile, turned, type PropConfig, type ShapeConfig } from './features.ts';
 import { hipProfile, type HipShape } from './hip.ts';
 import { buildField, sampleField, type Field, type FieldConfig, type FieldSample } from './heightfield.ts';
 import { buildRail, type Rail, type RailConfig } from './rails.ts';
@@ -63,6 +63,8 @@ export type SlopeConfig = {
   field?: FieldConfig;
   /** Rollers, spines, side hits (features.ts). */
   shapes?: ShapeConfig[];
+  /** Render-only dressing (features.ts): the sim never reads it. */
+  props?: PropConfig[];
 };
 
 /**

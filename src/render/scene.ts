@@ -5,6 +5,7 @@ import type { Params } from '../sim/params.ts';
 import type { LandingRead, RiderMode, RiderState } from '../sim/state.ts';
 import type { HipConfig, KickerConfig, SlopeConfig, Terrain } from '../sim/terrain.ts';
 import { createContact } from '../sim/terrain.ts';
+import { railAt } from '../sim/rails.ts';
 import { length, vec3, type Vec3 } from '../sim/vec3.ts';
 import { boardAttitude, GRABS, grabAttitude } from '../sim/grabs.ts';
 import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
@@ -428,16 +429,45 @@ function downhillArrow(): THREE.Mesh {
   return new THREE.Mesh(geometry, material);
 }
 
-function railMeshes(terrain: Terrain): THREE.Group {
+/** Chain-link, one diamond a tile: drawn on a transparent canvas, repeated along the fence. */
+function chainLink(color: string): THREE.Texture {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, size / 2);
+    ctx.lineTo(size / 2, 0);
+    ctx.lineTo(size, size / 2);
+    ctx.lineTo(size / 2, size);
+    ctx.closePath();
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+const FENCE_MESH = 0.06; // m a chain-link diamond spans
+
+function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({ color: 0x8a939c, roughness: 0.35, metalness: 0.8 });
   const postMaterial = new THREE.MeshStandardMaterial({ color: 0x3a4148, roughness: 0.6 });
-  const size = 0.08;
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const contact = createContact();
   const boxMaterial = new THREE.MeshStandardMaterial({ color: 0x2f3a45, roughness: 0.5, metalness: 0.2 });
-  for (const rail of terrain.rails) {
+  terrain.rails.forEach((rail, r) => {
+    const look = cfg.rails?.[r]?.look;
+    const size = look?.size ?? 0.08;
+    // A street railing: painted steel, its posts the same paint.
+    const paint = look?.color !== undefined ? new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.55, metalness: 0.3 }) : undefined;
     // A box is a flat plate as wide as its top; a rail is a square bar.
     const across = rail.width > 0 ? rail.width : size;
     const thick = rail.width > 0 ? 0.15 : size;
@@ -445,21 +475,85 @@ function railMeshes(terrain: Terrain): THREE.Group {
       a.set(rail.x[i - 1] ?? 0, (rail.y[i - 1] ?? 0) - thick / 2, rail.z[i - 1] ?? 0);
       b.set(rail.x[i] ?? 0, (rail.y[i] ?? 0) - thick / 2, rail.z[i] ?? 0);
       const len = a.distanceTo(b);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), rail.width > 0 ? boxMaterial : material);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), rail.width > 0 ? boxMaterial : (paint ?? material));
       bar.position.copy(a).add(b).multiplyScalar(0.5);
       bar.lookAt(b);
       bar.castShadow = true;
       group.add(bar);
     }
-    // A post at each point, down to the snow.
-    for (let i = 0; i < rail.count; i++) {
-      const x = rail.x[i] ?? 0;
-      const z = rail.z[i] ?? 0;
-      const ground = terrain.sample(x, z, contact).height;
-      const h = Math.max(0.05, (rail.y[i] ?? 0) - thick - ground);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, 0.06), postMaterial);
-      post.position.set(x, ground + h / 2, z);
-      group.add(post);
+    // Posts: at each point, or every `posts` m along the rail; down to the snow.
+    const at: number[] = [];
+    if (look?.posts) {
+      const n = Math.max(1, Math.round(rail.length / look.posts));
+      for (let k = 0; k <= n; k++) at.push((rail.length * k) / n);
+    } else for (let i = 0; i < rail.count; i++) at.push(rail.cum[i] ?? 0);
+    const post = look?.posts ? size * 0.8 : 0.06;
+    const fence: number[] = [];
+    const uv: number[] = [];
+    for (const s of at) {
+      railAt(rail, s, railPos, railTan);
+      const ground = terrain.sample(railPos.x, railPos.z, contact).height;
+      const h = Math.max(0.05, railPos.y - thick - ground);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(post, h, post), paint ?? postMaterial);
+      mesh.position.set(railPos.x, ground + h / 2, railPos.z);
+      mesh.castShadow = true;
+      group.add(mesh);
+      fence.push(railPos.x, railPos.y - thick, railPos.z, railPos.x, ground + 0.05, railPos.z);
+      uv.push(s / FENCE_MESH / 4, (railPos.y - thick) / FENCE_MESH / 4, s / FENCE_MESH / 4, (ground + 0.05) / FENCE_MESH / 4);
+    }
+    if (look?.fence && at.length > 1) {
+      const index: number[] = [];
+      for (let k = 1; k < at.length; k++) {
+        const t0 = 2 * (k - 1);
+        index.push(t0, t0 + 1, t0 + 2, t0 + 1, t0 + 3, t0 + 2);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(fence, 3));
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geometry.setIndex(index);
+      geometry.computeVertexNormals();
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: chainLink('#7f9a86'), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6 }));
+      group.add(mesh);
+    }
+  });
+  return group;
+}
+const railPos = vec3();
+const railTan = vec3();
+
+/**
+ * A box from 0 to `length` along X, its bottom and top following `bottom`/`top` at each end
+ * (straight between), from `d0` to `d1` deep in Z: a slab whose top slopes, as a wing wall's does.
+ */
+function prism(length: number, bottom: [number, number], top: [number, number], d0: number, d1: number): THREE.BufferGeometry {
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const pos = geometry.attributes.position;
+  if (pos) {
+    for (let i = 0; i < pos.count; i++) {
+      const end = pos.getX(i) > 0 ? 1 : 0;
+      pos.setXYZ(i, end * length, pos.getY(i) > 0 ? top[end] : bottom[end], pos.getZ(i) > 0 ? d1 : d0);
+    }
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Stairs buried in snow (features.ts PropConfig): each nosing a concrete edge a few cm proud of the snow. */
+function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
+  const group = new THREE.Group();
+  const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.95 });
+  const contact = createContact();
+  for (const prop of cfg.props ?? []) {
+    const ax = Math.sin(prop.yaw);
+    const az = -Math.cos(prop.yaw);
+    for (let k = 0; k < prop.steps; k++) {
+      const s = ((k + 0.5) * prop.run) / prop.steps;
+      const x = prop.x + ax * s;
+      const z = prop.z + az * s;
+      const nosing = new THREE.Mesh(new THREE.BoxGeometry(prop.width, 0.06, 0.08), concrete);
+      nosing.position.set(x, terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height, z);
+      nosing.rotation.y = -prop.yaw;
+      group.add(nosing);
     }
   }
   return group;
@@ -488,14 +582,20 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     e.set(p.ex, p.ey, p.ez);
     n.set(p.nx, p.ny, p.nz);
     basis.makeBasis(a, e, n);
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(p.length, p.height, thick), wood);
+    const color = cfg.panels?.[i]?.color;
+    // Coloured: concrete, a wall, drawn as thick as a wall; plywood otherwise, capped.
+    const depth = color !== undefined ? 0.3 : thick;
+    const face = color !== undefined ? new THREE.MeshStandardMaterial({ color, roughness: 0.9 }) : wood;
+    const slab = new THREE.Mesh(prism(p.length, [0, 0], [p.height, p.heightEnd], -depth, 0), face);
     slab.quaternion.setFromRotationMatrix(basis);
-    slab.position.set(p.x0, p.y0, p.z0).addScaledVector(a, p.length / 2).addScaledVector(e, p.height / 2).addScaledVector(n, -thick / 2);
+    slab.position.set(p.x0, p.y0, p.z0);
     slab.castShadow = true;
+    slab.receiveShadow = true;
     group.add(slab);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(p.length, 0.08, thick + 0.04), cap);
+    if (color !== undefined) continue;
+    const top = new THREE.Mesh(prism(p.length, [p.height - 0.04, p.heightEnd - 0.04], [p.height + 0.04, p.heightEnd + 0.04], -thick - 0.02, 0.02), cap);
     top.quaternion.copy(slab.quaternion);
-    top.position.set(p.x0, p.y0, p.z0).addScaledVector(a, p.length / 2).addScaledVector(e, p.height).addScaledVector(n, -thick / 2);
+    top.position.set(p.x0, p.y0, p.z0);
     group.add(top);
   }
   // A block: its faces (the panels after the config's own, in blockFaces order: three, four
@@ -506,6 +606,8 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   let first = own;
   for (let k = 0; k < blocks.length; k++) {
     const count = blocks[k]?.ramp ? 3 : 4;
+    const tint = blocks[k]?.color;
+    const wallFace = tint !== undefined ? new THREE.MeshStandardMaterial({ color: tint, roughness: 0.9 }) : wall;
     const base = first;
     first += count;
     for (let f = 0; f < count; f++) {
@@ -515,7 +617,7 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       e.set(p.ex, p.ey, p.ez);
       n.set(p.nx, p.ny, p.nz);
       basis.makeBasis(a, e, n);
-      const side = new THREE.Mesh(new THREE.BoxGeometry(p.length, p.height, thick), wall);
+      const side = new THREE.Mesh(new THREE.BoxGeometry(p.length, p.height, thick), wallFace);
       side.quaternion.setFromRotationMatrix(basis);
       side.position.set(p.x0, p.y0, p.z0).addScaledVector(a, p.length / 2).addScaledVector(e, p.height / 2).addScaledVector(n, -thick / 2);
       side.castShadow = true;
@@ -565,10 +667,11 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const snow = new THREE.MeshStandardMaterial({ map: snowMap, roughness: 0.95, metalness: 0 });
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
-  let rails = railMeshes(terrain);
+  let rails = railMeshes(cfg, terrain);
   let panels = panelMeshes(cfg, terrain);
+  let props = propMeshes(cfg, terrain);
   let edges = edgeLines(cfg, terrain);
-  scene.add(slope.group, markers, rails, edges, panels);
+  scene.add(slope.group, markers, rails, edges, panels, props);
   let size = { width: cfg.width, length: cfg.length };
   // Pose mode: an arrow under the rider along the direction of travel, down the hill, to set
   // a grab's turn against.
@@ -995,13 +1098,14 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       }
       // Markers, rails and paint are cheap: rebuilt whole.
       const visible = markers.visible;
-      for (const g of [markers, rails, edges, panels]) disposeGroup(scene, g);
+      for (const g of [markers, rails, edges, panels, props]) disposeGroup(scene, g);
       markers = slopeMarkers(next, nextTerrain);
       markers.visible = visible;
-      rails = railMeshes(nextTerrain);
+      rails = railMeshes(next, nextTerrain);
       panels = panelMeshes(next, nextTerrain);
+      props = propMeshes(next, nextTerrain);
       edges = edgeLines(next, nextTerrain);
-      scene.add(markers, rails, edges, panels);
+      scene.add(markers, rails, edges, panels, props);
     },
 
     resize() {
