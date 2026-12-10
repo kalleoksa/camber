@@ -170,6 +170,14 @@ All are inside the planned winch range (6–13 m/s) but near its top — this is
 winch speed and let-go timing really matter. The pop onto the up rail starts from its bottom
 end, ~0.8 m above the snow, so it's an ollie onto a rail that is climbing.
 
+**Run-up: the athletics stadium.** The east mouth opens toward the track and football pitch —
+100 m+ of flat. Flat ground gives no speed by itself (friction only takes it away), so this is
+the winch's runway, not a drop-in: room for a long rope, a gentle pull (3 m/s² reaches 12 m/s
+in ~24 m and 4 s), and approaches from different angles to line up the north or south rail.
+Build it as flat ground with track paint and goals; the stand along the track's west side is
+context. If a drop-in without a winch is wanted here, the snowed stand terraces are the
+candidate — heights not measured yet.
+
 **Sim checks before building it:** `railed.ts` already slows the board on an up rail (gravity
 along the tangent, line 49), but nothing says what happens when `railSpeed` reaches zero on the
 way up — decide that (slide back down, or drop off the rail) before a winch spot exists. Catching
