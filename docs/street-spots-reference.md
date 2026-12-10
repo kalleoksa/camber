@@ -76,12 +76,17 @@ From *Storbis VI* (Storbis, 2006), around 19:12–19:17 on the Lost Snowboard Vi
 [youtu.be/Vm9XC_guKNM](https://youtu.be/Vm9XC_guKNM?t=1152). Location: [60.87139, 26.71234](https://maps.app.goo.gl/s1JJrQB55ek7yEet5).
 Kalle's screenshots in `reference/kouvola/`. The kiosk sign reads "Kouvolan urheilupuiston …".
 
-**Layout (observed):** a pedestrian tunnel runs through an embankment. On each side of the
-tunnel portal, a stair flight climbs the embankment from flat ground to a short flat on top. On
-the tunnel side of each flight a concrete wing wall carries a guard rail: square steel tube,
-posts, mesh infill. The two flights mirror each other. Snowed grass slope beside the stairs on
-the outer side. Flat snow field at the bottom of both, school buildings and a grandstand with a
-truss roof behind; a tall office block on the other side.
+**Layout (observed):** a pedestrian tunnel runs through an embankment. Its west mouth has a
+concrete wing wall on each side, and each wall carries a guard rail: square steel tube, posts,
+chain-link mesh, painted pale green. The railing also runs flat along the top, over the portal.
+The two sides are **not** mirrors:
+- **South side:** a stair flight runs down beside the wall, outside it. The rail sits between
+  the stairs and the tunnel approach (frames 1–3).
+- **North side:** no stairs. Behind the rail is the snowed embankment slope with bushes, at about
+  the height of the wall top. The wall's white-rendered face drops to the approach (frame 7, a
+  photo from the approach floor, looking at the north wall with the portal on the right).
+Flat ground at the bottom on the baseball-field side; the groundskeeper's kiosk on top; school
+buildings and the old baseball stand's truss roof behind.
 
 **How it's ridden (observed):** a shovelled snow pile on the top flat by the lamp post is the
 drop-in; short run across the top, ollie onto the rail, boardslide down, land on the flat field.
@@ -103,7 +108,7 @@ Both rails run east → west, down from the footpath to the flat on the baseball
 |---|---|
 | Wing walls / rails, horizontal run | ~6.5–7 m, east → west |
 | Tunnel approach between the walls | ~6 m wide |
-| Stair flight beside the south wall | ~6.8 m run, ~2 m wide |
+| Stair flight beside the south wall (north side has none) | ~6.8 m run, ~2 m wide |
 | Footpath on top (the "short flat") | ~3–4.5 m from the athletics stand's wall to the rail start |
 | Run-out west | 15 m+ of flat before the field (now built over by the new stand) |
 
@@ -283,3 +288,4 @@ been marked passed.
 ![Other side: rail flat over the portal, pop on at the kink](reference/kouvola/04-other-side-rail-over-wall.jpg)
 ![Other side: boardslide above the wing wall](reference/kouvola/05-other-side-boardslide.jpg)
 ![Runout buildings](reference/kouvola/06-runout-buildings.jpg)
+![North rail from the tunnel approach, portal on the right (Kalle's photo)](reference/kouvola/07-north-rail-from-approach.jpg)
