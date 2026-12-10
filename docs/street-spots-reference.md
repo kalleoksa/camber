@@ -85,6 +85,12 @@ The two sides are **not** mirrors:
 - **North side:** no stairs. Behind the rail is the snowed embankment slope with bushes, at about
   the height of the wall top. The wall's white-rendered face drops to the approach (frame 7, a
   photo from the approach floor, looking at the north wall with the portal on the right).
+- **Run-in:** a snow pile against the kiosk at the top of each rail (frame 8). The kiosk sits on
+  the embankment right above the portal; the flat railing over the portal is where people watch.
+- **Snow fills the stairs** to a smooth slope (frame 9) — the sim's "stairs as a slope" is true
+  to the spot, the steps are only visible where the snow is thin.
+- **North rail along its axis** (frame 8): slope and bushes level with the rail on the left, the
+  full wall drop into the snow-filled approach on the right.
 Flat ground at the bottom on the baseball-field side; the groundskeeper's kiosk on top; school
 buildings and the old baseball stand's truss roof behind.
 
@@ -289,3 +295,5 @@ been marked passed.
 ![Other side: boardslide above the wing wall](reference/kouvola/05-other-side-boardslide.jpg)
 ![Runout buildings](reference/kouvola/06-runout-buildings.jpg)
 ![North rail from the tunnel approach, portal on the right (Kalle's photo)](reference/kouvola/07-north-rail-from-approach.jpg)
+![North rail along its axis: slope left, wall drop right, run-in pile at the kiosk (Kalle's photo)](reference/kouvola/08-north-rail-along-axis.jpg)
+![South rail from the snowed-in stairs, kiosk and flat railing on top (Kalle's photo)](reference/kouvola/09-south-rail-snowed-stairs-kiosk.jpg)
