@@ -89,6 +89,11 @@ The railing also runs flat over the portal; on the second side the rider pops on
 the ridden part is straight down. Outside the rail is the wing wall's full drop to the tunnel
 approach — that's the consequence that makes it read big.
 
+**Aerial photos before the renovation:** Kouvola's city WMS
+(`https://kouvola.asiointi.fi/TeklaOGCWeb/WMS.ashx`, EPSG:3067) has layers `Ilmakuva 2004`,
+`Ilmakuva 2008`, `Ilmakuva 2014`, `Ilmakuva 2018 Kouvola`. The pin is at ETRS-TM35FIN
+E 484379, N 6748496. Google's imagery is after the renovation.
+
 **Sizes (estimated from frames; measure on site or Street View):**
 
 | Part | Estimate |
