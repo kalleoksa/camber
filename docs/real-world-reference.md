@@ -117,11 +117,12 @@ not real life and are not repeated here.
   (`sharp` in `scripts/import-dem.ts`: what stands out of the ground's shape 20 m wide, times `relief`). Softening
   less did almost nothing by itself — the 2 m survey is smooth — so the edges a satellite pair rounds off are put
   back by hand. `relief: 1` is the fan as surveyed.
-- **Fins, drawn:** every rib on the fan that stands 1.5 m or more out of the face carries a crest of snow along
-  its own crest line (`sharp.fin`): set 4 m high and 10 m through its foot, which on the game's ground — 2 m
-  between heights — stands about 2.7 m. Its ends taper over 6 m. A survey at 2 m can't hold one. Not on ground
-  over 42°.
-- **Its own rock line: 58–68°**, not the rule's 50–60°, **and no rock-sooner-on-ribs** (`rock` in
+- **Fins, drawn, and taller than life:** every rib on the fan that stands 1.5 m or more out of the face carries a
+  crest of snow along its own crest line (`sharp.fin`): 8 m high and 12 m through its foot, 53° sides, standing
+  6.5–7 m on the game's ground; its ends taper over 12 m. The survey, and a photo with a rider in it, put the
+  real ribs at 4–5 m from crest to trough (9–11 m the big ones) — the game's stand 13–15 m with their fins, by
+  choice. Not on ground over 42°.
+- **Its own rock line: 62–72°**, not the rule's 50–60°, **and no rock-sooner-on-ribs** (`rock` in
   `scripts/build-marushka.ts`; `FieldConfig.rock`, with `scour: 0`). Coastal Alaskan snow holds on walls a
   continental range sheds it from, and builds up on ribs where a dry range's are scoured: that is what a spine is.
   Under the rule as it stands the fins' edges were rock, and slipping off a crest was a crash.
@@ -133,7 +134,7 @@ not real life and are not repeated here.
   |---|---|
   | North-east fan | 680–700 m of fall in 1–1.2 km, 30–35° on average, 46–49° at the steepest |
   | Its ribs, as surveyed | 4–5 m from crest to trough (9–11 m the big ones), one every 55–100 m; the same on 4 March 2017 |
-  | Its ribs, in the game | 6.5–8 m from crest to trough (12–17 m the big ones), sides to 45–56°; 6 % of the fan over 50° (2 % as surveyed) |
+  | Its ribs, in the game | 6.5–8 m from crest to trough (12–17 m the big ones) before the fins, 13–15 m with them; 12 % of the fan over 50° (2 % as surveyed) |
   | North-west side | 330 m of fall in 560 m onto a bench; a guide's account of a run there gives "1,000 ft at 40°" |
   | Rock by the game's rule | a 63° step 100 m under where that party was set down; the bot's line starts 55 m along |
 
@@ -241,7 +242,7 @@ rock can't be ridden. The board on rock (`rock.bail`) is a crash; down on rock y
 and only get up on snow. Groomed piste never has rock.
 
 - **A ground can carry its own line** (`FieldConfig.rock`): those angles are a continental snowpack's. Marushka's is
-  58–68°, and with `scour: 0` its ribs are not read as scoured — coastal Alaskan snow sticks to far steeper walls
+  62–72°, and with `scour: 0` its ribs are not read as scoured — coastal Alaskan snow sticks to far steeper walls
   and builds on ribs, which is what a spine is (§1). Not cited: set so a rib's sides and a fin's edge stay snow.
 - **Open slopes** hold snow to about 45–55°. From 50 to 60° it sloughs frequently; above ~60° it sloughs
   continually and rock shows.

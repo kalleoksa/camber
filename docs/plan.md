@@ -592,5 +592,16 @@ crest counted where the line turns by more than 1.5 m:
      round: the snow builds on the rib.
    - Sizes tried, with the bot: 4 m × 8 m and 3 m × 8 m through the foot failed the same
      way before those two changes; 4 m × 10 m passes all four lines after them.
-5. Sluff, and a backdrop: the valleys round it are 8 m ground and nothing beyond.
-6. Which face the film rode is still not known; the wide-bowl photo is not matched.
+5. **Fins taller still (2026-12-10): "way taller in real life".** Now 8 m high and 12 m
+   through the foot, standing 6.5–7 m; with the rib under it a spine is 13–15 m from crest
+   to trough. That is past what the survey and the trip report's photo show for this
+   mountain (4–5 m, the big ones 9–11 m) — by choice, for how a spine wall reads.
+   - **The fin's shape was wrong, and height showed it.** Each node took its distance to
+     the crest from its own parabola; on a lopsided rib that stops fitting part-way down
+     the steep side, and the fin ended there in a wall (73° where 53° was set). Now the
+     crest line is found as points and each raises a cone, so the sides are straight
+     whatever the rib is like.
+   - **Rock line 62–72°** (was 58–68°): at the old one a trough line crossing a 7 m fin
+     crashes on its side. All four bot lines ride.
+6. Sluff, and a backdrop: the valleys round it are 8 m ground and nothing beyond.
+7. Which face the film rode is still not known; the wide-bowl photo is not matched.

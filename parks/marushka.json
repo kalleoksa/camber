@@ -21,16 +21,16 @@
    "patches": [],
    "dem": {
     "name": "marushka",
-    "checksum": "fa3963d5c293e130"
+    "checksum": "aa6fda439d5df63e"
    },
    "around": {
     "name": "marushka-around",
-    "checksum": "4436bfd4cac9ff4f"
+    "checksum": "3b626614ae60b90f"
    },
    "untracked": true,
    "rock": {
-    "from": 58,
-    "to": 68,
+    "from": 62,
+    "to": 72,
     "scour": 0
    }
   }

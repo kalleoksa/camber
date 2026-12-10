@@ -35,19 +35,21 @@ const RUNOUT = (3 * Math.PI) / 180; // rad over the powder's glide angle still c
 type LineDef = { name: string; cruise: number; join?: number; points: [number, number][] };
 
 const MARUSHKA = {
-  ground: { name: 'marushka', checksum: 'fa3963d5c293e130' }, // parks/ground/marushka.json; the import prints the checksum
-  around: { name: 'marushka-around', checksum: '4436bfd4cac9ff4f' }, // the valleys and the next ridges, at 8 m
+  ground: { name: 'marushka', checksum: 'aa6fda439d5df63e' }, // parks/ground/marushka.json; the import prints the checksum
+  around: { name: 'marushka-around', checksum: '3b626614ae60b90f' }, // the valleys and the next ridges, at 8 m
   length: 2100, // m along the zone: the west face's foot, over the ridge, to the fan's foot
   width: 1700, // m across: the top's south shoulder to the north ridge's end
   cell: 2, // m between heightfield nodes: the source's own, as nothing is built
-  // Where snow gives way to rock here: 58–68°, not the rule's 50–60° (`params.rock`). This is
+  // Where snow gives way to rock here: 62–72°, not the rule's 50–60° (`params.rock`). This is
   // coastal Alaska, where snow holds on walls a continental range sheds it from — a spine is that
   // snow. Under the rule's line a rib's sides and its fin's edge are rock on the upper fan, and a
   // rider who slips off a crest crashes on what is, there, the steepest snow on the hill.
   // `scour: 0`: the rule also shows rock sooner on a rib or an edge, as wind-scoured — true of a
   // dry range, and the opposite of a spine, which is snow built up on a rib. With fins 3 m tall
   // their edges were rock in specks by that alone, and the bot crashed on one 250 m down a crest.
-  rock: { from: 58, to: 68, scour: 0 },
+  // (58–68° held 3 m fins. With fins of 7 m, a trough line that crosses one crashes on its side
+  // at that; at 62–72° all four lines ride.)
+  rock: { from: 62, to: 72, scour: 0 },
   lines: [
     {
       // Off the ridge's middle and down the fan: 680 m of fall in 970 m, 35° on average and 49° at
@@ -183,7 +185,8 @@ function ride(l: LineDef): { ok: boolean; how: string; top: number; along: numbe
       inp.lx = Math.max(-1, Math.min(1, err * 2.5));
       if (speed > l.cruise) {
         const scrub = Math.min(1, (speed - l.cruise) * 0.8);
-        if (params.input.scheme > 0) inp.rx = scrub;
+        // Thrown side to side a few times a second: a skid held to one side turns the rider (ground.skidTurn).
+        if (params.input.scheme > 0) inp.rx = ((i >> 4) & 1) === 0 ? scrub : -scrub;
         else inp.lt = scrub;
       }
     }

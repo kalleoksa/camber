@@ -115,12 +115,12 @@ const SITES: Record<string, Site> = {
       snow: 1,
       relief: 1.5,
       across: 20,
-      // A fin 4 m high and 10 m through its foot on every rib that stands 1.5 m out or more: 39°
-      // sides on top of the rib's own, its ends tapered over 6 m. On the game's 2 m ground it
-      // stands about 2.7 m — a point that narrow loses a third between heights. (Set to 2 m high
-      // and 6 m through, it stood 1.5 m.) Off ground over 42°, where its edge would be rock even
-      // on this zone's line.
-      fin: { height: 4, width: 5, from: 1.5, taper: 6, slope: [24, 42] },
+      // A fin 8 m high and 12 m through its foot on every rib that stands 1.5 m out or more: 53°
+      // sides, its ends tapered over 12 m. It stands 6.5–7 m on the game's 2 m ground. The survey
+      // and a photo with a rider in it put the real ribs at 4–5 m from crest to trough, 9–11 m
+      // the big ones: this is taller than that on purpose, as a spine wall reads in films.
+      // Off ground over 42°, where its edge would be rock even on this zone's line.
+      fin: { height: 8, width: 6, from: 1.5, taper: 12, slope: [24, 42] },
       fade: 40,
       outline: [[450, -380], [320, -600], [210, -900], [0, -1015], [-300, -1025], [-960, -1000], [-960, -2200], [960, -2200], [960, -380]],
     },
@@ -250,15 +250,20 @@ function finsOn(fine: Float64Array, broad: Float64Array, fin: Fin): Float64Array
     const g = (a: number, b: number): number => rib[(j + b) * cols + i + a] ?? 0;
     return g(0, 0) * (1 - fu) * (1 - fv) + g(1, 0) * fu * (1 - fv) + g(0, 1) * (1 - fu) * fv + g(1, 1) * fu * fv;
   };
-  // Two passes. First how much of a fin each node's rib carries (0..1) and how far the node is
-  // from the crest; then that strength eased along and across, so a fin fades in and out over
-  // metres. Cut off where a rib stops qualifying, its end is a wall as tall as the fin.
-  const strength = new Float64Array(fine.length);
-  const side = new Float64Array(fine.length); // 0..1 down the fin's side: 1 on the crest
+  // First the crest lines, as points: every node within a few metres of a crest says where the
+  // crest is (the top of a parabola through three points of the rib's cross-section, along the
+  // contour) and how much of a fin the rib carries there (0..1). Then each point raises a cone
+  // round itself. The points lie closer than the nodes, so the cones run together into one
+  // ridge with straight sides. (Marking the highest nodes instead beads it: a row of cones.
+  // Taking each node's distance from its own parabola gives a fin with a wall down one side
+  // wherever a rib is lopsided, as the parabola stops fitting part-way down the steep side.)
+  const cone = new Float64Array(fine.length); // 0..1 down the fin's side: 1 on the crest
+  const strength = new Float64Array(fine.length); // of the crest point each node's cone came from
   const D = 2; // nodes either side the rib's cross-section is read over (4 m)
+  const reach = Math.ceil(fin.width / SRC) + 1;
   const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-  for (let j = 4; j < rows - 4; j++) {
-    for (let i = 4; i < cols - 4; i++) {
+  for (let j = reach + 4; j < rows - reach - 4; j++) {
+    for (let i = reach + 4; i < cols - reach - 4; i++) {
       const k = j * cols + i;
       const r = rib[k] ?? 0;
       if (r < fin.from * 0.5) continue;
@@ -267,26 +272,36 @@ function finsOn(fine: Float64Array, broad: Float64Array, fin: Fin): Float64Array
       const g = Math.hypot(gx, gy);
       const slope = (Math.atan(g) * 180) / Math.PI;
       if (slope < fin.slope[0] || slope > fin.slope[1]) continue;
-      // The rib's cross-section here, along the contour: a parabola through three points of it.
-      // Where it curves down, its top is the crest, and how far off that is is how far down the
-      // fin's side this node sits. (Marking the highest nodes instead beads the fin: a row of cones.)
       const cx = -gy / g;
       const cy = gx / g;
       const a = ribAt(i + cx * D, j + cy * D);
       const b = ribAt(i - cx * D, j - cy * D);
       const lean = (a - b) / (2 * D * SRC); // m per m across
       const curve = (a - 2 * r + b) / (D * SRC) ** 2; // 1/m: under 0 on a crest
-      if (curve > -0.0005) continue;
-      const off = Math.abs(lean / curve); // m to the crest
-      if (off >= fin.width) continue;
+      if (curve > -0.002) continue;
+      const toCrest = -lean / curve; // m along the contour to the parabola's top
+      if (Math.abs(toCrest) > 1.5 * SRC) continue; // only a node beside the crest knows where it is
       const peak = r + (lean * lean) / (-2 * curve); // the rib's height at its crest
-      side[k] = 1 - off / fin.width;
-      strength[k] = ease((peak - fin.from) / fin.from) * ease((-curve - 0.002) / 0.006) * Math.min(1, (slope - fin.slope[0]) / 5, (fin.slope[1] - slope) / 5);
+      const st = ease((peak - fin.from) / fin.from) * ease((-curve - 0.002) / 0.006) * Math.min(1, (slope - fin.slope[0]) / 5, (fin.slope[1] - slope) / 5);
+      if (st <= 0) continue;
+      const u = i + (cx * toCrest) / SRC;
+      const v = j + (cy * toCrest) / SRC;
+      for (let dj = -reach; dj <= reach; dj++) {
+        for (let di = -reach; di <= reach; di++) {
+          const c = 1 - (Math.hypot(i + di - u, j + dj - v) * SRC) / fin.width;
+          const n = k + dj * cols + di;
+          if (c > (cone[n] ?? 0)) {
+            cone[n] = c;
+            strength[n] = st;
+          }
+        }
+      }
     }
   }
   // Eased: the strength blurred `taper` m wide reads, well inside a fin, a known share of it (the
   // fin's band is 2 × width across), and half that at a fin's very end. From half to all of it,
-  // nothing to full height.
+  // nothing to full height: cut off where a rib stops qualifying, a fin's end is a wall as tall
+  // as the fin.
   const eased = soften(strength, fin.taper);
   let within = 0;
   let all = 0;
@@ -298,7 +313,7 @@ function finsOn(fine: Float64Array, broad: Float64Array, fin: Fin): Float64Array
   const out = new Float64Array(fine.length);
   for (let k = 0; k < out.length; k++) {
     const st = strength[k] ?? 0;
-    if (st > 0) out[k] = fin.height * st * ease((((eased[k] ?? 0) * all) / (within * st) - 0.5) * 2) * (side[k] ?? 0);
+    if (st > 0) out[k] = fin.height * st * ease((((eased[k] ?? 0) * all) / (within * st) - 0.5) * 2) * (cone[k] ?? 0);
   }
   return out;
 }
