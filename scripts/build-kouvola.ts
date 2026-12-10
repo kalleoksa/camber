@@ -25,6 +25,10 @@ const SPOT = {
   stairs: { width: 2, steps: 19 }, // south of the south wall
   pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
   kiosk: { depth: 1.6, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile
+  // The tow: the winch out west on the baseball field, the rope through the tunnel; the start on
+  // the athletics field east, in line with the north railing. m/s it tows to, m from the path.
+  winch: { dz: -40, speed: 12.5 },
+  start: { dz: 60 },
   // Context, all solid: the athletics stadium's west stand (east, north of the run-up), the old
   // baseball stand (west, south of the run-out), the school (west, north). x, dz from the path, size.
   context: [
@@ -47,14 +51,14 @@ function mouth(side: 1 | -1, group: number): FeatureSpec[] {
   const wall = (x: number, face: 1 | -1): FeatureSpec => ({
     kind: 'panel',
     // Its top just under the bank behind it, so a rider on the bank isn't taken for one inside the wall.
-    cfg: { x, z: edge, yaw, length: b.run, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, color: SPOT.wall.color },
+    cfg: { x, z: edge, yaw, length: b.run, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, retaining: true, color: SPOT.wall.color },
     meta: { type: 'wing wall', group },
   });
   // Faces look into the cut: the north wall's toward −X. At yaw π "across" is −X, so the sign flips.
   parts.push(wall(half, side > 0 ? -1 : 1), wall(-half, side > 0 ? 1 : -1));
   parts.push({
     kind: 'panel',
-    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, color: SPOT.portal },
+    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, retaining: true, color: SPOT.portal },
     meta: { type: 'portal', group },
   });
   const r = SPOT.rail;
@@ -111,8 +115,10 @@ function spot(name: string, drop: boolean): Layout {
     features.push({ kind: 'block', cfg: { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, color: c.color }, meta: { type: c.name, group: 10 + i } }),
   );
   // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, facing the tunnel.
-  const spawn = drop ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } : { x: railX, z: SPOT.z + 40, heading: Math.PI };
-  return { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
+  const spawn = drop ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } : { x: railX, z: SPOT.z + SPOT.start.dz, heading: Math.PI };
+  const layout: Layout = { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
+  if (!drop) layout.winch = { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed };
+  return layout;
 }
 
 for (const [file, layout] of [

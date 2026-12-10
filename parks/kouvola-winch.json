@@ -8,7 +8,7 @@
  },
  "spawn": {
   "x": 3.15,
-  "z": -30,
+  "z": -10,
   "heading": 3.141592653589793
  },
  "features": [
@@ -54,6 +54,7 @@
     "lean": 0,
     "side": -1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -73,6 +74,7 @@
     "lean": 0,
     "side": 1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -91,6 +93,7 @@
     "lean": 0,
     "side": -1,
     "foot": 0,
+    "retaining": true,
     "color": 1382428
    },
    "meta": {
@@ -217,6 +220,7 @@
     "lean": 0,
     "side": 1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -236,6 +240,7 @@
     "lean": 0,
     "side": -1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -254,6 +259,7 @@
     "lean": 0,
     "side": 1,
     "foot": 0,
+    "retaining": true,
     "color": 1382428
    },
    "meta": {
@@ -418,5 +424,10 @@
   }
  ],
  "lines": [],
- "links": []
+ "links": [],
+ "winch": {
+  "x": 0,
+  "z": -110,
+  "speed": 12.5
+ }
 }

@@ -7,6 +7,8 @@ import { butterAmount, stepGrounded } from './states/grounded.ts';
 import { stepRailed } from './states/railed.ts';
 import { stepPanel } from './states/walled.ts';
 import type { Terrain } from './terrain.ts';
+import { stepSkate } from './skate.ts';
+import { stepWinch } from './winch.ts';
 import { dampScalar } from './vec3.ts';
 
 /** One fixed sim step. Pure with respect to everything except `state`. */
@@ -89,6 +91,11 @@ export function tick(
       state.windUp = dampScalar(state.windUp, 0, params.air.windRelease, dt);
     }
   }
+
+  // The street-spot setup: tow, plant, start, push. Before the step, so the snow step takes
+  // what they add to the velocity onto the slope with everything else.
+  stepWinch(state, input, params, dt);
+  stepSkate(state, input, params, dt);
 
   const wasAir = state.mode === 'airborne';
   switch (state.mode) {

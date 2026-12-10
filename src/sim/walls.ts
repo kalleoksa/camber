@@ -21,6 +21,11 @@ export type PanelConfig = {
   ramp?: { height: number; length: number }; // snow ramp at the foot on the ridden side
   /** m up the face at the far end, when the top slopes (a wing wall falling with its stairs); `height` is then the near end's. */
   heightEnd?: number;
+  /**
+   * A retaining wall: ground behind it at its top, not a slab — a wing wall, a portal. A rider
+   * behind its face is on that ground, never inside the wall, so isn't pushed out through it.
+   */
+  retaining?: boolean;
   color?: number; // render only: 0xRRGGBB of the face; plywood when absent
 };
 
@@ -41,6 +46,7 @@ export type Panel = {
   length: number; // m along `a`
   height: number; // m along `e` at the start
   heightEnd: number; // m along `e` at the far end; the top is straight between
+  retaining: boolean;
 };
 
 /** The face's top, m up it, at `along` m from its start. */
@@ -87,7 +93,7 @@ export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) =>
   nx = (nx / nl) * flip;
   ny = (ny / nl) * flip;
   nz = (nz / nl) * flip;
-  return { x0: cfg.x, y0, z0: cfg.z, ax, ay, az, ex, ey, ez, nx, ny, nz, length, height: cfg.height, heightEnd: cfg.heightEnd ?? cfg.height };
+  return { x0: cfg.x, y0, z0: cfg.z, ax, ay, az, ex, ey, ez, nx, ny, nz, length, height: cfg.height, heightEnd: cfg.heightEnd ?? cfg.height, retaining: cfg.retaining === true };
 }
 
 /**

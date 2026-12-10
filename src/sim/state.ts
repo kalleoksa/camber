@@ -11,6 +11,8 @@ export type Spawn = {
   position: Vec3;
   heading: number;
   speed?: number; // m/s along the heading at the start (the park editor's "ride from here"); 0 when absent
+  /** A winch: where it stands (y the rope's height there) and the speed it tows to (0: winch.speed). Towed from the start when in reach. */
+  winch?: { x: number; y: number; z: number; speed: number };
 };
 
 /** The single source of truth. Everything render, audio and the panel read comes from here. */
@@ -133,10 +135,32 @@ export type RiderState = {
   resetLatch: boolean; // debounces the reset button
   popLatch: boolean; // true while RT is held past pop.trigger
   spawn: Spawn;
+
+  // The winch (winch.ts): planted or set by the spot, and whether its rope is pulling you.
+  winchSet: boolean;
+  winchX: number;
+  winchY: number;
+  winchZ: number;
+  winchSpeed: number; // m/s it tows to; 0: params.winch.speed
+  towed: boolean;
+  winchTaut: boolean; // the rope has pulled on the snow since you took it: leaving the snow now lets go (not the drop at the start)
+  winchHeld: number; // s X has been held
+  winchUsed: boolean; // this press of X has done its thing
+  startHeld: number; // s B has been held
+  pushTimer: number; // s until a held A pushes again (skating); counts down to 0
 };
 
+/** The start as it stands now, its own copy, with the winch where it is now: what a run recorded from here replays from. */
+export function spawnOf(state: RiderState): Spawn {
+  const s = state.spawn;
+  const out: Spawn = { position: copy(s.position), heading: s.heading };
+  if (s.speed) out.speed = s.speed;
+  if (state.winchSet) out.winch = { x: state.winchX, y: state.winchY, z: state.winchZ, speed: state.winchSpeed };
+  return out;
+}
+
 export function createRiderState(spawn: Spawn): RiderState {
-  return {
+  const state: RiderState = {
     tick: 0,
     mode: 'airborne',
     position: copy(spawn.position),
@@ -199,7 +223,20 @@ export function createRiderState(spawn: Spawn): RiderState {
     resetLatch: false,
     popLatch: false,
     spawn: spawn.speed ? { position: copy(spawn.position), heading: spawn.heading, speed: spawn.speed } : { position: copy(spawn.position), heading: spawn.heading },
+    winchSet: spawn.winch !== undefined,
+    winchX: spawn.winch?.x ?? 0,
+    winchY: spawn.winch?.y ?? 0,
+    winchZ: spawn.winch?.z ?? 0,
+    winchSpeed: spawn.winch?.speed ?? 0,
+    towed: false,
+    winchTaut: false,
+    winchHeld: 0,
+    winchUsed: false,
+    startHeld: 0,
+    pushTimer: 0,
   };
+  state.towed = state.winchSet; // on the rope from the start (winch.ts lets go out of reach)
+  return state;
 }
 
 /** Reachable from `tick()` via the reset button, so it writes in place (invariant 7). */
@@ -267,6 +304,13 @@ export function resetRiderState(state: RiderState): void {
   state.balanceVel = 0;
   state.railContact = 0;
   state.railContactVel = 0;
+  // The winch stays where it was planted; back at the start you're on its rope again.
+  state.towed = state.winchSet; // on the rope from the start (winch.ts lets go out of reach)
+  state.winchTaut = false;
+  state.winchHeld = 0;
+  state.winchUsed = false;
+  state.startHeld = 0;
+  state.pushTimer = 0;
 }
 
 /** Copy without allocating — the render loop keeps one previous-state buffer. */
@@ -332,6 +376,17 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.railContactVel = src.railContactVel;
   dst.resetLatch = src.resetLatch;
   dst.popLatch = src.popLatch;
+  dst.winchSet = src.winchSet;
+  dst.winchX = src.winchX;
+  dst.winchY = src.winchY;
+  dst.winchZ = src.winchZ;
+  dst.winchSpeed = src.winchSpeed;
+  dst.towed = src.towed;
+  dst.winchTaut = src.winchTaut;
+  dst.winchHeld = src.winchHeld;
+  dst.winchUsed = src.winchUsed;
+  dst.startHeld = src.startHeld;
+  dst.pushTimer = src.pushTimer;
 }
 
 /**
@@ -368,6 +423,6 @@ export function cloneRiderState(state: RiderState): RiderState {
     spinFrame: copyQuat(quat(), state.spinFrame),
     spinAxis: copy(state.spinAxis),
     airUp: copy(state.airUp),
-    spawn: { position: copy(state.spawn.position), heading: state.spawn.heading },
+    spawn: spawnOf(state),
   };
 }

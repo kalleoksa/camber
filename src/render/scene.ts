@@ -60,6 +60,7 @@ export type RiderView = {
   balance: number;
   slide: number;
   railContact: number;
+  push: number; // s left of the skating push under way (sim pushTimer), 0 when not pushing
 };
 
 function shortestAngleLerp(a: number, b: number, t: number): number {
@@ -105,6 +106,7 @@ const view: RiderView = {
   balance: 0,
   slide: 0,
   railContact: 0,
+  push: 0,
 };
 
 function lerpInto(out: Vec3, a: Vec3, b: Vec3, t: number): void {
@@ -152,6 +154,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.balance = prev.balance + (cur.balance - prev.balance) * alpha;
   view.slide = cur.slide;
   view.railContact = prev.railContact + (cur.railContact - prev.railContact) * alpha;
+  view.push = cur.pushTimer > 0 ? prev.pushTimer + (cur.pushTimer - prev.pushTimer) * alpha : 0;
   view.course =
     Math.abs(cur.velocity.x) + Math.abs(cur.velocity.z) > 1e-4
       ? Math.atan2(cur.velocity.x, cur.velocity.z)
@@ -856,6 +859,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.kneeSplay -= toe * r.toeKneeDrive;
     // Posture: the tuck folds the chest over the knees, standing tall straightens it.
     drivers.spineBend += view.posture > 0 ? view.posture * r.tuckFold : view.posture * r.tallFold;
+    // Skating: each push a dip and a lean over the front foot, up again by the next.
+    if (grounded && view.push > 0 && params.skate.interval > 0) {
+      const bob = Math.sin(Math.PI * Math.min(1, view.push / params.skate.interval));
+      drivers.hipY -= bob * r.pushDrop;
+      drivers.spineBend += bob * r.pushFold;
+    }
 
     const front = view.grabFront;
     const handEdge = anchor ? (front ? anchor.frontHandEdge : anchor.backHandEdge) : view.grabEdge;

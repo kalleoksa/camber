@@ -174,7 +174,7 @@ export function tryPanel(state: RiderState, params: Params, terrain: Terrain): b
     const ry = p.y - pnl.y0;
     const rz = p.z - pnl.z0;
     const d = rx * pnl.nx + ry * pnl.ny + rz * pnl.nz;
-    if (d > w.captureDist || d < -w.thickness) continue;
+    if (d > w.captureDist || d < (pnl.retaining ? 0 : -w.thickness)) continue;
     const along = rx * pnl.ax + ry * pnl.ay + rz * pnl.az;
     const up = rx * pnl.ex + ry * pnl.ey + rz * pnl.ez;
     if (along < 0 || along > pnl.length || up < -w.captureDist || up > panelTop(pnl, along)) continue;

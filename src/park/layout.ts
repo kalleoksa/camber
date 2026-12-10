@@ -18,6 +18,8 @@ export type Layout = {
   roll?: number; // generated: which re-roll of the seed this is (0 = the first try passed)
   ground: Ground;
   spawn: { x: number; z: number; heading: number; speed?: number }; // heading in rad, π = nose down the fall line; speed m/s along it (a hop off a drop-in)
+  /** A winch (street spots): runs start on its rope, towed toward it at `speed` m/s (winch.speed when absent). */
+  winch?: { x: number; z: number; speed?: number };
   features: FeatureSpec[];
   lines: LineSpec[];
   links: LinkSpec[];

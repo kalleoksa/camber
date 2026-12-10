@@ -95,6 +95,72 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
   expect(off.modes[0] === 'airborne' && off.landing !== 'bail' && !off.bail, `off the portal at 4 m/s: a drop into the approach (${off.modes.join('>')}, ${off.landing})`);
 }
 
+// 3. The tow (parks/kouvola-winch.json): from the start on the athletics field, the rope pulls
+// up to the spot's speed; let go (X, or a pop) and hit a line. Each line is swept over a few
+// timings — the bot isn't a rider — and passes when one of them is clean.
+type Tow = { line: number; letGo: number; pop: number; railPop?: { left: number; charge: number } };
+type TowLog = { rails: number[]; landing: string; bail: boolean; speedAtLetGo: number; air: boolean; distance: number };
+function tow(t: Terrain, layout: Layout, plan: Tow): TowLog {
+  const w = layout.winch;
+  if (!w) throw new Error('no winch');
+  const start = { x: plan.line, y: t.sample(plan.line, layout.spawn.z, c).height + 1.5, z: layout.spawn.z };
+  const s = createRiderState({ position: start, heading: layout.spawn.heading, winch: { x: w.x, y: t.sample(w.x, w.z, c).height + 1, z: w.z, speed: w.speed ?? 0 } });
+  const log: TowLog = { rails: [], landing: 'none', bail: false, speedAtLetGo: 0, air: false, distance: 0 };
+  for (let i = 0; i < 16 / TICK_DT; i++) {
+    const inp = neutralInput();
+    if (s.mode === 'railed') {
+      balance(s, inp);
+      const rail = t.rails[s.railIndex];
+      const left = rail ? (s.railDir > 0 ? rail.length - s.railS : s.railS) : 0;
+      if (plan.railPop && left > plan.railPop.left && left < plan.railPop.left + plan.railPop.charge * s.railSpeed) inp.rt = 1;
+    } else if (s.mode === 'grounded') {
+      holdLine(s, inp, plan.line);
+      const z = s.position.z;
+      const vz = Math.abs(s.velocity.z);
+      if (plan.pop > 0 && z > plan.letGo && z < plan.letGo + plan.pop * vz + 0.05) inp.rt = 1;
+      if (plan.pop === 0 && z < plan.letGo && z > plan.letGo - 0.3) inp.x = true;
+    }
+    const was = s.mode;
+    const towed = s.towed;
+    tick(s, inp, params, t, TICK_DT);
+    if (towed && !s.towed && log.speedAtLetGo === 0) {
+      log.speedAtLetGo = Math.hypot(s.velocity.x, s.velocity.z);
+      log.distance = start.z - s.position.z;
+    }
+    if (s.mode === 'railed' && log.rails[log.rails.length - 1] !== s.railIndex) log.rails.push(s.railIndex);
+    if (was === 'airborne' && s.mode === 'grounded' && log.speedAtLetGo > 0) {
+      log.air = true;
+      if (log.landing === 'none' || s.landing !== 'clean') log.landing = s.landing;
+    }
+    if (s.mode === 'bailed') log.bail = true;
+    if (s.mode === 'bailed' || s.position.z < SPOT_Z - 16) break;
+  }
+  return log;
+}
+const SPOT_Z = -70;
+{
+  const { layout, terrain } = load('kouvola-winch');
+  const target = layout.winch?.speed ?? params.winch.speed;
+  const plain = tow(terrain, layout, { line: 0, letGo: SPOT_Z + 15, pop: 0 });
+  expect(Math.abs(plain.speedAtLetGo - target) < 0.3, `tow: ${plain.speedAtLetGo.toFixed(1)} m/s after ${plain.distance.toFixed(0)} m, the spot's ${target} m/s; X lets go`);
+  const up = (rail: number): number => terrain.rails.findIndex((r) => Math.abs((r.x[0] ?? 0) - rail) < 0.01 && (r.z[0] ?? 0) > SPOT_Z && r.count === 3);
+  const down = (rail: number): number => terrain.rails.findIndex((r) => Math.abs((r.x[0] ?? 0) - rail) < 0.01 && (r.z[0] ?? 0) < SPOT_Z && r.count === 3);
+  const x = terrain.rails[0]?.x[0] ?? 3.15;
+  // Up the east railing on a 50-50 and off its top onto the path.
+  const upRail = [-59, -59.5, -60].map((letGo) => tow(terrain, layout, { line: x, letGo, pop: 0.3 }));
+  const upOk = upRail.find((l) => l.rails[0] === up(x) && !l.bail);
+  expect(upOk !== undefined, `up the east railing: ${upRail.map((l) => `[${l.rails.join(',')}] ${l.landing}`).join(' / ')}`);
+  // Up it, a short pop off the top over the path, down the west railing.
+  const gaps: TowLog[] = [];
+  for (const charge of [0.05, 0.1]) for (const left of [0.2, 0.5]) gaps.push(tow(terrain, layout, { line: x, letGo: -59.5, pop: 0.3, railPop: { left, charge } }));
+  const gapOk = gaps.find((l) => l.rails[0] === up(x) && l.rails[1] === down(x) && !l.bail && l.landing !== 'bail');
+  expect(gapOk !== undefined, `up, over the path, down the west railing: ${gaps.map((l) => `[${l.rails.join(',')}] ${l.landing}`).join(' / ')}`);
+  // Spine transfer: let go on the field, up the north bank, air the path, land the west bank.
+  const spines = [-56, -58].map((letGo) => tow(terrain, layout, { line: 8, letGo, pop: 0 }));
+  const spineOk = spines.find((l) => l.air && l.landing === 'clean' && !l.bail);
+  expect(spineOk !== undefined, `spine transfer over the path: ${spines.map((l) => `${l.air ? 'air' : 'rolled'} ${l.landing}`).join(' / ')}`);
+}
+
 if (failures.length) {
   console.error(`${failures.length} failed`);
   process.exit(1);

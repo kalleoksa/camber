@@ -55,6 +55,7 @@
     "lean": 0,
     "side": -1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -74,6 +75,7 @@
     "lean": 0,
     "side": 1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -92,6 +94,7 @@
     "lean": 0,
     "side": -1,
     "foot": 0,
+    "retaining": true,
     "color": 1382428
    },
    "meta": {
@@ -218,6 +221,7 @@
     "lean": 0,
     "side": 1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -237,6 +241,7 @@
     "lean": 0,
     "side": -1,
     "foot": 0,
+    "retaining": true,
     "color": 15131612
    },
    "meta": {
@@ -255,6 +260,7 @@
     "lean": 0,
     "side": 1,
     "foot": 0,
+    "retaining": true,
     "color": 1382428
    },
    "meta": {

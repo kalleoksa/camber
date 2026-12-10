@@ -17,6 +17,7 @@ import { neutralInput, quantizeInput } from './input/snapshot.ts';
 import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
 import { createSpray } from './render/effects.ts';
+import { createWinchView } from './render/winch.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
   blendToGrab,
@@ -49,6 +50,7 @@ import {
   copyRiderState,
   createRiderState,
   resetRiderState,
+  spawnOf,
   type RiderState,
   type Spawn,
 } from './sim/state.ts';
@@ -121,7 +123,15 @@ let spawn: Spawn = {
   position: { x: spawnX, y: terrain.sample(spawnX, spawnZ, createContact()).height + 1.5, z: spawnZ },
   heading: custom && at.length === 3 ? Math.PI - ((at[2] ?? 0) * Math.PI) / 180 : layout.spawn.heading,
   ...(!custom && layout.spawn.speed ? { speed: layout.spawn.speed } : {}),
+  ...winchOf(layout),
 };
+
+/** The layout's winch as a start's: standing on the snow, the rope a metre up. */
+function winchOf(l: Layout): Pick<Spawn, 'winch'> {
+  const w = l.winch;
+  if (!w) return {};
+  return { winch: { x: w.x, y: terrain.sample(w.x, w.z, createContact()).height + 1, z: w.z, speed: w.speed ?? 0 } };
+}
 
 const state = createRiderState(spawn);
 const previous = cloneRiderState(state);
@@ -194,6 +204,7 @@ view.resize();
 
 const spray = createSpray();
 view.scene.add(spray.object);
+const winchView = createWinchView(view.scene);
 
 // AudioContext can only start from a gesture, and the pad alone doesn't count as one.
 const audio = createAudioLayers();
@@ -456,6 +467,9 @@ function step(): void {
 }
 
 function startRun(latched: boolean): void {
+  // The start and the winch as they are now — B and X can move them mid-session — so the take
+  // replays from exactly here.
+  spawn = spawnOf(state);
   cursor = null;
   replaying = null;
   liveHashes = [];
@@ -606,6 +620,7 @@ function render(alpha: number): void {
     orbit.update(rider);
   } else {
     spray.update(rider, params, paused ? 0 : dt);
+    winchView.update(state, rider.position);
     chase.update(rider, params, dt);
     // Debug overview: high above and behind, looking down the hill past the rider, no fog.
     if (overview.on) {
@@ -924,7 +939,14 @@ function ride(from?: Spawn): void {
   const s = from ?? spawn;
   const p = s.position;
   spawn = { ...s, position: { x: p.x, y: terrain.sample(p.x, p.z, createContact()).height + (s.speed ? 0.3 : 1.5), z: p.z } };
-  state.spawn = spawn;
+  state.spawn = spawnOf({ ...state, spawn });
+  // The editor's winch is the one: placed, moved or removed there.
+  const w = winchOf(layout).winch;
+  state.winchSet = w !== undefined;
+  state.winchX = w?.x ?? 0;
+  state.winchY = w?.y ?? 0;
+  state.winchZ = w?.z ?? 0;
+  state.winchSpeed = w?.speed ?? 0;
   restart();
 }
 function showPanel(on: boolean): void {
