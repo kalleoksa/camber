@@ -776,6 +776,23 @@ export const params = {
     hipUpright: 1.0, // 0..1 over a hip: how far the camera's up comes back from the snow's normal to the world's. 0: older rule, it leans with whatever snow is underneath
     floor: 0.8, // m the camera is kept over the snow beneath it. Leaning with the snow it never gets this low; upright over a hip it would, behind a rider dropping off the table. 0: off
   },
+  // Fly mode (render/fly.ts): the free camera that moves the start. Render-side like the
+  // camera's; the sim reads none of it.
+  fly: {
+    height: 30.0, // m over the snow the camera starts at
+    pitch: 0.6, // rad below the horizon it starts looking, over flat snow — on a hill, whatever looks at the rider from as far back
+    speedPerHeight: 1.5, // 1/s: speed over the ground at full stick is this × the height over the snow — high up crosses a zone, low down places to a metre
+    speedMin: 3.0, // m/s at full stick, however low
+    speedMax: 500.0, // m/s at full stick, however high
+    zoomRate: 1.2, // 1/s: R2 / L2 fully pulled move the camera out from / in toward the marker by this share of the way there a second
+    heightMin: 2.0, // m the camera is kept over the snow, and as close as L2 brings it
+    heightMax: 400.0, // m over the snow, as far out as R2 takes it
+    follow: 8.0, // 1/s the camera's height settles over snow that rises or falls under it (never below heightMin)
+    lookRate: 1.8, // rad/s the view turns at full right stick
+    turnRate: 1.5, // rad/s L1 / R1 turn the start's facing off the fall line
+    markerSize: 0.12, // the marker's length as a share of its distance from the camera, so it reads from any height
+    markerMin: 1.5, // m, the marker's length up close — a board's
+  },
 };
 
 export type Params = typeof params;

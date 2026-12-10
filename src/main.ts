@@ -1,5 +1,5 @@
 import { createLoop, TICK_DT } from './core/loop.ts';
-import { padRawSummary, padSummary, pollGamepad, pollHelp, pollMark, pollPause, pollReplay, rumble } from './input/gamepad.ts';
+import { padRawSummary, padSummary, pollConfirm, pollFly, pollGamepad, pollHelp, pollMark, pollPause, pollReplay, rumble } from './input/gamepad.ts';
 import { mergeKeyboard } from './input/keyboard.ts';
 import {
   buildTake,
@@ -16,6 +16,7 @@ import {
 import { neutralInput, quantizeInput } from './input/snapshot.ts';
 import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
+import { createFly } from './render/fly.ts';
 import { createPowder, createSpray, createTracks } from './render/effects.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
@@ -117,14 +118,18 @@ async function generating(s: number): Promise<Layout> {
 
 let terrain = createSlope(slopeConfig);
 // &at=x,z[,deg] starts the run there instead, facing down the hill or `deg` off it (+ toward
-// +X) — for looking at one spot.
+// +X) — for looking at one spot. Fly mode (below) moves the start by writing the same thing.
 const at = (query.get('at') ?? '').split(',').map(Number);
 const custom = (at.length === 2 || at.length === 3) && at.every(Number.isFinite);
 const [spawnX, spawnZ] = custom ? [at[0] ?? 0, at[1] ?? 0] : [layout.spawn.x, layout.spawn.z];
-let spawn: Spawn = {
-  position: { x: spawnX, y: terrain.sample(spawnX, spawnZ, createContact()).height + 1.5, z: spawnZ },
-  heading: custom && at.length === 3 ? Math.PI - ((at[2] ?? 0) * Math.PI) / 180 : layout.spawn.heading,
-};
+/** The heading `at`'s `deg` stands for. */
+const atHeading = (deg: number): number => Math.PI - (deg * Math.PI) / 180;
+/** A start over the snow at (x, z), as it is now. */
+const startOver = (x: number, z: number, heading: number): Spawn => ({
+  position: { x, y: terrain.sample(x, z, createContact()).height + 1.5, z },
+  heading,
+});
+let spawn: Spawn = startOver(spawnX, spawnZ, custom && at.length === 3 ? atHeading(at[2] ?? 0) : layout.spawn.heading);
 
 const viewContact = createContact(); // the snow under the drawn rider, for what the camera asks of it
 const state = createRiderState(spawn);
@@ -419,15 +424,88 @@ const help = createControlsHelp((open) => {
 /** Pause pressed: with the sheet up it closes the sheet (and resumes), else it toggles. */
 function pausePressed(): void {
   if (help.isOpen()) help.toggle();
-  else togglePause();
+  else if (!flying) togglePause(); // fly mode holds the game itself, until it is left
 }
 addEventListener('keydown', (ev) => {
   const t = ev.target as HTMLElement | null;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
   if (editing) return;
   if (ev.key === 'p' || ev.key === 'P') pausePressed();
-  else if (ev.key === '.' && paused) stepOnce = true;
+  else if (ev.key === '.' && paused && !flying) stepOnce = true;
 });
+
+/**
+ * Fly mode (render/fly.ts): Square / X or F holds the game, as the controls sheet does, and
+ * flies the camera over the park with a marker on the snow where the view meets it. Cross / A
+ * or Enter makes that the start — written to the address as &at=x,z,deg and built from it the
+ * way a load would, so a reload starts there too and there is one idea of a start. Circle / B,
+ * Esc, or Square / F again leaves everything as it was. The pad and keys are read on the
+ * frame, into a snapshot of their own: nothing of it reaches the sim or a take.
+ */
+const fly = createFly(chase.camera, view.scene, (x, z) => terrain.sample(x, z, cameraContact).height, () => slopeConfig);
+const flyInput = neutralInput();
+const flyIdle = neutralInput(); // with the controls sheet over it, the camera holds still
+let flying = false;
+let pausedByFly = false;
+let sessionBeforeFly = '';
+
+function enterFly(): void {
+  if (flying || poseMode || editing) return;
+  if (instant) endInstant(); // a replay is not what gets held
+  flying = true;
+  pausedByFly = !paused;
+  if (!paused) togglePause();
+  sessionBeforeFly = readout.session;
+  readout.session = 'fly mode — Cross / A or Enter starts runs at the marker, Circle / B or Esc leaves';
+  view.scene.fog = null; // the whole park in view, as in the editor
+  const rider = interpolateRider(previous, state, 1);
+  fly.enter(rider.position.x, rider.position.z, params);
+}
+
+/** Out of fly mode: `set`, runs start at the marker from now on; else back to where the rider was. */
+function leaveFly(set: boolean): void {
+  if (!flying) return;
+  flying = false;
+  fly.leave();
+  view.scene.fog = overview.on ? null : sceneFog;
+  readout.session = sessionBeforeFly;
+  // Resumes if this is what held the game — and always for a new start, as riding from the editor does.
+  if ((set || pausedByFly) && paused) togglePause();
+  pausedByFly = false;
+  if (!set) {
+    chase.snap(interpolateRider(previous, state, 1), params);
+    return;
+  }
+  // Rounded to what the address carries, so this start and the one a reload builds are the same.
+  const round = (v: number): number => Math.round(v * 10) / 10 || 0;
+  const x = round(fly.spot.x);
+  const z = round(fly.spot.z);
+  const off = ((Math.PI - fly.spot.heading) * 180) / Math.PI;
+  const deg = round(off - 360 * Math.round(off / 360));
+  const rest = new URLSearchParams(location.search);
+  rest.delete('at');
+  const before = rest.toString();
+  history.replaceState(null, '', `${location.pathname}?${before ? `${before}&` : ''}at=${x},${z},${deg}${location.hash}`);
+  startFrom(startOver(x, z, atHeading(deg)));
+}
+
+// In the capture phase, so the sheet's own Esc is seen while the sheet is still open.
+addEventListener(
+  'keydown',
+  (ev) => {
+    const t = ev.target as HTMLElement | null;
+    if ((t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) || help.isOpen() || ev.repeat) return;
+    if (ev.code === 'KeyF' && !ev.metaKey && !ev.ctrlKey) {
+      if (flying) leaveFly(false);
+      else enterFly();
+    } else if (flying && ev.key === 'Escape') leaveFly(false);
+    else if (flying && ev.key === 'Enter') {
+      ev.preventDefault(); // not a click on whichever panel button has focus
+      leaveFly(true);
+    }
+  },
+  true,
+);
 
 function step(): void {
   // Pose mode disconnects gameplay entirely — the rider is frozen and the drivers are
@@ -673,7 +751,17 @@ let refreshCounter = 0;
 function render(alpha: number): void {
   if (pollPause() && !poseMode) pausePressed();
   if (pollHelp() && !poseMode) help.toggle();
-  if ((pollReplay() || pendingReplay) && !poseMode && !editing) {
+  // Every one read every frame, whoever takes the press: each keeps its own edge.
+  const circle = pollReplay();
+  const square = pollFly();
+  const cross = pollConfirm();
+  if (flying) {
+    // Under the controls sheet nothing of fly mode takes a press.
+    const free = !help.isOpen();
+    if (free && cross) leaveFly(true);
+    else if (free && (circle || square)) leaveFly(false);
+  } else if (square && !help.isOpen()) enterFly();
+  else if ((circle || pendingReplay) && !poseMode && !editing) {
     if (instant) endInstant();
     else startInstant();
   }
@@ -706,9 +794,10 @@ function render(alpha: number): void {
     orbit.update(rider);
   } else {
     spray.update(rider, params, paused ? 0 : dt, snow);
-    chase.update(rider, params, dt);
+    if (flying) fly.update(help.isOpen() ? flyIdle : mergeKeyboard(pollGamepad(flyInput), dt), params, dt);
+    else chase.update(rider, params, dt);
     // Debug overview: high above and behind, looking down the hill past the rider, no fog.
-    if (overview.on) {
+    if (overview.on && !flying) {
       chase.camera.position.set(rider.position.x, rider.position.y + 130, rider.position.z + 70);
       chase.camera.lookAt(rider.position.x, rider.position.y - 20, rider.position.z - 110);
     }
@@ -845,6 +934,7 @@ const panel = createPanel(params, readout, view.drivers, preview, feedback, {
   onInputOverlay: (on) => inputOverlay.setEnabled(on),
   onDressed: (on) => view.setDressed(on),
   onPoseMode: (on) => {
+    leaveFly(false);
     // Leaving pose mode mid-preview would leave a half-blended pose in the document.
     if (!on) {
       preview.play = false;
@@ -995,6 +1085,7 @@ let editor: Editor | undefined;
 let editing = false;
 async function edit(): Promise<void> {
   if (editing) return;
+  leaveFly(false);
   editor ??= (await import('./editor/editor.ts')).createEditor({
     scene: view.scene,
     canvas: view.renderer.domElement,
@@ -1027,7 +1118,15 @@ function ride(from?: Spawn): void {
   tracks.object.visible = true;
   showPanel(true);
   view.scene.fog = overview.on ? null : sceneFog;
-  const s = from ?? spawn;
+  startFrom(from ?? spawn);
+}
+/**
+ * Runs start at `s` from now on — Triangle / Y returns there — seated on the snow as it is
+ * now, and a new run begins there. The one way the start moves: the editor and fly mode both
+ * come through here.
+ */
+function startFrom(s: Spawn): void {
+  finishRun(); // the run so far keeps the start it was ridden from
   const p = s.position;
   spawn = { ...s, position: { x: p.x, y: terrain.sample(p.x, p.z, createContact()).height + (s.speed ? 0.3 : 1.5), z: p.z } };
   state.spawn = spawn;

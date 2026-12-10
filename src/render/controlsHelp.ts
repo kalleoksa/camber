@@ -14,6 +14,13 @@ const WALLRIDE: [string, string, string] = [
   'A / D, Space',
 ];
 
+/** Fly mode (render/fly.ts), the same on either mapping: it is not riding. */
+const MOVE_START: [string, string, string] = [
+  'Move the start',
+  'Square / X — the game holds and the camera flies over the park: left stick moves, right stick looks, R2 / L2 out / in (higher flies faster), L1 / R1 turn the arrow. Cross / A starts runs at the marker from then on; Circle / B leaves the start where it was',
+  'F — W A S D, arrows, Space / Shift, Q / E. Enter sets it, Esc leaves',
+];
+
 /** One-stick mapping (input.scheme 0): the left stick edges, presses and flips. */
 const ONE_STICK: [string, string, string][] = [
   ['Carve', 'Left stick ← →', 'A / D'],
@@ -34,6 +41,7 @@ const ONE_STICK: [string, string, string][] = [
   ['Rail slide', 'L1 / R1 on a rail', 'Q / E'],
   WALLRIDE,
   ['Reset', 'Triangle / Y', 'R'],
+  MOVE_START,
   ['Instant replay', 'B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
@@ -92,6 +100,7 @@ const TWO_STICK: [string, string, string][] = [
   ['Rail slide', 'Right stick ← → or L1 / R1 on a rail — turns the board across', '← / → or Q / E'],
   WALLRIDE,
   ['Reset', 'Triangle / Y', 'R'],
+  MOVE_START,
   ['Instant replay', 'B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],

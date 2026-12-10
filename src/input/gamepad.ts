@@ -298,6 +298,37 @@ export function pollHelp(): boolean {
   return edge;
 }
 
+let flyHeld = false;
+
+/**
+ * Square / X (standard button 2) pressed this frame: fly mode (render/fly.ts) in, and out again
+ * with nothing changed. Not input — the sim reads no face button but Triangle / Y, and like the
+ * pause this never reaches a take.
+ */
+export function pollFly(): boolean {
+  const pad = findPad();
+  if (!pad || pad.mapping !== 'standard') return false;
+  const down = pressed(pad, 2);
+  const edge = down && !flyHeld;
+  flyHeld = down;
+  return edge;
+}
+
+let confirmHeld = false;
+
+/**
+ * Cross / A (standard button 0) pressed this frame: in fly mode, the start goes where the
+ * marker is. Read every frame, in the mode or not, so a press held on the way in is not an edge.
+ */
+export function pollConfirm(): boolean {
+  const pad = findPad();
+  if (!pad || pad.mapping !== 'standard') return false;
+  const down = pressed(pad, 0);
+  const edge = down && !confirmHeld;
+  confirmHeld = down;
+  return edge;
+}
+
 /** Chrome's dual-rumble actuator; absent on Safari and Firefox, where rumble is skipped. */
 type Rumble = { playEffect(type: 'dual-rumble', p: { duration: number; strongMagnitude: number; weakMagnitude: number }): Promise<unknown> };
 

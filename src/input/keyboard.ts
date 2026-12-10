@@ -15,6 +15,10 @@ import type { InputSnapshot } from './snapshot.ts';
  *   R            Y — reset
  *   I            instant replay (read in main.ts: not input)
  *   P            pause (also the pad's Options/Start); . steps one tick while paused
+ *   F            fly mode, to move the start (read in main.ts: not input). In it the same keys
+ *                fly the camera through this merge, read by main.ts on the frame instead of the
+ *                tick: W A S D move, arrows look, Space / Shift out / in, Q / E turn the
+ *                arrow; Enter sets the start, Esc or F leaves it where it was
  *
  * Keys are digital, so the left stick ramps at `STICK_RATE` rather than snapping: an
  * instant full edge reads as a jerk, and a spin's whip is still a fraction of a second.
