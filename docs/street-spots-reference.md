@@ -152,10 +152,37 @@ Mapped against the code (`src/park/layout.ts`, `src/sim/rails.ts`, `src/sim/wall
 | **Rail look** | Posts at ~1.5–2 m spacing, steel colour, a render-only thickness separate from `rail.captureRadius`. Real scale first; exaggerate only if it doesn't read. |
 | **Context** | Untextured boxes for buildings and walls around the spot, flat-shaded concrete, brick, asphalt. No modelled meshes, no asset pipeline. |
 | **Landings** | Shovelled snow patch on flat; everything else hard surface. A hard-surface type that bails harder than snow is truthful but new — decide later. |
+| **Winch** | See below. Makes flat and uphill spots possible. |
 | **Spot switching** | Each spot is a layout under `parks/`, switched like parks today. |
 
+## Winch
+
+A winch opens spots a drop-in can't: flat plazas, flat ledges and flat bars, wallrides on a
+level street, and **up rails** and up-flat-down, which only exist in street riding because only
+a winch gets you up them. Real crews use homemade gas winches; the rider holds a rope handle,
+gets pulled to speed and lets go a few metres before the feature
+([Western Report](https://westernreport.fims.uwo.ca/?p=4395)).
+
+**Risk:** if the tow is automatic, the run-up becomes a cutscene and speed stops being the
+rider's problem. The skill in a real winch run is the line and the let-go — keep both in the
+player's hands.
+
+**Proposal (sim):**
+- A spot can have a winch: anchor point, rope length, target speed. Not a new state — a pull
+  added in `grounded.ts` while `towed` is set. The rider still carves and holds an edge; the rope
+  pulls toward the anchor, so a line off the rope's axis swings, as it does for real.
+- Pull is a velocity target along the rope with a capped acceleration, not a force spring
+  (kinematic controller, invariant 1). Estimated: target 6–10 m/s, reached in 3–5 s.
+- Let go with a button. Holding on past a marked distance before the anchor releases you anyway.
+  Airborne, railed or walled releases the rope.
+- Params: `winch.speed`, `winch.accel`, `winch.releaseMin`, all in `params.ts` and Tweakpane.
+- Render: rope line from hand to anchor, slack after release. Winch drawn as a box.
+- Determinism: winch state lives in `RiderState`; the let-go is an input; recorded takes replay.
+
+A spot then picks drop-in, winch or both. Rail Gardens-type sloped spots need neither.
+
 **Order:** stairs + drop-in → Hollywood-High-type down rail → ride it until it feels right →
-kinked rail → ledge → Helsinki Cathedral build → double kink. One spot at a time; each gets a
+kinked rail → ledge → winch (flat ledge or up rail) → Helsinki Cathedral build → double kink. One spot at a time; each gets a
 bot check in the style of `kit-check` before the next.
 
 **Milestone note:** this is park content (milestone 7). Milestone 6 (wallrides + butters) has not
