@@ -126,6 +126,7 @@ let spawn: Spawn = {
   heading: custom && at.length === 3 ? Math.PI - ((at[2] ?? 0) * Math.PI) / 180 : layout.spawn.heading,
 };
 
+const viewContact = createContact(); // the snow under the drawn rider, for what the camera asks of it
 const state = createRiderState(spawn);
 const previous = cloneRiderState(state);
 const recorder = createRecorder();
@@ -193,7 +194,8 @@ const trickText = createTrickText();
 const inputOverlay = createInputOverlay();
 let runTricks: { tick: number; text: string }[] = [];
 
-const chase = createChaseCamera(params);
+const cameraContact = createContact();
+const chase = createChaseCamera(params, (x, z) => terrain.sample(x, z, cameraContact).height);
 // Parks are full size, their features 1.63× the old: so is the coarse grid cell.
 const view = createScene(slopeConfig, terrain, chase.camera);
 let terrainSharp = false;
@@ -690,6 +692,7 @@ function render(alpha: number): void {
   }
 
   const rider = interpolateRider(previous, state, alpha);
+  rider.hip = terrain.sample(rider.position.x, rider.position.z, viewContact).hip;
   if (!poseMode) skid.apply(rider, params, dt);
   if (!poseMode && !paused) tracks.update(rider, terrain, params);
   const snow = poseMode ? 0 : powder.apply(rider, terrain, params, dt);

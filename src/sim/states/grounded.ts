@@ -83,7 +83,7 @@ export function stepGrounded(
     state.heading = wrapAngle(state.heading + state.skid * dt);
     const slow = params.land.skidDecel * dt;
     state.skid = Math.abs(state.skid) <= slow ? 0 : state.skid - (state.skid > 0 ? slow : -slow);
-    if (state.skid === 0) aimAtTravel(state, params, n);
+    if (state.skid === 0) aimAtTravel(state, params, n, contact.hip);
   } else if (state.absorb > 0) {
     // Finish off a landing correction, if one is pending, before the carve reads heading.
     const delta = wrapAngle(state.headingTarget - state.heading);
@@ -758,7 +758,12 @@ export function rideOff(state: RiderState, input: InputSnapshot, params: Params,
 const travel = vec3();
 
 /** Heading target onto the direction of travel, regular or switch, whichever is nearer. */
-function aimAtTravel(state: RiderState, params: Params, n: Vec3): void {
+function aimAtTravel(state: RiderState, params: Params, n: Vec3, hip: number): void {
+  // On a hip the board keeps the angle it was landed at (`land.hipSnap`, as at touchdown).
+  if (hip > 0 && params.land.hipSnap <= 0) {
+    state.headingTarget = state.heading;
+    return;
+  }
   travel.x = state.velocity.x;
   travel.y = state.velocity.y;
   travel.z = state.velocity.z;
@@ -802,7 +807,7 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
         state.velocity.y /= keep;
         state.velocity.z /= keep;
       }
-      aimAtTravel(state, params, n);
+      aimAtTravel(state, params, n, 0); // the rider's own push: it lines up on a hip too
       state.stickArmed = false; // the same push isn't also a revert
       return;
     }
@@ -811,7 +816,7 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
     // Far enough, the flick's way round, to stop lined up on the other stance; revertAngle
     // when there's no line to aim at. Then the rate that skids exactly that far to a stop
     // at skidDecel: ω² = 2·a·θ.
-    aimAtTravel(state, params, n);
+    aimAtTravel(state, params, n, 0);
     let need = wrapAngle(state.headingTarget + Math.PI - state.heading);
     if (turn > 0 && need < 0) need += 2 * Math.PI;
     if (turn < 0 && need > 0) need -= 2 * Math.PI;

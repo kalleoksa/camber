@@ -273,7 +273,7 @@ export function stepAirborne(
     axisY(upAfter, state.spinFrame);
     const square = dot(upAfter, contact.normal);
     if (square < 0 && upAfter.y < 0 && contact.surface === 'snow' && state.clearance + (square - 1) * (params.air.bodyReach > 0 ? params.air.bodyReach : params.air.comHeight) <= 0) {
-      land(state, params, contact.normal, false, contact.groomed);
+      land(state, params, contact.normal, false, contact.groomed, contact.hip);
       return;
     }
   }
@@ -282,7 +282,7 @@ export function stepAirborne(
 
   p.y = contact.height;
   state.clearance = 0;
-  land(state, params, contact.normal, contact.surface === 'wall', contact.groomed);
+  land(state, params, contact.normal, contact.surface === 'wall', contact.groomed, contact.hip);
 }
 
 /**
@@ -573,7 +573,7 @@ function composeBoard(out: Quat, state: RiderState, params: Params): Quat {
  * Design §6. The whole thing turns on two angles, and it is deliberately the only place
  * rotation is ever corrected. Resist adding a rotation-count check — the angle contains it.
  */
-function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groomed: number): void {
+function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groomed: number, hip: number): void {
   state.legDraw = 0;
   set(state.drawOffset, 0, 0, 0);
   const v = state.velocity;
@@ -646,7 +646,10 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   // Aim heading at the direction of travel, keeping switch if that is the near side.
   // Converged over the absorb window rather than teleported — an instant snap of up to
   // land.sketchy reads as the game rounding your trick off for you.
-  if (courseSpeed > params.ground.pivotSpeed) {
+  // Not on a hip (`land.hipSnap` 0): its landing turns the line of travel itself — falling
+  // speed becomes speed down the wall — and a board pulled onto that is turned a quarter
+  // turn for the rider, who was holding the angle they meant to land at.
+  if (courseSpeed > params.ground.pivotSpeed && !(hip > 0 && params.land.hipSnap <= 0)) {
     const courseHeading = planeHeading(course, n);
     const delta = wrapAngle(courseHeading - state.heading);
     state.headingTarget = wrapAngle(Math.abs(delta) > Math.PI / 2 ? courseHeading + Math.PI : courseHeading);

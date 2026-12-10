@@ -6,7 +6,7 @@ import * as dm from './dmath.ts';
  * axis from (x, z) — the axis points down the fall line at yaw 0 and turns toward +X as yaw
  * grows — and `w` metres across it.
  */
-export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig;
+export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig;
 
 /** A smooth bump across the run: pump it for speed or pop a small air off it. */
 export type RollerConfig = { kind: 'roller'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number };
@@ -74,6 +74,34 @@ export type WedgeConfig = { kind: 'wedge'; x: number; z: number; yaw: number; fa
  * `wall.minAngle` it is ridden as a carve, not a wallride: speed kept through a turn.
  */
 export type BermConfig = { kind: 'berm'; x: number; z: number; yaw: number; radius: number; sweep: number; side: 1 | -1; bank: number; height: number; taper: number };
+
+/**
+ * A hip (docs/hip-reference.md): up one face, over a crest, down another. The takeoff is a
+ * transition — one arc from the snow to `lipAngle` at `height` — `width` m wide, its far side
+ * cut. From the lip a table runs on at lip height for `crest` m. The landing is a wall off the
+ * table's `side` (+1: toward +X at yaw 0), starting at the lip's corner: steep at the crest
+ * (`wallAngle`), easing through one curve (`wallRadius`) to the snow, as a quarterpipe's wall
+ * does. It falls away `hipAngle` off the axis — 90° is square to the approach, less leans it
+ * on down the hill. The table's end drops the same way, for whoever flies its length, and the
+ * wall wraps round both ends of the crest like a cone's shoulder. With `paint`, the takeoff's
+ * edges, the lip and the crest are dyed.
+ */
+export type RidgeHipConfig = {
+  kind: 'ridgeHip';
+  x: number;
+  z: number;
+  yaw: number;
+  height: number;
+  lipAngle: number; // rad at the lip
+  width: number; // m of takeoff and table
+  crest: number; // m of table past the lip
+  side: 1 | -1 | 0; // which way the landing falls off the crest; 0: both ways, the table between them astride the axis
+  hipAngle: number; // rad between the axis and the way the wall falls
+  wallAngle: number; // rad at the top of the landing wall
+  wallRadius: number; // m, the wall's curve into the snow
+  taper: number; // m the cut side rolls off over
+  paint?: boolean;
+};
 
 type Profile = (x: number, z: number) => number;
 
@@ -196,6 +224,53 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
       return Math.max(0, top - out * fall);
     });
   }
+  if (cfg.kind === 'ridgeHip') {
+    const p = cfg;
+    const radius = p.height / (1 - dm.cos(p.lipAngle));
+    const lip = radius * dm.sin(p.lipAngle);
+    const end = lip + p.crest;
+    // The wall, `d` m out from the crest: a straight at its top angle, then one arc to the snow.
+    let r = p.wallRadius;
+    let arcRise = r * (1 - dm.cos(p.wallAngle));
+    if (arcRise > p.height) {
+      r = p.height / (1 - dm.cos(p.wallAngle));
+      arcRise = p.height;
+    }
+    const steep = dm.tan(p.wallAngle);
+    const straight = (p.height - arcRise) / steep; // m out, under the straight
+    const foot = straight + r * dm.sin(p.wallAngle);
+    const wall = (d: number): number => {
+      if (d >= foot) return 0;
+      if (d <= straight) return p.height - d * steep;
+      const u = foot - d;
+      return r - Math.sqrt(r * r - u * u);
+    };
+    const sinHip = dm.sin(p.hipAngle);
+    const cotHip = dm.cos(p.hipAngle) / sinHip;
+    return inFrame(p.x, p.z, p.yaw, (s, w) => {
+      if (s <= 0) return 0;
+      // + on a landing's side of its crest. One landing: the crest is the axis and the table
+      // lies the other way from it. Two: the table is astride the axis, a crest down each edge.
+      const u = p.side === 0 ? Math.abs(w) - p.width / 2 : w * p.side;
+      // The takeoff and the table, and their cut side.
+      const top = s < lip ? radius - Math.sqrt(radius * radius - s * s) : s <= end ? p.height : 0;
+      let h = u <= 0 ? top * smooth(1 - (-u - p.width) / p.taper) : top * smooth(1 - u / p.taper);
+      // The wall: off the crest along the way it falls, or off whichever end of it is nearer.
+      let reach: number;
+      if (u > 0) {
+        const at = s - u * cotHip; // where on the crest this point looks back to
+        const past = at < lip ? lip - at : at > end ? at - end : 0;
+        const out = u / sinHip;
+        reach = Math.sqrt(out * out + past * past);
+      } else {
+        // Behind the table's end, across its width; beyond its cut side there is no wall.
+        reach = s > end && u >= -p.width ? s - end : s > end ? Math.sqrt((s - end) * (s - end) + (u + p.width) * (u + p.width)) : foot;
+      }
+      const down = wall(reach);
+      if (down > h) h = down;
+      return h;
+    });
+  }
   if (cfg.kind === 'shelf') {
     const f = cfg;
     const edge = f.rise + f.top;
@@ -218,6 +293,12 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
   });
 }
 
+/** m out from a ridge hip's crest its landing wall meets the snow. */
+export function ridgeHipFoot(p: RidgeHipConfig): number {
+  const arc = Math.min(p.wallRadius, p.height / (1 - dm.cos(p.wallAngle)));
+  return (p.height - arc * (1 - dm.cos(p.wallAngle))) / dm.tan(p.wallAngle) + arc * dm.sin(p.wallAngle);
+}
+
 /** Where a shape takes off from and which way, for overlays and the connection graph: along-axis distance of its lip, or −1 for none. */
 export function shapeLip(cfg: ShapeConfig): number {
   if (cfg.kind === 'sideHit') return (cfg.height / (1 - dm.cos(cfg.angle))) * dm.sin(cfg.angle);
@@ -225,6 +306,7 @@ export function shapeLip(cfg: ShapeConfig): number {
   if (cfg.kind === 'knoll') return 0;
   if (cfg.kind === 'shelf') return cfg.rise + cfg.top;
   if (cfg.kind === 'table') return cfg.length;
+  if (cfg.kind === 'ridgeHip') return (cfg.height / (1 - dm.cos(cfg.lipAngle))) * dm.sin(cfg.lipAngle);
   if (cfg.kind === 'wedge') {
     // The uphill face's top edge.
     const a = cfg.faceAngle;

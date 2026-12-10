@@ -26,6 +26,8 @@ export type Contact = {
   groomed: number;
   /** How stepped into cliff the ground is here (cliff.ts), 0..1: 0 off cliffs. */
   cliff: number;
+  /** 1 on a hip — its takeoff, its table or its landing — 0 anywhere else (`land.hipSnap`). */
+  hip: number;
 };
 
 /**
@@ -226,7 +228,7 @@ export type KickerConfig = {
 };
 
 export function createContact(): Contact {
-  return { height: 0, normal: vec3(0, 1, 0), surface: 'snow', faceX: 0, faceZ: 0, groomed: 1, cliff: 0 };
+  return { height: 0, normal: vec3(0, 1, 0), surface: 'snow', faceX: 0, faceZ: 0, groomed: 1, cliff: 0, hip: 0 };
 }
 
 /**
@@ -256,6 +258,8 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   const corners = (cfg.corners ?? []).map((c) => turned(c.x, c.z, c.yaw, cornerProfile(c)));
   const quarters = (cfg.quarters ?? []).map((q) => mitred(q.mitre, turned(q.x, q.z, q.yaw, quarterProfile(q))));
   const shapes = (cfg.shapes ?? []).map(shapeProfile);
+  // The hips, of either build: a landing on one is not turned onto its line of travel.
+  const hips = [...(cfg.shapes ?? []).filter((s) => s.kind === 'ridgeHip').map(shapeProfile), ...(cfg.corners ?? []).filter((c) => c.hip).map((c) => turned(c.x, c.z, c.yaw, cornerProfile(c)))];
   const ramps: Profile[] = [];
   for (const pc of cfg.panels ?? []) {
     const r = panelRamp(pc);
@@ -409,6 +413,8 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
       out.faceX = 0;
       out.faceZ = 0;
       out.groomed = piste ? groomedAt(piste, x, z) : untracked ? 0 : 1;
+      out.hip = 0;
+      for (let i = 0; i < hips.length; i++) if ((hips[i]?.(x, z) ?? 0) > 0) out.hip = 1;
       for (let i = 0; i < walls.length; i++) if ((walls[i]?.(x, z) ?? 0) > 0) out.surface = 'wall';
       for (let i = 0; i < quarters.length; i++) {
         const q = quarters[i];

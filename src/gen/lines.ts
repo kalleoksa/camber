@@ -8,7 +8,7 @@ import type { GenConfig } from './config.ts';
 import { fly, launch, popRange } from './flight.ts';
 import { footprint, overlaps, type Footprint } from './footprint.ts';
 import { RAD, range } from './ground.ts';
-import { chance, pick as input, type Draw, designHipQuarter, designBerm, designBooter, designCorner, designFunBox, designStepDownHip, designWallRide, designWedge, dropAhead, designDrop, designEuroGap, designGapToRail, designHip, designJibTable, designKicker, designKnoll, designLog, designMini, designMiniPipe, designQuarter, designRail, designShape, designStepDown, designStepUp, type Place, type Size } from './kit.ts';
+import { chance, pick as input, type Draw, designHipQuarter, designBerm, designBooter, designCorner, designFunBox, designStepDownHip, designWallRide, designWedge, dropAhead, designDrop, designEuroGap, designGapToRail, designHip, designJibTable, designKicker, designKnoll, designLog, designMini, designMiniPipe, designQuarter, designRail, designRailOn, designRidgeHip, designShape, designStepDown, designStepUp, type Place, type Size } from './kit.ts';
 
 /**
  * Spine lines: a few lines traced from the top down the fall line, drifting off it, with
@@ -20,7 +20,7 @@ import { chance, pick as input, type Draw, designHipQuarter, designBerm, designB
  */
 export type LinesResult = { features: FeatureSpec[]; lines: LineSpec[]; prints: Footprint[] };
 
-export type Kind = 'quarter' | 'sideHit' | 'kicker' | 'stepUp' | 'hip' | 'rail' | 'roller' | 'spine' | 'mini' | 'euroGap' | 'gapToRail' | 'jibTable' | 'knoll' | 'log' | 'miniPipe' | 'stepDown' | 'booter' | 'drop' | 'corner' | 'wedge' | 'funBox' | 'berm' | 'wallRide' | 'stepDownHip' | 'hipQuarter';
+export type Kind = 'quarter' | 'sideHit' | 'kicker' | 'stepUp' | 'hip' | 'rail' | 'roller' | 'spine' | 'mini' | 'euroGap' | 'gapToRail' | 'jibTable' | 'knoll' | 'log' | 'miniPipe' | 'stepDown' | 'booter' | 'drop' | 'corner' | 'wedge' | 'funBox' | 'berm' | 'wallRide' | 'stepDownHip' | 'hipQuarter' | 'ridgeHip';
 const SIZES: Size[] = ['S', 'M', 'L', 'XL'];
 const HIP_DECK = 3; // m a hip's deck typically stands above the ground once solved: for the speed it takes to climb onto
 
@@ -294,7 +294,8 @@ function designed(kind: Kind, want: Want, place: Place, d: Draw, ground: Terrain
   if (kind === 'hip') {
     return [designHip(place, want.size, d, cfg, params, landingPitch, ground)];
   }
-  if (kind === 'rail') return [designRail(place, d, cfg)];
+  if (kind === 'rail') return (d.inputs.seat ?? 0) > 0 ? designRailOn(place, d, cfg, params, ground, (want.speed[0] + want.speed[1]) / 2) : [designRail(place, d, cfg, ground)];
+  if (kind === 'ridgeHip') return designRidgeHip(place, d, want.speed);
   if (kind === 'mini') return designMini(place, d, cfg);
   if (kind === 'knoll') return designKnoll(place, d, cfg);
   if (kind === 'log') return designLog(place, d, cfg);
@@ -322,7 +323,7 @@ function designed(kind: Kind, want: Want, place: Place, d: Draw, ground: Terrain
   if (kind === 'miniPipe') {
     // Down the fall line, give or take a little: a pipe across the hill would be a traverse.
     const n = ground.sample(place.x, place.z, c).normal;
-    const yaw = dm.atan2(n.x, -n.z) + Math.max(-cfg.miniPipe.yaw, Math.min(cfg.miniPipe.yaw, ((place.yaw - dm.atan2(n.x, -n.z)) / RAD))) * RAD;
+    const yaw = (d.inputs.fixed ?? 0) > 0 ? place.yaw : dm.atan2(n.x, -n.z) + Math.max(-cfg.miniPipe.yaw, Math.min(cfg.miniPipe.yaw, ((place.yaw - dm.atan2(n.x, -n.z)) / RAD))) * RAD;
     return designMiniPipe({ ...place, yaw }, dm.atan(Math.sqrt(n.x * n.x + n.z * n.z) / n.y), d, cfg);
   }
   return [designShape(kind, place, d, cfg)];

@@ -38,6 +38,7 @@ export type RiderView = {
   spinFrame: Quat;
   heading: number;
   course: number; // heading of horizontal velocity — what the camera follows in the air
+  hip: number; // 1 over a hip, 0 anywhere else: the camera stays upright there (main.ts sets it from the terrain)
   edge: number;
   stance: number;
   posture: number; // two sticks: −1 stand tall .. +1 tuck
@@ -88,6 +89,7 @@ const view: RiderView = {
   spinFrame: quat(),
   heading: 0,
   course: 0,
+  hip: 0,
   edge: 0,
   stance: 0,
   posture: 0,
@@ -564,6 +566,28 @@ function edgeLines(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     for (let i = 0; i <= 8; i++) lipPts.push(at(h.x - half + 0.05 + ((2 * half - 0.1) * i) / 8, h.z - runIn + 0.02, 0, 0));
     tube(lipPts);
   }
+  // Painted hips: both edges of the takeoff and the table, the lip, and the table's end. The
+  // edge on the landing's side is the crest — the coping a rider aims for.
+  for (const h of cfg.shapes ?? []) {
+    if (h.kind !== 'ridgeHip' || !h.paint) continue;
+    frame(h);
+    const lip = (h.height / (1 - Math.cos(h.lipAngle))) * Math.sin(h.lipAngle);
+    const end = lip + h.crest;
+    // Its two edges: the crest and the cut side, or with two landings a crest each side of the axis.
+    const near = h.side === 0 ? h.width / 2 : 0;
+    const far = h.side === 0 ? -h.width / 2 : -h.side * h.width;
+    const out = h.side === 0 ? 1 : h.side; // which way `near` is from `far`
+    for (const [w, inset] of [[near, out * 0.08], [far, -out * 0.08]] as const) {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 40; i++) pts.push(at(h.x + w, h.z - (end * i) / 40, inset, 0));
+      tube(pts);
+    }
+    for (const along of [lip - 0.03, end - 0.05]) {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 8; i++) pts.push(at(h.x + near + ((far - near) * i) / 8 + (i === 0 ? -out * 0.08 : i === 8 ? out * 0.08 : 0), h.z - along, 0, 0));
+      tube(pts);
+    }
+  }
   return group;
 }
 
@@ -595,38 +619,58 @@ function downhillArrow(): THREE.Mesh {
   return new THREE.Mesh(geometry, material);
 }
 
+const RAIL = {
+  tube: 0.12, // m across a rail's bar
+  post: 0.1, // m across a leg
+  postEvery: 3, // m between legs, at most
+  plate: 0.12, // m, a box's top plate
+  steel: 0x9aa3ac,
+  legs: 0x1f6fb5, // park blue: legs, and a box's body
+  top: 0xdfe5ea, // a box's sliding top
+};
+
+/**
+ * Rails as park furniture, not wire: a bar thick enough to read from a deck away, a leg every
+ * few metres down to the snow, and a box as a solid body under its top plate. The sim's rail
+ * line is the bar's (or the plate's) top.
+ */
 function railMeshes(terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({ color: 0x8a939c, roughness: 0.35, metalness: 0.8 });
-  const postMaterial = new THREE.MeshStandardMaterial({ color: 0x3a4148, roughness: 0.6 });
-  const size = 0.08;
+  const steel = new THREE.MeshStandardMaterial({ color: RAIL.steel, roughness: 0.3, metalness: 0.85 });
+  const legs = new THREE.MeshStandardMaterial({ color: RAIL.legs, roughness: 0.55 });
+  const top = new THREE.MeshStandardMaterial({ color: RAIL.top, roughness: 0.25, metalness: 0.5 });
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const contact = createContact();
-  const boxMaterial = new THREE.MeshStandardMaterial({ color: 0x2f3a45, roughness: 0.5, metalness: 0.2 });
   for (const rail of terrain.rails) {
-    // A box is a flat plate as wide as its top; a rail is a square bar.
-    const across = rail.width > 0 ? rail.width : size;
-    const thick = rail.width > 0 ? 0.15 : size;
+    const box = rail.width > 0;
+    const across = box ? rail.width : RAIL.tube;
+    const thick = box ? RAIL.plate : RAIL.tube;
     for (let i = 1; i < rail.count; i++) {
       a.set(rail.x[i - 1] ?? 0, (rail.y[i - 1] ?? 0) - thick / 2, rail.z[i - 1] ?? 0);
       b.set(rail.x[i] ?? 0, (rail.y[i] ?? 0) - thick / 2, rail.z[i] ?? 0);
       const len = a.distanceTo(b);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), rail.width > 0 ? boxMaterial : material);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), box ? top : steel);
       bar.position.copy(a).add(b).multiplyScalar(0.5);
       bar.lookAt(b);
       bar.castShadow = true;
       group.add(bar);
-    }
-    // A post at each point, down to the snow.
-    for (let i = 0; i < rail.count; i++) {
-      const x = rail.x[i] ?? 0;
-      const z = rail.z[i] ?? 0;
-      const ground = terrain.sample(x, z, contact).height;
-      const h = Math.max(0.05, (rail.y[i] ?? 0) - thick - ground);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, 0.06), postMaterial);
-      post.position.set(x, ground + h / 2, z);
-      group.add(post);
+      // Under it: a rail's legs, or a box's body, each piece standing on the snow below it.
+      const n = Math.max(1, Math.ceil(len / (box ? 1 : RAIL.postEvery)));
+      for (let k = box ? 0 : i === 1 ? 0 : 1; k <= (box ? n - 1 : n); k++) {
+        const t = box ? (k + 0.5) / n : k / n;
+        const x = a.x + (b.x - a.x) * t;
+        const z = a.z + (b.z - a.z) * t;
+        const under = a.y + (b.y - a.y) * t - thick / 2;
+        const ground = terrain.sample(x, z, contact).height;
+        const h = Math.max(0.05, under - ground);
+        const piece = box ? new THREE.BoxGeometry(across * 0.9, h, len / n) : new THREE.BoxGeometry(RAIL.post, h, RAIL.post);
+        const leg = new THREE.Mesh(piece, legs);
+        leg.position.set(x, ground + h / 2, z);
+        leg.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+        leg.castShadow = true;
+        group.add(leg);
+      }
     }
   }
   return group;

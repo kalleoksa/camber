@@ -200,6 +200,7 @@ export const params = {
     sketchySpeedLoss: 0.25, // fraction
     absorbTime: 0.22, // s
     headingSnap: 18.0, // 1/s, heading correction onto velocity — fast, but not a teleport
+    hipSnap: 0, // 0: on a hip the landing leaves the board at the angle it came down at — nothing pulls it onto the line of travel, which a hip's wall has just turned. 1: older rule, pulled as on any landing
     // Impact (§6): m/s of velocity into the landing surface. Past impactSketchy the knees
     // buckle — sketchy at best; past impactBail it's a bail however well the board lines up.
     impactSketchy: 13.0, // m/s
@@ -770,6 +771,10 @@ export const params = {
     shakeRate: 11.0, // Hz of the judder
     rollGain: 0.18, // rad per unit edge
     followSpeed: 3.0, // m/s above which the camera follows travel fully rather than the board
+    swingMax: 6.0, // rad/s: the line of travel turning faster than this is a jump (a hip's landing, a bounce), not a carve — the camera comes round to it instead of following at once. 0: every turn is eased
+    swingRate: 2.5, // 1/s the camera comes round after such a jump
+    hipUpright: 1.0, // 0..1 over a hip: how far the camera's up comes back from the snow's normal to the world's. 0: older rule, it leans with whatever snow is underneath
+    floor: 0.8, // m the camera is kept over the snow beneath it. Leaning with the snow it never gets this low; upright over a hip it would, behind a rider dropping off the table. 0: off
   },
 };
 
