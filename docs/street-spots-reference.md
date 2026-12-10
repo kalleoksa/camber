@@ -178,10 +178,48 @@ Build it as flat ground with track paint and goals; the stand along the track's 
 context. If a drop-in without a winch is wanted here, the snowed stand terraces are the
 candidate — heights not measured yet.
 
-**Sim checks before building it:** `railed.ts` already slows the board on an up rail (gravity
-along the tangent, line 49), but nothing says what happens when `railSpeed` reaches zero on the
-way up — decide that (slide back down, or drop off the rail) before a winch spot exists. Catching
-a down rail at the top after a gap is a normal capture.
+**Up rail out of speed:** decided by what `railed.ts` already does — below `rail.stallSpeed`
+(1 m/s) you drop off the side you lean to. On this spot a 50-50 tops out at ~7 m/s from a
+12.5 m/s tow, so it only comes up when the tow is let go early.
+
+#### Built (`parks/kouvola.json`, `parks/kouvola-winch.json`)
+
+`node scripts/build-kouvola.ts` writes both from the numbers in its `SPOT` block;
+`npm run kouvola` rebuilds and rides them (`scripts/kouvola-check.ts`).
+
+- **Ground:** flat (pitch 0), 200 × 200 m. Path centre line at z −70; +X north, −Z west.
+- **Embankment:** a new `embankment` shape (`src/sim/features.ts`). Path 4 m wide at 3.2 m, faces
+  falling 3.2 m over 6.8 m (~25°), 90 m long. Each mouth is a 6 m cut taken straight down to
+  the ground.
+- **Wing walls and portal:** built faces. Panels gained `heightEnd`, so a top can slope with the
+  stairs, and `retaining`: earth behind, so a rider flying over the bank along the rail line is
+  never pushed through the wall. Walls are white, the portal is dark.
+- **Railings:** each wing wall has a ~7.9 m pale green square tube, 1.0 m above the wall top and
+  0.89 m above the snow at the bottom end, plus a 0.5 m flat onto the path. A flat railing runs
+  over each portal. The look is render-only: `RailConfig.look` sets a 55 mm tube, a post every
+  2 m and chain-link.
+- **Stairs:** a render-only prop, 19 nosings poking out of the snow on the south face. The snow
+  surface is what's ridden.
+- **`kouvola` (drop-in):**
+  - A snow pile (`shelf`, 2 m above the path, 34° face) at the top of each west railing, with a
+    kiosk block behind it.
+  - The start is on the north pile with a 1 m/s hop (new `spawn.speed`). Riding straight down,
+    you catch the rail from the snow at ~4 m/s and come off the bottom at ~7.7 m/s.
+  - The east mouth's railings are left out here: the kiosks stand where they top out.
+- **`kouvola-winch` (tow):**
+  - No piles. The winch is 40 m west on the baseball field and the rope runs through the tunnel.
+    The start is 60 m east on the athletics field, in line with the north railing.
+  - The tow pulls to 12.5 m/s, reached in ~45 m.
+  - Lines the bot rides clean:
+    - Ollie onto the east up rail at ~12 m/s and top out at ~7 m/s.
+    - A short pop (≈0.05 s crouch) off the top crosses the path onto the west down rail.
+    - Spine transfer on the north bank: let go ~10 m before the foot and leave the crest at
+      ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
+- **Context:** the athletics stand, the old baseball stand and the school. They are solid
+  blocks, so their walls can be wallridden.
+
+Not built: walking, a hard-surface bail, the tunnel ridden through (the portal is a face),
+textures.
 
 ### 1. Hollywood High 16 — Los Angeles (down rail)
 The classic skate handrail: a 16-stair set with a handrail on Highland Avenue. Snowboarded with
@@ -279,7 +317,28 @@ gets pulled to speed and lets go a few metres before the feature
 rider's problem. The skill in a real winch run is the line and the let-go — keep both in the
 player's hands.
 
-**Proposal (sim):**
+**As built** (`src/sim/winch.ts`, `src/sim/skate.ts`):
+
+- **The pull:** only on the snow, horizontal toward the winch. It adds up to `winch.accel`
+  (3 m/s²) per second until your speed along the rope is the spot's speed (`layout.winch.speed`,
+  else `winch.speed`), then holds there. The board still carves, so you can swing wide of the
+  rope to line up.
+- **X (F on the keyboard):**
+  - Pressed while towed: let go, on the press.
+  - Tapped when not towed: hook on. Needs a winch, more than `winch.release` (6 m) from it and
+    within `winch.maxRope` (150 m).
+  - Held `winch.plantHold` (0.6 s) while slower than `winch.plantSpeed`: plants the winch where
+    you stand.
+- **B held** the same way: the start is here. Y then puts you back there, on the rope.
+- **Letting go by itself:** popping, a rail, a wall, a bail or riding off a lip lets go. So does
+  coming within 6 m of the winch. The drop onto the snow at the start doesn't.
+- **A (C on the keyboard):** a skating push of `skate.push` m/s along the nose, repeated every
+  `skate.interval` while held, up to `skate.maxSpeed`.
+- **Takes:** every run records the start and winch as they are when it begins (`spawnOf`), so
+  planting mid-session replays.
+- **Editor:** "set winch: then click the snow" and "remove the winch".
+
+**Proposal (sim)** as first written:
 - A spot can have a winch: anchor point, rope length, target speed. Not a new state — a pull
   added in `grounded.ts` while `towed` is set. The rider still carves and holds an edge; the rope
   pulls toward the anchor, so a line off the rope's axis swings, as it does for real.
@@ -332,6 +391,10 @@ it's how riders really move between spots; (3) walking with the board off only i
 enough — a procedural gait is a big rig job.
 
 A spot then picks drop-in, winch or both. Rail Gardens-type sloped spots need neither.
+
+**Built so far:** the Kouvola tunnel stairs with a drop-in pile and a tow, the winch (spot
+winch, plant with X held, start with B held), and skating (A pushes). Each is listed under
+spot 0 above, and the controls are on the controls sheet.
 
 **Order:** stairs + drop-in → Kouvola tunnel stairs → ride it until it feels right →
 kinked rail → ledge → winch (flat ledge or up rail) → Helsinki Cathedral build → double kink. One spot at a time; each gets a
