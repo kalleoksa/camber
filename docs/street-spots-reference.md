@@ -78,7 +78,8 @@ Kalle's screenshots in `reference/kouvola/`. The kiosk sign reads "Kouvolan urhe
 
 **Layout (observed):** a pedestrian tunnel runs through an embankment. Its west mouth has a
 concrete wing wall on each side, and each wall carries a guard rail: square steel tube, posts,
-chain-link mesh, painted pale green. The railing also runs flat along the top, over the portal.
+chain-link mesh, painted pale green; the wing walls are white-rendered concrete. Colours: trust
+Kalle's photos (frames 7–9); the 2006 video shifts them toward grey. The railing also runs flat along the top, over the portal.
 The two sides are **not** mirrors:
 - **South side:** a stair flight runs down beside the wall, outside it. The rail sits between
   the stairs and the tunnel approach (frames 1–3).
@@ -291,8 +292,8 @@ been marked passed.
 ![Top: kiosk, rail start, snow beside the stairs (Storbis VI, 19:12)](reference/kouvola/01-top-drop-in-pile.jpg)
 ![Boardslide down the tunnel-side rail](reference/kouvola/02-boardslide-tunnel-side.jpg)
 ![Runout: flat field, grandstand, school (19:17)](reference/kouvola/03-runout-flat-field.jpg)
-![Other side: rail flat over the portal, pop on at the kink](reference/kouvola/04-other-side-rail-over-wall.jpg)
-![Other side: boardslide above the wing wall](reference/kouvola/05-other-side-boardslide.jpg)
+![North rail from below the wall: flat over the portal, pop on at the kink (video colours read grey)](reference/kouvola/04-other-side-rail-over-wall.jpg)
+![North rail: boardslide above the wing wall (video colours read grey)](reference/kouvola/05-other-side-boardslide.jpg)
 ![Runout buildings](reference/kouvola/06-runout-buildings.jpg)
 ![North rail from the tunnel approach, portal on the right (Kalle's photo)](reference/kouvola/07-north-rail-from-approach.jpg)
 ![North rail along its axis: slope left, wall drop right, run-in pile at the kiosk (Kalle's photo)](reference/kouvola/08-north-rail-along-axis.jpg)
