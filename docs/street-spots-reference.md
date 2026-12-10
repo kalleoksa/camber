@@ -172,12 +172,31 @@ player's hands.
   added in `grounded.ts` while `towed` is set. The rider still carves and holds an edge; the rope
   pulls toward the anchor, so a line off the rope's axis swings, as it does for real.
 - Pull is a velocity target along the rope with a capped acceleration, not a force spring
-  (kinematic controller, invariant 1). Estimated: target 6–10 m/s, reached in 3–5 s.
+  (kinematic controller, invariant 1). Estimated: target 6–13 m/s per spot, reached in 3–6 s.
 - Let go with a button. Holding on past a marked distance before the anchor releases you anyway.
   Airborne, railed or walled releases the rope.
 - Params: `winch.speed`, `winch.accel`, `winch.releaseMin`, all in `params.ts` and Tweakpane.
 - Render: rope line from hand to anchor, slack after release. Winch drawn as a box.
 - Determinism: winch state lives in `RiderState`; the let-go is an input; recorded takes replay.
+
+**Big winch spots.** A drop-in tops out around 6–8 m/s; a winch doesn't, which is what makes the
+big urban features possible. Sizes estimated, from projectile range and `panel.climb`:
+
+| Spot | What | Speed at let-go | Camber kit |
+|---|---|---|---|
+| **Building wallride** | Ride a building or retaining wall 2–4 m up, drop off or back down | 8–11 m/s, into the wall at 30–45° | Block faces (`walls.ts`) |
+| **Wall to drop** | Up a wall, off its top edge onto a lower street or a roof | 8–10 m/s | Block faces + block roofs |
+| **Street gap** | Snow kicker on flat, over a road, fence, stair set or canal to a shovelled landing | 9–13 m/s (30° lip: ~7–15 m of air) | Kicker on flat ground; landing as a snow shape |
+| **Flat kicker to bank / wall** | Kicker in a plaza into a bank or wall | 8–11 m/s | Kicker + quarter or panel |
+| **Gap to wallride** | Air off a kicker straight onto a wall | 9–12 m/s | Kicker + panel |
+
+Landing truth: most of these land on flat or a short shovelled ramp, not a park landing. At
+10 m/s off a 30° lip to a landing at lip height the impact is ~5 m/s into flat — fine. A gap with
+a 3 m drop to flat is ~9 m/s — near `land.impactSketchy` (13 m/s), which is right for a street gap.
+Check that kickers and landings can stand on flat ground; today the kit sizes kickers from slope speed.
+
+The let-go matters more here: too early and you come up short, too late and the rope pulls you
+off line at the lip. That's the skill a winch spot asks for.
 
 A spot then picks drop-in, winch or both. Rail Gardens-type sloped spots need neither.
 
