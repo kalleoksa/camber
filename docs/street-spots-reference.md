@@ -72,7 +72,8 @@ Ordered by how useful each is as a first build. All are public places; build the
 leave out signage, logos and business names.
 
 ### 0. Kouvola tunnel stairs — Kouvola sports park (twin down rails) · *first build*
-From *Storbis VI* (Storbis, 2006), around 19:12–19:17 on the Lost Snowboard Videos upload.
+From *Storbis VI* (Storbis, 2006), around 19:12–19:17 on the Lost Snowboard Videos upload:
+[youtu.be/Vm9XC_guKNM](https://youtu.be/Vm9XC_guKNM?t=1152).
 Kalle's screenshots in `reference/kouvola/`. The kiosk sign reads "Kouvolan urheilupuiston …".
 
 **Layout (observed):** a pedestrian tunnel runs through an embankment. On each side of the
