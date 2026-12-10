@@ -1,0 +1,162 @@
+# Camber — Street Spots Reference
+
+Dec 10, 2026. Research for a street-spot park: which real spots to build, the spot types they stand
+for, real dimensions, and what camber needs that it doesn't have yet.
+
+**What's verified:** handrail and stair dimensions (US building codes), the spots and events named
+below with a source link. **What's estimated:** every spot's size unless a source gives it, and every
+speed. Treat them as starting values; measure from footage or Street View before building a spot.
+Public sources on street spots are thin — most knowledge lives in video parts, not text.
+
+## How street riding differs from park riding
+
+- **Spots are flat or barely sloped.** Speed comes from a built drop-in (scaffold or shovelled snow
+  pile) or a winch. Riders shovel the run-up, the drop-in and the landing, often days ahead
+  ([Fox21 on Duluth](https://www.fox21online.com/?p=116295),
+  [Jenkem on Hollywood High](https://www.jenkemmag.com/home/2023/04/28/how-did-a-bunch-of-snowboarders-session-hollywood-high/)).
+  → **One spot = one small layout** with its own drop-in and spawn, not a run down one long hill.
+- **The rail is not built for the rider.** It starts ~0.9 m above the top landing, so it's ollied
+  onto, or a snow run-up is shovelled up to it. Park rails start at snow level.
+- **The ground around it is hard.** Stairs, concrete, walls. Missing the rail has a consequence;
+  that's what makes a street rail read as big. Real handrails are *thinner* than park rails.
+- **Riders say it themselves:** "We grew up riding street rails; now we're actually more scared of
+  park rails than street rails" — Halldór Helgason
+  ([Whitelines](https://whitelines.com/archive/features/halldor-helgason-favourite-snowboard-slams.html)).
+
+## Real dimensions
+
+| Part | Value | Source |
+|---|---|---|
+| Stair riser | 0.17–0.19 m (7–7¾ in) | [NFPA 101 / IRC via Access Board, codes](https://www.access-board.gov/ada/guides/chapter-5-stairways/) |
+| Stair tread | 0.25–0.30 m (10–11 in min) | same |
+| Stair pitch | ~30° at 0.17 / 0.30 | derived |
+| Handrail height | 0.86–0.97 m above the nosing (34–38 in) | [ADA §505.4](https://www.access-board.gov/ada/guides/chapter-5-stairways/) |
+| Handrail diameter | 32–51 mm (1¼–2 in) | same |
+| Handrail extension | ≥ 0.30 m flat past the top nosing; one tread past the bottom | same |
+| Park round rail (for contrast) | ~0.10 m | estimate |
+
+Derived, for a straight flight of *n* stairs at 0.17 / 0.30: drop = 0.17·n, run = 0.30·(n−1),
+rail length ≈ run / cos 30° + 0.6 m of extensions.
+
+| Flight | Drop | Rail length |
+|---|---|---|
+| 10 stairs | 1.7 m | ~3.7 m |
+| 16 stairs | 2.7 m | ~5.8 m |
+| 25 stairs | 4.3 m | ~8.9 m |
+
+**Speed (estimated):** handrails are hit at roughly 4–7 m/s. A drop-in that delivers ~6 m/s needs
+about 2.5–3 m of height (v²/2g ≈ 1.8 m, plus losses). Off a 16-stair the board leaves the rail end
+~0.9 m above the flat; at 6 m/s along a 30° rail the impact is ~5 m/s into the surface, well under
+`land.impactSketchy` (13 m/s). A 6 m drop to flat is ~11 m/s — the edge of sketchy, which is right.
+
+## Spot types
+
+Each type below is a pattern that real spots share. Names are the common riders' terms.
+
+| Type | What it is | Typical size (estimated) | Camber today |
+|---|---|---|---|
+| **Down rail** | Handrail down one straight flight | 10–25 stairs | Rail exists; stairs missing; catch needs a pop (`rail.rideOn` 0.1 m) |
+| **Flat-down / down-flat-down** | Rail with one or two kinks at landings | 2 flights of 8–12 | Multi-point rails exist |
+| **Double kink** | Three flights, two landings, one rail | 40–70 stairs | Same, long |
+| **Rainbow** | Arched rail, often a bike rack or bridge rail | 3–6 m span | Multi-point rail, curved |
+| **Ledge** | Concrete edge down a stair set or along a plaza | 0.3–0.5 m wide | Box (`RailConfig.width`) |
+| **Gap to rail** | Air over a gap or a few stairs onto a down rail | 1–3 m gap | Exists in park form (`obstacles-plan` §8) |
+| **Wallride / wall to drop** | Ride a building wall or retaining wall, drop off | 2–4 m wall | Panels and blocks exist |
+| **Roof drop / roof gap** | Off a roof edge to a built landing; or roof to roof | 2–6 m | Block roofs exist |
+| **Closeout rail** | Rail that ends at a wall or ledge: you must exit early | any | Rail + block |
+| **Hinge / hip over stairs** | Built snow takeoff that flies a stair set | 15–40 stairs | Kicker exists; needs flat-ground placement |
+
+## Spots
+
+Ordered by how useful each is as a first build. All are public places; build the architecture,
+leave out signage, logos and business names.
+
+### 1. Hollywood High 16 — Los Angeles (down rail)
+The classic skate handrail: a 16-stair set with a handrail on Highland Avenue. Snowboarded with
+snow trucked from Mt. Baldy and a pallet drop-in
+([Snowboarder](https://www.snowboarder.com/news/hollywood-high-16-snowboarding)); sessioned again by
+Pseudo Corp ([Jenkem](https://www.jenkemmag.com/home/2023/04/28/how-did-a-bunch-of-snowboarders-session-hollywood-high/),
+[Torment](https://tormentmag.com/p/pseudocorp-hollywood-highschool-16-set/)).
+- **Build:** 16 stairs, 2.7 m drop, ~5.8 m rail; flat top landing with a 2.5–3 m drop-in; snow
+  landing shovelled on the flat. Street-side, so a wall of buildings behind.
+- **Why first:** the simplest real street spot, well documented, exactly one new primitive (stairs).
+
+### 2. Helsinki Cathedral steps / Senate Square (event build)
+Red Bull Heavy Metal, 7 March 2026, the first outside North America. Zone 1: a hinge that flies the
+cathedral stairs, or a rail with a ~6 m drop under it, then a barrel-sauna jump and smaller rails
+and benches. Zone 2: five rails
+([Snowboard International](https://www.snowboard.international/features/red-bull-heavy-metal-2026-made-its-mark-on-helsinki/?v=0b3b97fa6688),
+[Lataamo](https://www.lataamo.fi/en/red-bull-heavy-metal),
+[Time Out](https://www.timeout.com/helsinki/news/red-bull-heavy-metal-helsinki-012226)).
+- **Build:** monumental stair flight (measure: step count and width from photos), a drop-in at
+  the top of the steps, the hinge and the drop rail side by side, square below.
+- **Why:** local, iconic, and it is a snow build on real architecture — exactly what camber's kit
+  does. Measure the steps on site or from reference photos.
+
+### 3. Halldór Helgason's 70-stair double kink (double kink)
+Hiked about 100 times before security moved them on
+([Onboard](https://onboardmag.com/features/the-helgasons.html)). Location not given in the source.
+- **Build:** three flights (~23 stairs, ~3.9 m drop each), two flat landings, one continuous rail,
+  ~12 m total drop.
+- **Why:** the "bigger and bolder" ceiling. Build after a down rail feels right.
+
+### 4. Anchorage 18-stair ledge (ledge)
+Named as Anchorage's main draw, an 18-stair concrete ledge; many of the city's rails were pioneered
+by Jason Borgstede (forum source,
+[Newschoolers](https://www.newschoolers.com/threads/famous-spots-snowboards-skiers-hit.757188/) —
+unverified).
+- **Build:** 18 stairs, 3.1 m drop; concrete ledge ~0.4 m wide alongside, ~0.5 m above the nosing.
+- **Why:** the ledge as a distinct feel from the rail — wider, boardslides lock in.
+
+### 5. Burlington, Vermont (gap to down rail)
+Remembered as where gap-to-down tricks took hold; the school has since been torn down (forum
+and magazine mentions, unverified). Burlington's "Big Green" handrail rims a walkway two stories up
+at Main Street Landing ([VT Ski + Ride](https://vtskiandride.com/zeb-powell-from-x-games-gold-to-burlingtons-streets/)).
+- **Build:** flat run-up, 1–2 m gap over the top of a stair set, onto a 10–12 stair down rail.
+
+### 6. Rail Gardens — Olympus Hills Park, Salt Lake City (multi-rail spot)
+Called the most legendary rail spot in snowboarding, featured in "virtually every American
+snowboard movie"; snowboarding banned with fines since 2021 per petitioners
+([Change.org](https://www.change.org/p/preserve-snowboarding-access-and-culture-at-rail-gardens-olympus-hills-park),
+[Slug Mag](https://www.slugmag.com/community/action-sports/snow/ski-snowboard/in-da-streets/),
+[Freeskier](https://freeskier.com/stories/spot-check-salt-lake-city-utah)).
+- **Build:** a park on a hillside with several short stair sets and handrails — a spot with
+  options rather than one rail. Layout and sizes need reference footage.
+- **Why:** the one spot that already sits on a slope, so it could chain without drop-ins.
+
+### Others worth a look
+- **Minnesota State Capitol, St. Paul** — Heavy Metal's home: rails, stairs and ledges on the
+  Capitol steps, snow trucked in from Buck Hill
+  ([CBS](https://cbsnews.com/minnesota/news/red-bull-heavy-metal-snowboarding-event-st-paul)).
+- **Stockholm** — Frontline Rail Jam 2015 on a double-kink down; Halldór won it
+  ([Snowboarder](https://www.snowboarder.com/snowboarders/frontline-rail-jam-2015)).
+- **Helsinki street** — Eero Ettala's *Helsinki Transitions*
+  ([Snowboard Mag](https://snowboardmag.com/videos/helsinki-transitions-eero-ettala-snowboaring-through-finlands-capitol));
+  a 2018 bridge called the "Rock n' Roll Carrot" is a classic multi-crew spot
+  ([Powder](https://www.powder.com/skiers/finland-street-skiing-capital)).
+- **Madison, Wisconsin** — Sam Anderson's *Quicksand* (2022), big urban handrails
+  ([Channel 3000](https://www.channel3000.com/madison-magazine/sam-anderson-takes-street-snowboarding-to-new-heights/article_736cd58e-a409-11ee-810d-b3b3775c0d4b.html)).
+- **Montreal** — double kink downtown near McGill, Olympic Stadium ledges (forum, unverified).
+
+## What camber needs
+
+Mapped against the code (`src/park/layout.ts`, `src/sim/rails.ts`, `src/sim/walls.ts`).
+
+| Need | Proposal |
+|---|---|
+| **Stairs** | New `ShapeConfig` kind: `count`, `riser`, `tread`, `width`. Sim it as a smooth slope at the stair pitch — snow-filled stairs ride like that, and a stepped heightfield would chatter the board. Draw the steps. |
+| **Flat ground** | A spot layout with `pitch` 0 or near it; check the ground and speed code accept that. |
+| **Drop-in** | Scaffold deck + 30–35° ramp + transition, 2.5–3 m high. Try a block with a steep ramp first; a new shape only if that doesn't ride. |
+| **Pop-on rails** | Street rails start 0.9 m up, above `rail.rideOn` (0.1 m), so they already need a pop. Check the pop reaches 0.9 m at 4–7 m/s; if not, shovelled run-ups (snow shape to rail height) as real crews do. |
+| **Ledges** | `RailConfig.width` 0.3–0.5 m, drawn as concrete with a block under it. |
+| **Rail look** | Posts at ~1.5–2 m spacing, steel colour, a render-only thickness separate from `rail.captureRadius`. Real scale first; exaggerate only if it doesn't read. |
+| **Context** | Untextured boxes for buildings and walls around the spot, flat-shaded concrete, brick, asphalt. No modelled meshes, no asset pipeline. |
+| **Landings** | Shovelled snow patch on flat; everything else hard surface. A hard-surface type that bails harder than snow is truthful but new — decide later. |
+| **Spot switching** | Each spot is a layout under `parks/`, switched like parks today. |
+
+**Order:** stairs + drop-in → Hollywood-High-type down rail → ride it until it feels right →
+kinked rail → ledge → Helsinki Cathedral build → double kink. One spot at a time; each gets a
+bot check in the style of `kit-check` before the next.
+
+**Milestone note:** this is park content (milestone 7). Milestone 6 (wallrides + butters) has not
+been marked passed.
