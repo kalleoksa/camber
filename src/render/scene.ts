@@ -12,7 +12,7 @@ import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts
 import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTrees, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
@@ -800,8 +800,11 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
 
 /** `cell` is the coarse grid size in m — larger for a park scaled up, whose features are too. */
 export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.PerspectiveCamera): SceneView {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // On a 2× screen the pixels are small enough to go without multisampling, which costs an
+  // integrated GPU dearly at that size. ?aa=1 or ?aa=0 forces it.
+  const aa = new URLSearchParams(location.search).get('aa');
+  const renderer = new THREE.WebGLRenderer({ antialias: aa ? aa === '1' : devicePixelRatio < 2 });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // then `scale` follows the frame rate
   // CSS sizes the canvas to the screen (index.html); `resize` matches the drawing buffer to
   // it. Sized from innerHeight instead, iPad Safari left a band at the bottom when its
   // toolbars changed the visible height without a resize event.
@@ -834,7 +837,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let staged = false;
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
-  let trees: THREE.InstancedMesh | undefined;
+  let trees: Trees | undefined;
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
@@ -842,21 +845,19 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   };
   const setStanding = (t: Terrain): void => {
     if (trees) {
-      scene.remove(trees);
-      trees.geometry.dispose();
-      (trees.material as THREE.Material).dispose();
+      scene.remove(trees.group);
       trees.dispose();
     }
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
-    if (trees) scene.add(trees);
+    if (trees) scene.add(trees.group);
     if (lifts) scene.add(lifts.near);
     placeFar();
     showStanding();
   };
   const showStanding = (): void => {
-    if (trees) trees.visible = !staged;
+    if (trees) trees.group.visible = !staged;
     if (lifts) lifts.near.visible = lifts.far.visible = !staged;
   };
   setStanding(terrain);
@@ -1227,6 +1228,59 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.stanceScale = neutral.stanceScale;
   };
 
+  // Resolution against the frame rate: the mean frame time, checked once a second. Down a step
+  // when slow, kept only if the frames got faster (a slow CPU isn't helped by fewer pixels); up a
+  // step after a long fast spell, but never back to a ratio that was too slow, so it settles
+  // instead of hunting. Long gaps (a pause, a hidden tab) are not frames.
+  let ratio = renderer.getPixelRatio();
+  let ceiling = Infinity;
+  let floor = 0;
+  let stepFrom = 0; // the ratio before the last step down, until it is judged
+  let stepMs = 0;
+  let sumMs = 0;
+  let frames = 0;
+  let lastFrame = 0;
+  let checked = performance.now() + 3000; // shaders compile and terrain builds in the first seconds: not judged
+  let fastFor = 0;
+  const setRatio = (r: number): void => {
+    ratio = r;
+    renderer.setPixelRatio(r);
+  };
+  const scale = (params: Params): void => {
+    const now = performance.now();
+    const gap = now - lastFrame;
+    lastFrame = now;
+    if (gap > 0 && gap < 1000) {
+      sumMs += gap;
+      frames++;
+    }
+    if (now - checked < 1000 || frames < 4) return;
+    checked = now;
+    const frameMs = sumMs / frames;
+    sumMs = 0;
+    frames = 0;
+    const q = params.quality;
+    const top = Math.min(devicePixelRatio, q.maxPixelRatio, ceiling);
+    if (stepFrom > 0) {
+      if (frameMs > stepMs * 0.93) {
+        floor = stepFrom; // fewer pixels didn't help: the time goes elsewhere
+        setRatio(stepFrom);
+      }
+      stepFrom = 0;
+    } else if (frameMs > 1000 / q.fps && ratio * 0.85 >= Math.max(q.minPixelRatio, floor)) {
+      ceiling = ratio * 0.95;
+      stepFrom = ratio;
+      stepMs = frameMs;
+      setRatio(ratio * 0.85);
+      fastFor = 0;
+    } else if (frameMs < 1000 / 58 && ++fastFor >= 5 && ratio * 1.1 <= top) {
+      setRatio(ratio * 1.1);
+      fastFor = 0;
+    } else if (ratio > top || ratio < q.minPixelRatio) {
+      setRatio(Math.max(q.minPixelRatio, Math.min(top, ratio))); // the panel moved the limits
+    }
+  };
+
   return {
     get ground() {
       return slope;
@@ -1395,7 +1449,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     updateLight(camera, params) {
       light.update(camera, params);
       treeSnow = params.light.treeSnow;
-      if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
+      if (trees && trees.snow !== treeSnow) trees.setSnow(treeSnow);
+      trees?.update(camera.position);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;
       SURFACE.cliffSnowFrom.value = params.cliff.snowFrom;
@@ -1411,6 +1466,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     draw(camera, params) {
+      scale(params);
       if (!scenery || staged) {
         renderer.render(scene, camera);
         return;
