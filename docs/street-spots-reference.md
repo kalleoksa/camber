@@ -242,6 +242,21 @@ candidate — heights not measured yet.
     transfer. The south one mirrors it rather than following the white-roofed building, whose
     corner stands on the south railing's approach.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
+- **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
+  rider can reach is ridden.
+  - Copings: a box rail 0.3 m across on every roof's edge (offices, school, baseball stand,
+    kiosks), one per edge, stopping 0.3 m short of the corners; and ledges on the stands'
+    front walls (0.5 m) and down their end walls' tops (0.5 → 3.7 m, a hubba). Rails gained
+    `ground` (measured from the ground, since a roof isn't snow) and `look.coping` (drawn flat on
+    what it tops, no posts).
+  - Drifts: a new `drift` shape, snow against a wall. `ramp`: up the middle of each stand to its
+    office's roof, topping out 0.1 m over it so the wall's top is cleared; it takes ~12.3 m/s at
+    its foot, so a tow let go right before it. `bank`: 1.5 m against the school's south wall and
+    the baseball stand's east wall — in at ~10 m/s and ~45° off the wall it is a wallride; at
+    12 m/s off the school's bank the wallride carries up onto its 9 m roof edge.
+  - The drift heights and where they stand are guesses: shovelled, as a crew would build them.
+- **Walls facing −across are drawn turned (2026-12-11):** a block's or a panel's face toward
+  −across was drawn unturned (a mirrored basis), in every park; render only.
 
 Not built: walking, a hard-surface bail, the tunnel ridden through (the portal is a face),
 textures.

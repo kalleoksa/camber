@@ -683,13 +683,14 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     const box = rail.width > 0;
     const size = look ? (look.size ?? 0.08) : RAIL.tube;
     const paint = look?.color !== undefined ? new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.55, metalness: 0.3 }) : undefined;
+    const coping = look?.coping === true;
     const across = box ? rail.width : size;
-    const thick = box ? RAIL.plate : size;
+    const thick = coping ? COPING : box ? RAIL.plate : size;
     for (let i = 1; i < rail.count; i++) {
       a.set(rail.x[i - 1] ?? 0, (rail.y[i - 1] ?? 0) - thick / 2, rail.z[i - 1] ?? 0);
       b.set(rail.x[i] ?? 0, (rail.y[i] ?? 0) - thick / 2, rail.z[i] ?? 0);
       const len = a.distanceTo(b);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), box ? top : (paint ?? steel));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), coping ? (paint ?? top) : box ? top : (paint ?? steel));
       bar.position.copy(a).add(b).multiplyScalar(0.5);
       bar.lookAt(b);
       bar.castShadow = true;
@@ -712,7 +713,7 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
         group.add(leg);
       }
     }
-    if (!look) return;
+    if (!look || coping) return;
     // Posts: at each point, or every `posts` m along the rail; down to the snow.
     const at: number[] = [];
     if (look?.posts) {
@@ -757,6 +758,8 @@ const railTan = vec3();
  * A box from 0 to `length` along X, its bottom and top following `bottom`/`top` at each end
  * (straight between), from `d0` to `d1` deep in Z: a slab whose top slopes, as a wing wall's does.
  */
+const COPING = 0.06; // m a coping's bar stands: the cap on a wall's top or a roof's edge
+
 function prism(length: number, bottom: [number, number], top: [number, number], d0: number, d1: number): THREE.BufferGeometry {
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   const pos = geometry.attributes.position;

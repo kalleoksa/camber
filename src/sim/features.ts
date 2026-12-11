@@ -6,7 +6,7 @@ import * as dm from './dmath.ts';
  * axis from (x, z) — the axis points down the fall line at yaw 0 and turns toward +X as yaw
  * grows — and `w` metres across it.
  */
-export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig | EmbankmentConfig | TerracesConfig;
+export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig | EmbankmentConfig | TerracesConfig | DriftConfig;
 
 /** A smooth bump across the run: pump it for speed or pop a small air off it. */
 export type RollerConfig = { kind: 'roller'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number };
@@ -132,6 +132,16 @@ export type EmbankmentConfig = {
  * mesh's slope between grid points falls behind those walls.
  */
 export type TerracesConfig = { kind: 'terraces'; x: number; z: number; yaw: number; rows: number; tread: number; riser: number; front: number; width: number };
+
+/**
+ * Snow drifted or shovelled against a wall: (x, z) the middle of its top at the wall's foot, the
+ * axis pointing out from the wall, `length` m out to where it meets the ground, `width` m along
+ * the wall, the ends falling away over `taper`. `height` from the ground, as every shape's.
+ * `bank`: concave, steepening into the wall — a way into a wallride. `ramp`: eased at both ends,
+ * meeting what tops the wall flush at `height` — a way onto a roof. Carried 0.2 m into the wall
+ * at full height, so the top meets the roof rather than a drop (a block ramp does the same).
+ */
+export type DriftConfig = { kind: 'drift'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number; form: 'bank' | 'ramp' };
 
 /**
  * Render-only dressing, never ridden: the sim ignores it (it isn't terrain). Stairs: the step
@@ -324,6 +334,17 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
       const end = Math.abs(w) - e.length / 2;
       const ends = end <= 0 ? 1 : smooth(1 - end / e.taper);
       return ends * (d <= 0 ? e.height : e.height * (1 - d / e.run));
+    });
+  }
+  if (cfg.kind === 'drift') {
+    const d = cfg;
+    const bank = d.form === 'bank';
+    return inFrame(d.x, d.z, d.yaw, (s, w) => {
+      if (s <= -0.2 || s >= d.length) return 0;
+      const out = Math.abs(w) - d.width / 2;
+      const across = out <= 0 ? 1 : d.taper > 0 ? smooth(1 - out / d.taper) : 0;
+      const u = s <= 0 ? 1 : 1 - s / d.length;
+      return across * d.height * (bank ? u * u : smooth(u));
     });
   }
   if (cfg.kind === 'terraces') {
