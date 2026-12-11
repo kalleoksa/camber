@@ -43,7 +43,8 @@
     "montana": "node scripts/build-montana.ts",
     "marushka": "node scripts/build-marushka.ts",
     "bot-take": "node scripts/bot-take.ts",
-    "powder": "node scripts/powder-check.ts"
+    "powder": "node scripts/powder-check.ts",
+    "kouvola": "node scripts/build-kouvola.ts && node scripts/kouvola-check.ts"
   },
   "dependencies": {
     "three": "^0.180.0",

@@ -6,7 +6,7 @@ import * as dm from './dmath.ts';
  * axis from (x, z) — the axis points down the fall line at yaw 0 and turns toward +X as yaw
  * grows — and `w` metres across it.
  */
-export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig;
+export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig | EmbankmentConfig;
 
 /** A smooth bump across the run: pump it for speed or pop a small air off it. */
 export type RollerConfig = { kind: 'roller'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number };
@@ -102,6 +102,34 @@ export type RidgeHipConfig = {
   taper: number; // m the cut side rolls off over
   paint?: boolean;
 };
+
+/**
+ * A built-up bank with a path along its top, as street spots sit on: centred on (x, z), the ridge
+ * runs across the axis. `top` m of flat crest, each face falling `height` over `run` m (a stair's
+ * grade), `length` m along the ridge, the ends falling away over `taper`. A cut takes a face down
+ * to the ground — a tunnel's approach, `width` m wide, centred `at` m along the ridge, on the face
+ * toward `side` (+1: +s, down the axis). Its sides are vertical: the heightfield can't hold a wall,
+ * so the walls standing there are built faces (walls.ts), and so is the portal at its end.
+ */
+export type EmbankmentConfig = {
+  kind: 'embankment';
+  x: number;
+  z: number;
+  yaw: number;
+  height: number;
+  top: number;
+  run: number;
+  length: number;
+  taper: number;
+  cuts?: { side: 1 | -1; at: number; width: number }[];
+};
+
+/**
+ * Render-only dressing, never ridden: the sim ignores it (it isn't terrain). Stairs: the step
+ * nosings of a flight buried in snow, `steps` of them over `run` m from (x, z) down the axis,
+ * `width` m across, each a few cm proud of the snow — the snow is the ridden surface.
+ */
+export type PropConfig = { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number };
 
 type Profile = (x: number, z: number) => number;
 
@@ -269,6 +297,24 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
       const down = wall(reach);
       if (down > h) h = down;
       return h;
+    });
+  }
+  if (cfg.kind === 'embankment') {
+    const e = cfg;
+    const half = e.top / 2;
+    const cuts = e.cuts ?? [];
+    return inFrame(e.x, e.z, e.yaw, (s, w) => {
+      const d = Math.abs(s) - half; // m down a face from the crest
+      if (d >= e.run) return 0;
+      for (let i = 0; i < cuts.length; i++) {
+        const c = cuts[i];
+        // Edges included: the snow mesh can't hold a vertical step, so its slope between grid
+        // points goes outside the cut, behind the walls that stand on its edges, not in front.
+        if (c && d >= 0 && s * c.side > 0 && Math.abs(w - c.at) <= c.width / 2) return 0;
+      }
+      const end = Math.abs(w) - e.length / 2;
+      const ends = end <= 0 ? 1 : smooth(1 - end / e.taper);
+      return ends * (d <= 0 ? e.height : e.height * (1 - d / e.run));
     });
   }
   if (cfg.kind === 'shelf') {

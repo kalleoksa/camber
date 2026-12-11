@@ -269,18 +269,24 @@ export function pollPause(): boolean {
 }
 
 let replayHeld = false;
+let replayDownAt = 0;
+const REPLAY_TAP_MS = 300; // longer than this is a hold: the sim's "the start is here" (winch.plantHold)
 
 /**
- * B / Circle (standard button 1) pressed this frame: the instant replay. Not input — like a
- * mark or the pause, it never reaches the snapshot or a take.
+ * B / Circle (standard button 1) tapped — let go within `REPLAY_TAP_MS` — this frame: the
+ * instant replay. On the release, not the press, because held the same button sets the start
+ * in the sim (winch.ts), and a hold must not also play the replay. Not input — like a mark or
+ * the pause, the tap itself never reaches a take.
  */
 export function pollReplay(): boolean {
   const pad = findPad();
   if (!pad || pad.mapping !== 'standard') return false;
   const down = pressed(pad, 1);
-  const edge = down && !replayHeld;
+  const now = performance.now();
+  if (down && !replayHeld) replayDownAt = now;
+  const tap = !down && replayHeld && now - replayDownAt <= REPLAY_TAP_MS;
   replayHeld = down;
-  return edge;
+  return tap;
 }
 
 let helpHeld = false;
@@ -301,14 +307,14 @@ export function pollHelp(): boolean {
 let flyHeld = false;
 
 /**
- * Square / X (standard button 2) pressed this frame: fly mode (render/fly.ts) in, and out again
- * with nothing changed. Not input — the sim reads no face button but Triangle / Y, and like the
- * pause this never reaches a take.
+ * The right stick clicked (R3, standard button 11) this frame: fly mode (render/fly.ts) in, and
+ * out again with nothing changed. Not input — the sim reads the face buttons (Square / X is the
+ * winch, winch.ts) but no stick click, and like the pause this never reaches a take.
  */
 export function pollFly(): boolean {
   const pad = findPad();
   if (!pad || pad.mapping !== 'standard') return false;
-  const down = pressed(pad, 2);
+  const down = pressed(pad, 11);
   const edge = down && !flyHeld;
   flyHeld = down;
   return edge;

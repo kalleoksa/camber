@@ -18,6 +18,7 @@ import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
 import { createFly } from './render/fly.ts';
 import { createPowder, createSpray, createTracks } from './render/effects.ts';
+import { createWinchView } from './render/winch.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
   blendToGrab,
@@ -52,6 +53,7 @@ import {
   copyRiderState,
   createRiderState,
   resetRiderState,
+  spawnOf,
   type RiderState,
   type Spawn,
 } from './sim/state.ts';
@@ -129,7 +131,17 @@ const startOver = (x: number, z: number, heading: number): Spawn => ({
   position: { x, y: terrain.sample(x, z, createContact()).height + 1.5, z },
   heading,
 });
-let spawn: Spawn = startOver(spawnX, spawnZ, custom && at.length === 3 ? atHeading(at[2] ?? 0) : layout.spawn.heading);
+let spawn: Spawn = {
+  ...startOver(spawnX, spawnZ, custom && at.length === 3 ? atHeading(at[2] ?? 0) : layout.spawn.heading),
+  ...(!custom && layout.spawn.speed ? { speed: layout.spawn.speed } : {}),
+  ...winchOf(layout),
+};
+/** The layout's winch as a start's: standing on the snow, the rope a metre up. */
+function winchOf(l: Layout): Pick<Spawn, 'winch'> {
+  const w = l.winch;
+  if (!w) return {};
+  return { winch: { x: w.x, y: terrain.sample(w.x, w.z, createContact()).height + 1, z: w.z, speed: w.speed ?? 0 } };
+}
 
 const viewContact = createContact(); // the snow under the drawn rider, for what the camera asks of it
 const state = createRiderState(spawn);
@@ -234,6 +246,7 @@ const powder = createPowder();
 const tracks = createTracks();
 view.scene.add(spray.object);
 view.scene.add(tracks.object);
+const winchView = createWinchView(view.scene);
 
 // AudioContext can only start from a gesture, and the pad alone doesn't count as one.
 const audio = createAudioLayers();
@@ -438,11 +451,11 @@ addEventListener('keydown', (ev) => {
 });
 
 /**
- * Fly mode (render/fly.ts): Square / X or F holds the game, as the controls sheet does, and
+ * Fly mode (render/fly.ts): a click of the right stick (R3) or V holds the game, as the controls sheet does, and
  * flies the camera over the park with a marker on the snow where the view meets it. Cross / A
  * or Enter makes that the start — written to the address as &at=x,z,deg and built from it the
  * way a load would, so a reload starts there too and there is one idea of a start. Circle / B,
- * Esc, or Square / F again leaves everything as it was. The pad and keys are read on the
+ * Esc, or R3 / V again leaves everything as it was. The pad and keys are read on the
  * frame, into a snapshot of their own: nothing of it reaches the sim or a take.
  */
 const fly = createFly(chase.camera, view.scene, (x, z) => terrain.sample(x, z, cameraContact).height, () => slopeConfig);
@@ -498,7 +511,7 @@ addEventListener(
   (ev) => {
     const t = ev.target as HTMLElement | null;
     if ((t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) || help.isOpen() || ev.repeat) return;
-    if (ev.code === 'KeyF' && !ev.metaKey && !ev.ctrlKey) {
+    if (ev.code === 'KeyV' && !ev.metaKey && !ev.ctrlKey) {
       if (flying) leaveFly(false);
       else enterFly();
     } else if (flying && ev.key === 'Escape') leaveFly(false);
@@ -577,6 +590,9 @@ function step(): void {
 }
 
 function startRun(latched: boolean): void {
+  // The start and the winch as they are now — B and X can move them mid-session — so the take
+  // replays from exactly here.
+  spawn = spawnOf(state);
   cursor = null;
   replaying = null;
   liveHashes = [];
@@ -756,14 +772,14 @@ function render(alpha: number): void {
   if (pollHelp() && !poseMode) help.toggle();
   // Every one read every frame, whoever takes the press: each keeps its own edge.
   const circle = pollReplay();
-  const square = pollFly();
+  const stickClick = pollFly();
   const cross = pollConfirm();
   if (flying) {
     // Under the controls sheet nothing of fly mode takes a press.
     const free = !help.isOpen();
     if (free && cross) leaveFly(true);
-    else if (free && (circle || square)) leaveFly(false);
-  } else if (square && !help.isOpen()) enterFly();
+    else if (free && (circle || stickClick)) leaveFly(false);
+  } else if (stickClick && !help.isOpen()) enterFly();
   else if ((circle || pendingReplay) && !poseMode && !editing) {
     if (instant) endInstant();
     else startInstant();
@@ -797,6 +813,7 @@ function render(alpha: number): void {
     orbit.update(rider);
   } else {
     spray.update(rider, params, paused ? 0 : dt, snow);
+    winchView.update(state, rider.position);
     if (flying) fly.update(help.isOpen() ? flyIdle : mergeKeyboard(pollGamepad(flyInput), dt), params, dt);
     else chase.update(rider, params, dt);
     // Debug overview: high above and behind, looking down the hill past the rider, no fog.
@@ -1122,18 +1139,28 @@ function ride(from?: Spawn): void {
   tracks.object.visible = true;
   showPanel(true);
   view.scene.fog = overview.on ? null : sceneFog;
-  startFrom(from ?? spawn);
+  startFrom(from ?? spawn, true);
 }
 /**
  * Runs start at `s` from now on — Triangle / Y returns there — seated on the snow as it is
- * now, and a new run begins there. The one way the start moves: the editor and fly mode both
- * come through here.
+ * now, and a new run begins there. The editor and fly mode both move the start through here;
+ * held Circle / B moves it in the sim (winch.ts), and startRun picks that up. `fromEditor`: the
+ * winch is put back where the park has it, which is where the editor placed, moved or removed
+ * it; from fly mode a winch planted while riding stays where it stands.
  */
-function startFrom(s: Spawn): void {
+function startFrom(s: Spawn, fromEditor = false): void {
   finishRun(); // the run so far keeps the start it was ridden from
   const p = s.position;
   spawn = { ...s, position: { x: p.x, y: terrain.sample(p.x, p.z, createContact()).height + (s.speed ? 0.3 : 1.5), z: p.z } };
-  state.spawn = spawn;
+  state.spawn = spawnOf({ ...state, spawn });
+  if (fromEditor) {
+    const w = winchOf(layout).winch;
+    state.winchSet = w !== undefined;
+    state.winchX = w?.x ?? 0;
+    state.winchY = w?.y ?? 0;
+    state.winchZ = w?.z ?? 0;
+    state.winchSpeed = w?.speed ?? 0;
+  }
   restart();
 }
 function showPanel(on: boolean): void {

@@ -203,11 +203,18 @@ export function createEditor(host: EditorHost): Editor {
   const startArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(), 12, 0x1f6fd6, 4, 2.5);
   startArrow.visible = false;
   host.scene.add(startArrow);
+  // The winch, if the park has one: a post the rope runs to (docs/street-spots-reference.md).
+  const winchMark = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 1), new THREE.MeshBasicMaterial({ color: 0xd8325a }));
+  winchMark.visible = false;
+  host.scene.add(winchMark);
   const showStart = (): void => {
     const s = layout.spawn;
     startArrow.position.set(s.x, heightAt(s.x, s.z) + 0.6, s.z);
     startArrow.setDirection(new THREE.Vector3(Math.sin(s.heading), 0, Math.cos(s.heading)));
     startArrow.visible = active;
+    const w = layout.winch;
+    winchMark.visible = active && w !== undefined;
+    if (w) winchMark.position.set(w.x, heightAt(w.x, w.z) + 0.6, w.z);
   };
   let verdicts: Map<number, Verdict> | undefined;
   const verdictText = { text: '' };
@@ -400,7 +407,21 @@ export function createEditor(host: EditorHost): Editor {
     palette.armed = true;
     palette.patch = false;
     palette.start = true;
+    palette.winch = false;
     say('click the snow where runs start (Esc cancels)');
+  });
+  edit.addButton({ title: 'set winch: then click the snow' }).on('click', () => {
+    palette.armed = true;
+    palette.patch = false;
+    palette.start = false;
+    palette.winch = true;
+    say('click the snow where the winch stands — runs start on its rope (Esc cancels)');
+  });
+  edit.addButton({ title: 'remove the winch' }).on('click', () => {
+    delete layout.winch;
+    showStart();
+    commit();
+    say('no winch');
   });
   edit.addButton({ title: 'back to riding (Tab)' }).on('click', () => host.ride());
   edit.addButton({ title: 'move (G)' }).on('click', () => setMode('translate'));
@@ -447,7 +468,7 @@ export function createEditor(host: EditorHost): Editor {
   });
 
   // --- palette ---
-  const palette = { kind: 'kicker' as Kind, size: 'M' as Size, align: true, armed: false, patch: false, start: false };
+  const palette = { kind: 'kicker' as Kind, size: 'M' as Size, align: true, armed: false, patch: false, start: false, winch: false };
   const place = pane.addFolder({ title: 'place', expanded: false });
   const kindOptions: Record<string, Kind> = {};
   for (const k of KINDS) kindOptions[k] = k;
@@ -468,12 +489,14 @@ export function createEditor(host: EditorHost): Editor {
     palette.armed = true;
     palette.patch = true;
     palette.start = false;
+    palette.winch = false;
     say('click the snow where the patch starts (Esc cancels)');
   });
   place.addButton({ title: 'place: then click the snow', index: 3 }).on('click', () => {
     palette.armed = true;
     palette.patch = false;
     palette.start = false;
+    palette.winch = false;
     say(`click the snow to place a ${palette.size} ${palette.kind} (Esc cancels)`);
   });
 
@@ -483,6 +506,13 @@ export function createEditor(host: EditorHost): Editor {
     if (palette.align !== alt) {
       const n = groundNow().sample(x, z, c).normal;
       if (Math.hypot(n.x, n.z) > 0.01) yaw = Math.atan2(n.x, -n.z);
+    }
+    if (palette.winch) {
+      palette.winch = false;
+      layout.winch = { x, z, ...(layout.winch?.speed ? { speed: layout.winch.speed } : {}) };
+      showStart();
+      commit();
+      return say('winch set: "ride from the park start" to be towed toward it');
     }
     if (palette.start) {
       // Where every run starts: facing down the fall line there (Alt: straight down −Z).
@@ -957,6 +987,7 @@ export function createEditor(host: EditorHost): Editor {
       groundPanel.show(false);
       marks.show(false);
       startArrow.visible = false;
+      winchMark.visible = false;
       profile.show(false);
       host.overlay('none');
     },

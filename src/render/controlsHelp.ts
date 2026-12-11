@@ -17,8 +17,8 @@ const WALLRIDE: [string, string, string] = [
 /** Fly mode (render/fly.ts), the same on either mapping: it is not riding. */
 const MOVE_START: [string, string, string] = [
   'Move the start',
-  'Square / X — the game holds and the camera flies over the park: left stick moves, right stick looks, R2 / L2 out / in (higher flies faster), L1 / R1 turn the arrow. Cross / A starts runs at the marker from then on; Circle / B leaves the start where it was',
-  'F — W A S D, arrows, Space / Shift, Q / E. Enter sets it, Esc leaves',
+  'Click the right stick (R3) — the game holds and the camera flies over the park: left stick moves, right stick looks, R2 / L2 out / in (higher flies faster), L1 / R1 turn the arrow. Cross / A starts runs at the marker from then on; Circle / B leaves the start where it was',
+  'V — W A S D, arrows, Space / Shift, Q / E. Enter sets it, Esc leaves',
 ];
 
 /** One-stick mapping (input.scheme 0): the left stick edges, presses and flips. */
@@ -40,9 +40,13 @@ const ONE_STICK: [string, string, string][] = [
   ['Save a sketchy landing', 'Right after landing, push the right stick the way that lines the board up', '← / →'],
   ['Rail slide', 'L1 / R1 on a rail', 'Q / E'],
   WALLRIDE,
+  ['Skate — push along on the flat', 'Cross / A, hold to keep pushing', 'C'],
+  ['Winch: let go / hook on', 'Square / X, tap', 'F'],
+  ['Plant the winch here', 'Hold Square / X, stopped', 'hold F'],
+  ['Set the start here', 'Hold Circle / B, stopped', 'hold B'],
   ['Reset', 'Triangle / Y', 'R'],
   MOVE_START,
-  ['Instant replay', 'B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
+  ['Instant replay', 'Tap B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
   ['This sheet', 'Touchpad', 'H'],
@@ -100,9 +104,13 @@ const TWO_STICK: [string, string, string][] = [
   ['Into a boardslide', 'Shifty (right stick ← →) as you land on the rail', '← / → in the air'],
   ['Rail slide', 'Right stick ← → or L1 / R1 on a rail — turns the board across', '← / → or Q / E'],
   WALLRIDE,
+  ['Skate — push along on the flat', 'Cross / A, hold to keep pushing', 'C'],
+  ['Winch: let go / hook on', 'Square / X, tap', 'F'],
+  ['Plant the winch here', 'Hold Square / X, stopped', 'hold F'],
+  ['Set the start here', 'Hold Circle / B, stopped', 'hold B'],
   ['Reset', 'Triangle / Y', 'R'],
   MOVE_START,
-  ['Instant replay', 'B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
+  ['Instant replay', 'Tap B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
   ['This sheet', 'Touchpad', 'H'],

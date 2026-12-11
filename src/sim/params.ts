@@ -363,6 +363,26 @@ export const params = {
     bonkSpeed: 3.0, // m/s into a face, not a wallride, past which you bounce off and go down; under it you're pushed off and carry on
     bonkRestitution: 0.2, // fraction of the speed into the face given back on a bonk
   },
+  // The tow (docs/street-spots-reference.md "Winch"): a rope to a winch pulls you up to speed
+  // on flat ground. A velocity target with capped acceleration, not a spring: it spools you up
+  // to `speed` and holds you there. Any time off the snow lets go, as you let go of the handle
+  // to hit the feature. X: a tap lets go, or hooks on if you're not towed; held, plants the
+  // winch where you stand. B held sets the start (where Y puts you back) where you stand.
+  winch: {
+    speed: 10.0, // m/s the tow pulls to, unless the spot's winch sets its own
+    accel: 3.0, // m/s² the most the tow adds a second — a winch spooling up, not a slingshot
+    release: 6.0, // m from the winch where the rope lets go by itself
+    maxRope: 150.0, // m of rope: further from the winch than this you can't hook on
+    plantHold: 0.6, // s X (or B) held to plant the winch (set the start) where you stand
+    plantSpeed: 1.5, // m/s, slower than this to plant
+  },
+  // Skating: one foot out of the binding, pushing along on the flat. A (C on the keyboard)
+  // pushes; held, it keeps pushing every `interval`.
+  skate: {
+    push: 1.2, // m/s each push adds along the board
+    maxSpeed: 3.0, // m/s past which a push adds nothing — skating is getting about, not speed
+    interval: 0.45, // s between pushes while A is held
+  },
   butter: {
     popCarry: 1.0, // two sticks: fraction of the butter's pivot rate a pop out of it carries into the spin
     press: 0.65, // |stance| where a press starts to become a butter
@@ -659,6 +679,8 @@ export const params = {
     tallFold: 0.15, // rad the chest straightens standing tall
     driveDrop: 0.14, // m the hips drop stood back in a fully loaded carve — the sharp carve, laid into the turn
     driveFold: 0.25, // rad the chest folds over the knees doing it on the heels
+    pushDrop: 0.12, // m the hips dip through a skating push
+    pushFold: 0.3, // rad the chest leans over the front foot through a push
     tuckArmSwing: 0.45, // rad the arms come forward at full tuck
     tuckElbow: 0.7, // rad more elbow bend at full tuck — arms pulled in
     // Side flips, drawn. The shape follows the sim's tuck — a ball turns fast, a layout slow —
