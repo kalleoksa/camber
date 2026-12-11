@@ -165,7 +165,7 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
 // 3. The tow (parks/kouvola-winch.json): from the start on the athletics field, the rope pulls
 // up to the spot's speed; let go (X, or a pop) and hit a line. Each line is swept over a few
 // timings — the bot isn't a rider — and passes when one of them is clean.
-// `line`: x at the start; `slant`: rad the line turns toward +X going west (up the east railing's).
+// `line`: x at the start; `slant`: rad the line turns toward +X going west (up the east railing's; −: toward −X).
 // `popAt`: with a pop, let go (X) at `letGo` and pop at `popAt`; without, the pop lets go.
 type Tow = { line: number; slant?: number; letGo: number; pop: number; popAt?: number; railPop?: { left: number; charge: number } };
 type TowLog = { onPath: boolean; rails: number[]; landing: string; bail: boolean; speedAtLetGo: number; air: boolean; distance: number };
@@ -217,7 +217,7 @@ const SPOT_Z = -70;
   const plain = tow(terrain, layout, { line: 0, letGo: SPOT_Z + 15, pop: 0 });
   expect(Math.abs(plain.speedAtLetGo - target) < 0.3, `tow: ${plain.speedAtLetGo.toFixed(1)} m/s after ${plain.distance.toFixed(0)} m, the spot's ${target} m/s; X lets go`);
   const up = (): number => terrain.rails.findIndex((r) => (r.z[0] ?? 0) > SPOT_Z && r.count === 3);
-  // The east mouth's one railing splays out, so its line from the start does too: the spawn is on it.
+  // The east mouth's one railing is angled, so its line from the start is too: the spawn is on it.
   const east = { line: layout.spawn.x, slant: Math.PI - layout.spawn.heading };
   // Up the east railing on a 50-50 and off its top onto the path. It runs 12° off the tunnel's
   // line: let go ~36 m out and top out slow; at the tow's full speed this bot, riding straight,

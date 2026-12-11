@@ -215,11 +215,11 @@ candidate — heights not measured yet.
   - The east mouth's railings are left out here: the kiosks stand where they top out.
 - **`kouvola-winch` (tow):**
   - No piles. The winch is 40 m west on the baseball field and the rope runs through the tunnel.
-    The start is 60 m east on the athletics field, on the line of the north railing, the east
-    mouth's only metal one (photos): it starts at the north office's corner on the path and
-    angles 12° away from the building going down, the cut narrowing (the angle a guess,
-    `SPOT.splay`; the embankment's cuts gained `splay`). The south side is the stairs, with a
-    wooden handrail on their far side against the south stand's end.
+    The start is 60 m east on the athletics field, on the line of the south railing, the east
+    mouth's only metal one (photos): the south wall, its railing, the stairs beside it and their
+    wooden handrail (against the south stand's end) angle 12° in, away from the stand, going
+    down, the cut narrowing (the angle a guess, `SPOT.splay`; the embankment's cuts gained
+    `splay`). The north wall runs straight, with no railing, beside the north office.
   - The tow pulls to 12.5 m/s, reached in ~45 m.
   - Lines the bot rides clean:
     - Let go ~36 m out, ollie onto the east up rail, top out slow onto the path. It runs 12°

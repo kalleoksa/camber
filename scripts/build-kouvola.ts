@@ -20,9 +20,9 @@ const SPOT = {
   ground: { length: 200, width: 200 }, // flat; the banks start 40 m out either side
   bank: { height: 3.2, top: 4, run: 6.8, length: 90, taper: 10 }, // 19 treads × 0.35, 20 risers × 0.16: ~25°
   cut: 6, // m between the wing walls at the portal
-  // rad the east mouth's north wall (and its railing, the mouth's only one) turns in, away from
-  // the north stand, going down: the railing starts at the office's corner on the path and the
-  // cut narrows (photos, 2008 aerial: "a bit angled"; the angle a guess).
+  // rad the east mouth's south wall (its railing the mouth's only one, its stairs and their
+  // wooden handrail with it) turns in, away from the south stand, going down: the cut narrows
+  // (photos, 2008 aerial: "a bit angled"; the angle a guess).
   splay: (12 * Math.PI) / 180,
   wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
   portal: 0x15181c, // the tunnel's dark
@@ -34,15 +34,14 @@ const SPOT = {
   pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
   kiosk: { depth: 1.5, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile; short of its edge, which is the cut's
   // The tow: the winch out west on the baseball field, the rope through the tunnel; the start on
-  // the athletics field east, on the line of the north railing (the east mouth's only one). m/s
+  // the athletics field east, on the line of the south railing (the east mouth's only one). m/s
   // it tows to, m from the path.
   winch: { dz: -40, speed: 12.5 },
   start: { dz: 60 },
   // The athletics field's office and storage building either side of the east mouth, on the
   // ground with the bank against it, its back wall on the footpath's edge; in front of each, the
   // field's stand, concrete rows facing east over the field, a wooden bench on each. The north
-  // one stands against the north wing wall, as at the spot (aerial: x ≈ 4–25; photos: the east
-  // mouth's railing starts at its corner and angles away from it).
+  // one stands against the north wing wall, as at the spot (aerial: x ≈ 4–25).
   // The south one's north end is at the east mouth's stairs, a wooden handrail between (photos);
   // its size and rows are the north one's, a guess. dz of the buildings' centre.
   field: {
@@ -253,18 +252,18 @@ function spot(name: string, drop: boolean): Layout {
   const features: FeatureSpec[] = [];
   features.push({
     kind: 'shape',
-    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [0, -SPOT.splay] }] },
+    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [-SPOT.splay, 0] }] },
     meta: { type: 'embankment', group: 1 },
   });
   features.push(...mouth(1, 1));
   // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
   // whose kiosks stand where the east railings top out.
-  // One railing, the north, angled in; the stairs' wooden handrail on their far side.
-  features.push(...mouth(-1, 1, drop ? [] : [1], [0, -SPOT.splay], true));
+  // One railing, the south, angled in; the stairs' wooden handrail on their far side.
+  features.push(...mouth(-1, 1, drop ? [] : [-1], [-SPOT.splay, 0], true));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
-  // The south stand's north end at the stairs' far side.
+  // The south stand's north end at the stairs' far side, where they start at the path.
   const south = -(half + SPOT.wall.thickness + SPOT.stairs.width + 0.05 + SPOT.field.building.width / 2);
   features.push(...fieldStand(north, 8), ...fieldStand(south, 9));
   SPOT.context.forEach((c, i) => {
@@ -286,7 +285,7 @@ function spot(name: string, drop: boolean): Layout {
   const out = SPOT.start.dz - b.top / 2;
   const spawn = drop
     ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 }
-    : { x: railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay };
+    : { x: -railX + out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI + SPOT.splay };
   const layout: Layout = { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
   if (!drop) layout.winch = { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed };
   return layout;
