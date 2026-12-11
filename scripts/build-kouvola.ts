@@ -24,7 +24,7 @@ const SPOT = {
   rail: { above: 1.0, end: 0.8, flat: 0.5, size: 0.055, color: 0xa9c9a4, posts: 2 }, // m above the wall top, at the bottom end, onto the path
   stairs: { width: 2, steps: 19 }, // south of the south wall
   pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
-  kiosk: { depth: 1.6, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile
+  kiosk: { depth: 1.5, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile; short of its edge, which is the cut's
   // The tow: the winch out west on the baseball field, the rope through the tunnel; the start on
   // the athletics field east, in line with the north railing. m/s it tows to, m from the path.
   winch: { dz: -40, speed: 12.5 },

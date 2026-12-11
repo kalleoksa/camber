@@ -334,9 +334,9 @@
    "kind": "block",
    "cfg": {
     "x": 3.5,
-    "z": -68.8,
+    "z": -68.85,
     "yaw": 0,
-    "length": 1.6,
+    "length": 1.5,
     "width": 2.4,
     "height": 2.6,
     "color": 8018758
@@ -369,9 +369,9 @@
    "kind": "block",
    "cfg": {
     "x": -3.5,
-    "z": -68.8,
+    "z": -68.85,
     "yaw": 0,
-    "length": 1.6,
+    "length": 1.5,
     "width": 2.4,
     "height": 2.6,
     "color": 8018758

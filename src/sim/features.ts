@@ -212,7 +212,9 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
       if (d >= e.run) return 0;
       for (let i = 0; i < cuts.length; i++) {
         const c = cuts[i];
-        if (c && d > 0 && s * c.side > 0 && Math.abs(w - c.at) < c.width / 2) return 0;
+        // Edges included: the snow mesh can't hold a vertical step, so its slope between grid
+        // points goes outside the cut, behind the walls that stand on its edges, not in front.
+        if (c && d >= 0 && s * c.side > 0 && Math.abs(w - c.at) <= c.width / 2) return 0;
       }
       const end = Math.abs(w) - e.length / 2;
       const ends = end <= 0 ? 1 : smooth(1 - end / e.taper);
