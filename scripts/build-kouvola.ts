@@ -22,6 +22,9 @@ const SPOT = {
   wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
   portal: 0x15181c, // the tunnel's dark
   rail: { above: 1.0, end: 0.8, flat: 0.5, size: 0.055, color: 0xa9c9a4, posts: 2 }, // m above the wall top, at the bottom end, onto the path
+  // The chain-link under each railing, solid: a face either side of it. `under`: m its top stops
+  // short of the rail's — a board that close under the rail is on the rail, not in the fence.
+  fence: { under: 0.2 },
   stairs: { width: 2, steps: 19 }, // south of the south wall
   pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
   kiosk: { depth: 1.5, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile; short of its edge, which is the cut's
@@ -32,7 +35,9 @@ const SPOT = {
   // Context, all solid: the athletics stadium's west stand (east, north of the run-up), the old
   // baseball stand (west, south of the run-out), the school (west, north). x, dz from the path, size.
   context: [
-    { name: 'athletics stand', x: 30, dz: 16, width: 30, length: 8, height: 7, color: 0x8d8f8a },
+    // On the bank's east shoulder, its back wall on the footpath's edge as the real one's is
+    // (3–4.5 m from the rail start), north of the run-up and the spine transfer's line.
+    { name: 'athletics stand', x: 28, dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
     { name: 'baseball stand', x: -28, dz: -30, width: 26, length: 6, height: 5, color: 0x9a7b5c },
     { name: 'school', x: 30, dz: -45, width: 24, length: 20, height: 9, color: 0xc9b89a },
   ],
@@ -42,8 +47,8 @@ const b = SPOT.bank;
 const half = SPOT.cut / 2;
 const railX = half + SPOT.wall.thickness / 2;
 
-/** One mouth's parts: `side` +1 west (−Z), −1 east. `rails`: its two railings ridden. */
-function mouth(side: 1 | -1, group: number): FeatureSpec[] {
+/** One mouth's parts: `side` +1 west (−Z), −1 east. `handrails` false: without the two down its walls, and their fences. */
+function mouth(side: 1 | -1, group: number, handrails = true): FeatureSpec[] {
   const edge = SPOT.z - side * (b.top / 2); // the path's edge above the portal
   const toe = SPOT.z - side * (b.top / 2 + b.run);
   const yaw = side > 0 ? 0 : Math.PI; // a wall's axis runs out from the portal
@@ -63,7 +68,16 @@ function mouth(side: 1 | -1, group: number): FeatureSpec[] {
   });
   const r = SPOT.rail;
   const look = { size: r.size, color: r.color, posts: r.posts, fence: true };
-  for (const x of [railX, -railX]) {
+  // A fence: two faces back to back on the railing's line, standing on the snow under it, so it
+  // stops a rider from either side. `retaining`: a rider against one face is behind the other,
+  // which must leave them alone. Not drawn: the railing's `look` draws the chain-link.
+  const fence = (x: number, z: number, at: number, length: number, from: number, to: number): FeatureSpec[] =>
+    ([1, -1] as const).map((face) => ({
+      kind: 'panel' as const,
+      cfg: { x, z, yaw: at, length, height: from - SPOT.fence.under, heightEnd: to - SPOT.fence.under, lean: 0, side: face, foot: 0, retaining: true, hidden: true },
+      meta: { type: 'fence', group },
+    }));
+  for (const x of handrails ? [railX, -railX] : []) {
     const cfg: RailConfig = {
       points: [
         [x, r.above, edge + side * r.flat],
@@ -73,9 +87,12 @@ function mouth(side: 1 | -1, group: number): FeatureSpec[] {
       look,
     };
     parts.push({ kind: 'rail', cfg, meta: { type: 'handrail', group } });
+    // Down the bank beside the wall, from the path's edge to the railing's bottom end.
+    parts.push(...fence(x, edge, yaw, b.run - 0.2, r.above, r.end));
   }
   // Over the portal, flat: where the crowd stands.
   parts.push({ kind: 'rail', cfg: { points: [[-railX, r.above, edge + side * 0.1], [railX, r.above, edge + side * 0.1]], look }, meta: { type: 'railing', group } });
+  parts.push(...fence(-railX, edge + side * 0.1, Math.PI / 2, 2 * railX, r.above, r.above));
   const sx = -(railX + SPOT.wall.thickness / 2 + SPOT.stairs.width / 2);
   parts.push({ kind: 'prop', cfg: { kind: 'stairs', x: sx, z: edge, yaw, width: SPOT.stairs.width, run: b.run, steps: SPOT.stairs.steps }, meta: { type: 'stairs', group } });
   return parts;
@@ -109,7 +126,7 @@ function spot(name: string, drop: boolean): Layout {
   // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
   // whose kiosks stand where the east railings top out.
   if (!drop) features.push(...mouth(-1, 1));
-  else features.push(...mouth(-1, 1).filter((f) => f.kind !== 'rail' || f.meta?.type === 'railing'));
+  else features.push(...mouth(-1, 1, false));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   SPOT.context.forEach((c, i) =>
     features.push({ kind: 'block', cfg: { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, color: c.color }, meta: { type: c.name, group: 10 + i } }),

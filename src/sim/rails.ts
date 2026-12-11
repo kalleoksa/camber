@@ -11,7 +11,9 @@ export type RailConfig = {
   /** m across the top: set it and this is a box — caught across its width, easier to balance. */
   width?: number;
   /**
-   * Render only — what it's drawn as, never what the sim catches (rail.captureRadius): a street
+   * Render only — what it's drawn as, never what the sim catches (rail.captureRadius), and a
+   * fence drawn here stops nobody unless the park stands faces under the rail too (walls.ts
+   * `hidden`, as scripts/build-kouvola.ts does): a street
    * railing's square tube and colour, a post every `posts` m down to the ground, chain-link
    * fence under it. Without it, park furniture as scene.ts draws it (RAIL): a bar on legs, a box on its body.
    */

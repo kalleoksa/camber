@@ -809,7 +809,7 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const own = cfg.panels?.length ?? 0;
   for (let i = 0; i < own; i++) {
     const p = terrain.panels[i];
-    if (!p) continue;
+    if (!p || cfg.panels?.[i]?.hidden) continue;
     a.set(p.ax, p.ay, p.az);
     e.set(p.ex, p.ey, p.ez);
     n.set(p.nx, p.ny, p.nz);

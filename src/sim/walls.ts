@@ -24,9 +24,13 @@ export type PanelConfig = {
   /**
    * A retaining wall: ground behind it at its top, not a slab — a wing wall, a portal. A rider
    * behind its face is on that ground, never inside the wall, so isn't pushed out through it.
+   * Also each face of a thing ridden from both sides (a fence: two faces back to back): a rider
+   * on one face is behind the other, and must not be pushed through to it.
    */
   retaining?: boolean;
   color?: number; // render only: 0xRRGGBB of the face; plywood when absent
+  /** Render only: not drawn as a slab — it is the solid part of something drawn elsewhere (the fence under a railing, `RailConfig.look`). */
+  hidden?: boolean;
 };
 
 /** World-space panel, built once: base corner P0, unit along `a`, up the face `e`, normal `n` (out of the ridden face). */

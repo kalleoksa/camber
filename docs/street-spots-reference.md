@@ -198,6 +198,13 @@ candidate — heights not measured yet.
   0.89 m above the snow at the bottom end, plus a 0.5 m flat onto the path. A flat railing runs
   over each portal. The look is render-only: `RailConfig.look` sets a 55 mm tube, a post every
   2 m and chain-link.
+- **Fences (2026-12-11):** the chain-link under every railing is solid. The build script stands
+  two faces back to back on each railing's line (`PanelConfig.hidden`: not drawn, the look
+  draws the mesh), their top 0.2 m under the rail. Into one you bonk or are pushed off; along
+  one at speed is a wallride; under a railing is no longer a way through, and riding off the
+  portal is stopped by its railing. The winch can be planted anywhere, so what is drawn at a
+  street spot should stop a rider: still only drawn are the posts, the winch's post and the
+  stair nosings, and a railing itself has no sides.
 - **Stairs:** a render-only prop, 19 nosings poking out of the snow on the south face. The snow
   surface is what's ridden.
 - **`kouvola` (drop-in):**
@@ -216,7 +223,9 @@ candidate — heights not measured yet.
     - Spine transfer on the north bank: let go ~10 m before the foot and leave the crest at
       ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
 - **Context:** the athletics stand, the old baseball stand and the school. They are solid
-  blocks, so their walls can be wallridden.
+  blocks, so their walls can be wallridden. The athletics stand (24 × 6 m, 5.5 m) stands on the
+  bank's east shoulder, its back wall on the footpath's edge as the real one's is, north of
+  the run-up.
 
 Not built: walking, a hard-surface bail, the tunnel ridden through (the portal is a face),
 textures.

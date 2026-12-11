@@ -97,9 +97,26 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     });
     expect(lifted === 0, `into the north wall at ${speed} m/s, ${((angle * 180) / Math.PI).toFixed(0)}°: stays in the cut (${log.modes.join('>') || 'grounded'})`);
   }
-  // Off the path over the portal, straight west: a 3 m drop to the approach.
-  const off = ride(terrain, grounded(terrain, 0, -69, Math.PI, 4), 4, () => {});
-  expect(off.modes[0] === 'airborne' && off.landing !== 'bail' && !off.bail, `off the portal at 4 m/s: a drop into the approach (${off.modes.join('>')}, ${off.landing})`);
+  // Off the path toward the portal, straight west: the 3 m drop to the approach is fenced, as at
+  // the spot. The railing's fence stops you on the path, softly or not.
+  for (const speed of [2, 4]) {
+    let past = 0;
+    const off = ride(terrain, grounded(terrain, 0, -69, Math.PI, speed), 4, () => {}, (r) => {
+      if (r.position.z < -72.1) past++;
+    });
+    expect(past === 0, `at the portal's railing at ${speed} m/s: stopped on the path (${off.bail ? 'bailed' : off.modes.join('>') || 'grounded'})`);
+  }
+  // The fence under the north handrail, from the bank beside it: square into it or along the
+  // bank at it, nobody comes out on the cut's side. Under the rail is not a way through.
+  for (const [speed, angle] of [[2, 0], [5, 0], [5, 0.9]] as const) {
+    let past = 0;
+    // Heading π faces −Z (down the bank); turned by π/2 − angle it faces −X, into the fence.
+    const s = grounded(terrain, 4.6, -74, Math.PI + Math.PI / 2 - angle, speed);
+    const log = ride(terrain, s, 3, () => {}, (r) => {
+      if (r.position.x < 3.1 && r.position.z < -72 && r.position.z > -78.6) past++;
+    });
+    expect(past === 0, `into the north handrail's fence at ${speed} m/s, ${((angle * 180) / Math.PI).toFixed(0)}° off square: stays on the bank (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
+  }
 }
 
 // 3. The tow (parks/kouvola-winch.json): from the start on the athletics field, the rope pulls
