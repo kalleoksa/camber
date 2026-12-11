@@ -215,12 +215,17 @@ candidate — heights not measured yet.
   - The east mouth's railings are left out here: the kiosks stand where they top out.
 - **`kouvola-winch` (tow):**
   - No piles. The winch is 40 m west on the baseball field and the rope runs through the tunnel.
-    The start is 60 m east on the athletics field, in line with the south railing (the east
-    mouth's only one: the north stand's end is where its north railing would be).
+    The start is 60 m east on the athletics field, on the line of the south railing (the east
+    mouth's only one: the north stand's end is where its north railing would be). That railing
+    and its wall splay 12° out to the south-east going down, the cut widening (photos and the
+    2008 aerial show it diagonal; the angle is a guess, `SPOT.splay`; the embankment's cuts
+    gained `splay`).
   - The tow pulls to 12.5 m/s, reached in ~45 m.
   - Lines the bot rides clean:
-    - Ollie onto the east up rail at ~12 m/s and top out at ~7 m/s.
-    - A short pop (≈0.05 s crouch) off the top crosses the path onto the west down rail.
+    - Let go ~30 m out, ollie onto the east up rail at ~10 m/s, top out onto the path. Its top
+      points 12° across the path at the west portal's railing: at the tow's full 12.5 m/s you
+      clear the 4 m path into that railing. It no longer lines up with the west railing, so up,
+      over the path and down that one is gone.
     - Spine transfer on the south bank (x −8; the north bank is the stand now): let go ~10 m
       before the foot and leave the crest at ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
 - **The field's buildings and stands (2026-12-11):** north and south of the east mouth, the

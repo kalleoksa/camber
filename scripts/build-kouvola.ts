@@ -19,7 +19,10 @@ const SPOT = {
   z: -70, // m, the path's centre line: 90 m of flat east of it (the athletics field), 130 m west
   ground: { length: 200, width: 200 }, // flat; the banks start 40 m out either side
   bank: { height: 3.2, top: 4, run: 6.8, length: 90, taper: 10 }, // 19 treads × 0.35, 20 risers × 0.16: ~25°
-  cut: 6, // m between the wing walls
+  cut: 6, // m between the wing walls at the portal
+  // rad the east mouth's south wall (and its railing, the mouth's only one) turns out to the
+  // south-east going down, the cut widening (photos, 2008 aerial: some degrees; the angle a guess).
+  splay: (12 * Math.PI) / 180,
   wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
   portal: 0x15181c, // the tunnel's dark
   rail: { above: 1.0, end: 0.8, flat: 0.5, size: 0.055, color: 0xa9c9a4, posts: 2 }, // m above the wall top, at the bottom end, onto the path
@@ -69,25 +72,14 @@ const b = SPOT.bank;
 const half = SPOT.cut / 2;
 const railX = half + SPOT.wall.thickness / 2;
 
-/** One mouth's parts: `side` +1 west (−Z), −1 east. `handrails`: the x of each railing down its walls, with its fence. */
-function mouth(side: 1 | -1, group: number, handrails: number[] = [railX, -railX]): FeatureSpec[] {
+/**
+ * One mouth's parts: `side` +1 west (−Z), −1 east. `handrails`: which walls carry a railing down
+ * them, with its fence: +1 the north, −1 the south. `splay`: rad the south and north walls turn
+ * out from the axis going down, as the cut's sides do (the embankment's `splay`).
+ */
+function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], splay: [number, number] = [0, 0]): FeatureSpec[] {
   const edge = SPOT.z - side * (b.top / 2); // the path's edge above the portal
-  const toe = SPOT.z - side * (b.top / 2 + b.run);
-  const yaw = side > 0 ? 0 : Math.PI; // a wall's axis runs out from the portal
   const parts: FeatureSpec[] = [];
-  const wall = (x: number, face: 1 | -1): FeatureSpec => ({
-    kind: 'panel',
-    // Its top just under the bank behind it, so a rider on the bank isn't taken for one inside the wall.
-    cfg: { x, z: edge, yaw, length: b.run, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, retaining: true, color: SPOT.wall.color },
-    meta: { type: 'wing wall', group },
-  });
-  // Faces look into the cut: the north wall's toward −X. At yaw π "across" is −X, so the sign flips.
-  parts.push(wall(half, side > 0 ? -1 : 1), wall(-half, side > 0 ? 1 : -1));
-  parts.push({
-    kind: 'panel',
-    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, retaining: true, color: SPOT.portal },
-    meta: { type: 'portal', group },
-  });
   const r = SPOT.rail;
   const look = { size: r.size, color: r.color, posts: r.posts, fence: true };
   // A fence: two faces back to back on the railing's line, standing on the snow under it, so it
@@ -99,24 +91,49 @@ function mouth(side: 1 | -1, group: number, handrails: number[] = [railX, -railX
       cfg: { x, z, yaw: at, length, height: from - SPOT.fence.under, heightEnd: to - SPOT.fence.under, lean: 0, side: face, foot: 0, retaining: true, hidden: true },
       meta: { type: 'fence', group },
     }));
-  for (const x of handrails) {
-    const cfg: RailConfig = {
-      points: [
-        [x, r.above, edge + side * r.flat],
-        [x, r.above, edge],
-        [x, r.end, toe + side * 0.2],
-      ],
-      look,
-    };
-    parts.push({ kind: 'rail', cfg, meta: { type: 'handrail', group } });
-    // Down the bank beside the wall, from the path's edge to the railing's bottom end.
-    parts.push(...fence(x, edge, yaw, b.run - 0.2, r.above, r.end));
+  for (const j of [1, -1] as const) {
+    // The wall's frame: from the portal's corner, its axis out of the cut and down the bank (along
+    // −side·Z, turned out toward j·X by its splay), and `out` across it, behind its face.
+    const turn = splay[j > 0 ? 1 : 0];
+    const ax = j * Math.sin(turn);
+    const az = -side * Math.cos(turn);
+    const yaw = Math.atan2(ax, -az);
+    const out = -az * j > 0 ? [-az, ax] : [az, -ax];
+    const at = (u: number, off: number): [number, number] => [j * half + ax * u + (out[0] ?? 0) * off, edge + az * u + (out[1] ?? 0) * off];
+    const length = b.run / Math.cos(turn);
+    // Faces look into the cut, away from `out`: across is (cos yaw, sin yaw).
+    const face: 1 | -1 = Math.cos(yaw) * -j > 0 ? 1 : -1;
+    parts.push({
+      kind: 'panel',
+      // Its top just under the bank behind it, so a rider on the bank isn't taken for one inside the wall.
+      cfg: { x: j * half, z: edge, yaw, length, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, retaining: true, color: SPOT.wall.color },
+      meta: { type: 'wing wall', group },
+    });
+    const t = SPOT.wall.thickness;
+    if (handrails.includes(j)) {
+      const end = (b.run - 0.2) / Math.cos(turn); // m along the wall to the railing's bottom end
+      const [x0, z0] = at(-r.flat, t / 2);
+      const [x1, z1] = at(0, t / 2);
+      const [x2, z2] = at(end, t / 2);
+      const cfg: RailConfig = { points: [[x0, r.above, z0], [x1, r.above, z1], [x2, r.end, z2]], look };
+      parts.push({ kind: 'rail', cfg, meta: { type: 'handrail', group } });
+      // Down the bank beside the wall, from the path's edge to the railing's bottom end.
+      parts.push(...fence(x1, z1, yaw, end, r.above, r.end));
+    }
+    // South of the south wall, the stairs.
+    if (j < 0) {
+      const [sx, sz] = at(0, t + SPOT.stairs.width / 2);
+      parts.push({ kind: 'prop', cfg: { kind: 'stairs', x: sx, z: sz, yaw, width: SPOT.stairs.width, run: length, steps: SPOT.stairs.steps }, meta: { type: 'stairs', group } });
+    }
   }
+  parts.push({
+    kind: 'panel',
+    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, retaining: true, color: SPOT.portal },
+    meta: { type: 'portal', group },
+  });
   // Over the portal, flat: where the crowd stands.
   parts.push({ kind: 'rail', cfg: { points: [[-railX, r.above, edge + side * 0.1], [railX, r.above, edge + side * 0.1]], look }, meta: { type: 'railing', group } });
   parts.push(...fence(-railX, edge + side * 0.1, Math.PI / 2, 2 * railX, r.above, r.above));
-  const sx = -(railX + SPOT.wall.thickness / 2 + SPOT.stairs.width / 2);
-  parts.push({ kind: 'prop', cfg: { kind: 'stairs', x: sx, z: edge, yaw, width: SPOT.stairs.width, run: b.run, steps: SPOT.stairs.steps }, meta: { type: 'stairs', group } });
   return parts;
 }
 
@@ -226,15 +243,14 @@ function spot(name: string, drop: boolean): Layout {
   const features: FeatureSpec[] = [];
   features.push({
     kind: 'shape',
-    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut }] },
+    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [SPOT.splay, 0] }] },
     meta: { type: 'embankment', group: 1 },
   });
   features.push(...mouth(1, 1));
   // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
   // whose kiosks stand where the east railings top out.
-  // Its north railing: none, the north stand's end is there.
-  if (!drop) features.push(...mouth(-1, 1, [-railX]));
-  else features.push(...mouth(-1, 1, []));
+  // Its north railing: none, the north stand's end is there. Its south wall splayed.
+  features.push(...mouth(-1, 1, drop ? [] : [-1], [SPOT.splay, 0]));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
@@ -254,7 +270,11 @@ function spot(name: string, drop: boolean): Layout {
     );
   }
   // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, facing the tunnel.
-  const spawn = drop ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } : { x: -railX, z: SPOT.z + SPOT.start.dz, heading: Math.PI };
+  // The tow's start: on the east railing's line, out on the field, heading up it.
+  const out = SPOT.start.dz - b.top / 2;
+  const spawn = drop
+    ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 }
+    : { x: -railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay };
   const layout: Layout = { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
   if (!drop) layout.winch = { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed };
   return layout;

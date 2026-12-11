@@ -7,9 +7,9 @@
   "pitch": 0
  },
  "spawn": {
-  "x": -3.15,
+  "x": -15.478280576861282,
   "z": -10,
-  "heading": 3.141592653589793
+  "heading": 2.9321531433504737
  },
  "features": [
   {
@@ -33,7 +33,11 @@
      {
       "side": -1,
       "at": 0,
-      "width": 6
+      "width": 6,
+      "splay": [
+       0.20943951023931953,
+       0
+      ]
      }
     ]
    },
@@ -63,6 +67,78 @@
    }
   },
   {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      3.15,
+      1,
+      -71.5
+     ],
+     [
+      3.15,
+      1,
+      -72
+     ],
+     [
+      3.15,
+      0.8,
+      -78.6
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 1
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 3.15,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 1
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 3.15,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 1
+   }
+  },
+  {
    "kind": "panel",
    "cfg": {
     "x": -3,
@@ -83,6 +159,94 @@
    }
   },
   {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      -3.15,
+      1,
+      -71.5
+     ],
+     [
+      -3.15,
+      1,
+      -72
+     ],
+     [
+      -3.15,
+      0.8,
+      -78.6
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 1
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -3.15,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 1
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -3.15,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 1
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "stairs",
+    "x": -4.3,
+    "z": -72,
+    "yaw": 0,
+    "width": 2,
+    "run": 6.8,
+    "steps": 19
+   },
+   "meta": {
+    "type": "stairs",
+    "group": 1
+   }
+  },
+  {
    "kind": "panel",
    "cfg": {
     "x": -3,
@@ -98,150 +262,6 @@
    },
    "meta": {
     "type": "portal",
-    "group": 1
-   }
-  },
-  {
-   "kind": "rail",
-   "cfg": {
-    "points": [
-     [
-      3.15,
-      1,
-      -71.5
-     ],
-     [
-      3.15,
-      1,
-      -72
-     ],
-     [
-      3.15,
-      0.8,
-      -78.6
-     ]
-    ],
-    "look": {
-     "size": 0.055,
-     "color": 11127204,
-     "posts": 2,
-     "fence": true
-    }
-   },
-   "meta": {
-    "type": "handrail",
-    "group": 1
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": 3.15,
-    "z": -72,
-    "yaw": 0,
-    "length": 6.6,
-    "height": 0.8,
-    "heightEnd": 0.6000000000000001,
-    "lean": 0,
-    "side": 1,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true
-   },
-   "meta": {
-    "type": "fence",
-    "group": 1
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": 3.15,
-    "z": -72,
-    "yaw": 0,
-    "length": 6.6,
-    "height": 0.8,
-    "heightEnd": 0.6000000000000001,
-    "lean": 0,
-    "side": -1,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true
-   },
-   "meta": {
-    "type": "fence",
-    "group": 1
-   }
-  },
-  {
-   "kind": "rail",
-   "cfg": {
-    "points": [
-     [
-      -3.15,
-      1,
-      -71.5
-     ],
-     [
-      -3.15,
-      1,
-      -72
-     ],
-     [
-      -3.15,
-      0.8,
-      -78.6
-     ]
-    ],
-    "look": {
-     "size": 0.055,
-     "color": 11127204,
-     "posts": 2,
-     "fence": true
-    }
-   },
-   "meta": {
-    "type": "handrail",
-    "group": 1
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -3.15,
-    "z": -72,
-    "yaw": 0,
-    "length": 6.6,
-    "height": 0.8,
-    "heightEnd": 0.6000000000000001,
-    "lean": 0,
-    "side": 1,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true
-   },
-   "meta": {
-    "type": "fence",
-    "group": 1
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -3.15,
-    "z": -72,
-    "yaw": 0,
-    "length": 6.6,
-    "height": 0.8,
-    "heightEnd": 0.6000000000000001,
-    "lean": 0,
-    "side": -1,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true
-   },
-   "meta": {
-    "type": "fence",
     "group": 1
    }
   },
@@ -309,22 +329,6 @@
    },
    "meta": {
     "type": "fence",
-    "group": 1
-   }
-  },
-  {
-   "kind": "prop",
-   "cfg": {
-    "kind": "stairs",
-    "x": -4.3,
-    "z": -72,
-    "yaw": 0,
-    "width": 2,
-    "run": 6.8,
-    "steps": 19
-   },
-   "meta": {
-    "type": "stairs",
     "group": 1
    }
   },
@@ -353,8 +357,8 @@
    "cfg": {
     "x": -3,
     "z": -68,
-    "yaw": 3.141592653589793,
-    "length": 6.8,
+    "yaw": -2.9321531433504737,
+    "length": 6.951916045082198,
     "height": 3.1500000000000004,
     "heightEnd": 0.02,
     "lean": 0,
@@ -365,6 +369,94 @@
    },
    "meta": {
     "type": "wing wall",
+    "group": 1
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      -3.042766294701191,
+      1,
+      -68.52026055398956
+     ],
+     [
+      -3.1467221401100707,
+      1,
+      -68.03118675362266
+     ],
+     [
+      -4.549595447132217,
+      0.8,
+      -61.43118675362266
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 1
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -3.1467221401100707,
+    "z": -68.03118675362266,
+    "yaw": -2.9321531433504737,
+    "length": 6.747447926109192,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 1
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -3.1467221401100707,
+    "z": -68.03118675362266,
+    "yaw": -2.9321531433504737,
+    "length": 6.747447926109192,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 1
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "stairs",
+    "x": -4.271591880953947,
+    "z": -68.27028519806309,
+    "yaw": -2.9321531433504737,
+    "width": 2,
+    "run": 6.951916045082198,
+    "steps": 19
+   },
+   "meta": {
+    "type": "stairs",
     "group": 1
    }
   },
@@ -384,78 +476,6 @@
    },
    "meta": {
     "type": "portal",
-    "group": 1
-   }
-  },
-  {
-   "kind": "rail",
-   "cfg": {
-    "points": [
-     [
-      -3.15,
-      1,
-      -68.5
-     ],
-     [
-      -3.15,
-      1,
-      -68
-     ],
-     [
-      -3.15,
-      0.8,
-      -61.400000000000006
-     ]
-    ],
-    "look": {
-     "size": 0.055,
-     "color": 11127204,
-     "posts": 2,
-     "fence": true
-    }
-   },
-   "meta": {
-    "type": "handrail",
-    "group": 1
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -3.15,
-    "z": -68,
-    "yaw": 3.141592653589793,
-    "length": 6.6,
-    "height": 0.8,
-    "heightEnd": 0.6000000000000001,
-    "lean": 0,
-    "side": 1,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true
-   },
-   "meta": {
-    "type": "fence",
-    "group": 1
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -3.15,
-    "z": -68,
-    "yaw": 3.141592653589793,
-    "length": 6.6,
-    "height": 0.8,
-    "heightEnd": 0.6000000000000001,
-    "lean": 0,
-    "side": -1,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true
-   },
-   "meta": {
-    "type": "fence",
     "group": 1
    }
   },
@@ -523,22 +543,6 @@
    },
    "meta": {
     "type": "fence",
-    "group": 1
-   }
-  },
-  {
-   "kind": "prop",
-   "cfg": {
-    "kind": "stairs",
-    "x": -4.3,
-    "z": -68,
-    "yaw": 3.141592653589793,
-    "width": 2,
-    "run": 6.8,
-    "steps": 19
-   },
-   "meta": {
-    "type": "stairs",
     "group": 1
    }
   },
