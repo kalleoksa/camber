@@ -30,18 +30,23 @@ const SPOT = {
   pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
   kiosk: { depth: 1.5, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile; short of its edge, which is the cut's
   // The tow: the winch out west on the baseball field, the rope through the tunnel; the start on
-  // the athletics field east, in line with the north railing. m/s it tows to, m from the path.
+  // the athletics field east, in line with the south railing (the east mouth's only one). m/s it
+  // tows to, m from the path.
   winch: { dz: -40, speed: 12.5 },
   start: { dz: 60 },
   // The athletics field's office and storage building either side of the east mouth, on the
   // ground with the bank against it, its back wall on the footpath's edge; in front of each, the
-  // field's stand, its terraces facing east over the field. The real north one starts at the
-  // north wing wall (aerial: x ≈ 4–25); it is moved north here to leave the tow lines and the
-  // spine transfer open, and the south one mirrors it. x, dz of the building's centre.
+  // field's stand, concrete rows facing east over the field, a wooden bench on each. The north
+  // one stands against the north wing wall, as at the spot (aerial: x ≈ 4–25; photos: its south
+  // wall and the stand's end where the east mouth's north railing would be, so there is none).
+  // The south one is a guess, moved south to leave the south railing's tow line and the spine
+  // transfer open. dz of the buildings' centre; `south`: the south one's x.
   field: {
-    building: { x: 28, dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
-    // 2008 aerial: ~8 rows over ~7.2 m. Riser and front wall: guesses (24°, a back row at 3.7 m).
-    stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, color: 0xa8a59d },
+    building: { dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
+    south: -28,
+    // 2008 aerial: ~8 rows over ~7.2 m. Riser and front wall: guesses (24°, the back row at
+    // 3.3 m). `end`: the end walls' thickness, sloping over the rows' ends.
+    stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, end: 0.3, color: 0xa8a59d, top: 0xb7b4ac, bench: 0x8f6a45 },
   },
   // Every roof's edge and every low wall's top is ridden: a coping on it, a box rail `width`
   // across, `proud` m over what it tops, stopping `inset` m short of a corner so each edge is its
@@ -67,8 +72,8 @@ const b = SPOT.bank;
 const half = SPOT.cut / 2;
 const railX = half + SPOT.wall.thickness / 2;
 
-/** One mouth's parts: `side` +1 west (−Z), −1 east. `handrails` false: without the two down its walls, and their fences. */
-function mouth(side: 1 | -1, group: number, handrails = true): FeatureSpec[] {
+/** One mouth's parts: `side` +1 west (−Z), −1 east. `handrails`: the x of each railing down its walls, with its fence. */
+function mouth(side: 1 | -1, group: number, handrails: number[] = [railX, -railX]): FeatureSpec[] {
   const edge = SPOT.z - side * (b.top / 2); // the path's edge above the portal
   const toe = SPOT.z - side * (b.top / 2 + b.run);
   const yaw = side > 0 ? 0 : Math.PI; // a wall's axis runs out from the portal
@@ -97,7 +102,7 @@ function mouth(side: 1 | -1, group: number, handrails = true): FeatureSpec[] {
       cfg: { x, z, yaw: at, length, height: from - SPOT.fence.under, heightEnd: to - SPOT.fence.under, lean: 0, side: face, foot: 0, retaining: true, hidden: true },
       meta: { type: 'fence', group },
     }));
-  for (const x of handrails ? [railX, -railX] : []) {
+  for (const x of handrails) {
     const cfg: RailConfig = {
       points: [
         [x, r.above, edge + side * r.flat],
@@ -151,54 +156,70 @@ function roofEdges(b: BlockConfig, group: number, ground: boolean, gap?: [number
 }
 
 /**
- * The field's office building at `x` and its stand in front of it: the terraces (a snow slope
- * with the row edges drawn), walled at the front and both ends so they stop a rider from the
- * field. Every wall stands on the ground (`ground`), not on the bank beside it.
+ * The field's office building at `x` and its stand in front of it: concrete rows, each a block
+ * from its front edge back to the office, its faces only the riser over the row in front
+ * (`foot`) and ridden on from behind (`retaining`), between two end walls sloping over the
+ * rows' ends. Every wall
+ * stands on the ground (`ground`), not on the bank beside it.
  */
 function fieldStand(x: number, group: number): FeatureSpec[] {
   const bd = SPOT.field.building;
   const st = SPOT.field.stand;
   const depth = st.rows * st.tread;
   const back = st.front + st.rows * st.riser;
-  const front = SPOT.z + bd.dz + bd.length / 2 + depth; // the front row's edge, toward the field
+  const rear = SPOT.z + bd.dz + bd.length / 2; // the office's front wall, the rows' back
+  const front = rear + depth; // the front row's edge, toward the field
   const lo = x - bd.width / 2;
   const hi = x + bd.width / 2;
-  // Tops just under the terraces behind them, as the wing walls' are under the bank.
-  const wall = (cfg: { x: number; z: number; yaw: number; length: number; side: 1 | -1; height: number; heightEnd?: number }, type: string): FeatureSpec => ({
-    kind: 'panel',
-    cfg: { ...cfg, lean: 0, foot: 0, retaining: true, ground: true, color: st.color },
-    meta: { type, group },
-  });
   const office: BlockConfig = { x, z: SPOT.z + bd.dz, yaw: 0, length: bd.length, width: bd.width, height: bd.height, ground: true, color: bd.color };
   const cp = SPOT.coping;
   const dr = SPOT.drift.ramp;
-  const ledge = (a: [number, number, number], b: [number, number, number], type: string): FeatureSpec => ({
-    kind: 'rail',
-    cfg: { points: [a, b], width: cp.width, ground: true, look: { color: cp.ledge, coping: true } },
-    meta: { type, group },
-  });
-  // The terraces' height `m` up from the front row's edge, and a coping's over it.
-  const on = (m: number): number => st.front + (st.riser * m) / st.tread + cp.proud;
-  const end = cp.inset; // m in from the front and the back
-  return [
+  const out: FeatureSpec[] = [
     { kind: 'block', cfg: office, meta: { type: 'field office', group } },
     // The office's east roof edge (the axis's start, yaw 0: toward +Z) left bare where the drift tops out.
     ...roofEdges(office, group, true, [-(dr.width / 2 + dr.taper), dr.width / 2 + dr.taper]),
     // Up the middle of the stand to the roof: from the office's east wall, out over the rows.
-    { kind: 'shape', cfg: { kind: 'drift', x, z: SPOT.z + bd.dz + bd.length / 2, yaw: Math.PI, height: bd.height + dr.over, length: dr.length, width: dr.width, taper: dr.taper, form: 'ramp' }, meta: { type: 'roof drift', group } },
-    // Ledges: along the front row, and down each end wall's top.
-    // The front's two halves, either side of the drift, which buries the middle.
-    ledge([lo + end, on(0), front - 0.15], [x - dr.width / 2 - dr.taper, on(0), front - 0.15], 'stand ledge'),
-    ledge([x + dr.width / 2 + dr.taper, on(0), front - 0.15], [hi - end, on(0), front - 0.15], 'stand ledge'),
-    ledge([hi - 0.15, on(end), front - end], [hi - 0.15, on(depth - end), front - depth + end], 'stand ledge'),
-    ledge([lo + 0.15, on(end), front - end], [lo + 0.15, on(depth - end), front - depth + end], 'stand ledge'),
-    { kind: 'shape', cfg: { kind: 'terraces', x, z: front, yaw: 0, rows: st.rows, tread: st.tread, riser: st.riser, front: st.front, width: bd.width }, meta: { type: 'stand', group } },
-    { kind: 'prop', cfg: { kind: 'stairs', x, z: front, yaw: 0, width: bd.width, run: depth, steps: st.rows }, meta: { type: 'stand rows', group } },
-    // Front: faces east, along the stand. Ends: up the stand from the front, facing out of it.
-    wall({ x: lo, z: front, yaw: Math.PI / 2, length: bd.width, side: 1, height: st.front - 0.05 }, 'stand front'),
-    wall({ x: hi, z: front, yaw: 0, length: depth, side: 1, height: st.front - 0.05, heightEnd: back - 0.05 }, 'stand end'),
-    wall({ x: lo, z: front, yaw: 0, length: depth, side: -1, height: st.front - 0.05, heightEnd: back - 0.05 }, 'stand end'),
+    { kind: 'shape', cfg: { kind: 'drift', x, z: rear, yaw: Math.PI, height: bd.height + dr.over, length: dr.length, width: dr.width, taper: dr.taper, form: 'ramp' }, meta: { type: 'roof drift', group } },
   ];
+  // The rows: row k's top `front + k·riser` m up, from its edge back to the office.
+  const rowTop = (k: number): number => st.front + k * st.riser;
+  for (let k = 0; k < st.rows; k++) {
+    const edge = front - k * st.tread;
+    const row: BlockConfig = { x, z: (edge + rear) / 2, yaw: 0, length: edge - rear, width: bd.width - 2 * st.end, height: rowTop(k), ...(k > 0 ? { foot: rowTop(k - 1) } : {}), ground: true, retaining: true, color: st.color, roof: st.top };
+    out.push({ kind: 'block', cfg: row, meta: { type: 'stand row', group } });
+  }
+  // Ledges along the rows' edges: the front wall's, concrete, and a wooden bench on every row
+  // behind it, each in two halves either side of the drift, which buries the middle.
+  const by = dr.width / 2 + dr.taper;
+  const inner = st.end + cp.inset;
+  for (let k = 0; k < st.rows; k++) {
+    const y = rowTop(k) + cp.proud;
+    const z = front - k * st.tread - 0.15;
+    const look = { color: k === 0 ? cp.ledge : st.bench, coping: true };
+    const type = k === 0 ? 'stand ledge' : 'bench';
+    for (const [a, c] of [[lo + inner, x - by], [x + by, hi - inner]] as const) {
+      out.push({ kind: 'rail', cfg: { points: [[a, y, z], [c, y, z]], width: cp.width, ground: true, look }, meta: { type, group } });
+    }
+  }
+  // The end walls: their tops along the row edges' line, just under each edge, up to 0.35 m over
+  // the back of a row. A face out of the stand, drawn, and a hidden one into it: solid from the
+  // field and from the rows.
+  const top = { height: st.front - 0.05, heightEnd: back - 0.05 };
+  const wall = (wx: number, side: 1 | -1, hidden: boolean, type: string): FeatureSpec => ({
+    kind: 'panel',
+    cfg: { x: wx, z: front, yaw: 0, length: depth, side, ...top, lean: 0, foot: 0, retaining: true, ground: true, ...(hidden ? { hidden: true } : { color: st.color }) },
+    meta: { type, group },
+  });
+  out.push(wall(hi, 1, false, 'stand end'), wall(lo, -1, false, 'stand end'), wall(hi - st.end, -1, true, 'stand end'), wall(lo + st.end, 1, true, 'stand end'));
+  // Ledges down the end walls' tops: the coping `m` m in from the front over them.
+  const on = (m: number): number => st.front + (st.riser * m) / st.tread + cp.proud;
+  const ledge = (ex: number): FeatureSpec => ({
+    kind: 'rail',
+    cfg: { points: [[ex, on(cp.inset), front - cp.inset], [ex, on(depth - cp.inset), front - depth + cp.inset]], width: cp.width, ground: true, look: { color: cp.ledge, coping: true } },
+    meta: { type: 'stand ledge', group },
+  });
+  out.push(ledge(hi - 0.15), ledge(lo + 0.15));
+  return out;
 }
 
 /** The snow pile at the top of a west railing, against its kiosk: ride down it straight onto the rail. */
@@ -230,10 +251,13 @@ function spot(name: string, drop: boolean): Layout {
   features.push(...mouth(1, 1));
   // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
   // whose kiosks stand where the east railings top out.
-  if (!drop) features.push(...mouth(-1, 1));
-  else features.push(...mouth(-1, 1, false));
+  // Its north railing: none, the north stand's end is there.
+  if (!drop) features.push(...mouth(-1, 1, [-railX]));
+  else features.push(...mouth(-1, 1, []));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
-  features.push(...fieldStand(SPOT.field.building.x, 8), ...fieldStand(-SPOT.field.building.x, 9));
+  // The north stand's south end on the north wing wall's back.
+  const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
+  features.push(...fieldStand(north, 8), ...fieldStand(SPOT.field.south, 9));
   SPOT.context.forEach((c, i) => {
     const block: BlockConfig = { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, ground: true, color: c.color };
     features.push({ kind: 'block', cfg: block, meta: { type: c.name, group: 10 + i } }, ...roofEdges(block, 10 + i, true));
@@ -249,7 +273,7 @@ function spot(name: string, drop: boolean): Layout {
     );
   }
   // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, facing the tunnel.
-  const spawn = drop ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } : { x: railX, z: SPOT.z + SPOT.start.dz, heading: Math.PI };
+  const spawn = drop ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } : { x: -railX, z: SPOT.z + SPOT.start.dz, heading: Math.PI };
   const layout: Layout = { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
   if (!drop) layout.winch = { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed };
   return layout;

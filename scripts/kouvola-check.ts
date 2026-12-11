@@ -117,27 +117,32 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     });
     expect(past === 0, `into the north handrail's fence at ${speed} m/s, ${((angle * 180) / Math.PI).toFixed(0)}° off square: stays on the bank (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
-  // The field's office and its stand (x 16–40, dz 2–15.2): solid from every side a winch can
-  // pull you at them. Heading 0 faces +Z (east), π/2 +X (north), 3π/2 −X.
-  const solid: [string, number, number, number, number, (x: number, z: number) => boolean][] = [
-    // At x 20: the stand's middle is the drift up to the roof, which buries its front.
-    ["the stand's front, from the field", 20, -40, Math.PI, 9, (x, z) => z < -55.1],
-    ["the stand's north end, from the field", 46, -58, Math.PI * 1.5, 7, (x, z) => x < 39.8 && z > -62 && z < -54.8],
-    ["the office's back wall, from the path", 28, -70, 0, 5, (x, z) => z > -67.8],
-    ["the office's south wall, across the bank", 12, -64.5, Math.PI / 2, 6, (x, z) => x > 16.2 && z > -68 && z < -62],
+  // The north field office and its stand (x 3.3–27.3, dz 2–15.2): solid from every side a winch
+  // can pull you at them. Heading 0 faces +Z (east), π/2 +X (north), 3π/2 −X.
+  const solid: [string, number, number, number, number, (x: number, z: number, y: number) => boolean][] = [
+    // At x 7: the stand's middle is the drift up to the roof, which buries its front.
+    ["the stand's front, from the field", 7, -40, Math.PI, 9, (x, z) => z < -55.1],
+    ["the stand's north end, from the field", 33, -58, Math.PI * 1.5, 7, (x, z) => x < 27.1 && z > -62 && z < -54.8],
+    ["the stand's south end, from the east mouth", -1.5, -58, Math.PI / 2, 6, (x, z) => x > 3.5 && z > -62 && z < -54.8],
+    ["the office's back wall, from the path", 15, -70, 0, 5, (x, z) => z > -67.8],
+    // Along a row into the end wall: the rows are inside the stand, and so is a rider on one.
+    // Through the wall, under its top (just under the row edges' line); over it is a way out.
+    ["the stand's north end, along the fourth row", 22, -58.1, Math.PI / 2, 6, (x, z, y) => x > 27.02 && x < 27.3 && y < 0.4 + (0.4 * (-54.8 - z)) / 0.9],
+    ["the stand's north end, along the seventh row", 22, -60.7, Math.PI / 2, 6, (x, z, y) => x > 27.02 && x < 27.3 && y < 0.4 + (0.4 * (-54.8 - z)) / 0.9],
   ];
   for (const [what, x, z, heading, speed, inside] of solid) {
     let past = 0;
     const log = ride(terrain, grounded(terrain, x, z, heading, speed), 4, () => {}, (r) => {
-      if (inside(r.position.x, r.position.z)) past++;
+      if (inside(r.position.x, r.position.z, r.position.y)) past++;
     });
+    if (past > 0) console.log(`  ${what}: inside for ${past} ticks, ended at ${log.end.position.x.toFixed(2)}, ${log.end.position.y.toFixed(2)}, ${log.end.position.z.toFixed(2)}`);
     expect(past === 0, `into ${what} at ${speed} m/s: stopped (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
   // The drift up the middle of the north stand onto its office's roof (5.5 m), straight in from
   // the field at the tow's speed: on the roof, on the snow.
   {
     let onRoof = false;
-    const log = ride(terrain, grounded(terrain, 28, -35, Math.PI, 12.5), 5, (r, inp) => holdLine(r, inp, 28), (r) => {
+    const log = ride(terrain, grounded(terrain, 15.3, -35, Math.PI, 12.5), 5, (r, inp) => holdLine(r, inp, 15.3), (r) => {
       if (r.mode === 'grounded' && r.position.y > 5.4 && r.position.z < -62.3 && r.position.z > -67.7) onRoof = true;
     });
     expect(onRoof, `up the north stand's drift at 12.5 m/s: onto the office's roof (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
@@ -153,10 +158,12 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     expect(log.modes.includes('walled'), `up the school's wall bank at 10 m/s: a wallride (${log.bail ? 'bailed' : log.modes.join('>')})`);
   }
   // Copings are rails: dropped onto one along it, it is caught and ridden. The stand's front
-  // ledge (0.5 m), 5.5 m of it up to the drift; the office's roof edge over the path (5.5 m).
+  // ledge (0.5 m), 7 m of it up to the drift; a bench on the fourth row (1.7 m); the office's
+  // roof edge over the path (5.5 m).
   for (const [what, x, y, z] of [
-    ["the stand's front ledge", 18, 1.1, -54.95],
-    ["the office's roof edge", 18, 6.1, -67.925],
+    ["the stand's front ledge", 3.9, 1.1, -54.95],
+    ["the fourth row's bench", 3.9, 2.3, -57.65],
+    ["the office's roof edge", 4, 6.1, -67.925],
   ] as const) {
     const s = createRiderState({ position: { x, y, z }, heading: Math.PI / 2 });
     s.velocity.x = 6;
@@ -215,7 +222,8 @@ const SPOT_Z = -70;
   expect(Math.abs(plain.speedAtLetGo - target) < 0.3, `tow: ${plain.speedAtLetGo.toFixed(1)} m/s after ${plain.distance.toFixed(0)} m, the spot's ${target} m/s; X lets go`);
   const up = (rail: number): number => terrain.rails.findIndex((r) => Math.abs((r.x[0] ?? 0) - rail) < 0.01 && (r.z[0] ?? 0) > SPOT_Z && r.count === 3);
   const down = (rail: number): number => terrain.rails.findIndex((r) => Math.abs((r.x[0] ?? 0) - rail) < 0.01 && (r.z[0] ?? 0) < SPOT_Z && r.count === 3);
-  const x = terrain.rails[0]?.x[0] ?? 3.15;
+  // The south railings: the east mouth's north one is the stand's end.
+  const x = -(terrain.rails[0]?.x[0] ?? 3.15);
   // Up the east railing on a 50-50 and off its top onto the path.
   const upRail = [-59, -59.5, -60].map((letGo) => tow(terrain, layout, { line: x, letGo, pop: 0.3 }));
   const upOk = upRail.find((l) => l.rails[0] === up(x) && !l.bail);
@@ -225,8 +233,8 @@ const SPOT_Z = -70;
   for (const charge of [0.05, 0.1]) for (const left of [0.2, 0.5]) gaps.push(tow(terrain, layout, { line: x, letGo: -59.5, pop: 0.3, railPop: { left, charge } }));
   const gapOk = gaps.find((l) => l.rails[0] === up(x) && l.rails[1] === down(x) && !l.bail && l.landing !== 'bail');
   expect(gapOk !== undefined, `up, over the path, down the west railing: ${gaps.map((l) => `[${l.rails.join(',')}] ${l.landing}`).join(' / ')}`);
-  // Spine transfer: let go on the field, up the north bank, air the path, land the west bank.
-  const spines = [-56, -58].map((letGo) => tow(terrain, layout, { line: 8, letGo, pop: 0 }));
+  // Spine transfer: let go on the field, up the south bank, air the path, land the west bank.
+  const spines = [-56, -58].map((letGo) => tow(terrain, layout, { line: -8, letGo, pop: 0 }));
   const spineOk = spines.find((l) => l.air && l.landing === 'clean' && !l.bail);
   expect(spineOk !== undefined, `spine transfer over the path: ${spines.map((l) => `${l.air ? 'air' : 'rolled'} ${l.landing}`).join(' / ')}`);
 }

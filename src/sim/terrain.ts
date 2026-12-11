@@ -343,6 +343,8 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
     return h;
   };
 
+  const overRoof = (x: number, z: number): number => Math.max(featureHeight(x, z), roofAt(x, z));
+
   const terrain: Terrain = {
     rails,
     panels,
@@ -395,10 +397,17 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
       // bit-identical to before features existed and old takes keep their hashes.
       const kh = featureHeight(x, z);
       // On a roof the ground is flat to the snow under it: no feature slope (a ramp meets it
-      // flat; anything else under a roof is buried).
+      // flat; anything else under a roof is buried). Above it, the feature is the ground: a drift
+      // up a stand's rows has its own slope.
       const roof = roofs.length > 0 ? roofAt(x, z) : 0;
-      if (roof > 0) out.height += Math.max(kh, roof);
-      else if (
+      if (roof > 0 && roof >= kh) out.height += roof;
+      else if (roof > 0) {
+        // Its slope against the roof, not the snow under it: where the feature ends inside the
+        // roof, the ground is the roof, not a drop to the snow.
+        out.height += kh;
+        out.normal.x -= (overRoof(x + eps, z) - overRoof(x - eps, z)) / (2 * eps);
+        out.normal.z -= (overRoof(x, z + eps) - overRoof(x, z - eps)) / (2 * eps);
+      } else if (
         kh !== 0 ||
         featureHeight(x, z + eps) !== 0 ||
         featureHeight(x, z - eps) !== 0 ||

@@ -879,7 +879,8 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(quad, 3));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     geometry.computeVertexNormals();
-    const roof = new THREE.Mesh(geometry, roofMaterial);
+    const roofTint = blocks[k]?.roof;
+    const roof = new THREE.Mesh(geometry, roofTint !== undefined ? new THREE.MeshStandardMaterial({ color: roofTint, roughness: 0.95, side: THREE.DoubleSide }) : roofMaterial);
     roof.receiveShadow = true;
     group.add(roof);
   }

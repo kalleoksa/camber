@@ -111,8 +111,15 @@ export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) =>
  * Its roof is a raised flat in the terrain height (terrain.ts), ridden like snow. `ramp`: a snow
  * ramp up to the roof against the uphill end (−axis), `length` m long (`blockRamp`).
  */
-/** `ground`: a building standing on the ground, its walls too, whatever snow is banked against it (the roof is already measured from the ground). */
-export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number }; ground?: boolean; color?: number /* render only */ };
+/**
+ * `ground`: a building standing on the ground, its walls too, whatever snow is banked against it
+ * (the roof is already measured from the ground). `retaining`: its faces are (`PanelConfig.retaining`)
+ * — a block that is one step of something solid (a stand's row), ridden on from behind its faces.
+ * `foot`: m up from the ground its faces start, the rest of it being under something else (the
+ * row in front); its roof is still `height` up. `roof`: render only, the roof's 0xRRGGBB when it
+ * isn't a building's.
+ */
+export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number }; ground?: boolean; retaining?: boolean; foot?: number; color?: number /* render only */; roof?: number };
 
 /** The four outward faces of a block, each a panel standing on the snow. */
 export function blockFaces(b: BlockConfig): PanelConfig[] {
@@ -121,7 +128,8 @@ export function blockFaces(b: BlockConfig): PanelConfig[] {
   // Axis (s, −c), across (c, s); start corners for each side.
   const hl = b.length / 2;
   const hw = b.width / 2;
-  const face = (x: number, z: number, yaw: number, length: number, side: 1 | -1): PanelConfig => ({ x, z, yaw, length, height: b.height, lean: 0, side, foot: 0, ground: b.ground === true });
+  const foot = b.foot ?? 0;
+  const face = (x: number, z: number, yaw: number, length: number, side: 1 | -1): PanelConfig => ({ x, z, yaw, length, height: b.height - foot, lean: 0, side, foot, ground: b.ground === true, retaining: b.retaining === true });
   const faces = [
     face(b.x + c * hw - s * hl, b.z + s * hw + c * hl, b.yaw, b.length, 1), // +across side, outward +across
     face(b.x - c * hw - s * hl, b.z - s * hw + c * hl, b.yaw, b.length, -1), // −across side

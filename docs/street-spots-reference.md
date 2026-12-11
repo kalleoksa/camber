@@ -215,38 +215,48 @@ candidate — heights not measured yet.
   - The east mouth's railings are left out here: the kiosks stand where they top out.
 - **`kouvola-winch` (tow):**
   - No piles. The winch is 40 m west on the baseball field and the rope runs through the tunnel.
-    The start is 60 m east on the athletics field, in line with the north railing.
+    The start is 60 m east on the athletics field, in line with the south railing (the east
+    mouth's only one: the north stand's end is where its north railing would be).
   - The tow pulls to 12.5 m/s, reached in ~45 m.
   - Lines the bot rides clean:
     - Ollie onto the east up rail at ~12 m/s and top out at ~7 m/s.
     - A short pop (≈0.05 s crouch) off the top crosses the path onto the west down rail.
-    - Spine transfer on the north bank: let go ~10 m before the foot and leave the crest at
-      ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
+    - Spine transfer on the south bank (x −8; the north bank is the stand now): let go ~10 m
+      before the foot and leave the crest at ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
 - **The field's buildings and stands (2026-12-11):** north and south of the east mouth, the
   athletics field's office and storage building (24 × 6 m, 5.5 m) on the ground, its back wall
   on the footpath's edge; the bank stays beside it and is buried inside it. Blocks gained
   `ground`: a building's walls stand on the ground, not on the snow just outside them, which
-  beside a bank is the bank's face. In front of each, the field's stand: a new `terraces`
-  shape, 8 rows × 0.9 m rising 0.4 m each from a 0.5 m front wall (3.7 m at the back), ridden as
-  the snow slope over them with the row edges drawn. Walled at the front and both ends
-  (`ground`, retaining), so it stops a rider from the field. All of it is solid; four checks in
-  `kouvola-check.ts` ride into the stand's front and end, the office's back wall from the path
-  and its side across the bank.
+  beside a bank is the bank's face. In front of each, the field's stand: concrete rows with a
+  wooden bench on each (photos, 2026), 8 rows × 0.9 m rising 0.4 m each from a 0.5 m front wall
+  (3.3 m for the back row). Each row is a block from its edge back to the office, its faces only
+  the riser over the row in front (blocks gained `foot`) and ridden on from behind (blocks
+  gained `retaining`); the treads are its roofs, ridden flat, so riding down the stand is a
+  set of 0.4 m drops and into a riser is a wall. End walls slope over the rows' ends, just under
+  each row's edge, with a hidden face inward so a rider on a row is stopped too. All of it is
+  solid; checks in `kouvola-check.ts` ride into the stand's front and both ends, along two
+  rows into its end, and the office's back wall from the path. A feature above a roof (the
+  drift over the rows) now keeps its own slope, taken against the roof.
+  - Photos (2026-12-11): the north building's south wall and the stand's south end stand where
+    the east mouth's north railing would be, so there is none; the stand runs north along the
+    track's straight from there. The real stand goes on north past the building in a second
+    section with an aisle between; not built.
   - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
     against the path's east edge, from ~4 to ~25 m north of the tunnel's centre line, with
     ~8 terrace rows (~7.2 m) in front facing the track; south of the mouth (2004 and 2008, gone
     by 2018), a white-roofed building ~21 × 8–9 m following the track's curve, ~2–23 m south of
     the centre line and ~10–32 m east of the path.
   - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
-    and its place 12 m north of the real one, kept clear of the tow lines and the spine
-    transfer. The south one mirrors it rather than following the white-roofed building, whose
-    corner stands on the south railing's approach.
+    (from x 3.3, the wing wall's back, to 27.3). The south one is a guess at x −40 to −16, kept
+    clear of the south railing's tow line and the spine transfer, rather than following the
+    white-roofed building, whose corner stands on the south railing's approach.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
   - Copings: a box rail 0.3 m across on every roof's edge (offices, school, baseball stand,
     kiosks), one per edge, stopping 0.3 m short of the corners; and ledges on the stands'
-    front walls (0.5 m) and down their end walls' tops (0.5 → 3.7 m, a hubba). Rails gained
+    front walls (0.5 m), along every row's bench, and down their end walls' tops (0.5 → 3.7 m,
+    a hubba). Rails gained
     `ground` (measured from the ground, since a roof isn't snow) and `look.coping` (drawn flat on
     what it tops, no posts).
   - Drifts: a new `drift` shape, snow against a wall. `ramp`: up the middle of each stand to its
