@@ -236,13 +236,13 @@ candidate — heights not measured yet.
   (3.3 m for the back row). Each row is a block from its edge back to the office, its faces only
   the riser over the row in front (blocks gained `foot`) and ridden on from behind (blocks
   gained `retaining`); the treads are its roofs, ridden flat, so riding down the stand is a
-  set of 0.4 m drops and into a riser is a wall. End walls slope over the rows' ends, just under
-  each row's edge, with a hidden face inward so a rider on a row is stopped too. All of it is
-  solid; checks in `kouvola-check.ts` ride into the stand's front and both ends, along two
-  rows into its end, and the office's back wall from the path. A feature above a roof now
+  set of 0.4 m drops and into a riser is a wall. The ends are open (photos): the rows step down
+  to the ground, and a rider along a row rides off its end. From the ground all of it is solid;
+  checks in `kouvola-check.ts` ride into the stand's front and both ends, along two rows off
+  its end, and the office's back wall from the path. A feature above a roof now
   keeps its own slope, taken against the roof.
   - Photos (2026-12-11): the north building's south-west corner is on the path at the east
-    mouth's north wall, whose railing starts there; the stand runs north along the track's
+    mouth's north wall; the stand runs north along the track's
     straight from there. The real stand goes on north past the building in a second
     section with an aisle between; not built.
   - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
@@ -251,16 +251,15 @@ candidate — heights not measured yet.
     by 2018), a white-roofed building ~21 × 8–9 m following the track's curve, ~2–23 m south of
     the centre line and ~10–32 m east of the path.
   - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
-    (from x 3.3, the wing wall's back, to 27.3). The south one copies it, its north end at the
-    east mouth's stairs (x −29.35 to −5.35; photos), rather than following the white-roofed
+    (from x 3.3, the wing wall's back, to 27.3). The south one copies it, its north end ~2 m
+    past the east mouth's stairs and their wooden handrail (x −31.3 to −7.3; photos), rather than following the white-roofed
     building's curve.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
   - Copings: a box rail 0.3 m across on every roof's edge (offices, school, baseball stand,
     kiosks), one per edge, stopping 0.3 m short of the corners; and ledges on the stands'
-    front walls (0.5 m), along every row's bench, and down their end walls' tops (0.5 → 3.7 m,
-    a hubba). Rails gained
+    front walls (0.5 m) and along every row's bench. Rails gained
     `ground` (measured from the ground, since a roof isn't snow) and `look.coping` (drawn flat on
     what it tops, no posts).
   - Drifts: a new `drift` shape, snow against a wall. `ramp` (eased, meeting a roof flush) was

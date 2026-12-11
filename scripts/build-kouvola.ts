@@ -42,13 +42,14 @@ const SPOT = {
   // ground with the bank against it, its back wall on the footpath's edge; in front of each, the
   // field's stand, concrete rows facing east over the field, a wooden bench on each. The north
   // one stands against the north wing wall, as at the spot (aerial: x ≈ 4–25).
-  // The south one's north end is at the east mouth's stairs, a wooden handrail between (photos);
-  // its size and rows are the north one's, a guess. dz of the buildings' centre.
+  // The south one's north end is `gap` m past the east mouth's stairs, their wooden handrail at
+  // the gap's edge (photos); its size and rows are the north one's, a guess. dz of the buildings' centre.
   field: {
     building: { dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
+    gap: 2,
     // 2008 aerial: ~8 rows over ~7.2 m. Riser and front wall: guesses (24°, the back row at
-    // 3.3 m). `end`: the end walls' thickness, sloping over the rows' ends.
-    stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, end: 0.3, color: 0xa8a59d, top: 0xb7b4ac, bench: 0x8f6a45 },
+    // 3.3 m). The ends are open: the rows step down to the ground.
+    stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, color: 0xa8a59d, top: 0xb7b4ac, bench: 0x8f6a45 },
   },
   // Every roof's edge and every low wall's top is ridden: a coping on it, a box rail `width`
   // across, `proud` m over what it tops, stopping `inset` m short of a corner so each edge is its
@@ -176,15 +177,13 @@ function roofEdges(b: BlockConfig, group: number, ground: boolean): FeatureSpec[
 /**
  * The field's office building at `x` and its stand in front of it: concrete rows, each a block
  * from its front edge back to the office, its faces only the riser over the row in front
- * (`foot`) and ridden on from behind (`retaining`), between two end walls sloping over the
- * rows' ends. Every wall
- * stands on the ground (`ground`), not on the bank beside it.
+ * (`foot`) and ridden on from behind (`retaining`), open at both ends. Every wall stands on the
+ * ground (`ground`), not on the bank beside it.
  */
 function fieldStand(x: number, group: number): FeatureSpec[] {
   const bd = SPOT.field.building;
   const st = SPOT.field.stand;
   const depth = st.rows * st.tread;
-  const back = st.front + st.rows * st.riser;
   const rear = SPOT.z + bd.dz + bd.length / 2; // the office's front wall, the rows' back
   const front = rear + depth; // the front row's edge, toward the field
   const lo = x - bd.width / 2;
@@ -196,36 +195,18 @@ function fieldStand(x: number, group: number): FeatureSpec[] {
   const rowTop = (k: number): number => st.front + k * st.riser;
   for (let k = 0; k < st.rows; k++) {
     const edge = front - k * st.tread;
-    const row: BlockConfig = { x, z: (edge + rear) / 2, yaw: 0, length: edge - rear, width: bd.width - 2 * st.end, height: rowTop(k), ...(k > 0 ? { foot: rowTop(k - 1) } : {}), ground: true, retaining: true, color: st.color, roof: st.top };
+    const row: BlockConfig = { x, z: (edge + rear) / 2, yaw: 0, length: edge - rear, width: bd.width, height: rowTop(k), ...(k > 0 ? { foot: rowTop(k - 1) } : {}), ground: true, retaining: true, color: st.color, roof: st.top };
     out.push({ kind: 'block', cfg: row, meta: { type: 'stand row', group } });
   }
-  // Ledges along the rows' edges: the front wall's, concrete, and a wooden bench on every row behind it.
-  const inner = st.end + cp.inset;
+  // Ledges along the rows' edges: the front wall's, concrete, and a wooden bench on every row behind
+  // it. The stand's ends are open (photos): the rows step down to the ground at each end.
   for (let k = 0; k < st.rows; k++) {
     const y = rowTop(k) + cp.proud;
     const z = front - k * st.tread - 0.15;
     const look = { color: k === 0 ? cp.ledge : st.bench, coping: true };
     const type = k === 0 ? 'stand ledge' : 'bench';
-    out.push({ kind: 'rail', cfg: { points: [[lo + inner, y, z], [hi - inner, y, z]], width: cp.width, ground: true, look }, meta: { type, group } });
+    out.push({ kind: 'rail', cfg: { points: [[lo + cp.inset, y, z], [hi - cp.inset, y, z]], width: cp.width, ground: true, look }, meta: { type, group } });
   }
-  // The end walls: their tops along the row edges' line, just under each edge, up to 0.35 m over
-  // the back of a row. A face out of the stand, drawn, and a hidden one into it: solid from the
-  // field and from the rows.
-  const top = { height: st.front - 0.05, heightEnd: back - 0.05 };
-  const wall = (wx: number, side: 1 | -1, hidden: boolean, type: string): FeatureSpec => ({
-    kind: 'panel',
-    cfg: { x: wx, z: front, yaw: 0, length: depth, side, ...top, lean: 0, foot: 0, retaining: true, ground: true, ...(hidden ? { hidden: true } : { color: st.color }) },
-    meta: { type, group },
-  });
-  out.push(wall(hi, 1, false, 'stand end'), wall(lo, -1, false, 'stand end'), wall(hi - st.end, -1, true, 'stand end'), wall(lo + st.end, 1, true, 'stand end'));
-  // Ledges down the end walls' tops: the coping `m` m in from the front over them.
-  const on = (m: number): number => st.front + (st.riser * m) / st.tread + cp.proud;
-  const ledge = (ex: number): FeatureSpec => ({
-    kind: 'rail',
-    cfg: { points: [[ex, on(cp.inset), front - cp.inset], [ex, on(depth - cp.inset), front - depth + cp.inset]], width: cp.width, ground: true, look: { color: cp.ledge, coping: true } },
-    meta: { type: 'stand ledge', group },
-  });
-  out.push(ledge(hi - 0.15), ledge(lo + 0.15));
   return out;
 }
 
@@ -263,8 +244,8 @@ function spot(name: string, drop: boolean): Layout {
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
-  // The south stand's north end at the stairs' far side, where they start at the path.
-  const south = -(half + SPOT.wall.thickness + SPOT.stairs.width + 0.05 + SPOT.field.building.width / 2);
+  // The south stand's north end `gap` m past the stairs' far side, where they start at the path.
+  const south = -(half + SPOT.wall.thickness + SPOT.stairs.width + SPOT.field.gap + SPOT.field.building.width / 2);
   features.push(...fieldStand(north, 8), ...fieldStand(south, 9));
   SPOT.context.forEach((c, i) => {
     const block: BlockConfig = { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, ground: true, color: c.color };
