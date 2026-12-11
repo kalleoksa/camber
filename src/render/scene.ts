@@ -805,6 +805,16 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const a = new THREE.Vector3();
   const e = new THREE.Vector3();
   const n = new THREE.Vector3();
+  // A slab's depth axis is along × up, so its basis is always a rotation. A face toward −across
+  // has its normal the other way along it; (along, up, normal) would then be a mirror, which
+  // setFromRotationMatrix can't turn into a rotation and draws as no turn at all. `side` says
+  // which way the face's normal lies along the depth axis.
+  const k = new THREE.Vector3();
+  const turn = (): 1 | -1 => {
+    k.crossVectors(a, e);
+    basis.makeBasis(a, e, k);
+    return k.dot(n) < 0 ? -1 : 1;
+  };
   const basis = new THREE.Matrix4();
   const own = cfg.panels?.length ?? 0;
   for (let i = 0; i < own; i++) {
@@ -813,19 +823,20 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     a.set(p.ax, p.ay, p.az);
     e.set(p.ex, p.ey, p.ez);
     n.set(p.nx, p.ny, p.nz);
-    basis.makeBasis(a, e, n);
+    const side = turn();
     const color = cfg.panels?.[i]?.color;
     // Coloured: concrete, a wall, drawn as thick as a wall; plywood otherwise, capped.
     const depth = color !== undefined ? 0.3 : thick;
     const face = color !== undefined ? new THREE.MeshStandardMaterial({ color, roughness: 0.9 }) : wood;
-    const slab = new THREE.Mesh(prism(p.length, [0, 0], [p.height, p.heightEnd], -depth, 0), face);
+    // Behind the face: away from its normal.
+    const slab = new THREE.Mesh(prism(p.length, [0, 0], [p.height, p.heightEnd], side > 0 ? -depth : 0, side > 0 ? 0 : depth), face);
     slab.quaternion.setFromRotationMatrix(basis);
     slab.position.set(p.x0, p.y0, p.z0);
     slab.castShadow = true;
     slab.receiveShadow = true;
     group.add(slab);
     if (color !== undefined) continue;
-    const top = new THREE.Mesh(prism(p.length, [p.height - 0.04, p.heightEnd - 0.04], [p.height + 0.04, p.heightEnd + 0.04], -thick - 0.02, 0.02), cap);
+    const top = new THREE.Mesh(prism(p.length, [p.height - 0.04, p.heightEnd - 0.04], [p.height + 0.04, p.heightEnd + 0.04], side > 0 ? -thick - 0.02 : -0.02, side > 0 ? 0.02 : thick + 0.02), cap);
     top.quaternion.copy(slab.quaternion);
     top.position.set(p.x0, p.y0, p.z0);
     group.add(top);
@@ -848,7 +859,7 @@ function panelMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       a.set(p.ax, p.ay, p.az);
       e.set(p.ex, p.ey, p.ez);
       n.set(p.nx, p.ny, p.nz);
-      basis.makeBasis(a, e, n);
+      turn(); // a box is the same either way along its depth; it is placed by the normal below
       const side = new THREE.Mesh(new THREE.BoxGeometry(p.length, p.height, thick), wallFace);
       side.quaternion.setFromRotationMatrix(basis);
       side.position.set(p.x0, p.y0, p.z0).addScaledVector(a, p.length / 2).addScaledVector(e, p.height / 2).addScaledVector(n, -thick / 2);
