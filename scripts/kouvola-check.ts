@@ -168,13 +168,13 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
 // `line`: x at the start; `slant`: rad the line turns toward +X going west (up the east railing's).
 // `popAt`: with a pop, let go (X) at `letGo` and pop at `popAt`; without, the pop lets go.
 type Tow = { line: number; slant?: number; letGo: number; pop: number; popAt?: number; railPop?: { left: number; charge: number } };
-type TowLog = { rails: number[]; landing: string; bail: boolean; speedAtLetGo: number; air: boolean; distance: number };
+type TowLog = { onPath: boolean; rails: number[]; landing: string; bail: boolean; speedAtLetGo: number; air: boolean; distance: number };
 function tow(t: Terrain, layout: Layout, plan: Tow): TowLog {
   const w = layout.winch;
   if (!w) throw new Error('no winch');
   const start = { x: plan.line, y: t.sample(plan.line, layout.spawn.z, c).height + 1.5, z: layout.spawn.z };
   const s = createRiderState({ position: start, heading: layout.spawn.heading, winch: { x: w.x, y: t.sample(w.x, w.z, c).height + 1, z: w.z, speed: w.speed ?? 0 } });
-  const log: TowLog = { rails: [], landing: 'none', bail: false, speedAtLetGo: 0, air: false, distance: 0 };
+  const log: TowLog = { onPath: false, rails: [], landing: 'none', bail: false, speedAtLetGo: 0, air: false, distance: 0 };
   for (let i = 0; i < 16 / TICK_DT; i++) {
     const inp = neutralInput();
     if (s.mode === 'railed') {
@@ -204,6 +204,7 @@ function tow(t: Terrain, layout: Layout, plan: Tow): TowLog {
       log.air = true;
       if (log.landing === 'none' || s.landing !== 'clean') log.landing = s.landing;
     }
+    if (s.mode === 'grounded' && s.position.z < SPOT_Z + 1.8 && s.position.z > SPOT_Z - 1.8 && s.position.y > 3) log.onPath = true;
     if (s.mode === 'bailed') log.bail = true;
     if (s.mode === 'bailed' || s.position.z < SPOT_Z - 16) break;
   }
@@ -218,17 +219,17 @@ const SPOT_Z = -70;
   const up = (): number => terrain.rails.findIndex((r) => (r.z[0] ?? 0) > SPOT_Z && r.count === 3);
   // The east mouth's one railing splays out, so its line from the start does too: the spawn is on it.
   const east = { line: layout.spawn.x, slant: Math.PI - layout.spawn.heading };
-  // Up the east railing on a 50-50 and off its top onto the path. It points 12° across the path
-  // at the west portal's railing: at the tow's full speed you clear the path into that railing,
-  // so let go ~30 m out and come in at ~10 m/s. (Its top no longer lines up with the west
-  // railing: up, over the path and down it isn't a line any more.)
-  const upRail = [-59, -59.5, -60].map((popAt) => tow(terrain, layout, { ...east, letGo: -30, popAt, pop: 0.3 }));
-  const upOk = upRail.find((l) => l.rails[0] === up() && !l.bail && l.landing === 'clean');
-  expect(upOk !== undefined, `up the east railing: ${upRail.map((l) => `[${l.rails.join(',')}] ${l.landing}`).join(' / ')}`);
+  // Up the east railing on a 50-50 and off its top onto the path. It runs 12° off the tunnel's
+  // line: let go ~36 m out and top out slow; at the tow's full speed this bot, riding straight,
+  // doesn't make it. (Its top no longer lines up with the west railing: up, over the path and
+  // down it isn't a line any more.)
+  const upRail = [-59, -59.5, -60].map((popAt) => tow(terrain, layout, { ...east, letGo: -34, popAt, pop: 0.3 }));
+  const upOk = upRail.find((l) => l.rails[0] === up() && !l.bail && l.onPath);
+  expect(upOk !== undefined, `up the east railing onto the path: ${upRail.map((l) => `[${l.rails.join(',')}] ${l.onPath ? 'on the path' : 'short'}${l.bail ? ', bailed' : ''}`).join(' / ')}`);
   const fast = tow(terrain, layout, { ...east, letGo: -59.5, pop: 0.3 });
-  console.log(`  at the tow's full speed: [${fast.rails.join(',')}] ${fast.bail ? 'into the portal railing' : fast.landing}`);
-  // Spine transfer: let go on the field, up the south bank, air the path, land the west bank.
-  const spines = [-56, -58].map((letGo) => tow(terrain, layout, { line: -8, letGo, pop: 0 }));
+  console.log(`  at the tow's full speed: [${fast.rails.join(',')}] ${fast.bail ? 'bailed' : fast.landing}`);
+  // Spine transfer: let go on the field, up the bank past the south stand, air the path, land the west bank.
+  const spines = [-56, -58].map((letGo) => tow(terrain, layout, { line: -35, letGo, pop: 0 }));
   const spineOk = spines.find((l) => l.air && l.landing === 'clean' && !l.bail);
   expect(spineOk !== undefined, `spine transfer over the path: ${spines.map((l) => `${l.air ? 'air' : 'rolled'} ${l.landing}`).join(' / ')}`);
 }

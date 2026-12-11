@@ -20,8 +20,9 @@ const SPOT = {
   ground: { length: 200, width: 200 }, // flat; the banks start 40 m out either side
   bank: { height: 3.2, top: 4, run: 6.8, length: 90, taper: 10 }, // 19 treads × 0.35, 20 risers × 0.16: ~25°
   cut: 6, // m between the wing walls at the portal
-  // rad the east mouth's south wall (and its railing, the mouth's only one) turns out to the
-  // south-east going down, the cut widening (photos, 2008 aerial: some degrees; the angle a guess).
+  // rad the east mouth's north wall (and its railing, the mouth's only one) turns in, away from
+  // the north stand, going down: the railing starts at the office's corner on the path and the
+  // cut narrows (photos, 2008 aerial: "a bit angled"; the angle a guess).
   splay: (12 * Math.PI) / 180,
   wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
   portal: 0x15181c, // the tunnel's dark
@@ -29,24 +30,23 @@ const SPOT = {
   // The chain-link under each railing, solid: a face either side of it. `under`: m its top stops
   // short of the rail's — a board that close under the rail is on the rail, not in the fence.
   fence: { under: 0.2 },
-  stairs: { width: 2, steps: 19 }, // south of the south wall
+  stairs: { width: 2, steps: 19, wood: 0x8a6a48 }, // south of the south wall; `wood`: the east one's far handrail
   pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
   kiosk: { depth: 1.5, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile; short of its edge, which is the cut's
   // The tow: the winch out west on the baseball field, the rope through the tunnel; the start on
-  // the athletics field east, in line with the south railing (the east mouth's only one). m/s it
-  // tows to, m from the path.
+  // the athletics field east, on the line of the north railing (the east mouth's only one). m/s
+  // it tows to, m from the path.
   winch: { dz: -40, speed: 12.5 },
   start: { dz: 60 },
   // The athletics field's office and storage building either side of the east mouth, on the
   // ground with the bank against it, its back wall on the footpath's edge; in front of each, the
   // field's stand, concrete rows facing east over the field, a wooden bench on each. The north
-  // one stands against the north wing wall, as at the spot (aerial: x ≈ 4–25; photos: its south
-  // wall and the stand's end where the east mouth's north railing would be, so there is none).
-  // The south one is a guess, moved south to leave the south railing's tow line and the spine
-  // transfer open. dz of the buildings' centre; `south`: the south one's x.
+  // one stands against the north wing wall, as at the spot (aerial: x ≈ 4–25; photos: the east
+  // mouth's railing starts at its corner and angles away from it).
+  // The south one's north end is at the east mouth's stairs, a wooden handrail between (photos);
+  // its size and rows are the north one's, a guess. dz of the buildings' centre.
   field: {
     building: { dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
-    south: -28,
     // 2008 aerial: ~8 rows over ~7.2 m. Riser and front wall: guesses (24°, the back row at
     // 3.3 m). `end`: the end walls' thickness, sloping over the rows' ends.
     stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, end: 0.3, color: 0xa8a59d, top: 0xb7b4ac, bench: 0x8f6a45 },
@@ -75,9 +75,10 @@ const railX = half + SPOT.wall.thickness / 2;
 /**
  * One mouth's parts: `side` +1 west (−Z), −1 east. `handrails`: which walls carry a railing down
  * them, with its fence: +1 the north, −1 the south. `splay`: rad the south and north walls turn
- * out from the axis going down, as the cut's sides do (the embankment's `splay`).
+ * out from the axis going down, as the cut's sides do (the embankment's `splay`). `wood`: a
+ * wooden handrail down the stairs' far side, with its fence.
  */
-function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], splay: [number, number] = [0, 0]): FeatureSpec[] {
+function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], splay: [number, number] = [0, 0], wood = false): FeatureSpec[] {
   const edge = SPOT.z - side * (b.top / 2); // the path's edge above the portal
   const parts: FeatureSpec[] = [];
   const r = SPOT.rail;
@@ -105,8 +106,9 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
     const face: 1 | -1 = Math.cos(yaw) * -j > 0 ? 1 : -1;
     parts.push({
       kind: 'panel',
-      // Its top just under the bank behind it, so a rider on the bank isn't taken for one inside the wall.
-      cfg: { x: j * half, z: edge, yaw, length, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, retaining: true, color: SPOT.wall.color },
+      // Its top just under the bank behind it, so a rider on the bank isn't taken for one inside
+      // the wall; on the cut's floor, the ground (`ground`), whatever the bank just outside it is.
+      cfg: { x: j * half, z: edge, yaw, length, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, retaining: true, ground: true, color: SPOT.wall.color },
       meta: { type: 'wing wall', group },
     });
     const t = SPOT.wall.thickness;
@@ -124,11 +126,19 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
     if (j < 0) {
       const [sx, sz] = at(0, t + SPOT.stairs.width / 2);
       parts.push({ kind: 'prop', cfg: { kind: 'stairs', x: sx, z: sz, yaw, width: SPOT.stairs.width, run: length, steps: SPOT.stairs.steps }, meta: { type: 'stairs', group } });
+      if (wood) {
+        const off = t + SPOT.stairs.width - 0.1;
+        const end = (b.run - 0.2) / Math.cos(turn);
+        const [x1, z1] = at(0, off);
+        const [x2, z2] = at(end, off);
+        const cfg: RailConfig = { points: [[x1, r.above, z1], [x2, r.end, z2]], look: { size: 0.07, color: SPOT.stairs.wood, posts: 3 } };
+        parts.push({ kind: 'rail', cfg, meta: { type: 'stair handrail', group } }, ...fence(x1, z1, yaw, end, r.above, r.end));
+      }
     }
   }
   parts.push({
     kind: 'panel',
-    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, retaining: true, color: SPOT.portal },
+    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, retaining: true, ground: true, color: SPOT.portal },
     meta: { type: 'portal', group },
   });
   // Over the portal, flat: where the crowd stands.
@@ -243,18 +253,20 @@ function spot(name: string, drop: boolean): Layout {
   const features: FeatureSpec[] = [];
   features.push({
     kind: 'shape',
-    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [SPOT.splay, 0] }] },
+    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [0, -SPOT.splay] }] },
     meta: { type: 'embankment', group: 1 },
   });
   features.push(...mouth(1, 1));
   // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
   // whose kiosks stand where the east railings top out.
-  // Its north railing: none, the north stand's end is there. Its south wall splayed.
-  features.push(...mouth(-1, 1, drop ? [] : [-1], [SPOT.splay, 0]));
+  // One railing, the north, angled in; the stairs' wooden handrail on their far side.
+  features.push(...mouth(-1, 1, drop ? [] : [1], [0, -SPOT.splay], true));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
-  features.push(...fieldStand(north, 8), ...fieldStand(SPOT.field.south, 9));
+  // The south stand's north end at the stairs' far side.
+  const south = -(half + SPOT.wall.thickness + SPOT.stairs.width + 0.05 + SPOT.field.building.width / 2);
+  features.push(...fieldStand(north, 8), ...fieldStand(south, 9));
   SPOT.context.forEach((c, i) => {
     const block: BlockConfig = { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, ground: true, color: c.color };
     features.push({ kind: 'block', cfg: block, meta: { type: c.name, group: 10 + i } }, ...roofEdges(block, 10 + i, true));
@@ -274,7 +286,7 @@ function spot(name: string, drop: boolean): Layout {
   const out = SPOT.start.dz - b.top / 2;
   const spawn = drop
     ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 }
-    : { x: -railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay };
+    : { x: railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay };
   const layout: Layout = { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
   if (!drop) layout.winch = { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed };
   return layout;

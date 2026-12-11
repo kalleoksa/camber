@@ -215,19 +215,18 @@ candidate — heights not measured yet.
   - The east mouth's railings are left out here: the kiosks stand where they top out.
 - **`kouvola-winch` (tow):**
   - No piles. The winch is 40 m west on the baseball field and the rope runs through the tunnel.
-    The start is 60 m east on the athletics field, on the line of the south railing (the east
-    mouth's only one: the north stand's end is where its north railing would be). That railing
-    and its wall splay 12° out to the south-east going down, the cut widening (photos and the
-    2008 aerial show it diagonal; the angle is a guess, `SPOT.splay`; the embankment's cuts
-    gained `splay`).
+    The start is 60 m east on the athletics field, on the line of the north railing, the east
+    mouth's only metal one (photos): it starts at the north office's corner on the path and
+    angles 12° away from the building going down, the cut narrowing (the angle a guess,
+    `SPOT.splay`; the embankment's cuts gained `splay`). The south side is the stairs, with a
+    wooden handrail on their far side against the south stand's end.
   - The tow pulls to 12.5 m/s, reached in ~45 m.
   - Lines the bot rides clean:
-    - Let go ~30 m out, ollie onto the east up rail at ~10 m/s, top out onto the path. Its top
-      points 12° across the path at the west portal's railing: at the tow's full 12.5 m/s you
-      clear the 4 m path into that railing. It no longer lines up with the west railing, so up,
-      over the path and down that one is gone.
-    - Spine transfer on the south bank (x −8; the north bank is the stand now): let go ~10 m
-      before the foot and leave the crest at ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
+    - Let go ~36 m out, ollie onto the east up rail, top out slow onto the path. It runs 12°
+      off the tunnel's line, so it no longer lines up with the west railing: up, over the path
+      and down that one is gone.
+    - Spine transfer on the bank south of the south stand (x −35; both stands fill the bank
+      beside the mouth): let go ~10 m before the foot and leave the crest at ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
 - **The field's buildings and stands (2026-12-11):** north and south of the east mouth, the
   athletics field's office and storage building (24 × 6 m, 5.5 m) on the ground, its back wall
   on the footpath's edge; the bank stays beside it and is buried inside it. Blocks gained
@@ -242,9 +241,9 @@ candidate — heights not measured yet.
   solid; checks in `kouvola-check.ts` ride into the stand's front and both ends, along two
   rows into its end, and the office's back wall from the path. A feature above a roof now
   keeps its own slope, taken against the roof.
-  - Photos (2026-12-11): the north building's south wall and the stand's south end stand where
-    the east mouth's north railing would be, so there is none; the stand runs north along the
-    track's straight from there. The real stand goes on north past the building in a second
+  - Photos (2026-12-11): the north building's south-west corner is on the path at the east
+    mouth's north wall, whose railing starts there; the stand runs north along the track's
+    straight from there. The real stand goes on north past the building in a second
     section with an aisle between; not built.
   - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
     against the path's east edge, from ~4 to ~25 m north of the tunnel's centre line, with
@@ -252,9 +251,9 @@ candidate — heights not measured yet.
     by 2018), a white-roofed building ~21 × 8–9 m following the track's curve, ~2–23 m south of
     the centre line and ~10–32 m east of the path.
   - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
-    (from x 3.3, the wing wall's back, to 27.3). The south one is a guess at x −40 to −16, kept
-    clear of the south railing's tow line and the spine transfer, rather than following the
-    white-roofed building, whose corner stands on the south railing's approach.
+    (from x 3.3, the wing wall's back, to 27.3). The south one copies it, its north end at the
+    east mouth's stairs (x −29.35 to −5.35; photos), rather than following the white-roofed
+    building's curve.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
