@@ -217,9 +217,9 @@ candidate — heights not measured yet.
   - No piles. The winch is 40 m west on the baseball field and the rope runs through the tunnel.
     The start is 60 m east on the athletics field, on the line of the south railing, the east
     mouth's only metal one (photos): the south wall, its railing, the stairs beside it and their
-    wooden handrail (against the south stand's end) angle 12° in, away from the stand, going
-    down, the cut narrowing (the angle a guess, `SPOT.splay`; the embankment's cuts gained
-    `splay`). The north wall runs straight, with no railing, beside the north office.
+    wooden handrail angle 12° out, toward the south stand, going down, the cut widening (2008
+    aerial; the angle a guess, `SPOT.splay`; the embankment's cuts gained `splay`). The stand's
+    north end is 2 m past the handrail's foot. The north wall runs straight, with no railing, beside the north office.
   - The tow pulls to 12.5 m/s, reached in ~45 m.
   - Lines the bot rides clean:
     - Let go ~36 m out, ollie onto the east up rail, top out slow onto the path. It runs 12°
@@ -252,7 +252,7 @@ candidate — heights not measured yet.
     the centre line and ~10–32 m east of the path.
   - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
     (from x 3.3, the wing wall's back, to 27.3). The south one copies it, its north end ~2 m
-    past the east mouth's stairs and their wooden handrail (x −31.3 to −7.3; photos), rather than following the white-roofed
+    past the foot of the east mouth's stairs and their wooden handrail (x −32.7 to −8.7; photos), rather than following the white-roofed
     building's curve.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a

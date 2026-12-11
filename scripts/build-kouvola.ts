@@ -21,8 +21,8 @@ const SPOT = {
   bank: { height: 3.2, top: 4, run: 6.8, length: 90, taper: 10 }, // 19 treads × 0.35, 20 risers × 0.16: ~25°
   cut: 6, // m between the wing walls at the portal
   // rad the east mouth's south wall (its railing the mouth's only one, its stairs and their
-  // wooden handrail with it) turns in, away from the south stand, going down: the cut narrows
-  // (photos, 2008 aerial: "a bit angled"; the angle a guess).
+  // wooden handrail with it) turns out, toward the south stand, going down: the cut widens
+  // (photos, 2008 aerial: the line runs out toward the south building; the angle a guess).
   splay: (12 * Math.PI) / 180,
   wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
   portal: 0x15181c, // the tunnel's dark
@@ -233,19 +233,21 @@ function spot(name: string, drop: boolean): Layout {
   const features: FeatureSpec[] = [];
   features.push({
     kind: 'shape',
-    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [-SPOT.splay, 0] }] },
+    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [SPOT.splay, 0] }] },
     meta: { type: 'embankment', group: 1 },
   });
   features.push(...mouth(1, 1));
   // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
   // whose kiosks stand where the east railings top out.
-  // One railing, the south, angled in; the stairs' wooden handrail on their far side.
-  features.push(...mouth(-1, 1, drop ? [] : [-1], [-SPOT.splay, 0], true));
+  // One railing, the south, angled out; the stairs' wooden handrail on their far side.
+  features.push(...mouth(-1, 1, drop ? [] : [-1], [SPOT.splay, 0], true));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
-  // The south stand's north end `gap` m past the stairs' far side, where they start at the path.
-  const south = -(half + SPOT.wall.thickness + SPOT.stairs.width + SPOT.field.gap + SPOT.field.building.width / 2);
+  // The south stand's north end `gap` m past the stairs' far side where they end on the field,
+  // the splay having turned them toward it.
+  const stairs = SPOT.wall.thickness + SPOT.stairs.width + b.run * Math.tan(SPOT.splay);
+  const south = -(half + stairs + SPOT.field.gap + SPOT.field.building.width / 2);
   features.push(...fieldStand(north, 8), ...fieldStand(south, 9));
   SPOT.context.forEach((c, i) => {
     const block: BlockConfig = { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, ground: true, color: c.color };
@@ -266,7 +268,7 @@ function spot(name: string, drop: boolean): Layout {
   const out = SPOT.start.dz - b.top / 2;
   const spawn = drop
     ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 }
-    : { x: -railX + out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI + SPOT.splay };
+    : { x: -railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay };
   const layout: Layout = { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
   if (!drop) layout.winch = { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed };
   return layout;
