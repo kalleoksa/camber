@@ -550,11 +550,221 @@
     "length": 6,
     "width": 24,
     "height": 5.5,
+    "ground": true,
     "color": 9277322
    },
    "meta": {
-    "type": "athletics stand",
-    "group": 10
+    "type": "field office",
+    "group": 8
+   }
+  },
+  {
+   "kind": "shape",
+   "cfg": {
+    "kind": "terraces",
+    "x": 28,
+    "z": -54.8,
+    "yaw": 0,
+    "rows": 8,
+    "tread": 0.9,
+    "riser": 0.4,
+    "front": 0.5,
+    "width": 24
+   },
+   "meta": {
+    "type": "stand",
+    "group": 8
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "stairs",
+    "x": 28,
+    "z": -54.8,
+    "yaw": 0,
+    "width": 24,
+    "run": 7.2,
+    "steps": 8
+   },
+   "meta": {
+    "type": "stand rows",
+    "group": 8
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 16,
+    "z": -54.8,
+    "yaw": 1.5707963267948966,
+    "length": 24,
+    "side": 1,
+    "height": 0.45,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 11052445
+   },
+   "meta": {
+    "type": "stand front",
+    "group": 8
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 40,
+    "z": -54.8,
+    "yaw": 0,
+    "length": 7.2,
+    "side": 1,
+    "height": 0.45,
+    "heightEnd": 3.6500000000000004,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 11052445
+   },
+   "meta": {
+    "type": "stand end",
+    "group": 8
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 16,
+    "z": -54.8,
+    "yaw": 0,
+    "length": 7.2,
+    "side": -1,
+    "height": 0.45,
+    "heightEnd": 3.6500000000000004,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 11052445
+   },
+   "meta": {
+    "type": "stand end",
+    "group": 8
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -28,
+    "z": -65,
+    "yaw": 0,
+    "length": 6,
+    "width": 24,
+    "height": 5.5,
+    "ground": true,
+    "color": 9277322
+   },
+   "meta": {
+    "type": "field office",
+    "group": 9
+   }
+  },
+  {
+   "kind": "shape",
+   "cfg": {
+    "kind": "terraces",
+    "x": -28,
+    "z": -54.8,
+    "yaw": 0,
+    "rows": 8,
+    "tread": 0.9,
+    "riser": 0.4,
+    "front": 0.5,
+    "width": 24
+   },
+   "meta": {
+    "type": "stand",
+    "group": 9
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "stairs",
+    "x": -28,
+    "z": -54.8,
+    "yaw": 0,
+    "width": 24,
+    "run": 7.2,
+    "steps": 8
+   },
+   "meta": {
+    "type": "stand rows",
+    "group": 9
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -40,
+    "z": -54.8,
+    "yaw": 1.5707963267948966,
+    "length": 24,
+    "side": 1,
+    "height": 0.45,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 11052445
+   },
+   "meta": {
+    "type": "stand front",
+    "group": 9
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -16,
+    "z": -54.8,
+    "yaw": 0,
+    "length": 7.2,
+    "side": 1,
+    "height": 0.45,
+    "heightEnd": 3.6500000000000004,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 11052445
+   },
+   "meta": {
+    "type": "stand end",
+    "group": 9
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -40,
+    "z": -54.8,
+    "yaw": 0,
+    "length": 7.2,
+    "side": -1,
+    "height": 0.45,
+    "heightEnd": 3.6500000000000004,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 11052445
+   },
+   "meta": {
+    "type": "stand end",
+    "group": 9
    }
   },
   {
@@ -570,7 +780,7 @@
    },
    "meta": {
     "type": "baseball stand",
-    "group": 11
+    "group": 10
    }
   },
   {
@@ -586,7 +796,7 @@
    },
    "meta": {
     "type": "school",
-    "group": 12
+    "group": 11
    }
   }
  ],

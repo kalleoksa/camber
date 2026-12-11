@@ -117,6 +117,21 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     });
     expect(past === 0, `into the north handrail's fence at ${speed} m/s, ${((angle * 180) / Math.PI).toFixed(0)}° off square: stays on the bank (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
+  // The field's office and its stand (x 16–40, dz 2–15.2): solid from every side a winch can
+  // pull you at them. Heading 0 faces +Z (east), π/2 +X (north), 3π/2 −X.
+  const solid: [string, number, number, number, number, (x: number, z: number) => boolean][] = [
+    ["the stand's front, from the field", 28, -40, Math.PI, 9, (x, z) => z < -55.1],
+    ["the stand's north end, from the field", 46, -58, Math.PI * 1.5, 7, (x, z) => x < 39.8 && z > -62 && z < -54.8],
+    ["the office's back wall, from the path", 28, -70, 0, 5, (x, z) => z > -67.8],
+    ["the office's south wall, across the bank", 12, -64.5, Math.PI / 2, 6, (x, z) => x > 16.2 && z > -68 && z < -62],
+  ];
+  for (const [what, x, z, heading, speed, inside] of solid) {
+    let past = 0;
+    const log = ride(terrain, grounded(terrain, x, z, heading, speed), 4, () => {}, (r) => {
+      if (inside(r.position.x, r.position.z)) past++;
+    });
+    expect(past === 0, `into ${what} at ${speed} m/s: stopped (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
+  }
 }
 
 // 3. The tow (parks/kouvola-winch.json): from the start on the athletics field, the rope pulls

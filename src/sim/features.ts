@@ -6,7 +6,7 @@ import * as dm from './dmath.ts';
  * axis from (x, z) — the axis points down the fall line at yaw 0 and turns toward +X as yaw
  * grows — and `w` metres across it.
  */
-export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig | EmbankmentConfig;
+export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig | EmbankmentConfig | TerracesConfig;
 
 /** A smooth bump across the run: pump it for speed or pop a small air off it. */
 export type RollerConfig = { kind: 'roller'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number };
@@ -123,6 +123,15 @@ export type EmbankmentConfig = {
   taper: number;
   cuts?: { side: 1 | -1; at: number; width: number }[];
 };
+
+/**
+ * A stand's terraces, snowed over: (x, z) the middle of the front row's edge, the rows climbing
+ * up the axis, `rows` of them `tread` m deep and `riser` m high above a front wall `front` m tall,
+ * `width` m across. Ridden as the smooth slope the snow makes of them, like stairs. Its edges are
+ * sharp and the walls standing there are built faces; an edge itself is ground, so the snow
+ * mesh's slope between grid points falls behind those walls.
+ */
+export type TerracesConfig = { kind: 'terraces'; x: number; z: number; yaw: number; rows: number; tread: number; riser: number; front: number; width: number };
 
 /**
  * Render-only dressing, never ridden: the sim ignores it (it isn't terrain). Stairs: the step
@@ -316,6 +325,11 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
       const ends = end <= 0 ? 1 : smooth(1 - end / e.taper);
       return ends * (d <= 0 ? e.height : e.height * (1 - d / e.run));
     });
+  }
+  if (cfg.kind === 'terraces') {
+    const t = cfg;
+    const depth = t.rows * t.tread;
+    return inFrame(t.x, t.z, t.yaw, (s, w) => (s > 0 && s < depth && Math.abs(w) < t.width / 2 ? t.front + (t.riser * s) / t.tread : 0));
   }
   if (cfg.kind === 'shelf') {
     const f = cfg;

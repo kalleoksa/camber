@@ -222,10 +222,26 @@ candidate — heights not measured yet.
     - A short pop (≈0.05 s crouch) off the top crosses the path onto the west down rail.
     - Spine transfer on the north bank: let go ~10 m before the foot and leave the crest at
       ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
-- **Context:** the athletics stand, the old baseball stand and the school. They are solid
-  blocks, so their walls can be wallridden. The athletics stand (24 × 6 m, 5.5 m) stands on the
-  bank's east shoulder, its back wall on the footpath's edge as the real one's is, north of
-  the run-up.
+- **The field's buildings and stands (2026-12-11):** north and south of the east mouth, the
+  athletics field's office and storage building (24 × 6 m, 5.5 m) on the ground, its back wall
+  on the footpath's edge; the bank stays beside it and is buried inside it. Blocks gained
+  `ground`: a building's walls stand on the ground, not on the snow just outside them, which
+  beside a bank is the bank's face. In front of each, the field's stand: a new `terraces`
+  shape, 8 rows × 0.9 m rising 0.4 m each from a 0.5 m front wall (3.7 m at the back), ridden as
+  the snow slope over them with the row edges drawn. Walled at the front and both ends
+  (`ground`, retaining), so it stops a rider from the field. All of it is solid; four checks in
+  `kouvola-check.ts` ride into the stand's front and end, the office's back wall from the path
+  and its side across the bank.
+  - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
+    against the path's east edge, from ~4 to ~25 m north of the tunnel's centre line, with
+    ~8 terrace rows (~7.2 m) in front facing the track; south of the mouth (2004 and 2008, gone
+    by 2018), a white-roofed building ~21 × 8–9 m following the track's curve, ~2–23 m south of
+    the centre line and ~10–32 m east of the path.
+  - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
+    and its place 12 m north of the real one, kept clear of the tow lines and the spine
+    transfer. The south one mirrors it rather than following the white-roofed building, whose
+    corner stands on the south railing's approach.
+- **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
 
 Not built: walking, a hard-surface bail, the tunnel ridden through (the portal is a face),
 textures.

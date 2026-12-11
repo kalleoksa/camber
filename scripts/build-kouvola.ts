@@ -32,12 +32,19 @@ const SPOT = {
   // the athletics field east, in line with the north railing. m/s it tows to, m from the path.
   winch: { dz: -40, speed: 12.5 },
   start: { dz: 60 },
-  // Context, all solid: the athletics stadium's west stand (east, north of the run-up), the old
-  // baseball stand (west, south of the run-out), the school (west, north). x, dz from the path, size.
+  // The athletics field's office and storage building either side of the east mouth, on the
+  // ground with the bank against it, its back wall on the footpath's edge; in front of each, the
+  // field's stand, its terraces facing east over the field. The real north one starts at the
+  // north wing wall (aerial: x ≈ 4–25); it is moved north here to leave the tow lines and the
+  // spine transfer open, and the south one mirrors it. x, dz of the building's centre.
+  field: {
+    building: { x: 28, dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
+    // 2008 aerial: ~8 rows over ~7.2 m. Riser and front wall: guesses (24°, a back row at 3.7 m).
+    stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, color: 0xa8a59d },
+  },
+  // Context, all solid: the old baseball stand (west, south of the run-out), the school
+  // (west, north). x, dz from the path, size.
   context: [
-    // On the bank's east shoulder, its back wall on the footpath's edge as the real one's is
-    // (3–4.5 m from the rail start), north of the run-up and the spine transfer's line.
-    { name: 'athletics stand', x: 28, dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
     { name: 'baseball stand', x: -28, dz: -30, width: 26, length: 6, height: 5, color: 0x9a7b5c },
     { name: 'school', x: 30, dz: -45, width: 24, length: 20, height: 9, color: 0xc9b89a },
   ],
@@ -98,6 +105,36 @@ function mouth(side: 1 | -1, group: number, handrails = true): FeatureSpec[] {
   return parts;
 }
 
+/**
+ * The field's office building at `x` and its stand in front of it: the terraces (a snow slope
+ * with the row edges drawn), walled at the front and both ends so they stop a rider from the
+ * field. Every wall stands on the ground (`ground`), not on the bank beside it.
+ */
+function fieldStand(x: number, group: number): FeatureSpec[] {
+  const bd = SPOT.field.building;
+  const st = SPOT.field.stand;
+  const depth = st.rows * st.tread;
+  const back = st.front + st.rows * st.riser;
+  const front = SPOT.z + bd.dz + bd.length / 2 + depth; // the front row's edge, toward the field
+  const lo = x - bd.width / 2;
+  const hi = x + bd.width / 2;
+  // Tops just under the terraces behind them, as the wing walls' are under the bank.
+  const wall = (cfg: { x: number; z: number; yaw: number; length: number; side: 1 | -1; height: number; heightEnd?: number }, type: string): FeatureSpec => ({
+    kind: 'panel',
+    cfg: { ...cfg, lean: 0, foot: 0, retaining: true, ground: true, color: st.color },
+    meta: { type, group },
+  });
+  return [
+    { kind: 'block', cfg: { x, z: SPOT.z + bd.dz, yaw: 0, length: bd.length, width: bd.width, height: bd.height, ground: true, color: bd.color }, meta: { type: 'field office', group } },
+    { kind: 'shape', cfg: { kind: 'terraces', x, z: front, yaw: 0, rows: st.rows, tread: st.tread, riser: st.riser, front: st.front, width: bd.width }, meta: { type: 'stand', group } },
+    { kind: 'prop', cfg: { kind: 'stairs', x, z: front, yaw: 0, width: bd.width, run: depth, steps: st.rows }, meta: { type: 'stand rows', group } },
+    // Front: faces east, along the stand. Ends: up the stand from the front, facing out of it.
+    wall({ x: lo, z: front, yaw: Math.PI / 2, length: bd.width, side: 1, height: st.front - 0.05 }, 'stand front'),
+    wall({ x: hi, z: front, yaw: 0, length: depth, side: 1, height: st.front - 0.05, heightEnd: back - 0.05 }, 'stand end'),
+    wall({ x: lo, z: front, yaw: 0, length: depth, side: -1, height: st.front - 0.05, heightEnd: back - 0.05 }, 'stand end'),
+  ];
+}
+
 /** The snow pile at the top of a west railing, against its kiosk: ride down it straight onto the rail. */
 function dropIn(x: number, group: number): FeatureSpec[] {
   const p = SPOT.pile;
@@ -128,6 +165,7 @@ function spot(name: string, drop: boolean): Layout {
   if (!drop) features.push(...mouth(-1, 1));
   else features.push(...mouth(-1, 1, false));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
+  features.push(...fieldStand(SPOT.field.building.x, 8), ...fieldStand(-SPOT.field.building.x, 9));
   SPOT.context.forEach((c, i) =>
     features.push({ kind: 'block', cfg: { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, color: c.color }, meta: { type: c.name, group: 10 + i } }),
   );

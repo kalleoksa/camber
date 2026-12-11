@@ -31,6 +31,11 @@ export type PanelConfig = {
   color?: number; // render only: 0xRRGGBB of the face; plywood when absent
   /** Render only: not drawn as a slab — it is the solid part of something drawn elsewhere (the fence under a railing, `RailConfig.look`). */
   hidden?: boolean;
+  /**
+   * Stands on the ground, not on the snow at its ends: a building's wall, or a stand's, beside a
+   * bank. The snow just outside its foot would be the bank's face and stand it on the slope.
+   */
+  ground?: boolean;
 };
 
 /** World-space panel, built once: base corner P0, unit along `a`, up the face `e`, normal `n` (out of the ridden face). */
@@ -106,7 +111,8 @@ export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) =>
  * Its roof is a raised flat in the terrain height (terrain.ts), ridden like snow. `ramp`: a snow
  * ramp up to the roof against the uphill end (−axis), `length` m long (`blockRamp`).
  */
-export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number }; color?: number /* render only */ };
+/** `ground`: a building standing on the ground, its walls too, whatever snow is banked against it (the roof is already measured from the ground). */
+export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number }; ground?: boolean; color?: number /* render only */ };
 
 /** The four outward faces of a block, each a panel standing on the snow. */
 export function blockFaces(b: BlockConfig): PanelConfig[] {
@@ -115,7 +121,7 @@ export function blockFaces(b: BlockConfig): PanelConfig[] {
   // Axis (s, −c), across (c, s); start corners for each side.
   const hl = b.length / 2;
   const hw = b.width / 2;
-  const face = (x: number, z: number, yaw: number, length: number, side: 1 | -1): PanelConfig => ({ x, z, yaw, length, height: b.height, lean: 0, side, foot: 0 });
+  const face = (x: number, z: number, yaw: number, length: number, side: 1 | -1): PanelConfig => ({ x, z, yaw, length, height: b.height, lean: 0, side, foot: 0, ground: b.ground === true });
   const faces = [
     face(b.x + c * hw - s * hl, b.z + s * hw + c * hl, b.yaw, b.length, 1), // +across side, outward +across
     face(b.x - c * hw - s * hl, b.z - s * hw + c * hl, b.yaw, b.length, -1), // −across side

@@ -320,7 +320,7 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
   const standing = cfg.field && (cfg.field.trees || cfg.field.lifts) ? placeObstacles(cfg.field, groundAt, ridden) : undefined;
   const rails = (cfg.rails ?? []).map((r) => buildRail(r, heightAt));
   const faces = [...(cfg.panels ?? []), ...(cfg.blocks ?? []).flatMap(blockFaces)];
-  const panels = faces.map((pc) => buildPanel(pc, heightAt));
+  const panels = faces.map((pc) => buildPanel(pc, pc.ground ? groundAt : heightAt));
   // Roofs: a block's top, its height above the snow under it, flat to that snow, a sharp drop at
   // its edges (no difference across them: the edge is a drop, not a steep slope to ride).
   const roofs = (cfg.blocks ?? []).map((b) => inFrame(b.x, b.z, b.yaw, (s, w) => (Math.abs(s) <= b.length / 2 && Math.abs(w) <= b.width / 2 ? b.height : 0)));
