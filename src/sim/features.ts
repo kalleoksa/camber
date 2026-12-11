@@ -109,7 +109,9 @@ export type RidgeHipConfig = {
  * grade), `length` m along the ridge, the ends falling away over `taper`. A cut takes a face down
  * to the ground — a tunnel's approach, `width` m wide, centred `at` m along the ridge, on the face
  * toward `side` (+1: +s, down the axis); `splay`: rad each side (−across, +across) turns outward
- * as it goes down the face, so the cut widens. Its sides are vertical: the heightfield can't hold a wall,
+ * as it goes down the face, so the cut widens; `skew`: m further down the face the cut starts at
+ * its −across edge than at its +across edge, so the portal's top runs diagonally (the bank's
+ * face in front of it). Its sides are vertical: the heightfield can't hold a wall,
  * so the walls standing there are built faces (walls.ts), and so is the portal at its end.
  */
 export type EmbankmentConfig = {
@@ -122,7 +124,7 @@ export type EmbankmentConfig = {
   run: number;
   length: number;
   taper: number;
-  cuts?: { side: 1 | -1; at: number; width: number; splay?: [number, number] }[];
+  cuts?: { side: 1 | -1; at: number; width: number; splay?: [number, number]; skew?: number }[];
 };
 
 /**
@@ -324,7 +326,10 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
         const c = cuts[i];
         // Edges included: the snow mesh can't hold a vertical step, so its slope between grid
         // points goes outside the cut, behind the walls that stand on its edges, not in front.
-        if (c && d >= 0 && s * c.side > 0 && w - c.at >= -c.width / 2 - d * (lo[i] ?? 0) && w - c.at <= c.width / 2 + d * (hi[i] ?? 0)) return 0;
+        // How far down the face the cut starts here: 0 at its +across edge, `skew` at its −across,
+        // which by then has turned out by its splay.
+        const k = c ? Math.min(1, Math.max(0, (c.width / 2 - (w - c.at)) / (c.width + (c.skew ?? 0) * (lo[i] ?? 0)))) : 0;
+        if (c && d >= (c.skew ?? 0) * k && s * c.side > 0 && w - c.at >= -c.width / 2 - d * (lo[i] ?? 0) && w - c.at <= c.width / 2 + d * (hi[i] ?? 0)) return 0;
       }
       const end = Math.abs(w) - e.length / 2;
       const ends = end <= 0 ? 1 : smooth(1 - end / e.taper);

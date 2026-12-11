@@ -24,6 +24,11 @@ const SPOT = {
   // wooden handrail with it) turns out, toward the south stand, going down: the cut widens
   // (photos, 2008 aerial: the line runs out toward the south building; the angle a guess).
   splay: (12 * Math.PI) / 180,
+  // rad the east portal's top turns from the path's line: its railing runs diagonally from the
+  // north office's corner on the path out to the south wall, then down it (2008 aerial, photos;
+  // the aerial reads ~29°, blurred: a guess).
+  skew: (25 * Math.PI) / 180,
+  open: { height: 2, ahead: 0.8 }, // the skewed portal's dark opening: m tall, m in front of its face
   wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
   portal: 0x15181c, // the tunnel's dark
   rail: { above: 1.0, end: 0.8, flat: 0.5, size: 0.055, color: 0xa9c9a4, posts: 2 }, // m above the wall top, at the bottom end, onto the path
@@ -76,9 +81,11 @@ const railX = half + SPOT.wall.thickness / 2;
  * One mouth's parts: `side` +1 west (−Z), −1 east. `handrails`: which walls carry a railing down
  * them, with its fence: +1 the north, −1 the south. `splay`: rad the south and north walls turn
  * out from the axis going down, as the cut's sides do (the embankment's `splay`). `wood`: a
- * wooden handrail down the stairs' far side, with its fence.
+ * wooden handrail down the stairs' far side, with its fence. `skew`: m further down the bank the
+ * south wall starts than the north (the cut's `skew`): the portal and its railing run diagonally
+ * between them, and the south wall's railing carries on from it.
  */
-function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], splay: [number, number] = [0, 0], wood = false): FeatureSpec[] {
+function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], splay: [number, number] = [0, 0], wood = false, skew = 0): FeatureSpec[] {
   const edge = SPOT.z - side * (b.top / 2); // the path's edge above the portal
   const parts: FeatureSpec[] = [];
   const r = SPOT.rail;
@@ -92,6 +99,8 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
       cfg: { x, z, yaw: at, length, height: from - SPOT.fence.under, heightEnd: to - SPOT.fence.under, lean: 0, side: face, foot: 0, retaining: true, hidden: true },
       meta: { type: 'fence', group },
     }));
+  // The portal railing's south end, where it meets the south wall's top (set below).
+  let corner: [number, number] = [-railX, edge + side * 0.1];
   for (const j of [1, -1] as const) {
     // The wall's frame: from the portal's corner, its axis out of the cut and down the bank (along
     // −side·Z, turned out toward j·X by its splay), and `out` across it, behind its face.
@@ -102,25 +111,31 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
     const out = -az * j > 0 ? [-az, ax] : [az, -ax];
     const at = (u: number, off: number): [number, number] => [j * half + ax * u + (out[0] ?? 0) * off, edge + az * u + (out[1] ?? 0) * off];
     const length = b.run / Math.cos(turn);
+    // Where the wall starts: m along it, and its height there over the cut's floor.
+    const u0 = j < 0 ? skew / Math.cos(turn) : 0;
+    const top = b.height * (1 - (j < 0 ? skew : 0) / b.run);
+    if (j < 0 && skew > 0) corner = at(u0, SPOT.wall.thickness / 2);
     // Faces look into the cut, away from `out`: across is (cos yaw, sin yaw).
     const face: 1 | -1 = Math.cos(yaw) * -j > 0 ? 1 : -1;
     parts.push({
       kind: 'panel',
       // Its top just under the bank behind it, so a rider on the bank isn't taken for one inside
       // the wall; on the cut's floor, the ground (`ground`), whatever the bank just outside it is.
-      cfg: { x: j * half, z: edge, yaw, length, height: b.height - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, retaining: true, ground: true, color: SPOT.wall.color },
+      cfg: { x: at(u0, 0)[0], z: at(u0, 0)[1], yaw, length: length - u0, height: top - 0.05, heightEnd: 0.02, lean: 0, side: face, foot: 0, retaining: true, ground: true, color: SPOT.wall.color },
       meta: { type: 'wing wall', group },
     });
     const t = SPOT.wall.thickness;
     if (handrails.includes(j)) {
       const end = (b.run - 0.2) / Math.cos(turn); // m along the wall to the railing's bottom end
-      const [x0, z0] = at(-r.flat, t / 2);
-      const [x1, z1] = at(0, t / 2);
+      // From the path, flat, then down the wall; with a skewed portal, from the north end of the
+      // portal's railing, diagonally over it, then down the wall: one railing.
+      const [x0, z0] = u0 > 0 ? [railX, edge + side * 0.1] : at(-r.flat, t / 2);
+      const [x1, z1] = at(u0, t / 2);
       const [x2, z2] = at(end, t / 2);
       const cfg: RailConfig = { points: [[x0, r.above, z0], [x1, r.above, z1], [x2, r.end, z2]], look };
       parts.push({ kind: 'rail', cfg, meta: { type: 'handrail', group } });
-      // Down the bank beside the wall, from the path's edge to the railing's bottom end.
-      parts.push(...fence(x1, z1, yaw, end, r.above, r.end));
+      // Down the bank beside the wall, from its top end to the railing's bottom end.
+      parts.push(...fence(x1, z1, yaw, end - u0, r.above, r.end));
     }
     // South of the south wall, the stairs.
     if (j < 0) {
@@ -136,14 +151,40 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
       }
     }
   }
-  parts.push({
-    kind: 'panel',
-    cfg: { x: -half, z: edge, yaw: Math.PI / 2, length: SPOT.cut, height: b.height - 0.05, lean: 0, side: side > 0 ? -1 : 1, foot: 0, retaining: true, ground: true, color: SPOT.portal },
-    meta: { type: 'portal', group },
-  });
-  // Over the portal, flat: where the crowd stands.
-  parts.push({ kind: 'rail', cfg: { points: [[-railX, r.above, edge + side * 0.1], [railX, r.above, edge + side * 0.1]], look }, meta: { type: 'railing', group } });
-  parts.push(...fence(-railX, edge + side * 0.1, Math.PI / 2, 2 * railX, r.above, r.above));
+  // The portal: from the south wall's start to the north's, falling with the bank's face when skewed.
+  // The portal: from the south wall's start to the north's, falling with the bank's face when
+  // skewed. Skewed, its face is white and the tunnel's opening a dark face `open.height` m tall,
+  // `open.ahead` m in front between the walls: the snow mesh steps along a diagonal edge, in
+  // teeth either side of it, which only white hides.
+  // The south corner: where the south wall starts, `skew` m down the bank, turned out by its splay.
+  const [qx, pz] = [-half - skew * Math.tan(splay[0]), edge - side * skew];
+  const [px, pd] = [half - qx, edge - pz]; // south corner to north, along the face
+  const yaw = Math.atan2(px, -pd);
+  const face: 1 | -1 = side > 0 ? -1 : 1;
+  const len = Math.hypot(px, pd);
+  const [hs, hn] = [b.height * (1 - skew / b.run) - 0.05, b.height - 0.05];
+  const wall = { lean: 0, side: face, foot: 0, retaining: true, ground: true };
+  parts.push({ kind: 'panel', cfg: { x: qx, z: pz, yaw, length: len, height: hs, heightEnd: hn, ...wall, color: skew > 0 ? SPOT.wall.color : SPOT.portal }, meta: { type: 'portal', group } });
+  if (skew > 0) {
+    // The face's line moved `ahead` into the cut, cut off by the north wall (x = half) and the south
+    // wall (from the south corner along its axis, turned out by its splay).
+    const o = SPOT.open.ahead * face;
+    const [ox, oz] = [qx + o * Math.cos(yaw), pz + o * Math.sin(yaw)];
+    const [ux, uz] = [px / len, pd / len];
+    const tn = (half - ox) / ux;
+    const turn = splay[0];
+    const [wx, wz] = [-Math.sin(turn), -side * Math.cos(turn)]; // the south wall's axis, down the bank
+    // ox + ux·t = qx + wx·s, oz + uz·t = pz + wz·s: t where the line meets the wall.
+    const ts = ((qx - ox) * wz - (pz - oz) * wx) / (ux * wz - uz * wx);
+    const [sx, sz] = [ox + ux * ts, oz + uz * ts];
+    parts.push({ kind: 'panel', cfg: { x: sx, z: sz, yaw, length: tn - ts, height: SPOT.open.height, ...wall, color: SPOT.portal }, meta: { type: 'tunnel', group } });
+  }
+  // Over the portal: where the crowd stands. Flat along the path; skewed, diagonally down to the
+  // south wall, part of its railing when it has one.
+  const [cx, cz] = corner;
+  const [nx, nz] = [railX, edge + side * 0.1];
+  if (skew === 0 || !handrails.includes(-1)) parts.push({ kind: 'rail', cfg: { points: [[cx, r.above, cz], [nx, r.above, nz]], look }, meta: { type: 'railing', group } });
+  parts.push(...fence(cx, cz, Math.atan2(nx - cx, cz - nz), Math.hypot(nx - cx, nz - cz), r.above, r.above));
   return parts;
 }
 
@@ -233,14 +274,14 @@ function spot(name: string, drop: boolean): Layout {
   const features: FeatureSpec[] = [];
   features.push({
     kind: 'shape',
-    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [SPOT.splay, 0] }] },
+    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [SPOT.splay, 0], skew: SPOT.cut * Math.tan(SPOT.skew) }] },
     meta: { type: 'embankment', group: 1 },
   });
   features.push(...mouth(1, 1));
   // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
   // whose kiosks stand where the east railings top out.
   // One railing, the south, angled out; the stairs' wooden handrail on their far side.
-  features.push(...mouth(-1, 1, drop ? [] : [-1], [SPOT.splay, 0], true));
+  features.push(...mouth(-1, 1, drop ? [] : [-1], [SPOT.splay, 0], true, SPOT.cut * Math.tan(SPOT.skew)));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
