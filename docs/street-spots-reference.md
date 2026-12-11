@@ -221,12 +221,15 @@ candidate — heights not measured yet.
     aerial; the angle a guess, `SPOT.splay`; the embankment's cuts gained `splay`). The stand's
     north end is 2 m past the handrail's foot. The north wall runs straight, with no railing, beside the north office.
     The east portal's top is skewed 25° off the path's line (aerial reads ~29°, blurred;
-    `SPOT.skew`; the embankment's cuts gained `skew`): the south wall starts ~2.8 m further
-    down the bank than the north, the bank's face fills the triangle in front of the portal, and
-    the railing is one piece: from the north office's corner on the path, diagonally down over
-    the portal to the south wall, then down it. The snow mesh (0.5 m grid) steps in teeth along
+    `SPOT.skew`; the embankment's cuts gained `skew` and `landing`): the south wall starts
+    ~2.8 m further down the bank than the north, and the triangle in front of the portal is the
+    crest carried on, flat (photo). The railing is one piece: from the north office's corner on
+    the path, flat over the portal to the south wall, then down it. The stairs start level with
+    it at the south wall's start, on a strip of the crest carried on beside the wall, and run
+    steeper to the field (11 steps over ~4.1 m); a white wall along their far side stands over
+    the bank there. The snow mesh (0.5 m grid) steps in teeth along
     a diagonal edge, which a white face hides and a dark one shows: the skewed portal's face is
-    white and the tunnel's opening a dark face 2 m tall, 0.8 m in front of it between the walls.
+    white and the tunnel's opening a dark face 2.5 m tall, 0.8 m in front of it between the walls.
   - The tow pulls to 12.5 m/s, reached in ~45 m.
   - Lines the bot rides clean:
     - Let go ~36 m out, ollie onto the east up rail, top out slow onto the path. It runs 12°

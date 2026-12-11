@@ -110,8 +110,9 @@ export type RidgeHipConfig = {
  * to the ground — a tunnel's approach, `width` m wide, centred `at` m along the ridge, on the face
  * toward `side` (+1: +s, down the axis); `splay`: rad each side (−across, +across) turns outward
  * as it goes down the face, so the cut widens; `skew`: m further down the face the cut starts at
- * its −across edge than at its +across edge, so the portal's top runs diagonally (the bank's
- * face in front of it). Its sides are vertical: the heightfield can't hold a wall,
+ * its −across edge than at its +across edge, so the portal's top runs diagonally; the triangle in
+ * front of it is the crest carried on, flat, and so is a strip `landing` m wide beyond the −across
+ * edge (stairs, starting level with it), down to `skew` and then steeper to the foot. Its sides are vertical: the heightfield can't hold a wall,
  * so the walls standing there are built faces (walls.ts), and so is the portal at its end.
  */
 export type EmbankmentConfig = {
@@ -124,7 +125,7 @@ export type EmbankmentConfig = {
   run: number;
   length: number;
   taper: number;
-  cuts?: { side: 1 | -1; at: number; width: number; splay?: [number, number]; skew?: number }[];
+  cuts?: { side: 1 | -1; at: number; width: number; splay?: [number, number]; skew?: number; landing?: number }[];
 };
 
 /**
@@ -322,18 +323,26 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
     return inFrame(e.x, e.z, e.yaw, (s, w) => {
       const d = Math.abs(s) - half; // m down a face from the crest
       if (d >= e.run) return 0;
-      for (let i = 0; i < cuts.length; i++) {
-        const c = cuts[i];
-        // Edges included: the snow mesh can't hold a vertical step, so its slope between grid
-        // points goes outside the cut, behind the walls that stand on its edges, not in front.
-        // How far down the face the cut starts here: 0 at its +across edge, `skew` at its −across,
-        // which by then has turned out by its splay.
-        const k = c ? Math.min(1, Math.max(0, (c.width / 2 - (w - c.at)) / (c.width + (c.skew ?? 0) * (lo[i] ?? 0)))) : 0;
-        if (c && d >= (c.skew ?? 0) * k && s * c.side > 0 && w - c.at >= -c.width / 2 - d * (lo[i] ?? 0) && w - c.at <= c.width / 2 + d * (hi[i] ?? 0)) return 0;
-      }
       const end = Math.abs(w) - e.length / 2;
       const ends = end <= 0 ? 1 : smooth(1 - end / e.taper);
-      return ends * (d <= 0 ? e.height : e.height * (1 - d / e.run));
+      let face = d <= 0 ? e.height : e.height * (1 - d / e.run);
+      for (let i = 0; i < cuts.length; i++) {
+        const c = cuts[i];
+        if (!c || d < 0 || s * c.side <= 0) continue;
+        const skew = c.skew ?? 0;
+        const u = w - c.at;
+        const south = -c.width / 2 - d * (lo[i] ?? 0); // the −across edge here
+        if (u > c.width / 2 + d * (hi[i] ?? 0) || u < south - (skew > 0 ? (c.landing ?? 0) : 0)) continue;
+        // How far down the face the cut starts here: 0 at its +across edge, `skew` at its −across,
+        // which by then has turned out by its splay; beyond it, on the landing, `skew`.
+        const k = Math.min(1, Math.max(0, (c.width / 2 - u) / (c.width + skew * (lo[i] ?? 0))));
+        // Edges included: the snow mesh can't hold a vertical step, so its slope between grid
+        // points goes outside the cut, behind the walls that stand on its edges, not in front.
+        if (u >= south && d >= skew * k) return 0;
+        // In front of a skewed portal, and the landing: the crest carried on, then steeper.
+        face = d < skew * k ? e.height : e.height * (1 - (d - skew) / (e.run - skew));
+      }
+      return ends * face;
     });
   }
   if (cfg.kind === 'drift') {

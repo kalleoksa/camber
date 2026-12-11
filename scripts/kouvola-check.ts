@@ -205,7 +205,8 @@ function tow(t: Terrain, layout: Layout, plan: Tow): TowLog {
       log.air = true;
       if (log.landing === 'none' || s.landing !== 'clean') log.landing = s.landing;
     }
-    if (s.mode === 'grounded' && s.position.z < SPOT_Z + 1.8 && s.position.z > SPOT_Z - 1.8 && s.position.y > 3) log.onPath = true;
+    // On the crest: the path, or the landing in front of the skewed east portal (~2.8 m past its edge).
+    if (s.mode === 'grounded' && s.position.z < SPOT_Z + 4.8 && s.position.z > SPOT_Z - 1.8 && s.position.y > 3) log.onPath = true;
     if (s.mode === 'bailed') log.bail = true;
     if (s.mode === 'bailed' || s.position.z < SPOT_Z - 16) break;
   }
@@ -220,7 +221,7 @@ const SPOT_Z = -70;
   const up = (): number => terrain.rails.findIndex((r) => (r.z[0] ?? 0) > SPOT_Z && r.count === 3);
   // The east mouth's one railing is angled, so its line from the start is too: the spawn is on it.
   const east = { line: layout.spawn.x, slant: Math.PI - layout.spawn.heading };
-  // Up the east railing on a 50-50 and off its top onto the path. It runs 12° off the tunnel's
+  // Up the east railing on a 50-50 and off its top onto the landing over the portal. It runs 12° off the tunnel's
   // line: let go ~36 m out and top out slow; at the tow's full speed this bot, riding straight,
   // doesn't make it. (Its top no longer lines up with the west railing: up, over the path and
   // down it isn't a line any more.)

@@ -28,7 +28,7 @@ const SPOT = {
   // north office's corner on the path out to the south wall, then down it (2008 aerial, photos;
   // the aerial reads ~29°, blurred: a guess).
   skew: (25 * Math.PI) / 180,
-  open: { height: 2, ahead: 0.8 }, // the skewed portal's dark opening: m tall, m in front of its face
+  open: { height: 2.5, ahead: 0.8 }, // the skewed portal's dark opening: m tall, m in front of its face
   wall: { thickness: 0.3, color: 0xe6e3dc }, // white render
   portal: 0x15181c, // the tunnel's dark
   rail: { above: 1.0, end: 0.8, flat: 0.5, size: 0.055, color: 0xa9c9a4, posts: 2 }, // m above the wall top, at the bottom end, onto the path
@@ -113,7 +113,8 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
     const length = b.run / Math.cos(turn);
     // Where the wall starts: m along it, and its height there over the cut's floor.
     const u0 = j < 0 ? skew / Math.cos(turn) : 0;
-    const top = b.height * (1 - (j < 0 ? skew : 0) / b.run);
+    // The skewed cut's crest carries on flat to the south wall's start (the cut's `landing`).
+    const top = b.height;
     if (j < 0 && skew > 0) corner = at(u0, SPOT.wall.thickness / 2);
     // Faces look into the cut, away from `out`: across is (cos yaw, sin yaw).
     const face: 1 | -1 = Math.cos(yaw) * -j > 0 ? 1 : -1;
@@ -137,22 +138,37 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
       // Down the bank beside the wall, from its top end to the railing's bottom end.
       parts.push(...fence(x1, z1, yaw, end - u0, r.above, r.end));
     }
-    // South of the south wall, the stairs.
+    // South of the south wall, the stairs: from the wall's start, level with the crest, so with
+    // a skewed portal from the landing, as many steps as fit the shorter flight.
     if (j < 0) {
-      const [sx, sz] = at(0, t + SPOT.stairs.width / 2);
-      parts.push({ kind: 'prop', cfg: { kind: 'stairs', x: sx, z: sz, yaw, width: SPOT.stairs.width, run: length, steps: SPOT.stairs.steps }, meta: { type: 'stairs', group } });
+      const w = SPOT.stairs.width;
+      const [sx, sz] = at(u0, t + w / 2);
+      const steps = Math.round((SPOT.stairs.steps * (length - u0)) / length);
+      parts.push({ kind: 'prop', cfg: { kind: 'stairs', x: sx, z: sz, yaw, width: w, run: length - u0, steps }, meta: { type: 'stairs', group } });
       if (wood) {
-        const off = t + SPOT.stairs.width - 0.1;
+        const off = t + w - 0.1;
         const end = (b.run - 0.2) / Math.cos(turn);
-        const [x1, z1] = at(0, off);
+        const [x1, z1] = at(u0, off);
         const [x2, z2] = at(end, off);
         const cfg: RailConfig = { points: [[x1, r.above, z1], [x2, r.end, z2]], look: { size: 0.07, color: SPOT.stairs.wood, posts: 3 } };
-        parts.push({ kind: 'rail', cfg, meta: { type: 'stair handrail', group } }, ...fence(x1, z1, yaw, end, r.above, r.end));
+        parts.push({ kind: 'rail', cfg, meta: { type: 'stair handrail', group } }, ...fence(x1, z1, yaw, end - u0, r.above, r.end));
+      }
+      if (skew > 0) {
+        // The landing and stairs stand over the bank beside them: a wall along their far side,
+        // facing out, rising to `skew`·height/run over it at the stairs' head, back to 0 at the foot.
+        const [ex0, ez0] = at(0, t + w);
+        const [ex1, ez1] = at(u0, t + w);
+        const peak = (b.height * skew) / b.run;
+        const outer = { yaw, lean: 0, side: -face as 1 | -1, foot: 0, retaining: true, color: SPOT.wall.color };
+        parts.push(
+          { kind: 'panel', cfg: { x: ex0, z: ez0, length: u0, height: 0.02, heightEnd: peak, ...outer }, meta: { type: 'stairs wall', group } },
+          { kind: 'panel', cfg: { x: ex1, z: ez1, length: length - u0, height: peak, heightEnd: 0.02, ...outer }, meta: { type: 'stairs wall', group } },
+        );
       }
     }
   }
   // The portal: from the south wall's start to the north's, falling with the bank's face when skewed.
-  // The portal: from the south wall's start to the north's, falling with the bank's face when
+  // The portal: from the south wall's start to the north's, the crest flat in front of it when
   // skewed. Skewed, its face is white and the tunnel's opening a dark face `open.height` m tall,
   // `open.ahead` m in front between the walls: the snow mesh steps along a diagonal edge, in
   // teeth either side of it, which only white hides.
@@ -162,7 +178,7 @@ function mouth(side: 1 | -1, group: number, handrails: (1 | -1)[] = [1, -1], spl
   const yaw = Math.atan2(px, -pd);
   const face: 1 | -1 = side > 0 ? -1 : 1;
   const len = Math.hypot(px, pd);
-  const [hs, hn] = [b.height * (1 - skew / b.run) - 0.05, b.height - 0.05];
+  const [hs, hn] = [b.height - 0.05, b.height - 0.05];
   const wall = { lean: 0, side: face, foot: 0, retaining: true, ground: true };
   parts.push({ kind: 'panel', cfg: { x: qx, z: pz, yaw, length: len, height: hs, heightEnd: hn, ...wall, color: skew > 0 ? SPOT.wall.color : SPOT.portal }, meta: { type: 'portal', group } });
   if (skew > 0) {
@@ -274,7 +290,7 @@ function spot(name: string, drop: boolean): Layout {
   const features: FeatureSpec[] = [];
   features.push({
     kind: 'shape',
-    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [SPOT.splay, 0], skew: SPOT.cut * Math.tan(SPOT.skew) }] },
+    cfg: { kind: 'embankment', x: 0, z: SPOT.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: b.length, taper: b.taper, cuts: [{ side: 1, at: 0, width: SPOT.cut }, { side: -1, at: 0, width: SPOT.cut, splay: [SPOT.splay, 0], skew: SPOT.cut * Math.tan(SPOT.skew), landing: SPOT.wall.thickness + SPOT.stairs.width }] },
     meta: { type: 'embankment', group: 1 },
   });
   features.push(...mouth(1, 1));
