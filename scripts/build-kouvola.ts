@@ -52,12 +52,9 @@ const SPOT = {
   // across, `proud` m over what it tops, stopping `inset` m short of a corner so each edge is its
   // own rail.
   coping: { width: 0.3, proud: 0.03, inset: 0.3, roof: 0x9ea3a6, ledge: 0xc4c0b6 },
-  // Snow shovelled against walls (guesses, as a crew would build them). `ramp`: up the middle
-  // of each stand to its office's roof, meeting it flush. `bank`: against the school's south wall
-  // and the baseball stand's east wall, a way into a wallride.
+  // Snow shovelled against walls (guesses, as a crew would build them). `bank`: against the
+  // school's south wall and the baseball stand's east wall, a way into a wallride.
   drift: {
-    // `over`: m it tops out above the roof, so a rider at the wall is over its top, not into it.
-    ramp: { width: 5, taper: 2, length: 10, over: 0.1 },
     bank: { height: 1.5, length: 4, taper: 1.5 },
   },
   // Context, all solid: the old baseball stand (west, south of the run-out), the school
@@ -125,11 +122,9 @@ function mouth(side: 1 | -1, group: number, handrails: number[] = [railX, -railX
 
 /**
  * A coping along a roof's edges: four box rails, one per edge, `ground`: measured from the ground
- * (a building) or from the snow it stands on (a kiosk on the path). `gap`: the edge at the
- * axis's start (−s) left bare from `gap[0]` to `gap[1]` m across from its middle, where a drift
- * meets the roof.
+ * (a building) or from the snow it stands on (a kiosk on the path).
  */
-function roofEdges(b: BlockConfig, group: number, ground: boolean, gap?: [number, number]): FeatureSpec[] {
+function roofEdges(b: BlockConfig, group: number, ground: boolean): FeatureSpec[] {
   const cp = SPOT.coping;
   const sn = Math.sin(b.yaw);
   const cs = Math.cos(b.yaw);
@@ -144,15 +139,12 @@ function roofEdges(b: BlockConfig, group: number, ground: boolean, gap?: [number
     cfg: { points: [a, c], width: cp.width, ground, look },
     meta: { type: 'roof edge', group },
   });
-  const out: FeatureSpec[] = [
+  return [
     rail(at(-hl + cp.inset, hw), at(hl - cp.inset, hw)),
     rail(at(-hl + cp.inset, -hw), at(hl - cp.inset, -hw)),
     rail(at(hl, -hw + cp.inset), at(hl, hw - cp.inset)),
+    rail(at(-hl, -hw + cp.inset), at(-hl, hw - cp.inset)),
   ];
-  // The axis's start (−s): with a gap, the two pieces either side of it.
-  if (gap) out.push(rail(at(-hl, -hw + cp.inset), at(-hl, gap[0])), rail(at(-hl, gap[1]), at(-hl, hw - cp.inset)));
-  else out.push(rail(at(-hl, -hw + cp.inset), at(-hl, hw - cp.inset)));
-  return out;
 }
 
 /**
@@ -173,14 +165,7 @@ function fieldStand(x: number, group: number): FeatureSpec[] {
   const hi = x + bd.width / 2;
   const office: BlockConfig = { x, z: SPOT.z + bd.dz, yaw: 0, length: bd.length, width: bd.width, height: bd.height, ground: true, color: bd.color };
   const cp = SPOT.coping;
-  const dr = SPOT.drift.ramp;
-  const out: FeatureSpec[] = [
-    { kind: 'block', cfg: office, meta: { type: 'field office', group } },
-    // The office's east roof edge (the axis's start, yaw 0: toward +Z) left bare where the drift tops out.
-    ...roofEdges(office, group, true, [-(dr.width / 2 + dr.taper), dr.width / 2 + dr.taper]),
-    // Up the middle of the stand to the roof: from the office's east wall, out over the rows.
-    { kind: 'shape', cfg: { kind: 'drift', x, z: rear, yaw: Math.PI, height: bd.height + dr.over, length: dr.length, width: dr.width, taper: dr.taper, form: 'ramp' }, meta: { type: 'roof drift', group } },
-  ];
+  const out: FeatureSpec[] = [{ kind: 'block', cfg: office, meta: { type: 'field office', group } }, ...roofEdges(office, group, true)];
   // The rows: row k's top `front + k·riser` m up, from its edge back to the office.
   const rowTop = (k: number): number => st.front + k * st.riser;
   for (let k = 0; k < st.rows; k++) {
@@ -188,18 +173,14 @@ function fieldStand(x: number, group: number): FeatureSpec[] {
     const row: BlockConfig = { x, z: (edge + rear) / 2, yaw: 0, length: edge - rear, width: bd.width - 2 * st.end, height: rowTop(k), ...(k > 0 ? { foot: rowTop(k - 1) } : {}), ground: true, retaining: true, color: st.color, roof: st.top };
     out.push({ kind: 'block', cfg: row, meta: { type: 'stand row', group } });
   }
-  // Ledges along the rows' edges: the front wall's, concrete, and a wooden bench on every row
-  // behind it, each in two halves either side of the drift, which buries the middle.
-  const by = dr.width / 2 + dr.taper;
+  // Ledges along the rows' edges: the front wall's, concrete, and a wooden bench on every row behind it.
   const inner = st.end + cp.inset;
   for (let k = 0; k < st.rows; k++) {
     const y = rowTop(k) + cp.proud;
     const z = front - k * st.tread - 0.15;
     const look = { color: k === 0 ? cp.ledge : st.bench, coping: true };
     const type = k === 0 ? 'stand ledge' : 'bench';
-    for (const [a, c] of [[lo + inner, x - by], [x + by, hi - inner]] as const) {
-      out.push({ kind: 'rail', cfg: { points: [[a, y, z], [c, y, z]], width: cp.width, ground: true, look }, meta: { type, group } });
-    }
+    out.push({ kind: 'rail', cfg: { points: [[lo + inner, y, z], [hi - inner, y, z]], width: cp.width, ground: true, look }, meta: { type, group } });
   }
   // The end walls: their tops along the row edges' line, just under each edge, up to 0.35 m over
   // the back of a row. A face out of the stand, drawn, and a hidden one into it: solid from the

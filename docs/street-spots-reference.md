@@ -235,8 +235,8 @@ candidate — heights not measured yet.
   set of 0.4 m drops and into a riser is a wall. End walls slope over the rows' ends, just under
   each row's edge, with a hidden face inward so a rider on a row is stopped too. All of it is
   solid; checks in `kouvola-check.ts` ride into the stand's front and both ends, along two
-  rows into its end, and the office's back wall from the path. A feature above a roof (the
-  drift over the rows) now keeps its own slope, taken against the roof.
+  rows into its end, and the office's back wall from the path. A feature above a roof now
+  keeps its own slope, taken against the roof.
   - Photos (2026-12-11): the north building's south wall and the stand's south end stand where
     the east mouth's north railing would be, so there is none; the stand runs north along the
     track's straight from there. The real stand goes on north past the building in a second
@@ -259,9 +259,9 @@ candidate — heights not measured yet.
     a hubba). Rails gained
     `ground` (measured from the ground, since a roof isn't snow) and `look.coping` (drawn flat on
     what it tops, no posts).
-  - Drifts: a new `drift` shape, snow against a wall. `ramp`: up the middle of each stand to its
-    office's roof, topping out 0.1 m over it so the wall's top is cleared; it takes ~12.3 m/s at
-    its foot, so a tow let go right before it. `bank`: 1.5 m against the school's south wall and
+  - Drifts: a new `drift` shape, snow against a wall. `ramp` (eased, meeting a roof flush) was
+    built up the middle of each stand to its office's roof and taken out again: a 5.6 m pile
+    with near-vertical sides that read as a block. `bank`: 1.5 m against the school's south wall and
     the baseball stand's east wall — in at ~10 m/s and ~45° off the wall it is a wallride; at
     12 m/s off the school's bank the wallride carries up onto its 9 m roof edge.
   - The drift heights and where they stand are guesses: shovelled, as a crew would build them.
@@ -269,7 +269,8 @@ candidate — heights not measured yet.
   −across was drawn unturned (a mirrored basis), in every park; render only.
 
 Not built: walking, a hard-surface bail, the tunnel ridden through (the portal is a face),
-textures.
+textures. Wanted: snow kickers and landings built into a street spot by the rider or the editor
+— the shovelled jump to a roof, a gap or a landing off a wall that makes a street spot a line.
 
 ### 1. Hollywood High 16 — Los Angeles (down rail)
 The classic skate handrail: a 16-stair set with a handrail on Highland Avenue. Snowboarded with

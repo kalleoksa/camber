@@ -120,7 +120,6 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
   // The north field office and its stand (x 3.3–27.3, dz 2–15.2): solid from every side a winch
   // can pull you at them. Heading 0 faces +Z (east), π/2 +X (north), 3π/2 −X.
   const solid: [string, number, number, number, number, (x: number, z: number, y: number) => boolean][] = [
-    // At x 7: the stand's middle is the drift up to the roof, which buries its front.
     ["the stand's front, from the field", 7, -40, Math.PI, 9, (x, z) => z < -55.1],
     ["the stand's north end, from the field", 33, -58, Math.PI * 1.5, 7, (x, z) => x < 27.1 && z > -62 && z < -54.8],
     ["the stand's south end, from the east mouth", -1.5, -58, Math.PI / 2, 6, (x, z) => x > 3.5 && z > -62 && z < -54.8],
@@ -138,15 +137,6 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     if (past > 0) console.log(`  ${what}: inside for ${past} ticks, ended at ${log.end.position.x.toFixed(2)}, ${log.end.position.y.toFixed(2)}, ${log.end.position.z.toFixed(2)}`);
     expect(past === 0, `into ${what} at ${speed} m/s: stopped (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
-  // The drift up the middle of the north stand onto its office's roof (5.5 m), straight in from
-  // the field at the tow's speed: on the roof, on the snow.
-  {
-    let onRoof = false;
-    const log = ride(terrain, grounded(terrain, 15.3, -35, Math.PI, 12.5), 5, (r, inp) => holdLine(r, inp, 15.3), (r) => {
-      if (r.mode === 'grounded' && r.position.y > 5.4 && r.position.z < -62.3 && r.position.z > -67.7) onRoof = true;
-    });
-    expect(onRoof, `up the north stand's drift at 12.5 m/s: onto the office's roof (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
-  }
   // The bank against the school's south wall (x 18) is a way into a wallride: in at 10 m/s,
   // ~46° off along the wall.
   {
@@ -158,7 +148,7 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     expect(log.modes.includes('walled'), `up the school's wall bank at 10 m/s: a wallride (${log.bail ? 'bailed' : log.modes.join('>')})`);
   }
   // Copings are rails: dropped onto one along it, it is caught and ridden. The stand's front
-  // ledge (0.5 m), 7 m of it up to the drift; a bench on the fourth row (1.7 m); the office's
+  // ledge (0.5 m); a bench on the fourth row (1.7 m); the office's
   // roof edge over the path (5.5 m).
   for (const [what, x, y, z] of [
     ["the stand's front ledge", 3.9, 1.1, -54.95],
