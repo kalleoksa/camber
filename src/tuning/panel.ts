@@ -41,6 +41,7 @@ const DRIVER_RANGE: Record<keyof RigDrivers, { min: number; max: number }> = {
 };
 
 export type Readout = {
+  frame: string;
   mode: string;
   rail: string;
   session: string;
@@ -132,7 +133,7 @@ export function createPanel(
   feedback: FeedbackState,
   handlers: PanelHandlers,
 ): Panel {
-  const pane = new Pane({ title: 'camber' });
+  const pane = new Pane({ title: 'camber', expanded: false }); // closed to its title: click it for the panel
   // Tweakpane's default box is fixed top-right with no height limit, so a long folder (pose
   // mode's sliders) ran off the bottom of the screen. Cap it to the window and let it scroll;
   // `contain` keeps a scroll at its end from moving the page behind.
@@ -145,6 +146,7 @@ export function createPanel(
   }
 
   const status = pane.addFolder({ title: 'status', expanded: false });
+  status.addBinding(readout, 'frame', { readonly: true, multiline: true, rows: 2 });
   status.addBinding(readout, 'session', { readonly: true });
   status.addBinding(readout, 'pad', { readonly: true });
   status.addBinding(readout, 'padRaw', { readonly: true, label: 'pad raw' });

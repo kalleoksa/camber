@@ -24,6 +24,9 @@
     "gen-check": "node scripts/gen-check.ts",
     "kit-check": "node scripts/kit-check.ts",
     "line-check": "node scripts/line-check.ts",
+    "slash": "node scripts/slash-probe.ts",
+    "rail-lock": "node scripts/rail-lock-probe.ts",
+    "rollover": "node scripts/rollover-probe.ts",
     "obstacle-check": "node scripts/obstacle-check.ts",
     "hip-quarter": "node scripts/hip-quarter.ts",
     "redesign-check": "node scripts/redesign-check.ts",
@@ -33,9 +36,15 @@
     "ridge": "node scripts/build-ridge.ts",
     "lines": "node scripts/build-lines.ts",
     "laax": "node scripts/build-laax.ts",
+    "osm": "node scripts/import-osm.ts",
+    "flow-report": "node scripts/flow-report.ts",
+    "park-map": "node scripts/park-map.ts",
     "hochwang": "node scripts/build-hochwang.ts",
+    "montana": "node scripts/build-montana.ts",
+    "marushka": "node scripts/build-marushka.ts",
     "bot-take": "node scripts/bot-take.ts",
-    "powder": "node scripts/powder-check.ts"
+    "powder": "node scripts/powder-check.ts",
+    "kouvola": "node scripts/build-kouvola.ts && node scripts/kouvola-check.ts"
   },
   "dependencies": {
     "three": "^0.180.0",

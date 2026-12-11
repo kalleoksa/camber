@@ -268,6 +268,27 @@ export function pollPause(): boolean {
   return edge;
 }
 
+let replayHeld = false;
+let replayDownAt = 0;
+const REPLAY_TAP_MS = 300; // longer than this is a hold: the sim's "the start is here" (winch.plantHold)
+
+/**
+ * B / Circle (standard button 1) tapped — let go within `REPLAY_TAP_MS` — this frame: the
+ * instant replay. On the release, not the press, because held the same button sets the start
+ * in the sim (winch.ts), and a hold must not also play the replay. Not input — like a mark or
+ * the pause, the tap itself never reaches a take.
+ */
+export function pollReplay(): boolean {
+  const pad = findPad();
+  if (!pad || pad.mapping !== 'standard') return false;
+  const down = pressed(pad, 1);
+  const now = performance.now();
+  if (down && !replayHeld) replayDownAt = now;
+  const tap = !down && replayHeld && now - replayDownAt <= REPLAY_TAP_MS;
+  replayHeld = down;
+  return tap;
+}
+
 let helpHeld = false;
 
 /**
@@ -280,6 +301,37 @@ export function pollHelp(): boolean {
   const down = pressed(pad, 17);
   const edge = down && !helpHeld;
   helpHeld = down;
+  return edge;
+}
+
+let flyHeld = false;
+
+/**
+ * The right stick clicked (R3, standard button 11) this frame: fly mode (render/fly.ts) in, and
+ * out again with nothing changed. Not input — the sim reads the face buttons (Square / X is the
+ * winch, winch.ts) but no stick click, and like the pause this never reaches a take.
+ */
+export function pollFly(): boolean {
+  const pad = findPad();
+  if (!pad || pad.mapping !== 'standard') return false;
+  const down = pressed(pad, 11);
+  const edge = down && !flyHeld;
+  flyHeld = down;
+  return edge;
+}
+
+let confirmHeld = false;
+
+/**
+ * Cross / A (standard button 0) pressed this frame: in fly mode, the start goes where the
+ * marker is. Read every frame, in the mode or not, so a press held on the way in is not an edge.
+ */
+export function pollConfirm(): boolean {
+  const pad = findPad();
+  if (!pad || pad.mapping !== 'standard') return false;
+  const down = pressed(pad, 0);
+  const edge = down && !confirmHeld;
+  confirmHeld = down;
   return edge;
 }
 

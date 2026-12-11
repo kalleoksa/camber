@@ -1,6 +1,7 @@
 import * as dm from './dmath.ts';
 import { createRng, next } from './rng.ts';
 import { demField, type DemRef } from './dem.ts';
+import type { CliffConfig } from './cliff.ts';
 
 /**
  * Generated ground: a plane at `pitch` reshaped by band patches and smooth noise, baked into
@@ -24,7 +25,16 @@ export type FieldConfig = {
   trees?: DemRef; // real trees standing on it, solid (trees.ts)
   lifts?: DemRef; // real lifts, their pylons and stations solid (lifts.ts)
   untracked?: boolean; // true: no piste anywhere, the whole ground is untracked powder — a backcountry zone
+  cliff?: CliffConfig; // steep ground stepped into ledges and risers (cliff.ts)
+  rock?: RockLine; // this ground's own rock line, in place of params.rock's (rock.ts)
 };
+
+/**
+ * ° of slope where snow starts giving way to rock, and where it is all rock: a ground's own, where
+ * its snow holds steeper than the rule's. `scour`: 0..1 of the rule's "a rib shows rock sooner"
+ * (params.rock.hollow, on the convex side) that holds here; left out, all of it.
+ */
+export type RockLine = { from: number; to: number; scour?: number };
 
 /**
  * A ridge or a gully laid along a path — what a tilted plane can't be. `points` are [x, z, height]
@@ -73,6 +83,7 @@ export type Field = {
   h: Float64Array;
   beyond?: Field; // the ground past the grid's edges (FieldConfig.around), handed over to across BLEND
   real?: boolean; // built on real ground (FieldConfig.dem): its steep faces can be rock (rock.ts)
+  rock?: RockLine; // FieldConfig.rock
 };
 
 const MARGIN = 40; // m of grid past the zone on every side, for run-out and the bicubic stencil
@@ -130,7 +141,7 @@ export function buildField(cfg: FieldConfig): Field {
   }
   for (const form of cfg.forms ?? []) addForm(h, cols, rows, x0, z0, cell, form);
   for (const trail of cfg.trails ?? []) addTrail(h, cols, rows, x0, z0, cell, trail);
-  return { cols, rows, x0, z0, cell, h, ...(cfg.around ? { beyond: demField(cfg.around) } : {}), ...(dem ? { real: true } : {}) };
+  return { cols, rows, x0, z0, cell, h, ...(cfg.around ? { beyond: demField(cfg.around) } : {}), ...(dem ? { real: true } : {}), ...(cfg.rock ? { rock: cfg.rock } : {}) };
 }
 
 /**

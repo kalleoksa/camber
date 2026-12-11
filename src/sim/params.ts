@@ -94,10 +94,16 @@ export const params = {
     comGrabDrop: 0.15, // m it comes down holding a grab, the board pulled up to the hand
     bodyReach: 0.85, // m from the board to the far side of the body, upside down — the head or back reaching the snow first is contact
     detachSpeed: 1.5, // m/s of velocity into the air off the new surface normal — a lip launches you
+    // Where the ground falls away under a moving board (a rollover, a knuckle, the corner of a
+    // kicker's side), it can only come down after it as fast as gravity brings it: past that
+    // the board floats off the snow — still riding within `detachClearance`, an air beyond.
+    holdG: 1.0, // × gravity that brings the board down after ground falling away. 1: gravity alone, as a real board. Higher: held on harder, the legs pushing it down. 0: older rule — the board follows any shape short of a lip (detachSpeed)
     levelRate: 3.0, // 1/s, board pitch/roll brought round to the ground below in flight. 0 = off
     levelWhole: 1, // 1: level the whole rotation (corks land too). 0: older board-up rule, fades on corks
     levelTiltMax: 0.3, // rad of cork tilt at which the older rule (levelWhole 0) has faded out
     authority: 1.2, // 1/s, how fast in-air stick pulls spin toward its target
+    steerRate: 1.2, // rad/s (~70°/s) the rider turns in the air at full left stick X with no spin on — slow, held: lining up a landing. 0 = off
+    steerBelow: 1.0, // rad/s of spin below which the stick steers; above it, it speeds or slows the spin as before
     tuckMultiplier: 1.25, // spin rate while grabbed — with grabSpinByPlace, a grab between the feet
     tipMultiplier: 1.0, // spin rate grabbing a tip (nose, tail) — the body stretched along the board
     grabSpinByPlace: 1, // 1: a grab's spin rate comes from where on the board it is (tuck mid-board, tip at the ends). 0: tuckMultiplier for every grab
@@ -110,6 +116,7 @@ export const params = {
     // flip about the board's length toward that side — over the heels a barrel roll, over the toes
     // a toeside barrel roll. Wound up, X is still the spin. 0: older rule, the unwound flick is a small spin
     sideFlips: 1,
+    switchShifty: 1, // 1: riding switch the stick that yaws the board mirrors — the air shifty, the snow skid, the turn on a rail — so the same push is the same named shifty, as the butter's turn and the landing's revert already were. 0: older rule, the same way round on screen
     switchFlips: 1, // 1: riding switch, stick Y flips by the direction of travel, as it presses — back over the trailing end is still a wildcat
     corkDeadzone: 0.25, // |stick Y| below which a cork comes out in the air (and, one stick, a flat spin at takeoff). Was 0.5, from one stick where Y was also the tail press; it dropped corks thrown at a shallow diagonal
     corkCarry: 1, // 1: a cork let go of while the board is further than corkRightMax from the ground keeps its flip and carries round until it is back within it; 0: older rule, the flip part was stripped at once and left the board stuck on its side
@@ -198,6 +205,7 @@ export const params = {
     sketchySpeedLoss: 0.25, // fraction
     absorbTime: 0.22, // s
     headingSnap: 18.0, // 1/s, heading correction onto velocity — fast, but not a teleport
+    hipSnap: 0, // 0: on a hip the landing leaves the board at the angle it came down at — nothing pulls it onto the line of travel, which a hip's wall has just turned. 1: older rule, pulled as on any landing
     // Impact (§6): m/s of velocity into the landing surface. Past impactSketchy the knees
     // buckle — sketchy at best; past impactBail it's a bail however well the board lines up.
     impactSketchy: 13.0, // m/s
@@ -213,6 +221,14 @@ export const params = {
     revertStick: 0.6, // right-stick X past which the flick counts
     save: 1, // 1: a landing sketchy only for its rotation is saved to clean by a right-stick counter-push in the landing window
     saveStick: 0.5, // right-stick X past which the counter-push counts
+    // The slash (two sticks, with ground.skidAngle on): off a small air a shifty still held at
+    // contact isn't judged — the board lands across the travel as the skid it already is, the
+    // right stick goes on holding it, and it scrubs, turns and comes back in line as a skid
+    // does. Small is the air's time: all of the shifty up to slashAir, less of it over the
+    // next slashFade, none past that — there the rest of the angle is judged as before.
+    slashAir: 1.6, // s of air a held shifty still lands out of as a slash — every pop off flat snow, not a kicker. 0: older rule, a shifty at contact is always judged
+    slashAway: 1, // 1: the slash only takes a shifty that turns the board off its line. One that brings a board that is across back into line — off a boardslide the whole rider turned onto — is judged like any board, so it can be landed. 0: older rule, any shifty at contact is taken
+    slashFade: 0.6, // s past slashAir over which the slash fades out: what it no longer takes is judged, so a little too big is sketchy and a kicker still a bail
   },
   bail: {
     drag: 16.0, // m/s² while tumbling
@@ -246,6 +262,12 @@ export const params = {
     bail: 0.5, // rock (0..1) under the board at which it is a crash; below it, thin snow over rock
     scrape: 3, // × snow friction at the bail line, eased in from none: the base scraping through thin snow
     slideDrag: 0.25, // × bail drag on rock: down on a cliff you slide off it, and only get up on snow
+  },
+  // Snow on stepped cliff (sim/cliff.ts) as drawn: the ground shader whitens rock by what faces up,
+  // finer than the mesh can show which ledge is ridden snow.
+  cliff: {
+    snowFrom: 0.6, // world-up of the ground (normal y) on rock where snow starts holding
+    snowTo: 0.8, // where it covers
   },
   // Trees: solid cones, a trunk core and the branches round it. Pylons and stations are sized by the lift file.
   tree: {
@@ -288,6 +310,27 @@ export const params = {
     pressTip: 0.7, // contact past which the end outweighs you and runs away
     tipInstability: 60.0, // 1/s² runaway past pressTip — above pressStiffness, a deep entry must be fought back
     slidePull: 2.0, // 1/s² lean toward travel × sin slide: the rail grabs the board, the body keeps going — push back
+    // Lock model (docs/rail-lock-plan.md; 0 is the catch above). 1: a rail is a strip you land
+    // on. It is touched only under the board's own footprint, never moves the board sideways,
+    // and the board keeps a sideways position and speed on top — past the footprint it is off
+    // the side, in the air. Step 1 of the plan: lean and press are still the trick model's.
+    lockModel: 1,
+    reach: 0.05, // m past the board's own footprint that still touches — the forgiveness in the aim. 0: the footprint alone
+    boardHalfWidth: 0.125, // m, centre line to an edge: what a 50-50 covers either side of the rail
+    touchBand: 0.15, // m the board may be below the rail's top, coming down, and still land on it — under that it has missed
+    touchSettle: 0.3, // fraction of the sideways speed the legs take as the board touches
+    crossFriction: 3.0, // m/s² the rail takes off the board's sideways speed on top
+    // The lock (plan §3.3): three reads, each against its tolerance. Inside all three the board
+    // is locked — the lean comes back by itself and nothing pulls at it. Outside any one it is
+    // slipping, and the lean runs away as above (`instability`, `slidePull`).
+    lockAngle: 0.35, // rad (20°) the board may be off along the rail or square across it
+    lockLean: 0.4, // lean (of balanceMax's units) inside which the base counts as flat
+    lockPlace: 0.3, // across the rail: how far the rail may sit from the weight along the board, in half-board lengths (0.3 ≈ 23 cm: between the feet with the sticks quiet)
+    relock: 0.8, // fraction of the tolerances to come back inside before a slipping board locks again — so it doesn't flicker at the edge
+    lockSettle: 16.0, // 1/s² the legs bring the lean back at when locked; correctionGain / this is how far a full stick still leans you
+    lockDamping: 0.7, // ζ on that
+    twistOut: 1, // 1 (two sticks): the turn the lower body put the board through under the rider — a shifty onto the rail, the stick on it — is a shifty again as the board leaves: let go and it swings back in line, held it lands as a slash. 0: the board leaves as it sat, as if the whole rider had turned
+    shuffleRate: 0.6, // half-board lengths per s the legs walk the board along under a held press, across the rail, until the rail is under the weight (0.6 ≈ 0.45 m/s). 0: a position can only be landed
   },
   wall: {
     minAngle: 1.13, // rad ≈ 65° from up — surface steeper than this, fast enough, is a wallride
@@ -320,6 +363,26 @@ export const params = {
     bonkSpeed: 3.0, // m/s into a face, not a wallride, past which you bounce off and go down; under it you're pushed off and carry on
     bonkRestitution: 0.2, // fraction of the speed into the face given back on a bonk
   },
+  // The tow (docs/street-spots-reference.md "Winch"): a rope to a winch pulls you up to speed
+  // on flat ground. A velocity target with capped acceleration, not a spring: it spools you up
+  // to `speed` and holds you there. Any time off the snow lets go, as you let go of the handle
+  // to hit the feature. X: a tap lets go, or hooks on if you're not towed; held, plants the
+  // winch where you stand. B held sets the start (where Y puts you back) where you stand.
+  winch: {
+    speed: 10.0, // m/s the tow pulls to, unless the spot's winch sets its own
+    accel: 3.0, // m/s² the most the tow adds a second — a winch spooling up, not a slingshot
+    release: 6.0, // m from the winch where the rope lets go by itself
+    maxRope: 150.0, // m of rope: further from the winch than this you can't hook on
+    plantHold: 0.6, // s X (or B) held to plant the winch (set the start) where you stand
+    plantSpeed: 1.5, // m/s, slower than this to plant
+  },
+  // Skating: one foot out of the binding, pushing along on the flat. A (C on the keyboard)
+  // pushes; held, it keeps pushing every `interval`.
+  skate: {
+    push: 1.2, // m/s each push adds along the board
+    maxSpeed: 3.0, // m/s past which a push adds nothing — skating is getting about, not speed
+    interval: 0.45, // s between pushes while A is held
+  },
   butter: {
     popCarry: 1.0, // two sticks: fraction of the butter's pivot rate a pop out of it carries into the spin
     press: 0.65, // |stance| where a press starts to become a butter
@@ -329,6 +392,7 @@ export const params = {
     yawRate: 3.2, // rad/s of pivot at full butter and full edge stick, independent of speed
     edgeGrip: 0, // 0..1 of the edge's grip (and its carve drag) kept at full butter — the edge stick steers the pivot instead of biting
     pitch: 0.2, // rad the board tips onto the pressed end at full butter — render only
+    turnStick: 1, // two sticks: 1 the press is the left stick ↑↓ (the legs), the pivot the right stick ←→ (the shoulders), the tuck L2. 0 the older mapping: press on the right stick, pivot on the edge, tuck and stand tall on the left stick ↑↓
   },
   /**
    * Grab timing. `reach` and `release` are the real feel numbers — the rate the rider blends
@@ -444,6 +508,7 @@ export const params = {
     skidRate: 8, // 1/s it swings round and back
     skidEdge: 0.5, // edge it shows at full skid, of full
     skidSpray: 0.6, // spray, as m/s² of scrub per m/s of speed at full skid
+    slashSettle: 8, // 1/s a slash, landed, goes from the air shifty's shape (board about its centre, hips round with it) to the skid's (tail round the front binding, body down the line). 0: at once
     thigh: 0.44, // m
     // The arm kept off the legs (rig.ts clearLegs): dressed radii, and how much of the overlap is pushed out.
     armClear: 1, // 0..1 of an arm–leg overlap pushed out, elbow fully, the hand by what it isn't yet gripping. 0: off
@@ -459,6 +524,9 @@ export const params = {
     hipWidth: 0.18, // m between leg roots
     shoulderWidth: 0.36, // m between arm roots, along the board
     stanceWidth: 0.52, // m between bindings
+    stanceFront: 15, // ° front binding angle, + toe toward the nose. Each knee aims off its own foot (kneeSplay is the offset, set at ±15)
+    stanceBack: -15, // ° back binding angle, + toe toward the nose: −15 is duck, +6 a forward stance
+    stanceTurn: 0.5, // fraction of the feet's mean angle the hips turn with them toward the nose: duck stays square, forward opens up
     hipHeight: 0.86, // m above the deck, uncompressed
     spine: 0.52, // m hips to shoulders
     neck: 0.16, // m shoulders to head
@@ -548,8 +616,9 @@ export const params = {
     suckUp: 0.32, // m the hips come toward the board while climbing and over the top — the knees to the chest. Replaces airCrouch's depth there; airCrouch is held on the way down. 0: older rule, the air crouch alone
     suckUpRate: 6.0, // 1/s the suck-up comes on after the extension and eases back to airCrouch past the top
     suckUpFall: 2.0, // m/s of falling past the top the suck-up holds until — about 0.2 s
-    landFollow: 0.7, // 0..1 of a change in the board's tilt on the snow (touchdown onto the slope, a lip, a knuckle) the body doesn't take at once: it bends at the hips over the board, then comes back. 0: off, the body turns rigidly with the board
-    landFollowMax: 0.5, // rad cap on that bend, each axis
+    landFollow: 1.0, // 0..1 of a change in the board's tilt on the snow (touchdown onto the slope, a lip, a knuckle, a bank met suddenly) the body doesn't take at once: it bends at the hips over the board, then comes back. Was 0.7: the 0.3 it took at once was a jerk at every sudden change of ground. 0: off, the body turns rigidly with the board
+    landFollowMax: 0.7, // rad cap on that bend, each axis (was 0.5: a steeper change than that jerked the body by the rest)
+    sideStiffness: 20.0, // ω² of the bend toward the heels or toes coming back — ω ≈ 4.5 rad/s, slower than landStiffness: met with a sudden side slope the rider stays upright over a board tipped under them, and only comes round to it if it lasts. What the felt lean takes over, the hips give back. 0: older rule, landStiffness on both axes and no hand-over
     landFold: 1.8, // rad of fold at the hips per m of landing absorb (absorbPerImpact): the chest comes over the knees. 0: off
     landStiffness: 60.0, // ω² of the bend's and the fold's spring — ω ≈ 7.7 rad/s; damped at chainDamping
     headLead: 0.18, // s, head looks where the board will be this far ahead
@@ -610,6 +679,8 @@ export const params = {
     tallFold: 0.15, // rad the chest straightens standing tall
     driveDrop: 0.14, // m the hips drop stood back in a fully loaded carve — the sharp carve, laid into the turn
     driveFold: 0.25, // rad the chest folds over the knees doing it on the heels
+    pushDrop: 0.12, // m the hips dip through a skating push
+    pushFold: 0.3, // rad the chest leans over the front foot through a push
     tuckArmSwing: 0.45, // rad the arms come forward at full tuck
     tuckElbow: 0.7, // rad more elbow bend at full tuck — arms pulled in
     // Side flips, drawn. The shape follows the sim's tuck — a ball turns fast, a layout slow —
@@ -657,6 +728,7 @@ export const params = {
     sunAzimuth: 1.75, // rad from straight down the hill round toward +X: 0 is into the sun riding down, π behind you
     sunIntensity: 5.5,
     golden: 0, // 0 day .. 1 golden hour: sun, sky, shadows and haze toward the low sun's pink and lavender. A park can set its own light (Layout.light)
+    sunny: 0, // 0 .. 1 a clear afternoon: the sun yellow, the haze pale gold, shadows staying sky blue. Over `golden`
     treeSnow: 0, // 0 bare green .. 1 rimed white: snow on the trees' branches, the undersides and every other tip left dark
     fill: 1.6, // blue sky fill: how light the shadows are
     toneMap: 1, // 0 none (clips), 1 Neutral, 2 ACES, 3 AgX. Neutral is linear to ~0.8 and only rolls off the top, so snow keeps its texture and hue
@@ -669,6 +741,13 @@ export const params = {
     // With real mountains round the park (render/scenery.ts) the haze is the air's, not a wall:
     hazeNear: 600, // m where it starts
     hazeFar: 26000, // m where it is total
+  },
+  // Render resolution follows the frame rate: on a slow GPU it drops until frames keep up, and
+  // never climbs back to a ratio that was too slow. Render only.
+  quality: {
+    maxPixelRatio: 2, // × CSS pixels at best; capped at the screen's own
+    minPixelRatio: 0.6, // × CSS pixels at worst
+    fps: 50, // frames/s under which the resolution steps down
   },
   // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
   surface: {
@@ -757,6 +836,27 @@ export const params = {
     shakeRate: 11.0, // Hz of the judder
     rollGain: 0.18, // rad per unit edge
     followSpeed: 3.0, // m/s above which the camera follows travel fully rather than the board
+    swingMax: 6.0, // rad/s: the line of travel turning faster than this is a jump (a hip's landing, a bounce), not a carve — the camera comes round to it instead of following at once. 0: every turn is eased
+    swingRate: 2.5, // 1/s the camera comes round after such a jump
+    hipUpright: 1.0, // 0..1 over a hip: how far the camera's up comes back from the snow's normal to the world's. 0: older rule, it leans with whatever snow is underneath
+    floor: 0.8, // m the camera is kept over the snow beneath it. Leaning with the snow it never gets this low; upright over a hip it would, behind a rider dropping off the table. 0: off
+  },
+  // Fly mode (render/fly.ts): the free camera that moves the start. Render-side like the
+  // camera's; the sim reads none of it.
+  fly: {
+    height: 30.0, // m over the snow the camera starts at
+    pitch: 0.6, // rad below the horizon it starts looking, over flat snow — on a hill, whatever looks at the rider from as far back
+    speedPerHeight: 1.5, // 1/s: speed over the ground at full stick is this × the height over the snow — high up crosses a zone, low down places to a metre
+    speedMin: 3.0, // m/s at full stick, however low
+    speedMax: 500.0, // m/s at full stick, however high
+    zoomRate: 1.2, // 1/s: R2 / L2 fully pulled move the camera out from / in toward the marker by this share of the way there a second
+    heightMin: 2.0, // m the camera is kept over the snow, and as close as L2 brings it
+    heightMax: 400.0, // m over the snow, as far out as R2 takes it
+    follow: 8.0, // 1/s the camera's height settles over snow that rises or falls under it (never below heightMin)
+    lookRate: 1.8, // rad/s the view turns at full right stick
+    turnRate: 1.5, // rad/s L1 / R1 turn the start's facing off the fall line
+    markerSize: 0.12, // the marker's length as a share of its distance from the camera, so it reads from any height
+    markerMin: 1.5, // m, the marker's length up close — a board's
   },
 };
 

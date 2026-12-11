@@ -10,6 +10,20 @@ export type RailConfig = {
   points: [number, number, number][];
   /** m across the top: set it and this is a box — caught across its width, easier to balance. */
   width?: number;
+  /**
+   * Render only — what it's drawn as, never what the sim catches (rail.captureRadius), and a
+   * fence drawn here stops nobody unless the park stands faces under the rail too (walls.ts
+   * `hidden`, as scripts/build-kouvola.ts does): a street
+   * railing's square tube and colour, a post every `posts` m down to the ground, chain-link
+   * fence under it. `coping`: drawn as the flat edge of what it tops (`width` across), no posts, no
+   * fence. Without it, park furniture as scene.ts draws it (RAIL): a bar on legs, a box on its body.
+   */
+  look?: { size?: number; color?: number; posts?: number; fence?: boolean; coping?: boolean };
+  /**
+   * Heights from the ground, not the snow: a coping on a roof's edge or a wall's top, whatever
+   * snow is banked under it. (Roofs aren't snow, so a roof's edge can't be measured from it.)
+   */
+  ground?: boolean;
 };
 
 /** World-space rail, built once. Flat arrays so queries on the tick path don't allocate. */

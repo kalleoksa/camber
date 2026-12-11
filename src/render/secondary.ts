@@ -106,12 +106,13 @@ export type Secondary = {
   landFold: number; // rad, chest folded over the knees by the landing's absorb
   landFoldVel: number;
   hasUp: number; // 1 once lastUp holds a board up
+  lastLean: number; // `lean` last tick, for what it took over from the hips' bend (rig.sideStiffness)
   lastUpX: number; // board up, world, last tick
   lastUpY: number;
   lastUpZ: number;
 };
 
-const LAND_KEYS = ['drawX', 'drawY', 'drawZ', 'draw', 'tip', 'landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
+const LAND_KEYS = ['drawX', 'drawY', 'drawZ', 'draw', 'tip', 'landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastLean', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
 type LandKey = (typeof LAND_KEYS)[number];
 
 const CLOTH_KEYS = [
@@ -220,6 +221,7 @@ export function createSecondary(): Secondary {
     landFold: 0,
     landFoldVel: 0,
     hasUp: 0,
+    lastLean: 0,
     lastUpX: 0,
     lastUpY: 1,
     lastUpZ: 0,
@@ -513,6 +515,17 @@ function stepLanding(sec: Secondary, state: RiderState, params: Params, absorb: 
     sec.landNose = clamp(sec.landNose + dm.atan2(upScratch.z, upScratch.y) * r.landFollow, max);
     sec.landHeel = clamp(sec.landHeel + dm.atan2(upScratch.x, upScratch.y) * r.landFollow, max);
   }
+  if (r.sideStiffness > 0) {
+    // The felt lean (`sec.lean`, the body's edge roll) rights the body over a side slope too,
+    // and is the one that lasts. What it takes up this tick the hips give back — both at
+    // once would lean the body past plumb, into the hill.
+    const took = -(sec.lean - sec.lastLean) * r.leanGain;
+    if (took * sec.landHeel < 0) {
+      const left = sec.landHeel + took;
+      sec.landHeel = left * sec.landHeel > 0 ? left : 0;
+    }
+  }
+  sec.lastLean = sec.lean;
   axisY(upScratch, state.spinFrame);
   sec.lastUpX = upScratch.x;
   sec.lastUpY = upScratch.y;
@@ -522,7 +535,10 @@ function stepLanding(sec: Secondary, state: RiderState, params: Params, absorb: 
   const c = 2 * r.chainDamping * Math.sqrt(k);
   sec.landNoseVel += (-k * sec.landNose - c * sec.landNoseVel) * dt;
   sec.landNose += sec.landNoseVel * dt;
-  sec.landHeelVel += (-k * sec.landHeel - c * sec.landHeelVel) * dt;
+  // Toward the heels or toes it comes back slower (`rig.sideStiffness`).
+  const ks = r.sideStiffness > 0 ? r.sideStiffness : k;
+  const cs = 2 * r.chainDamping * Math.sqrt(ks);
+  sec.landHeelVel += (-ks * sec.landHeel - cs * sec.landHeelVel) * dt;
   sec.landHeel += sec.landHeelVel * dt;
   sec.landFoldVel += (k * (absorb * r.landFold - sec.landFold) - c * sec.landFoldVel) * dt;
   sec.landFold += sec.landFoldVel * dt;

@@ -19,6 +19,23 @@ export type PanelConfig = {
   side: 1 | -1;
   foot: number; // m the bottom edge sits above the snow at its base (the ramp's top included)
   ramp?: { height: number; length: number }; // snow ramp at the foot on the ridden side
+  /** m up the face at the far end, when the top slopes (a wing wall falling with its stairs); `height` is then the near end's. */
+  heightEnd?: number;
+  /**
+   * A retaining wall: ground behind it at its top, not a slab — a wing wall, a portal. A rider
+   * behind its face is on that ground, never inside the wall, so isn't pushed out through it.
+   * Also each face of a thing ridden from both sides (a fence: two faces back to back): a rider
+   * on one face is behind the other, and must not be pushed through to it.
+   */
+  retaining?: boolean;
+  color?: number; // render only: 0xRRGGBB of the face; plywood when absent
+  /** Render only: not drawn as a slab — it is the solid part of something drawn elsewhere (the fence under a railing, `RailConfig.look`). */
+  hidden?: boolean;
+  /**
+   * Stands on the ground, not on the snow at its ends: a building's wall, or a stand's, beside a
+   * bank. The snow just outside its foot would be the bank's face and stand it on the slope.
+   */
+  ground?: boolean;
 };
 
 /** World-space panel, built once: base corner P0, unit along `a`, up the face `e`, normal `n` (out of the ridden face). */
@@ -36,8 +53,15 @@ export type Panel = {
   ny: number;
   nz: number;
   length: number; // m along `a`
-  height: number; // m along `e`
+  height: number; // m along `e` at the start
+  heightEnd: number; // m along `e` at the far end; the top is straight between
+  retaining: boolean;
 };
+
+/** The face's top, m up it, at `along` m from its start. */
+export function panelTop(p: Panel, along: number): number {
+  return p.height + ((p.heightEnd - p.height) * along) / (p.length > 0 ? p.length : 1);
+}
 
 export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) => number): Panel {
   const s = dm.sin(cfg.yaw);
@@ -78,7 +102,7 @@ export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) =>
   nx = (nx / nl) * flip;
   ny = (ny / nl) * flip;
   nz = (nz / nl) * flip;
-  return { x0: cfg.x, y0, z0: cfg.z, ax, ay, az, ex, ey, ez, nx, ny, nz, length, height: cfg.height };
+  return { x0: cfg.x, y0, z0: cfg.z, ax, ay, az, ex, ey, ez, nx, ny, nz, length, height: cfg.height, heightEnd: cfg.heightEnd ?? cfg.height, retaining: cfg.retaining === true };
 }
 
 /**
@@ -87,7 +111,15 @@ export function buildPanel(cfg: PanelConfig, heightAt: (x: number, z: number) =>
  * Its roof is a raised flat in the terrain height (terrain.ts), ridden like snow. `ramp`: a snow
  * ramp up to the roof against the uphill end (−axis), `length` m long (`blockRamp`).
  */
-export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number } };
+/**
+ * `ground`: a building standing on the ground, its walls too, whatever snow is banked against it
+ * (the roof is already measured from the ground). `retaining`: its faces are (`PanelConfig.retaining`)
+ * — a block that is one step of something solid (a stand's row), ridden on from behind its faces.
+ * `foot`: m up from the ground its faces start, the rest of it being under something else (the
+ * row in front); its roof is still `height` up. `roof`: render only, the roof's 0xRRGGBB when it
+ * isn't a building's.
+ */
+export type BlockConfig = { x: number; z: number; yaw: number; length: number; width: number; height: number; ramp?: { length: number }; ground?: boolean; retaining?: boolean; foot?: number; color?: number /* render only */; roof?: number };
 
 /** The four outward faces of a block, each a panel standing on the snow. */
 export function blockFaces(b: BlockConfig): PanelConfig[] {
@@ -96,7 +128,8 @@ export function blockFaces(b: BlockConfig): PanelConfig[] {
   // Axis (s, −c), across (c, s); start corners for each side.
   const hl = b.length / 2;
   const hw = b.width / 2;
-  const face = (x: number, z: number, yaw: number, length: number, side: 1 | -1): PanelConfig => ({ x, z, yaw, length, height: b.height, lean: 0, side, foot: 0 });
+  const foot = b.foot ?? 0;
+  const face = (x: number, z: number, yaw: number, length: number, side: 1 | -1): PanelConfig => ({ x, z, yaw, length, height: b.height - foot, lean: 0, side, foot, ground: b.ground === true, retaining: b.retaining === true });
   const faces = [
     face(b.x + c * hw - s * hl, b.z + s * hw + c * hl, b.yaw, b.length, 1), // +across side, outward +across
     face(b.x - c * hw - s * hl, b.z - s * hw + c * hl, b.yaw, b.length, -1), // −across side

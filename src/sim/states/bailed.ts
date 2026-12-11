@@ -2,7 +2,7 @@ import type { Params } from '../params.ts';
 import { setFromBasis } from '../quat.ts';
 import * as dm from '../dmath.ts';
 import type { RiderState } from '../state.ts';
-import { rockAt } from '../rock.ts';
+import { rockUnder } from '../rock.ts';
 import { createContact, type Terrain } from '../terrain.ts';
 import { addScaled, cross, damp, length, normalize, projectOntoPlane, scale, set, vec3, wrapAngle } from '../vec3.ts';
 
@@ -43,7 +43,7 @@ export function stepBailed(state: RiderState, params: Params, terrain: Terrain, 
   projectOntoPlane(v, n);
 
   // Down on rock you slide off it (it holds nothing), and you only get up on snow.
-  const rocky = !!terrain.field && params.rock.mix > 0 && rockAt(terrain.field, p.x, p.z, params) * params.rock.mix * (1 - contact.groomed) >= params.rock.bail;
+  const rocky = !!terrain.field && params.rock.mix > 0 && rockUnder(terrain.field, p.x, p.z, contact, params) * params.rock.mix * (1 - contact.groomed) >= params.rock.bail;
   const speed = length(v);
   if (speed > 0) {
     scale(v, Math.max(0, speed - params.bail.drag * (rocky ? params.rock.slideDrag : 1) * dt) / speed);
