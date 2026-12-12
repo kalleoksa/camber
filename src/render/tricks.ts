@@ -10,6 +10,9 @@ import { ANCHORS } from './poses.ts';
  * reaches the sim, so it can't touch determinism, and the same reader runs headless in
  * scripts/notes.ts. No score — names and whether it was landed, nothing else.
  *
+ * A shifty held into a small landing, so the board comes down across the travel as a skid,
+ * is "… to slash" — as a revert in the landing window is "… to revert".
+ *
  * Airs: spin is the board's actual rotation about world up, rounded to 180s; frontside
  * when the chest opens toward the direction of travel (positive about board up riding
  * nose first, negative riding switch). Flips are rotation about the board's width —
@@ -109,6 +112,7 @@ export function createTrickReader(): TrickReader {
   let wallTime = 0;
   let pendingOn = ''; // an air that landed on a rail: its name prefixes the rail trick
   let pendingLand = ''; // an air landed on snow, waiting out the landing window (revert, save)
+  let slashed = false; // that air came down as a slash: the board further across than a clean landing allows
 
   function startAir(state: RiderState): void {
     airTime = 0;
@@ -203,6 +207,7 @@ export function createTrickReader(): TrickReader {
     reset() {
       prevMode = '';
       pendingLand = '';
+      slashed = false;
       butterOn = false;
       pendingOn = '';
       pendingRail = '';
@@ -244,6 +249,14 @@ export function createTrickReader(): TrickReader {
 
       if (mode === 'airborne') {
         if (prevMode !== 'airborne') startAir(state);
+        // Off a rail the rider's frame can go back to where the body faces in one tick
+        // (`rail.twistOut`): the board did not turn, so that tick is not spin.
+        if (prevMode === 'railed') {
+          prevQ.x = q.x;
+          prevQ.y = q.y;
+          prevQ.z = q.z;
+          prevQ.w = q.w;
+        }
         airTime += dt;
         // Rotation this tick, dq = q · prev⁻¹ in world frame for the spin, and
         // prev⁻¹ · q in board frame for the flip.
@@ -284,11 +297,14 @@ export function createTrickReader(): TrickReader {
           }
           pendingRail = '';
         } else if (mode === 'railed') pendingOn = name && name !== 'straight air' ? `${name} on` : '';
-        else if (name || mode === 'bailed') {
-          if (airTime >= MIN_AIR || name) {
+        else if (name || mode === 'bailed' || (state.slash && Math.abs(state.skidOffset) > params.land.clean)) {
+          // A slash (`land.slashAir`): the shifty the landing took, read here as the skid's
+          // swing at touchdown, before the stick eases it. Names a hop with nothing else in it.
+          slashed = mode !== 'bailed' && state.slash && Math.abs(state.skidOffset) > params.land.clean;
+          if (airTime >= MIN_AIR || name || slashed) {
             // Named once the landing window is over, so a revert or a save shows in it.
             if (mode === 'bailed') event = { tick: state.tick, name: name || 'air', result: 'tried' };
-            else pendingLand = name || 'air';
+            else pendingLand = name || (slashed ? 'slash' : 'air');
           }
         }
       }
@@ -296,8 +312,11 @@ export function createTrickReader(): TrickReader {
       if (pendingLand && !event && (state.absorb <= 0 || (mode !== 'grounded' && mode !== 'walled'))) {
         const result: TrickResult =
           mode === 'bailed' ? 'tried' : state.landing === 'clean' ? 'clean' : state.landing === 'sketchy' ? 'sketchy' : 'done';
-        event = { tick: state.tick, name: state.reverted ? `${pendingLand} to revert` : pendingLand, result };
+        // Still a slash when the window closes: a flick there made it a revert or a save instead.
+        const to = state.reverted ? ' to revert' : slashed && state.slash && pendingLand !== 'slash' ? ' to slash' : '';
+        event = { tick: state.tick, name: `${pendingLand}${to}`, result };
         pendingLand = '';
+        slashed = false;
       }
 
       if (mode === 'railed') {

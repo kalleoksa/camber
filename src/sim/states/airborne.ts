@@ -1,7 +1,7 @@
 import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
 import { boardAttitude, GRABS, grabAttitude, nearestSpotFront, pickGrab, stickT } from '../grabs.ts';
-import { axisY, axisZ, multiply, normalizeQuat, quat, rotate, setFromAxisAngle, type Quat } from '../quat.ts';
+import { axisX, axisY, axisZ, multiply, normalizeQuat, quat, rotate, setFromAxisAngle, type Quat } from '../quat.ts';
 import type { RiderState } from '../state.ts';
 import { tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
@@ -43,6 +43,7 @@ const levelAxis = vec3();
 const stickW = vec3();
 const spinW = vec3();
 const levelQ = quat();
+const steerQ = quat();
 const composed = quat();
 const grabForward = vec3();
 const upBefore = vec3();
@@ -140,6 +141,20 @@ export function stepAirborne(
   if (state.spinRate > params.air.spinMax) state.spinRate = params.air.spinMax;
   if (state.spinRate < -params.air.spinMax) state.spinRate = -params.air.spinMax;
 
+  // Steering the air: with no spin to speak of, the left stick held turns the rider slowly
+  // about up — arms and hips reorienting the body, not a spin started, so it turns only while
+  // held and stops when let go. Lines a straight air up with a landing that isn't straight
+  // ahead. Armed like the spin (the thumb back through centre since the pop), so a carve still
+  // held off the lip doesn't steer.
+  const steer = params.air.steerRate;
+  if (steer > 0 && state.popWindow <= 0 && state.spinArmed && input.lx !== 0 && Math.abs(state.spinRate) < params.air.steerBelow) {
+    const turn = -input.lx * steer * dt; // + raises heading, as a spin the same way would
+    setFromAxisAngle(steerQ, state.airUp, turn);
+    multiply(state.spinFrame, steerQ, state.spinFrame);
+    normalizeQuat(state.spinFrame);
+    state.airYaw += Math.abs(turn);
+  }
+
   updateGrab(state, input, params, dt);
 
   // Shifty: board yawed under a still body. Buttons, so it's all or nothing in intent;
@@ -150,7 +165,7 @@ export function stepAirborne(
   const shifting = params.grab.stickModel < 2 || !state.grabHeld;
   const two = params.input.scheme > 0;
   const shiftyStick = two ? (input.lb || input.rb ? 0 : input.rx) : (input.rb ? 1 : 0) - (input.lb ? 1 : 0);
-  const shiftyTarget = shifting ? shiftyStick * params.air.shiftyMax : 0;
+  const shiftyTarget = shifting ? shiftyStick * state.yawSense * params.air.shiftyMax : 0;
   state.shifty = dampScalar(state.shifty, shiftyTarget, params.air.shiftyRate, dt);
   // Two sticks: right stick Y, no bumper, pokes the board — up the leading end down, as the
   // press it also sets for the landing. Judged at contact with the rest of the drawn board.
@@ -258,7 +273,7 @@ export function stepAirborne(
     axisY(upAfter, state.spinFrame);
     const square = dot(upAfter, contact.normal);
     if (square < 0 && upAfter.y < 0 && contact.surface === 'snow' && state.clearance + (square - 1) * (params.air.bodyReach > 0 ? params.air.bodyReach : params.air.comHeight) <= 0) {
-      land(state, params, contact.normal, false, contact.groomed);
+      land(state, params, contact.normal, false, contact.groomed, contact.hip);
       return;
     }
   }
@@ -267,7 +282,7 @@ export function stepAirborne(
 
   p.y = contact.height;
   state.clearance = 0;
-  land(state, params, contact.normal, contact.surface === 'wall', contact.groomed);
+  land(state, params, contact.normal, contact.surface === 'wall', contact.groomed, contact.hip);
 }
 
 /**
@@ -558,12 +573,36 @@ function composeBoard(out: Quat, state: RiderState, params: Params): Quat {
  * Design §6. The whole thing turns on two angles, and it is deliberately the only place
  * rotation is ever corrected. Resist adding a rotation-count check — the angle contains it.
  */
-function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groomed: number): void {
+function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groomed: number, hip: number): void {
   state.legDraw = 0;
   set(state.drawOffset, 0, 0, 0);
   const v = state.velocity;
 
   state.impact = Math.abs(dot(v, n));
+
+  // The slash: off a small air the shifty isn't judged — the board comes down across the
+  // travel as the skid it lands in (`skidOffset`, which the right stick goes on holding).
+  // All of it up to `land.slashAir` of air, less over the next `slashFade`, and what is left
+  // is judged with the rest of the board. Not onto a wall, which has no skid.
+  const l = params.land;
+  let slash = 0;
+  if (l.slashAir > 0 && params.input.scheme > 0 && params.ground.skidAngle > 0 && !onWall && state.shifty !== 0) {
+    const over = state.airTime - l.slashAir;
+    let share = over <= 0 ? 1 : l.slashFade > 0 ? Math.max(0, 1 - over / l.slashFade) : 0;
+    if (l.slashAway > 0) {
+      // Only a shifty that turns the board off its line. With the board itself across the
+      // travel (off a boardslide) the shifty is what lines it up: that is judged, not taken.
+      // Either end leading counts as in line, so the measure is |board · travel|.
+      axisZ(boardForward, state.spinFrame);
+      axisX(boardUp, state.spinFrame); // the heel axis, in a scratch the landing fills below
+      const plain = boardForward.x * v.x + boardForward.y * v.y + boardForward.z * v.z;
+      const side = boardUp.x * v.x + boardUp.y * v.y + boardUp.z * v.z;
+      const turned = plain * dm.cos(state.shifty) + side * dm.sin(state.shifty);
+      if (Math.abs(turned) > Math.abs(plain)) share = 0;
+    }
+    slash = state.shifty * share;
+    state.shifty -= slash;
+  }
 
   // A method still hanging off axis at contact fails θ and φ both — hold it for style,
   // pull it back in time, or eat it.
@@ -612,6 +651,7 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   state.saveable = false;
   state.reverted = false;
   state.stickArmed = false;
+  state.slash = false;
   if (!broken && !hard && theta < params.land.clean && phi < params.land.rollClean) {
     state.landing = 'clean';
   } else if (!broken && theta < params.land.sketchy && phi < params.land.rollSketchy) {
@@ -631,7 +671,10 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   // Aim heading at the direction of travel, keeping switch if that is the near side.
   // Converged over the absorb window rather than teleported — an instant snap of up to
   // land.sketchy reads as the game rounding your trick off for you.
-  if (courseSpeed > params.ground.pivotSpeed) {
+  // Not on a hip (`land.hipSnap` 0): its landing turns the line of travel itself — falling
+  // speed becomes speed down the wall — and a board pulled onto that is turned a quarter
+  // turn for the rider, who was holding the angle they meant to land at.
+  if (courseSpeed > params.ground.pivotSpeed && !(hip > 0 && params.land.hipSnap <= 0)) {
     const courseHeading = planeHeading(course, n);
     const delta = wrapAngle(courseHeading - state.heading);
     state.headingTarget = wrapAngle(Math.abs(delta) > Math.PI / 2 ? courseHeading + Math.PI : courseHeading);
@@ -646,6 +689,12 @@ function land(state: RiderState, params: Params, n: Vec3, onWall: boolean, groom
   // A positive turn about the normal raises heading, so it goes in as is.
   rotate(spinWorld, state.spinFrame, state.spinAxis);
   state.skid = wall ? 0 : params.land.skidCarry * state.spinRate * dot(spinWorld, n);
+
+  // Stood up: the part of the shifty the slash took is the skid's swing from the first tick.
+  if (slash !== 0 && !wall) {
+    state.skidOffset = slash;
+    state.slash = true;
+  }
 
   state.mode = wall ? 'walled' : 'grounded';
   state.airTime = 0;

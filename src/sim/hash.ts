@@ -117,5 +117,16 @@ export function hashState(state: RiderState, into: Hasher = shared): string {
   // Latches steer the next tick, so a mismatch here is a divergence even before it shows.
   into.push(state.resetLatch ? 1 : 0);
   into.push(state.popLatch ? 1 : 0);
+  // Only once there's a winch or a push, so takes from before either keep their hashes.
+  if (state.winchSet) {
+    into.push(state.winchX);
+    into.push(state.winchY);
+    into.push(state.winchZ);
+    into.push(state.winchSpeed);
+    into.push(state.towed ? 1 : 0);
+    into.push(state.winchTaut ? 1 : 0);
+    into.push(state.winchUsed ? 1 : 0);
+  }
+  if (state.pushTimer !== 0) into.push(state.pushTimer);
   return into.digest();
 }

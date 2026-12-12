@@ -11,6 +11,8 @@ export type Spawn = {
   position: Vec3;
   heading: number;
   speed?: number; // m/s along the heading at the start (the park editor's "ride from here"); 0 when absent
+  /** A winch: where it stands (y the rope's height there) and the speed it tows to (0: winch.speed). Towed from the start when in reach. */
+  winch?: { x: number; y: number; z: number; speed: number };
 };
 
 /** The single source of truth. Everything render, audio and the panel read comes from here. */
@@ -115,6 +117,8 @@ export type RiderState = {
   reverted: boolean;
   /** The right stick has been near centre since touchdown, so a flick now is meant. */
   stickArmed: boolean;
+  /** This landing put a held shifty down as a skid (`land.slashAir`): the right stick, still held from the air, goes on being the skid through the landing window. Not hashed: what it does is the skid's swing and the speed, which are. */
+  slash: boolean;
   /** Riding tail first, latched with `ground.switchSpeed` of hysteresis. The sticks follow it. */
   switchRide: boolean;
   grip: number; // 0 = hand at rest, 1 = locked to the board
@@ -143,14 +147,44 @@ export type RiderState = {
   balanceVel: number;
   railContact: number; // where the rail sits under the board, −1 tail … +1 nose; past ±1 you slip off the end (rail.trickModel)
   railContactVel: number;
+  // rail.lockModel 1 (docs/rail-lock-plan.md): where the board sits across the rail's top. Not
+  // hashed — position and velocity carry both, and takes from before them keep their hashes.
+  railX: number; // m from the rail's centre line to the board's centre, + toward S
+  railXVel: number; // m/s
+  railTwist: number; // rad of the slide angle that is the board turned under the body, as a shifty (rail.twistOut). Not hashed
+  railLock: number; // 1 locked, 0 slipping (rail.lockAngle, lockPlace, lockLean). Not hashed, as the two above
+  /** −1 while the board's yaw stick is mirrored for riding switch (`air.switchShifty`), else 1. Taken as a push starts and kept while it is held, so a shifty held through a landing that changes stance stays the slash it was. Not hashed. */
+  yawSense: number;
 
   resetLatch: boolean; // debounces the reset button
   popLatch: boolean; // true while RT is held past pop.trigger
   spawn: Spawn;
+
+  // The winch (winch.ts): planted or set by the spot, and whether its rope is pulling you.
+  winchSet: boolean;
+  winchX: number;
+  winchY: number;
+  winchZ: number;
+  winchSpeed: number; // m/s it tows to; 0: params.winch.speed
+  towed: boolean;
+  winchTaut: boolean; // the rope has pulled on the snow since you took it: leaving the snow now lets go (not the drop at the start)
+  winchHeld: number; // s X has been held
+  winchUsed: boolean; // this press of X has done its thing
+  startHeld: number; // s B has been held
+  pushTimer: number; // s until a held A pushes again (skating); counts down to 0
 };
 
+/** The start as it stands now, its own copy, with the winch where it is now: what a run recorded from here replays from. */
+export function spawnOf(state: RiderState): Spawn {
+  const s = state.spawn;
+  const out: Spawn = { position: copy(s.position), heading: s.heading };
+  if (s.speed) out.speed = s.speed;
+  if (state.winchSet) out.winch = { x: state.winchX, y: state.winchY, z: state.winchZ, speed: state.winchSpeed };
+  return out;
+}
+
 export function createRiderState(spawn: Spawn): RiderState {
-  return {
+  const state: RiderState = {
     tick: 0,
     mode: 'airborne',
     position: copy(spawn.position),
@@ -194,6 +228,7 @@ export function createRiderState(spawn: Spawn): RiderState {
     saveable: false,
     reverted: false,
     stickArmed: false,
+    slash: false,
     switchRide: false,
     grip: 0,
     tweak: 0,
@@ -217,10 +252,28 @@ export function createRiderState(spawn: Spawn): RiderState {
     balanceVel: 0,
     railContact: 0,
     railContactVel: 0,
+    railX: 0,
+    railXVel: 0,
+    railTwist: 0,
+    railLock: 0,
+    yawSense: 1,
     resetLatch: false,
     popLatch: false,
     spawn: spawn.speed ? { position: copy(spawn.position), heading: spawn.heading, speed: spawn.speed } : { position: copy(spawn.position), heading: spawn.heading },
+    winchSet: spawn.winch !== undefined,
+    winchX: spawn.winch?.x ?? 0,
+    winchY: spawn.winch?.y ?? 0,
+    winchZ: spawn.winch?.z ?? 0,
+    winchSpeed: spawn.winch?.speed ?? 0,
+    towed: false,
+    winchTaut: false,
+    winchHeld: 0,
+    winchUsed: false,
+    startHeld: 0,
+    pushTimer: 0,
   };
+  state.towed = state.winchSet; // on the rope from the start (winch.ts lets go out of reach)
+  return state;
 }
 
 /** Reachable from `tick()` via the reset button, so it writes in place (invariant 7). */
@@ -275,6 +328,7 @@ export function resetRiderState(state: RiderState): void {
   state.saveable = false;
   state.reverted = false;
   state.stickArmed = false;
+  state.slash = false;
   state.switchRide = false;
   state.grip = 0;
   state.tweak = 0;
@@ -304,6 +358,18 @@ export function resetRiderState(state: RiderState): void {
   state.balanceVel = 0;
   state.railContact = 0;
   state.railContactVel = 0;
+  state.railX = 0;
+  state.railXVel = 0;
+  state.railTwist = 0;
+  state.railLock = 0;
+  state.yawSense = 1;
+  // The winch stays where it was planted; back at the start you're on its rope again.
+  state.towed = state.winchSet; // on the rope from the start (winch.ts lets go out of reach)
+  state.winchTaut = false;
+  state.winchHeld = 0;
+  state.winchUsed = false;
+  state.startHeld = 0;
+  state.pushTimer = 0;
 }
 
 /** Copy without allocating — the render loop keeps one previous-state buffer. */
@@ -346,6 +412,7 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.saveable = src.saveable;
   dst.reverted = src.reverted;
   dst.stickArmed = src.stickArmed;
+  dst.slash = src.slash;
   dst.switchRide = src.switchRide;
   dst.grip = src.grip;
   dst.tweak = src.tweak;
@@ -374,8 +441,24 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.balanceVel = src.balanceVel;
   dst.railContact = src.railContact;
   dst.railContactVel = src.railContactVel;
+  dst.railX = src.railX;
+  dst.railXVel = src.railXVel;
+  dst.railTwist = src.railTwist;
+  dst.railLock = src.railLock;
+  dst.yawSense = src.yawSense;
   dst.resetLatch = src.resetLatch;
   dst.popLatch = src.popLatch;
+  dst.winchSet = src.winchSet;
+  dst.winchX = src.winchX;
+  dst.winchY = src.winchY;
+  dst.winchZ = src.winchZ;
+  dst.winchSpeed = src.winchSpeed;
+  dst.towed = src.towed;
+  dst.winchTaut = src.winchTaut;
+  dst.winchHeld = src.winchHeld;
+  dst.winchUsed = src.winchUsed;
+  dst.startHeld = src.startHeld;
+  dst.pushTimer = src.pushTimer;
 }
 
 /**
@@ -412,6 +495,6 @@ export function cloneRiderState(state: RiderState): RiderState {
     spinFrame: copyQuat(quat(), state.spinFrame),
     spinAxis: copy(state.spinAxis),
     airUp: copy(state.airUp),
-    spawn: { position: copy(state.spawn.position), heading: state.spawn.heading },
+    spawn: spawnOf(state),
   };
 }

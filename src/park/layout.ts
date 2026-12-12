@@ -1,7 +1,7 @@
 import type { Params } from '../sim/params.ts';
 import type { RailConfig } from '../sim/rails.ts';
 import type { BlockConfig, PanelConfig } from '../sim/walls.ts';
-import type { ShapeConfig } from '../sim/features.ts';
+import type { PropConfig, ShapeConfig } from '../sim/features.ts';
 import type { FieldConfig } from '../sim/heightfield.ts';
 import type { HipConfig, GradeConfig, KickerConfig, QuarterConfig, SlopeConfig, WallConfig } from '../sim/terrain.ts';
 
@@ -18,7 +18,9 @@ export type Layout = {
   seed?: number;
   roll?: number; // generated: which re-roll of the seed this is (0 = the first try passed)
   ground: Ground;
-  spawn: { x: number; z: number; heading: number }; // heading in rad, π = nose down the fall line
+  spawn: { x: number; z: number; heading: number; speed?: number }; // heading in rad, π = nose down the fall line; speed m/s along it (a hop off a drop-in)
+  /** A winch (street spots): runs start on its rope, towed toward it at `speed` m/s (winch.speed when absent). */
+  winch?: { x: number; z: number; speed?: number };
   features: FeatureSpec[];
   lines: LineSpec[];
   links: LinkSpec[];
@@ -57,7 +59,8 @@ export type FeatureSpec =
   | { kind: 'rail'; cfg: RailConfig; meta?: FeatureMeta }
   | { kind: 'shape'; cfg: ShapeConfig; meta?: FeatureMeta }
   | { kind: 'panel'; cfg: PanelConfig; meta?: FeatureMeta }
-  | { kind: 'block'; cfg: BlockConfig; meta?: FeatureMeta };
+  | { kind: 'block'; cfg: BlockConfig; meta?: FeatureMeta }
+  | { kind: 'prop'; cfg: PropConfig; meta?: FeatureMeta };
 
 /**
  * A line: feature indices in riding order, the speed each is taken at (m/s, at the lip or onto
@@ -85,6 +88,7 @@ export function toSlopeConfig(layout: Layout): SlopeConfig {
   const shapes: ShapeConfig[] = [];
   const panels: PanelConfig[] = [];
   const blocks: BlockConfig[] = [];
+  const props: PropConfig[] = [];
   for (const f of layout.features) {
     if (f.kind === 'kicker') kickers.push(f.cfg);
     else if (f.kind === 'corner') corners.push(f.cfg);
@@ -93,6 +97,7 @@ export function toSlopeConfig(layout: Layout): SlopeConfig {
     else if (f.kind === 'shape') shapes.push(f.cfg);
     else if (f.kind === 'panel') panels.push(f.cfg);
     else if (f.kind === 'block') blocks.push(f.cfg);
+    else if (f.kind === 'prop') props.push(f.cfg);
     else rails.push(f.cfg);
   }
   if (kickers.length) cfg.kickers = kickers;
@@ -103,6 +108,7 @@ export function toSlopeConfig(layout: Layout): SlopeConfig {
   if (shapes.length) cfg.shapes = shapes;
   if (panels.length) cfg.panels = panels;
   if (blocks.length) cfg.blocks = blocks;
+  if (props.length) cfg.props = props;
   return cfg;
 }
 

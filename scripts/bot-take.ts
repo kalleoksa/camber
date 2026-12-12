@@ -1,8 +1,10 @@
 /**
  * The check bot's run down one of a park's lines, saved as a take to watch in the game:
- * `node scripts/bot-take.ts [park] [out.json] [line]` (default: ridge, bot-take.json, the first
- * line). Open the game at the URL it prints, then in the panel: take → load take → replay.
- * A line with a designed path (the lines park) is ridden along it, from its start.
+ * `node scripts/bot-take.ts [park] [out.json] [line] [cruise] [nobrake]` (default: ridge,
+ * bot-take.json, the first line). Open the game at the URL it prints, then in the panel:
+ * take → load take → replay. A line with a designed path (the lines park) is ridden along it,
+ * from its start. `cruise` (m/s) and `nobrake` are for a line its park's build rides its own
+ * way — Laax's kicker line: `laax laax-kickers.json 0 21 nobrake`.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { TICK_DT } from '../src/core/loop.ts';
@@ -25,7 +27,9 @@ const frames: InputSnapshot[] = [];
 // As the park's own build checks it: the ridge is too steep to ride without braking.
 const steep = layout.ground.pitch > 0.2;
 const route = layout.seed === undefined ? layout.lines[li]?.path : undefined; // a generated park's paths are predictions, not routes
-const opts = route ? { follow: true, brake: true, cruise: 17 } : steep ? { brake: true, cruise: 23, fromSpawn: true, aim: 140 } : {};
+const cruise = process.argv[5] ? Number(process.argv[5]) : undefined;
+const brake = process.argv[6] !== 'nobrake';
+const opts = route ? { follow: true, brake, cruise: cruise ?? 17 } : steep ? { brake, cruise: cruise ?? 23, fromSpawn: true, aim: 140 } : {};
 const got = checkLines(layout, terrain, params, { ...opts, record: frames, recordLine: li, drop: 1.5 })[li]?.features ?? [];
 for (let i = 0; i < 4 / TICK_DT; i++) frames.push(neutralInput()); // ride out
 // The game starts a run at ?at=x,z, 1.5 m above the snow: the same spawn the bot was given.

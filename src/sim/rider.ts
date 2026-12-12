@@ -8,6 +8,8 @@ import { stepRailed } from './states/railed.ts';
 import { stepPanel } from './states/walled.ts';
 import type { Terrain } from './terrain.ts';
 import { collideObstacles } from './obstacles.ts';
+import { stepSkate } from './skate.ts';
+import { stepWinch } from './winch.ts';
 import { dampScalar } from './vec3.ts';
 
 /** One fixed sim step. Pure with respect to everything except `state`. */
@@ -20,9 +22,9 @@ export function tick(
 ): void {
   state.tick++;
   const two = params.input.scheme > 0;
-  // Two sticks: the speed check is the right stick sideways, a skid, signed toward the side
-  // it pushes the tail. Not in the landing window, where the same stick reverts and saves.
-  state.brake = two ? (state.absorb > 0 ? 0 : input.rx) : input.lt;
+  // Two sticks, `butter.turnStick`: on the snow the press is the left stick's Y and the right
+  // stick's X turns a butter, so the stick that is the skid is the pivot while on a press.
+  const pressLeft = two && params.butter.turnStick > 0;
 
   if (input.y) {
     if (!state.resetLatch) {
@@ -53,6 +55,11 @@ export function tick(
   // The speed check's swing is the board against its line on the snow; off it there is no
   // line, so it lets go without turning the board.
   if (!onSnow) state.skidOffset = 0;
+  // The stick that yaws the board (right stick X; the bumpers on one stick) mirrors riding
+  // switch, so the same push is the same named shifty. The sense is taken while the stick is
+  // near centre and kept while it is held: see `yawSense`.
+  const yawStick = two ? input.rx : (input.rb ? 1 : 0) - (input.lb ? 1 : 0);
+  if (Math.abs(yawStick) < params.land.revertStick * 0.5) state.yawSense = params.air.switchShifty > 0 ? dir : 1;
   if (!two) {
     state.stance = dampScalar(state.stance, input.ly * dir, params.ground.stanceResponse, dt);
   } else {
@@ -64,18 +71,35 @@ export function tick(
     const v = state.velocity;
     const buttering = onSnow && butterAmount(state.stance, Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), params) > 0;
     const grabbing = state.mode === 'airborne' && (input.lb || input.rb);
-    const target = grabbing ? 0 : input.ry * dir;
+    // On a butter the left stick holds the end that is pressed, whichever way the board comes
+    // round: past 180° the stick's ↑ would be the other end (it follows travel), so only how
+    // hard it is pushed counts. Let go through the middle and the butter is over.
+    const held = Math.abs(input.ly) * (state.stance >= 0 ? 1 : -1);
+    const target = grabbing ? 0 : pressLeft && onSnow ? (buttering ? held : input.ly * dir) : input.ry * dir;
     const easing = target * state.stance <= 0 || Math.abs(target) < Math.abs(state.stance);
     const locked = buttering && input.rt > params.pop.trigger && easing;
     if (!locked) state.stance = dampScalar(state.stance, target, params.ground.stanceResponse, dt);
-    // Left stick Y on the snow is posture, the speed control: forward tucks, back stands tall.
-    state.posture = dampScalar(state.posture, onSnow ? input.ly : 0, params.ground.stanceResponse, dt);
+    // Posture, the speed control: left stick Y on the snow, forward tucks, back stands tall —
+    // or, with the press on that stick, L2 held is the tuck.
+    state.posture = dampScalar(state.posture, onSnow ? (pressLeft ? input.lt : input.ly) : 0, params.ground.stanceResponse, dt);
     // Flips read a flick of left stick Y against this, so a held tuck pops straight. Held
     // through the pop window, so the flick is measured from before the pop.
     if (!(state.mode === 'airborne' && state.popWindow > 0)) {
       state.flipRef = dampScalar(state.flipRef, input.ly, params.air.spinRefRate, dt);
     }
   }
+
+  // Two sticks: the speed check is the right stick sideways, a skid, signed toward the side
+  // it pushes the tail. Not in the landing window, where the same stick reverts and saves,
+  // nor on a butter when that stick turns it.
+  // A slash is the exception in that window: the stick held from the air is still the skid it
+  // landed in, until a flick there turns the landing into a revert or a save (grounded.ts).
+  if (two) {
+    const v = state.velocity;
+    const butter = pressLeft && onSnow ? butterAmount(state.stance, Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z), params) : 0;
+    const window = state.absorb > 0 && !state.slash;
+    state.brake = window ? 0 : input.rx * state.yawSense * (1 - butter);
+  } else state.brake = input.lt;
 
   // The baseline takeoff measures the spin whip against — "the carve you are already
   // holding". Its own rate rather than a reuse of `state.edge`, so widening the whip window
@@ -118,6 +142,11 @@ export function tick(
       if (onSnow && !state.popLatch) state.windUp = dampScalar(state.windUp, 0, params.air.windRelease, dt);
     }
   }
+
+  // The street-spot setup: tow, plant, start, push. Before the step, so the snow step takes
+  // what they add to the velocity onto the slope with everything else.
+  stepWinch(state, input, params, dt);
+  stepSkate(state, input, params, dt);
 
   const wasAir = state.mode === 'airborne';
   switch (state.mode) {

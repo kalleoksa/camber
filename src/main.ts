@@ -1,5 +1,5 @@
 import { createLoop, TICK_DT } from './core/loop.ts';
-import { padRawSummary, padSummary, pollGamepad, pollHelp, pollMark, pollPause, rumble } from './input/gamepad.ts';
+import { padRawSummary, padSummary, pollConfirm, pollFly, pollGamepad, pollHelp, pollMark, pollPause, pollReplay, rumble } from './input/gamepad.ts';
 import { mergeKeyboard } from './input/keyboard.ts';
 import {
   buildTake,
@@ -16,7 +16,9 @@ import {
 import { neutralInput, quantizeInput } from './input/snapshot.ts';
 import { createAudioLayers } from './audio/layers.ts';
 import { createChaseCamera } from './render/camera.ts';
+import { createFly } from './render/fly.ts';
 import { createPowder, createSpray, createTracks } from './render/effects.ts';
+import { createWinchView } from './render/winch.ts';
 import { ANCHORS } from './render/poses.ts';
 import {
   blendToGrab,
@@ -35,6 +37,7 @@ import { createInputOverlay } from './render/inputOverlay.ts';
 import {
   copySecondary,
   createSecondary,
+  type Secondary,
   hashSecondary,
   resetSecondary,
   sampleSecondary,
@@ -50,6 +53,7 @@ import {
   copyRiderState,
   createRiderState,
   resetRiderState,
+  spawnOf,
   type RiderState,
   type Spawn,
 } from './sim/state.ts';
@@ -116,15 +120,30 @@ async function generating(s: number): Promise<Layout> {
 
 let terrain = createSlope(slopeConfig);
 // &at=x,z[,deg] starts the run there instead, facing down the hill or `deg` off it (+ toward
-// +X) — for looking at one spot.
+// +X) — for looking at one spot. Fly mode (below) moves the start by writing the same thing.
 const at = (query.get('at') ?? '').split(',').map(Number);
 const custom = (at.length === 2 || at.length === 3) && at.every(Number.isFinite);
 const [spawnX, spawnZ] = custom ? [at[0] ?? 0, at[1] ?? 0] : [layout.spawn.x, layout.spawn.z];
+/** The heading `at`'s `deg` stands for. */
+const atHeading = (deg: number): number => Math.PI - (deg * Math.PI) / 180;
+/** A start over the snow at (x, z), as it is now. */
+const startOver = (x: number, z: number, heading: number): Spawn => ({
+  position: { x, y: terrain.sample(x, z, createContact()).height + 1.5, z },
+  heading,
+});
 let spawn: Spawn = {
-  position: { x: spawnX, y: terrain.sample(spawnX, spawnZ, createContact()).height + 1.5, z: spawnZ },
-  heading: custom && at.length === 3 ? Math.PI - ((at[2] ?? 0) * Math.PI) / 180 : layout.spawn.heading,
+  ...startOver(spawnX, spawnZ, custom && at.length === 3 ? atHeading(at[2] ?? 0) : layout.spawn.heading),
+  ...(!custom && layout.spawn.speed ? { speed: layout.spawn.speed } : {}),
+  ...winchOf(layout),
 };
+/** The layout's winch as a start's: standing on the snow, the rope a metre up. */
+function winchOf(l: Layout): Pick<Spawn, 'winch'> {
+  const w = l.winch;
+  if (!w) return {};
+  return { winch: { x: w.x, y: terrain.sample(w.x, w.z, createContact()).height + 1, z: w.z, speed: w.speed ?? 0 } };
+}
 
+const viewContact = createContact(); // the snow under the drawn rider, for what the camera asks of it
 const state = createRiderState(spawn);
 const previous = cloneRiderState(state);
 const recorder = createRecorder();
@@ -134,6 +153,18 @@ const recorder = createRecorder();
 const secondary = createSecondary();
 const secondaryPrevious = createSecondary();
 const secondaryView = createSecondary();
+
+// Instant replay (B / Circle, or I): the run's last REPLAY_SECONDS ridden again from a
+// snapshot of the sim taken each second, then back to riding exactly where it was left. The
+// run keeps recording across it; the replayed ticks are not captured.
+const REPLAY_SECONDS = 8;
+const SNAP_TICKS = Math.round(1 / TICK_DT);
+type Snap = { frame: number; state: RiderState; secondary: Secondary };
+const snaps: Snap[] = Array.from({ length: REPLAY_SECONDS + 2 }, () => ({ frame: -1, state: cloneRiderState(state), secondary: createSecondary() }));
+let snapNext = 0;
+const held = { state: cloneRiderState(state), secondary: createSecondary() };
+let instant = false;
+let pendingReplay = false;
 
 let liveHashes: string[] = [];
 let liveSecondaryHashes: string[] = [];
@@ -155,6 +186,7 @@ let pendingMark: NoteTag | null = null;
 const feedback: FeedbackState = { tester: '', status: 'none yet — View/Back or M to mark' };
 
 const readout: Readout = {
+  frame: '—',
   rail: '—',
   mode: state.mode,
   session: 'live',
@@ -180,7 +212,8 @@ const trickText = createTrickText();
 const inputOverlay = createInputOverlay();
 let runTricks: { tick: number; text: string }[] = [];
 
-const chase = createChaseCamera(params);
+const cameraContact = createContact();
+const chase = createChaseCamera(params, (x, z) => terrain.sample(x, z, cameraContact).height);
 // Parks are full size, their features 1.63× the old: so is the coarse grid cell.
 const view = createScene(slopeConfig, terrain, chase.camera);
 let terrainSharp = false;
@@ -213,6 +246,7 @@ const powder = createPowder();
 const tracks = createTracks();
 view.scene.add(spray.object);
 view.scene.add(tracks.object);
+const winchView = createWinchView(view.scene);
 
 // AudioContext can only start from a gesture, and the pad alone doesn't count as one.
 const audio = createAudioLayers();
@@ -370,7 +404,9 @@ function feel(before: RiderState, after: RiderState): void {
   // Wind-up gauge: a tick each time it passes a third.
   if (Math.floor(Math.abs(after.windUp) * 3 + 1e-6) > Math.floor(Math.abs(before.windUp) * 3 + 1e-6)) rumble(0, h.wind, h.ms * 0.6);
   if (before.popLatch && !after.popLatch && after.mode === 'airborne') rumble(h.pop * 0.4, h.pop, h.ms);
-  if (before.mode !== 'railed' && after.mode === 'railed') rumble(h.rail, h.rail * 0.6, h.ms);
+  // A rail: the moment it is caught — or, with the lock model, the moment the board locks.
+  const onto = params.rail.lockModel >= 0.5 ? before.railLock <= 0 && after.railLock > 0 : before.mode !== 'railed' && after.mode === 'railed';
+  if (onto) rumble(h.rail, h.rail * 0.6, h.ms);
   if (before.mode !== 'bailed' && after.mode === 'bailed') rumble(h.bail, h.bail * 0.5, h.ms * 3);
   else if (before.mode === 'airborne' && (after.mode === 'grounded' || after.mode === 'walled')) {
     const m = after.landing === 'sketchy' ? h.sketchy : h.land;
@@ -404,15 +440,88 @@ const help = createControlsHelp((open) => {
 /** Pause pressed: with the sheet up it closes the sheet (and resumes), else it toggles. */
 function pausePressed(): void {
   if (help.isOpen()) help.toggle();
-  else togglePause();
+  else if (!flying) togglePause(); // fly mode holds the game itself, until it is left
 }
 addEventListener('keydown', (ev) => {
   const t = ev.target as HTMLElement | null;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
   if (editing) return;
   if (ev.key === 'p' || ev.key === 'P') pausePressed();
-  else if (ev.key === '.' && paused) stepOnce = true;
+  else if (ev.key === '.' && paused && !flying) stepOnce = true;
 });
+
+/**
+ * Fly mode (render/fly.ts): a click of the right stick (R3) or V holds the game, as the controls sheet does, and
+ * flies the camera over the park with a marker on the snow where the view meets it. Cross / A
+ * or Enter makes that the start — written to the address as &at=x,z,deg and built from it the
+ * way a load would, so a reload starts there too and there is one idea of a start. Circle / B,
+ * Esc, or R3 / V again leaves everything as it was. The pad and keys are read on the
+ * frame, into a snapshot of their own: nothing of it reaches the sim or a take.
+ */
+const fly = createFly(chase.camera, view.scene, (x, z) => terrain.sample(x, z, cameraContact).height, () => slopeConfig);
+const flyInput = neutralInput();
+const flyIdle = neutralInput(); // with the controls sheet over it, the camera holds still
+let flying = false;
+let pausedByFly = false;
+let sessionBeforeFly = '';
+
+function enterFly(): void {
+  if (flying || poseMode || editing) return;
+  if (instant) endInstant(); // a replay is not what gets held
+  flying = true;
+  pausedByFly = !paused;
+  if (!paused) togglePause();
+  sessionBeforeFly = readout.session;
+  readout.session = 'fly mode — Cross / A or Enter starts runs at the marker, Circle / B or Esc leaves';
+  view.scene.fog = null; // the whole park in view, as in the editor
+  const rider = interpolateRider(previous, state, 1);
+  fly.enter(rider.position.x, rider.position.z, params);
+}
+
+/** Out of fly mode: `set`, runs start at the marker from now on; else back to where the rider was. */
+function leaveFly(set: boolean): void {
+  if (!flying) return;
+  flying = false;
+  fly.leave();
+  view.scene.fog = overview.on ? null : sceneFog;
+  readout.session = sessionBeforeFly;
+  // Resumes if this is what held the game — and always for a new start, as riding from the editor does.
+  if ((set || pausedByFly) && paused) togglePause();
+  pausedByFly = false;
+  if (!set) {
+    chase.snap(interpolateRider(previous, state, 1), params);
+    return;
+  }
+  // Rounded to what the address carries, so this start and the one a reload builds are the same.
+  const round = (v: number): number => Math.round(v * 10) / 10 || 0;
+  const x = round(fly.spot.x);
+  const z = round(fly.spot.z);
+  const off = ((Math.PI - fly.spot.heading) * 180) / Math.PI;
+  const deg = round(off - 360 * Math.round(off / 360));
+  const rest = new URLSearchParams(location.search);
+  rest.delete('at');
+  const before = rest.toString();
+  history.replaceState(null, '', `${location.pathname}?${before ? `${before}&` : ''}at=${x},${z},${deg}${location.hash}`);
+  startFrom(startOver(x, z, atHeading(deg)));
+}
+
+// In the capture phase, so the sheet's own Esc is seen while the sheet is still open.
+addEventListener(
+  'keydown',
+  (ev) => {
+    const t = ev.target as HTMLElement | null;
+    if ((t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) || help.isOpen() || ev.repeat) return;
+    if (ev.code === 'KeyV' && !ev.metaKey && !ev.ctrlKey) {
+      if (flying) leaveFly(false);
+      else enterFly();
+    } else if (flying && ev.key === 'Escape') leaveFly(false);
+    else if (flying && ev.key === 'Enter') {
+      ev.preventDefault(); // not a click on whichever panel button has focus
+      leaveFly(true);
+    }
+  },
+  true,
+);
 
 function step(): void {
   // Pose mode disconnects gameplay entirely — the rider is frozen and the drivers are
@@ -428,7 +537,11 @@ function step(): void {
   let input = quantizeInput(mergeKeyboard(pollGamepad(liveInput), TICK_DT), tickInput);
   if (cursor) {
     const frame = cursor.next();
-    if (!frame) {
+    if (!frame && instant) {
+      // Ridden again to the tick it was called from, the sim must be where it was left.
+      readout.determinism = hashState(state) === hashState(held.state) ? 'instant replay matches live' : 'instant replay DRIFTED from live';
+      endInstant();
+    } else if (!frame) {
       cursor = null;
       replaying = null;
       readout.session = 'live — reset (Y) to record a new run';
@@ -444,6 +557,7 @@ function step(): void {
   if (recorder.recording && !replay) {
     liveHashes.push(hashState(state));
     liveSecondaryHashes.push(hashSecondary(secondary));
+    if (recorder.frames.length % SNAP_TICKS === 0) snapshot();
   }
 
   inputOverlay.push(input);
@@ -476,6 +590,9 @@ function step(): void {
 }
 
 function startRun(latched: boolean): void {
+  // The start and the winch as they are now — B and X can move them mid-session — so the take
+  // replays from exactly here.
+  spawn = spawnOf(state);
   cursor = null;
   replaying = null;
   liveHashes = [];
@@ -484,6 +601,55 @@ function startRun(latched: boolean): void {
   runTricks = [];
   tricks.reset();
   recorder.start();
+  instant = false;
+  for (const s of snaps) s.frame = -1;
+  snapNext = 0;
+  snapshot();
+  readout.session = `live — run ${run.index} recording`;
+}
+
+function snapshot(): void {
+  const s = snaps[snapNext % snaps.length];
+  if (!s) return;
+  s.frame = recorder.frames.length;
+  copyRiderState(s.state, state);
+  copySecondary(s.secondary, secondary);
+  snapNext++;
+}
+
+/** The last REPLAY_SECONDS of the run being ridden, from the latest snapshot at or before then. */
+function startInstant(): void {
+  if (!recorder.recording || cursor) return;
+  const want = Math.max(0, recorder.frames.length - REPLAY_SECONDS / TICK_DT);
+  // The latest snapshot at or before `want`: the ring keeps REPLAY_SECONDS + 2 of them, so one is.
+  let from: Snap | undefined;
+  for (const s of snaps) if (s.frame >= 0 && s.frame <= want && (!from || s.frame > from.frame)) from = s;
+  if (!from) return;
+  copyRiderState(held.state, state);
+  copySecondary(held.secondary, secondary);
+  copyRiderState(state, from.state);
+  copyRiderState(previous, state);
+  copySecondary(secondary, from.secondary);
+  copySecondary(secondaryPrevious, secondary);
+  cursor = createReplayCursor(recorder.frames);
+  for (let i = 0; i < from.frame; i++) cursor.next();
+  instant = true;
+  tricks.reset();
+  chase.snap(interpolateRider(previous, state, 1), params);
+  readout.session = 'instant replay';
+}
+
+/** Back to riding: the state the replay was called from, exactly. */
+function endInstant(): void {
+  if (!instant) return;
+  instant = false;
+  cursor = null;
+  copyRiderState(state, held.state);
+  copyRiderState(previous, held.state);
+  copySecondary(secondary, held.secondary);
+  copySecondary(secondaryPrevious, held.secondary);
+  tricks.reset();
+  chase.snap(interpolateRider(previous, state, 1), params);
   readout.session = `live — run ${run.index} recording`;
 }
 
@@ -521,6 +687,7 @@ function watchAgain(target: Run, note: Note): void {
   state.resetLatch = take.startLatched === true;
   resetSecondary(secondary);
   cursor = createReplayCursor(take.frames);
+  instant = false;
   replaying = target;
   const from = Math.max(0, note.tick - 2 / TICK_DT);
   for (let i = 0; i < from; i++) {
@@ -593,6 +760,7 @@ addEventListener('keydown', (ev) => {
   const t = ev.target as HTMLElement | null;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
   if (!editing && (ev.key === 'm' || ev.key === 'M')) pendingMark = 'note';
+  if (!editing && (ev.key === 'i' || ev.key === 'I')) pendingReplay = true;
 });
 
 let lastLanding: RiderState['landing'] = 'none';
@@ -602,6 +770,21 @@ let refreshCounter = 0;
 function render(alpha: number): void {
   if (pollPause() && !poseMode) pausePressed();
   if (pollHelp() && !poseMode) help.toggle();
+  // Every one read every frame, whoever takes the press: each keeps its own edge.
+  const circle = pollReplay();
+  const stickClick = pollFly();
+  const cross = pollConfirm();
+  if (flying) {
+    // Under the controls sheet nothing of fly mode takes a press.
+    const free = !help.isOpen();
+    if (free && cross) leaveFly(true);
+    else if (free && (circle || stickClick)) leaveFly(false);
+  } else if (stickClick && !help.isOpen()) enterFly();
+  else if ((circle || pendingReplay) && !poseMode && !editing) {
+    if (instant) endInstant();
+    else startInstant();
+  }
+  pendingReplay = false;
   // Paused, the last tick exactly: blending toward it from the one before would shake.
   if (paused) alpha = 1;
   const now = performance.now();
@@ -616,6 +799,7 @@ function render(alpha: number): void {
   }
 
   const rider = interpolateRider(previous, state, alpha);
+  rider.hip = terrain.sample(rider.position.x, rider.position.z, viewContact).hip;
   if (!poseMode) skid.apply(rider, params, dt);
   if (!poseMode && !paused) tracks.update(rider, terrain, params);
   const snow = poseMode ? 0 : powder.apply(rider, terrain, params, dt);
@@ -629,9 +813,11 @@ function render(alpha: number): void {
     orbit.update(rider);
   } else {
     spray.update(rider, params, paused ? 0 : dt, snow);
-    chase.update(rider, params, dt);
+    winchView.update(state, rider.position);
+    if (flying) fly.update(help.isOpen() ? flyIdle : mergeKeyboard(pollGamepad(flyInput), dt), params, dt);
+    else chase.update(rider, params, dt);
     // Debug overview: high above and behind, looking down the hill past the rider, no fog.
-    if (overview.on) {
+    if (overview.on && !flying) {
       chase.camera.position.set(rider.position.x, rider.position.y + 130, rider.position.z + 70);
       chase.camera.lookAt(rider.position.x, rider.position.y - 20, rider.position.z - 110);
     }
@@ -659,7 +845,8 @@ function render(alpha: number): void {
     readout.mode = state.mode;
     readout.rail =
       state.mode === 'railed'
-        ? `slide ${Math.round((state.slide * 180) / Math.PI)}°  lean ${state.balance.toFixed(2)} / ${params.rail.balanceMax}`
+        ? `slide ${Math.round((state.slide * 180) / Math.PI)}°  lean ${state.balance.toFixed(2)} / ${params.rail.balanceMax}` +
+          (params.rail.lockModel >= 0.5 ? `  across ${Math.round(state.railX * 100)} cm  ${state.railLock > 0 ? 'locked' : 'slipping'}` : '')
         : '—';
     readout.speed = length(state.velocity);
     readout.tick = state.tick;
@@ -692,7 +879,7 @@ function render(alpha: number): void {
     readout.spin = state.spinRate;
     readout.rotated = (state.airYaw * 180) / Math.PI;
     readout.landing = state.landing;
-    panel.refresh();
+    if (panel.pane.expanded) panel.refresh(); // ~400 bindings: not for a closed panel
   }
 }
 
@@ -720,6 +907,7 @@ function startReplay(): void {
   resetSecondary(secondary);
   copySecondary(secondaryPrevious, secondary);
   cursor = createReplayCursor(currentTake.frames);
+  instant = false;
   replaying = kept.find((r) => r.take === currentTake) ?? null;
   readout.session = `replay (${currentTake.frames.length} ticks, live params)`;
 }
@@ -767,6 +955,7 @@ const panel = createPanel(params, readout, view.drivers, preview, feedback, {
   onInputOverlay: (on) => inputOverlay.setEnabled(on),
   onDressed: (on) => view.setDressed(on),
   onPoseMode: (on) => {
+    leaveFly(false);
     // Leaving pose mode mid-preview would leave a half-blended pose in the document.
     if (!on) {
       preview.play = false;
@@ -917,6 +1106,7 @@ let editor: Editor | undefined;
 let editing = false;
 async function edit(): Promise<void> {
   if (editing) return;
+  leaveFly(false);
   editor ??= (await import('./editor/editor.ts')).createEditor({
     scene: view.scene,
     canvas: view.renderer.domElement,
@@ -949,10 +1139,28 @@ function ride(from?: Spawn): void {
   tracks.object.visible = true;
   showPanel(true);
   view.scene.fog = overview.on ? null : sceneFog;
-  const s = from ?? spawn;
+  startFrom(from ?? spawn, true);
+}
+/**
+ * Runs start at `s` from now on — Triangle / Y returns there — seated on the snow as it is
+ * now, and a new run begins there. The editor and fly mode both move the start through here;
+ * held Circle / B moves it in the sim (winch.ts), and startRun picks that up. `fromEditor`: the
+ * winch is put back where the park has it, which is where the editor placed, moved or removed
+ * it; from fly mode a winch planted while riding stays where it stands.
+ */
+function startFrom(s: Spawn, fromEditor = false): void {
+  finishRun(); // the run so far keeps the start it was ridden from
   const p = s.position;
   spawn = { ...s, position: { x: p.x, y: terrain.sample(p.x, p.z, createContact()).height + (s.speed ? 0.3 : 1.5), z: p.z } };
-  state.spawn = spawn;
+  state.spawn = spawnOf({ ...state, spawn });
+  if (fromEditor) {
+    const w = winchOf(layout).winch;
+    state.winchSet = w !== undefined;
+    state.winchX = w?.x ?? 0;
+    state.winchY = w?.y ?? 0;
+    state.winchZ = w?.z ?? 0;
+    state.winchSpeed = w?.speed ?? 0;
+  }
   restart();
 }
 function showPanel(on: boolean): void {
@@ -980,4 +1188,26 @@ function restart(): void {
 
 startRun(false);
 chase.snap(interpolateRider(previous, state, 1), params);
-createLoop(step, render).start();
+// Where a frame's time goes, for a slow machine: the sim's ticks and the drawing's JavaScript,
+// against the frame interval. Time the two don't account for is the GPU (or the browser).
+const cost = { sim: 0, draw: 0, frames: 0, since: performance.now() };
+createLoop(
+  () => {
+    const t = performance.now();
+    step();
+    cost.sim += performance.now() - t;
+  },
+  (alpha) => {
+    const t = performance.now();
+    render(alpha);
+    cost.draw += performance.now() - t;
+    cost.frames++;
+    const span = t - cost.since;
+    if (span >= 1000) {
+      const n = cost.frames;
+      readout.frame = `${Math.round((n * 1000) / span)} fps · ${view.renderer.getPixelRatio().toFixed(2)}× res\nsim ${(cost.sim / n).toFixed(1)} draw ${(cost.draw / n).toFixed(1)} /${(span / n).toFixed(0)}ms`;
+      cost.sim = cost.draw = cost.frames = 0;
+      cost.since = t;
+    }
+  },
+).start();

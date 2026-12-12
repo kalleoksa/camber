@@ -14,6 +14,11 @@ export type Skid = { apply(view: RiderView, params: Params, dt: number): void };
 export function createSkid(): Skid {
   let amount = 0; // 0..1, eased
   let side = 1; // +1 frontside shift, on the heels (tail pushed toward the toes); −1 backside, on the toes
+  // A slash lands in the skid with the board still drawn as the air shifty had it: turned
+  // about its centre, the hips part of the way round with it. 0 there, eased to 1 — the pivot
+  // forward to the front binding, the body back down the line — at `rig.slashSettle`.
+  let settled = 1;
+  let airShifty = 0; // the shifty as last drawn in the air
   return {
     apply(view, params, dt) {
       const r = params.rig;
@@ -21,10 +26,19 @@ export function createSkid(): Skid {
       // posture — a small tail push tucked, across neutral, nearly square stood back — drawn
       // the same way: the tail round the front binding, onto the uphill edge, snow thrown.
       if (params.input.scheme > 0 && params.ground.skidAngle > 0) {
+        if (view.mode === 'airborne') {
+          airShifty = view.shifty;
+          return;
+        }
+        if (airShifty !== 0) {
+          // First frame down from an air with a shifty in it.
+          settled = r.slashSettle > 0 ? 0 : 1;
+          airShifty = 0;
+        } else if (settled < 1) settled = settled > 0.999 ? 1 : settled + (1 - settled) * (1 - Math.exp(-r.slashSettle * dt));
         if (view.mode !== 'grounded' || view.skidOffset === 0) return;
         const swung = Math.min(1, Math.abs(view.skidOffset) / Math.max(params.ground.skidAngle, 1e-3));
         view.shifty += view.skidOffset;
-        view.shiftPivot = 1;
+        view.shiftPivot = settled;
         view.edge = view.edge * (1 - swung) + (view.skidOffset > 0 ? -1 : 1) * r.skidEdge * swung;
         view.scrub = Math.max(view.scrub, r.skidSpray * view.speed * swung);
         return;
