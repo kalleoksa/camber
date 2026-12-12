@@ -20,7 +20,7 @@ grab, and the rotation visibly parks under the tweak and finishes after the rele
 | 0.9–1.6 | First half-turn | Knees pulled hard to the chest, compact; ~180° in 0.7 s — the fastest part of the spin |
 | 1.6–2.2 | Lay-out | Torso near horizontal, mellow off-axis; free arm out; hand starts toward the board |
 | 2.2–3.8 | Grab + tweak | One hand on the toe edge near the front foot, held ~1.5 s (~40% of the air). Tweak blooms over ~0.7 s to the board near vertical, base to camera. Only ~90° of rotation in this 1.5 s |
-| 3.8–4.3 | Release, spot | Quick release, arms wide again, head already on the landing; the last ~90° comes back at speed |
+| 3.8–4.4 | Un-tweak, release, spot | Board brought back under *while still held*, then let go late; arms wide, head to the landing; the last ~90° comes back at speed |
 
 ![Approach](reference/ruka-slow-spin/01-approach-low-toeside.jpg)
 ![Lip: arms wide](reference/ruka-slow-spin/02-lip-arms-wide.jpg)
@@ -50,7 +50,7 @@ Most of this is already modelled; the clip says the magnitudes are off, not the 
 | --- | --- | --- | --- |
 | 1 | Rotation drops to ~⅓–½ under full tweak | `air.extendMultiplier` 0.85 — the tweak barely reads in the spin | Param: 0.85 → ~0.45 |
 | 2 | Tweak blooms over ~0.35 s real | `grab.tweakRate` 10/s, near instant | Param: → ~4/s. Keep `grab.tweakRecover` 14 so release stays quick |
-| 3 | Board near vertical to the torso at peak | Japan: `boardPitch` 0.91, `tweakRoll` 1 × `tweakRollMax` 0.6 rad | Anchor + param: `grab.tweakRollMax` → ~1.1, japan `boardPitch` up toward ~1.3, re-check reach in pose mode |
+| 3 | Board near vertical at peak: nose up behind the back, mostly pitch | Board attitude is sim params, not the anchor: `grab.japanPitch` 0.91, `grab.japanRoll` 1 × `grab.tweakRollMax` 0.6 rad | Param: `grab.japanPitch` → ~1.3 (under the `grab.tweakPitchMax` 1.75 clamp). Leave `tweakRollMax`, which moves every grab |
 | 4 | Knees to chest before the grab | `rig.airCrouch` 0.22 m | Param: → ~0.30 |
 | 5 | Arms wide ~0.3 s off the lip | `rig.lipSpreadTime` 0.12 s | Param: → ~0.25 |
 | 6 | Opens and spots ~0.5 s before touchdown | `rig.openTime` 0.3 s | Param: → ~0.4 |
@@ -60,6 +60,57 @@ Most of this is already modelled; the clip says the magnitudes are off, not the 
 
 Items 1–8 are params and anchor data: no code, no new state, replays of old takes are
 unaffected unless the preset is loaded.
+
+## Body movement through the spin and grab
+
+Read from frames every 0.2 s. Mid-air spin rate can't be measured cleanly — the camera
+follows and orbits — so this is about order and shape, not numbers.
+
+**Spin (0.9–2.2)**
+1. Shoulders are already turned at the lip. The lead arm throws forward and out, the trail arm
+   swings across: the arms start the rotation, the legs are still long.
+2. ~0.2 s off the lip the **front knee comes up first**, lifting the nose; the back knee
+   follows. Fully compact by ~1.6.
+3. The lead arm **stays out**, near horizontal — it doesn't wrap in. The spin is carried, not
+   pulled tighter.
+
+**Grab (2.2–4.4)**
+4. The board comes up to the hand (knees), the body doesn't fold down to it. Front hand,
+   toe edge, just ahead of the front binding: the mute spot.
+5. At grab entry the silhouette is an **X**: grab arm down to the board, free arm straight out
+   the other side at shoulder height, head down toward the grab.
+6. The tweak (2.8–3.6) pulls the nose up and **behind the back**, front knee to chest, back leg
+   straightened: the board goes near vertical with the base to camera. That's a japan. As
+   it grows, the free arm drops low and goes slack, and the back turns toward the camera.
+7. **Un-tweak before release** (3.8–4.2): the board comes back under the feet with the hand
+   still on it, ~0.25 s real; then the hand lets go and both arms open for the landing.
+
+![Front knee first](reference/ruka-slow-spin/m-front-knee-first.jpg)
+![Grab entry: the X](reference/ruka-slow-spin/m-grab-x-shape.jpg)
+![Japan: board behind the back](reference/ruka-slow-spin/m-japan-board-behind.jpg)
+![Un-tweaked, still held](reference/ruka-slow-spin/m-untweaked-still-held.jpg)
+
+**In camber.** The grab pose is the blend `grabBody(edge, t, tweak)`: mute untweaked, japan
+at full tweak (`poses.ts`, `BLENDED`). So steps 4–6 are **anchor data**. Author the free
+arm, legs and head on both anchors, and the stick's tweak moves the body from one to the
+other:
+
+| Anchor | Set it to | Drivers |
+| --- | --- | --- |
+| mute | Free (back) arm straight out at shoulder height; head pitched down to the grab; knees up, hips not dropped | `backShoulderOut/Swing`, `backElbow` → ~0, `headPitch` +, `hipY` less negative |
+| japan | Nose up behind the back; front knee to chest, back leg long; free arm low and slack; shoulders turned back off the board | `boardPitch` ↑, `kneeSplay`, `backShoulderSwing` down, `backElbow` ~0.4, `spineTwist` −, `headYaw` toward the spin |
+
+Steps 1–3 are already in `secondary.ts`: lead arm (`rig.armLead`), lip spread
+(`rig.lipSpreadTime`, see item 5), compact air (`rig.airCrouch`). The front knee leading
+comes from the pop's nose-up (`popStance`). Check it reads before adding anything.
+
+Step 7 is playable now: with the bumper held, easing the stick back un-tweaks without
+letting go. But un-tweak and release share one rate, `grab.tweakRecover` (14/s). The
+clip's un-tweak is slower than its release, and `tweakRecover` also sets how forgiving
+a late release is (§6), so tuning it for one breaks the other. **Change (sim, one
+function plus a param):** split it. `grab.untweakRate` (~7/s) applies while the hand
+still holds, and `tweakRecover` applies once it lets go. Set the new param to 14 by
+default so recorded takes replay unchanged.
 
 ## Toe-edge takeoff
 
@@ -99,11 +150,13 @@ do it.
 
 1. **Preset, not defaults.** Put items 1, 2, 4, 5, 6, 8 in `presets/slow-style.json` so it A/Bs
    against `default.json`. Change defaults only once it wins on the hill.
-2. **Japan and mute anchors** (items 3, 7) in pose mode, against stills 06–08. Anchors are data
+2. **`grab.japanPitch`** (item 3) **and the japan and mute anchors** (item 7) in pose mode, against stills 06–08. Anchors are data
    and can move any time; check the reach doesn't regress (the twist note in `poses.ts`).
 3. **Ride it** on a jump with ≥1.5 s real air. The test is the clip's rhythm: fast first
    half-turn, visible park under the tweak, resume after release, land square.
-4. **Edge-tilted takeoff (item 9).** Add `air.edgeTakeoffRoll` as in the toe-edge section
+4. **Mute and japan movement** (body-movement section): free arm, legs, head on both anchors;
+   then `grab.untweakRate`.
+5. **Edge-tilted takeoff (item 9).** Add `air.edgeTakeoffRoll` as in the toe-edge section
    and ride a toeside pop with a slow pre-rotated 360. Only if that still lacks the lay-out,
    add a render-only spine-pitch spring in `secondary.ts`.
 
