@@ -542,8 +542,12 @@ function updateGrab(state: RiderState, input: InputSnapshot, params: Params, dt:
   }
 
   // Recovery is its own rate and does not wait for the hand: letting go always starts
-  // pulling the board back, which is the wager in §6.
-  const rate = tweakTarget > state.tweak ? g.tweakRate : g.tweakRecover;
+  // pulling the board back, which is the wager in §6. Still holding, easing the stick in
+  // brings the board back under at `untweakRate` — slower than the release, so an un-tweak
+  // reads as a move of its own and doesn't change how forgiving a late release is.
+  const holding = g.stickModel >= 2 ? state.grabHeld : m > g.commit;
+  const back = holding && g.untweakRate > 0 ? g.untweakRate : g.tweakRecover;
+  const rate = tweakTarget > state.tweak ? g.tweakRate : back;
   state.tweak = dampScalar(state.tweak, tweakTarget, rate, dt);
 }
 

@@ -1,0 +1,9 @@
+{
+  "air": {
+    "extendMultiplier": 0.6
+  },
+  "rig": {
+    "airCrouch": 0.3,
+    "openTime": 0.4
+  }
+}

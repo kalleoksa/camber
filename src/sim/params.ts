@@ -196,6 +196,11 @@ export const params = {
     // pop (only RT let go) spins that way at wind-up × held stick × this, of spinTakeoff —
     // where reversing the stick at the pop is the fast, counter-rotated spin. 0: held = straight.
     preRotateGain: 0.4,
+    // Leaving the snow on an edge, the board leaves tilted on it: rad of roll about the board's
+    // length per unit `edge`, toe edge down. The spin then turns about the tilted board, so a
+    // carved takeoff goes off-axis by itself and levelling (`levelRate`) rights it for the
+    // landing. 0.55 matches `rig.edgeRoll`, so the board leaves at the angle it was drawn. 0 = flat
+    edgeTakeoffRoll: 0.55,
   },
   land: {
     clean: 0.5, // rad ≈ 29° (was 0.44, raised by play)
@@ -409,6 +414,7 @@ export const params = {
     tweakEnter: 0.55, // stick magnitude past which the tweak starts
     tweakRate: 4.5, // 1/s (was 10, slowed by play: tweaks read instant), board shoved out toward the stick's depth
     tweakRecover: 8.0, // 1/s (was 14), board springs back to spinFrame on release — sets how forgiving §6 is
+    untweakRate: 7.0, // 1/s, board brought back under while the hand still holds (stick eased in). 0 = tweakRecover
     tweakGain: 1.0, // extra board attitude at full push, × the grab's own, where no tweaked anchor exists
     /**
      * rad, cap on board pitch against the clean frame. A method wants 70–100°; at the old
@@ -449,6 +455,9 @@ export const params = {
     tailgrabPitch: -0.55,
     tailgrabRoll: -0.2,
     tailgrabYaw: 0,
+    tailBone: 1, // 1: the tail grab's full push is its own boned attitude below. 0: tweakGain × its base, as before
+    tailBonePitch: -1.3, // tail grab at full push: tail pulled up to the hip, front leg boned, nose kicked down
+    tailBoneRoll: -0.4,
     // Stick model 2's own grabs. First guesses until posed in pose mode and written back.
     seatbeltPitch: -0.52,
     seatbeltRoll: -0.37,
@@ -610,6 +619,14 @@ export const params = {
     popExtend: 0.12, // m the hips rise off the board at a full pop — the legs straightening. 0: off
     popArms: 0.35, // rad the arms come up and out with it — the spread off the lip (replaces lipSpreadTime's step)
     popArmsTime: 0.4, // s the arms swell up and settle back over
+    // The shoulder line tipped toward the side that is down. Winding up on an edge the chest
+    // leans over it and the arm on the high side lifts while the low one drops — a toe-edge
+    // backside, opened up, has the heel-side arm up. In the air the same from the spin axis's
+    // tilt, so a cork's lead arm stays up through the cork. 0 and 0 = off
+    shoulderTilt: 0.25, // rad of chest lean toward the low side at full tilt
+    leadArm: 1.4, // rad the high-side arm lifts at full tilt; the low one drops half that
+    leadArmRate: 6, // 1/s the tilt eases toward its target — the lip's tilt carries into the air
+    leadArmEdge: 0.35, // |edge| × wind-up on the snow for the full tilt — a set edge, wound most of the way
     popExtendTime: 0.2, // s after leaving the snow the extension lasts (was 0.15: over before the legs got there)
     popSnap: 3.0, // × hip spring stiffness while the legs drive long off the snow — the pop is explosive, the rest of the body isn't. 0 or 1: off
     popExtendSpeed: 3.0, // m/s rising off the surface left (the pop's own speed, not the kicker's) for the full extension — a big charge opens more
