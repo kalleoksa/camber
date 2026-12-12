@@ -5,8 +5,10 @@ recording time. Stills in `reference/ruka-slow-spin/`.
 
 ## What the clip shows
 
-One kicker air: low toeside approach, pop, roughly a 360 (back → front → back to camera; the
-camera pans, so the count is a read, not a measurement), back-hand tail grab tweaked until
+**Trick: frontside 360 tail grab, off the toe edge.** The rider is goofy or riding switch;
+the left foot is the back foot. One kicker air: low toeside approach, pop, a frontside 360
+(back → front → back to camera, finishing blind; the camera pans, so the count is a read),
+back-hand tail grab tweaked until
 the board is near vertical, release, land. Airtime on screen is ~4 s, which is too long for the
 jump's size: the clip is slowed, probably ~2×. Read rates as ratios, not absolutes.
 
@@ -78,9 +80,11 @@ follows and orbits — so this is about order and shape, not numbers.
 
 **Grab (2.2–4.4)**
 
-**A tail grab.** The rider's left hand holds the very tip of the board at the left-foot end,
-past the binding (2.5–3.9). I first read the stance as regular from the head at 0.75 and
-called it a nose grab; it's a tail grab, so the left foot is the back foot.
+**A tail grab.** The rider's left hand, the back hand, holds the very tip of the board at the
+left-foot (back-foot) end, past the binding (2.5–3.9).
+
+The tail grab sits naturally in a frontside spin: the back hand reaches the tail as the back
+shoulder comes round, so the grab rides the rotation instead of stopping it to get there.
 
 4. The back knee brings the tail up to the hand; the body doesn't fold down to it.
 5. At grab entry the silhouette is an **X**: back arm down to the tail, front arm straight
@@ -127,9 +131,23 @@ function plus a param):** split it. `grab.untweakRate` (~7/s) applies while the 
 still holds, and `tweakRecover` applies once it lets go. Set the new param to 14 by
 default so recorded takes replay unchanged.
 
+## Frontside 360 in camber
+
+What camber already does for this trick, from `secondary.ts`:
+- `rig.spinLook`: a frontside spin lands with the head over the tail's shoulder, and a fs 360
+  lands blind, looking uphill. That is the clip's finish (4.1–4.6), held `rig.landLookHold`
+  past touchdown.
+- Body sequencing leads in the spin's direction: arms, then shoulders, then hips.
+- Goofy or switch doesn't change the build. Grabs are in the rider's frame: back hand,
+  back-foot end. Under stick model 2 the bumper picks the hand and nothing mirrors when
+  riding switch.
+
+To check when riding it: the head should stay over the tail shoulder from about the release
+on, not swing to the riding look before touchdown.
+
 ## Toe-edge takeoff
 
-The clip is also a clean toe-edge spin. The rider rides up the kicker on the toe edge, folded
+The clip is also a clean frontside spin off the toe edge. The rider rides up the kicker on the toe edge, folded
 low over it (not the tall toeside carve posture: this is the pop load), and the spin starts
 while the board is still on that edge. Arms swing wide at the lip and the board leaves
 **tilted on its toe edge**: the base shows at 0.7–1.0. That tilt is what the spin carries
