@@ -5,15 +5,16 @@ recording time. Stills in `reference/ruka-slow-spin/`.
 
 ## What the clip shows
 
-**Trick: frontside 360 tail grab, off the toe edge.** The rider is goofy or riding switch;
-the left foot is the back foot. One kicker air: low toeside approach, pop, a frontside 360
-(back → front → back to camera, finishing blind; the camera pans, so the count is a read),
+**Trick: frontside 720 tail grab, off the toe edge.** The rider is goofy or riding switch;
+the left foot is the back foot. One kicker air: low toeside approach, pop, a frontside 720
+(finishing blind; the camera follows and orbits, so turns can't be counted off the frames),
 back-hand tail grab tweaked until
 the board is near vertical, release, land. Airtime on screen is ~4 s, which is too long for the
 jump's size: the clip is slowed, probably ~2×. Read rates as ratios, not absolutes.
 
 The style in one line: **the spin comes entirely from the takeoff, the air is spent showing the
-grab, and the rotation visibly parks under the tweak and finishes after the release.**
+grab: two turns go round under a held, tweaked tail grab, and the spin reads slower while the
+board is boned and picks up again after the release.**
 
 | Time | Phase | What the body does |
 | --- | --- | --- |
@@ -21,8 +22,8 @@ grab, and the rotation visibly parks under the tweak and finishes after the rele
 | 0.6–0.9 | Lip | Shoulders already turned; both arms thrown wide, trailing arm high. Arms stay wide ~0.3 s |
 | 0.9–1.6 | First half-turn | Knees pulled hard to the chest, compact; ~180° in 0.7 s — the fastest part of the spin |
 | 1.6–2.2 | Lay-out | Torso near horizontal, mellow off-axis; free arm out; hand starts toward the board |
-| 2.2–3.8 | Grab + tweak | Back hand on the tail tip, held ~1.5 s (~40% of the air). Tweak blooms over ~0.7 s to the board near vertical, base to camera. Only ~90° of rotation in this 1.5 s |
-| 3.8–4.4 | Un-tweak, release, spot | Board brought back under *while still held*, then let go late; arms wide, head to the landing; the last ~90° comes back at speed |
+| 2.2–3.8 | Grab + tweak | Back hand on the tail tip, held ~1.5 s (~40% of the air). Tweak blooms over ~0.7 s to the board near vertical, base to camera. The spin keeps going but reads slower |
+| 3.8–4.4 | Un-tweak, release, spot | Board brought back under *while still held*, then let go late; arms wide, head to the landing; the spin picks back up for the last part |
 
 ![Approach](reference/ruka-slow-spin/01-approach-low-toeside.jpg)
 ![Lip: arms wide](reference/ruka-slow-spin/02-lip-arms-wide.jpg)
@@ -52,7 +53,7 @@ Most of this is already modelled; the clip says the magnitudes are off, not the 
 
 | # | Clip | Camber now | Change |
 | --- | --- | --- | --- |
-| 1 | Rotation drops to ~⅓–½ under full tweak | `air.extendMultiplier` 0.85 — the tweak barely reads in the spin | Param: 0.85 → ~0.45 |
+| 1 | Spin reads slower under full tweak, but a 720 still finishes | `air.extendMultiplier` 0.85 — the tweak barely reads in the spin | Param: 0.85 → ~0.6. See the rate budget below before going lower |
 | 2 | Tweak blooms over ~0.35 s real | `grab.tweakRate` 10/s, near instant | Param: → ~4/s. Keep `grab.tweakRecover` 14 so release stays quick |
 | 3 | Board near vertical at peak: tail pulled up to the hip, nose kicked down — mostly pitch | Tail grab tweak is `tweakGain` × its own attitude: `grab.tailgrabPitch` −0.55 → −1.1 rad at full push. Close; the body doesn't follow | New tweaked sibling for the tail grab (see movement section), pitch ~−1.3 under the `grab.tweakPitchMax` 1.75 clamp |
 | 4 | Knees to chest before the grab | `rig.airCrouch` 0.22 m | Param: → ~0.30 |
@@ -131,16 +132,28 @@ function plus a param):** split it. `grab.untweakRate` (~7/s) applies while the 
 still holds, and `tweakRecover` applies once it lets go. Set the new param to 14 by
 default so recorded takes replay unchanged.
 
-## Frontside 360 in camber
+## Frontside 720 in camber
 
 What camber already does for this trick, from `secondary.ts`:
-- `rig.spinLook`: a frontside spin lands with the head over the tail's shoulder, and a fs 360
+- `rig.spinLook`: a frontside spin lands with the head over the tail's shoulder, and a fs 720
   lands blind, looking uphill. That is the clip's finish (4.1–4.6), held `rig.landLookHold`
   past touchdown.
 - Body sequencing leads in the spin's direction: arms, then shoulders, then hips.
 - Goofy or switch doesn't change the build. Grabs are in the rider's frame: back hand,
   back-foot end. Under stick model 2 the bumper picks the hand and nothing mirrors when
   riding switch.
+
+**Rate budget.** Two turns are 12.6 rad. At full send (`air.spinTakeoff` 9 rad/s), with the
+tweak held for 40% of the air at `extendMultiplier` m, the turns available are
+9 × airtime × (0.6 + 0.4m):
+
+| Real airtime | m = 0.85 | m = 0.6 | m = 0.45 |
+| --- | --- | --- | --- |
+| 1.5 s | 12.6, just a 720 | 11.3, short | 10.5, short |
+| 2.0 s | 16.8 | 15.1 | 14.0 |
+
+So a boned 720 needs about 2 s of real air, a big kicker, or the tweak costs the landing.
+That is the right wager, but tune `extendMultiplier` on the jump the trick belongs to.
 
 To check when riding it: the head should stay over the tail shoulder from about the release
 on, not swing to the riding look before touchdown.
@@ -186,7 +199,7 @@ do it.
 2. **Boned tail grab** (items 3, 7): `tailBone` anchor and sibling, `tailgrab` free arm, in
    pose mode against the `m-` stills. Check the hand still reaches the tail tip at full tweak.
 3. **Ride it** on a jump with ≥1.5 s real air. The test is the clip's rhythm: fast first
-   half-turn, visible park under the tweak, resume after release, land square.
+   half-turn, spin slower under the tweak, picks up after release, land square.
 4. **`grab.untweakRate`** (body-movement section, step 7).
 5. **Edge-tilted takeoff (item 9).** Add `air.edgeTakeoffRoll` as in the toe-edge section
    and ride a toeside pop with a slow pre-rotated 360. Only if that still lacks the lay-out,
@@ -195,7 +208,7 @@ do it.
 ## What to tune by feel
 
 - `air.extendMultiplier` — the whole style hangs on this. Too low and a tweak becomes a
-  brake you can't spin out of; too high and the park doesn't read.
+  brake you can't spin out of; too high and the slow-down doesn't read.
 - `grab.tweakRate` vs `grab.tweakRecover` — the bloom should be slower than the release.
 - `land.rollClean` with the bigger `tweakRollMax` — a stronger tweak that is still out at
   contact must bail; if it bails when released on time, recover is too slow, not the
@@ -204,6 +217,6 @@ do it.
 ## What not to take
 
 - The slow-motion. Don't slow the sim or stretch airtime to match the clip.
-- A timed "slow-mo spin" curve. The park must come from the tweak the player holds, not
+- A timed "slow-mo spin" curve. The slow-down must come from the tweak the player holds, not
   from a rate profile authored over airtime — that would be a clip (invariant 3) and would
   take the timing out of the player's hands.
