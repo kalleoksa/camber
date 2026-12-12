@@ -144,13 +144,13 @@ What camber already does for this trick, from `secondary.ts`:
   riding switch.
 
 **Rate budget.** Two turns are 12.6 rad. At full send (`air.spinTakeoff` 9 rad/s), with the
-tweak held for 40% of the air at `extendMultiplier` m, the turns available are
+tweak held for 40% of the air at `extendMultiplier` m, the rotation available, in rad, is
 9 × airtime × (0.6 + 0.4m):
 
 | Real airtime | m = 0.85 | m = 0.6 | m = 0.45 |
 | --- | --- | --- | --- |
 | 1.5 s | 12.6, just a 720 | 11.3, short | 10.5, short |
-| 2.0 s | 16.8 | 15.1 | 14.0 |
+| 2.0 s | 16.9 | 15.1 | 14.0 |
 
 So a boned 720 needs about 2 s of real air, a big kicker, or the tweak costs the landing.
 That is the right wager, but tune `extendMultiplier` on the jump the trick belongs to.
