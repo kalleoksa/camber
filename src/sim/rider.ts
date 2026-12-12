@@ -40,7 +40,10 @@ export function tick(
   // edge — only `windSteer` of it still carves, so the board holds its line into the lip.
   const winding = params.air.spinModel > 0 && input.rt > params.pop.trigger && (state.mode === 'grounded' || state.mode === 'walled');
   const steer = winding ? params.air.windSteer : 1;
-  state.edge = dampScalar(state.edge, input.lx * dir * steer, params.ground.edgeResponse, dt);
+  // Winding up, the edge lets go of the carve at only (1 − windEdgeHold) of its rate: you ride
+  // up the lip on the edge you were on, and the board leaves on it (air.edgeTakeoffRoll).
+  const edgeRate = winding ? params.ground.edgeResponse * (1 - params.air.windEdgeHold) : params.ground.edgeResponse;
+  state.edge = dampScalar(state.edge, input.lx * dir * steer, edgeRate, dt);
   const onSnow = state.mode === 'grounded' || state.mode === 'walled';
   if (!two) {
     state.stance = dampScalar(state.stance, input.ly * dir, params.ground.stanceResponse, dt);

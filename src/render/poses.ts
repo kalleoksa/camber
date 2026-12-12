@@ -484,9 +484,53 @@ export const ANCHORS: Record<string, RigDrivers> = {
     headPitch: 0.05,
     kneeSplay: 0.53,
     stanceScale: 1,
-    frontShoulderSwing: 0.49,
-    frontShoulderOut: -1,
-    frontElbow: 1.07,
+    // Free (front) arm straight out toward the nose at shoulder height: the X a tail grab makes
+    // with the board (docs/slow-spin-reference.md). Was bent to the front knee (swing 0.49,
+    // out −1, elbow 1.07).
+    frontShoulderSwing: 0.35,
+    frontShoulderOut: -1.55,
+    frontElbow: 0.05,
+    frontElbowPole: -3.1,
+    backShoulderSwing: 0.2,
+    backShoulderOut: 0.2,
+    backElbow: 0.59,
+    backElbowPole: -0.81,
+    shifty: 0.37,
+  }),
+
+  /**
+   * Tail grab at full push: boned. The tail comes up to the hip and the nose is kicked down,
+   * so the back knee tucks and the front leg straightens (board −74° in the side view, knees
+   * 16/130°). The free arm drops low and slack. Stick model 2 blends tailgrab → this by tweak;
+   * the board's attitude in play is `grab.tailBonePitch`/`tailBoneRoll`, this pose's is for
+   * pose mode. From the Ruka fs 720 reference.
+   */
+  tailBone: pose({
+    hipX: 0.2, // toward the heel (tailgrab's 0.1): with the board this steep the straight front leg cut ~4 cm through the deck
+    hipY: -0.55,
+    hipZ: -0.12,
+    hipYaw: 0.52,
+    pelvisPitch: -0.3,
+    hipRoll: -0.3,
+    spineBend: 0.03,
+    spineSide: -0.13,
+    spineTwist: -0.65,
+    spineCurl: 0.26,
+    frontHandEdge: -0.13,
+    frontHandT: 0.13,
+    backHandEdge: 1,
+    backHandT: 0,
+    frontGrip: 0,
+    backGrip: 1,
+    boardPitch: -1.3,
+    tweakRoll: -0.4,
+    headYaw: 0.09,
+    headPitch: 0.05,
+    kneeSplay: 0.35,
+    stanceScale: 1,
+    frontShoulderSwing: 0.25,
+    frontShoulderOut: -0.35,
+    frontElbow: 0.45,
     frontElbowPole: -3.1,
     backShoulderSwing: 0.2,
     backShoulderOut: 0.2,
@@ -764,7 +808,7 @@ export function grabBody(out: RigDrivers, edge: number, t: number, tweak: number
 }
 
 /** Stick model 2's tweaked siblings: full push on the first is the second's pose. */
-const TWEAKED: Record<string, string> = { mute: 'japan' };
+const TWEAKED: Record<string, string> = { mute: 'japan', tailgrab: 'tailBone' };
 
 /**
  * Body pose for named grab `name`, `tweak` deep: that anchor exactly, blended toward its

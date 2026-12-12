@@ -118,6 +118,15 @@ export const params = {
     // pop (only RT let go) spins that way at wind-up × held stick × this, of spinTakeoff —
     // where reversing the stick at the pop is the fast, counter-rotated spin. 0: held = straight.
     preRotateGain: 0.4,
+    // Leaving the snow on an edge, the board leaves tilted on it: rad of roll about the board's
+    // length per unit `edge`, toe edge down. The spin then turns about the tilted board, so a
+    // carved takeoff goes off-axis by itself and levelling (`levelRate`) rights it for the
+    // landing. 0.55 matches `rig.edgeRoll`, so the board leaves at the angle it was drawn. 0 = flat
+    edgeTakeoffRoll: 0.55,
+    // 0..1, how much of the carve's edge stays while winding up (RT held): the edge eases toward
+    // `windSteer` × stick at (1 − this) of `ground.edgeResponse`. 0 = flattens at the usual
+    // rate, as before. Higher holds the toe or heel edge up the lip — and keeps turning on it
+    windEdgeHold: 0.75,
   },
   land: {
     clean: 0.5, // rad ≈ 29° (was 0.44, raised by play)
@@ -242,6 +251,7 @@ export const params = {
     tweakEnter: 0.55, // stick magnitude past which the tweak starts
     tweakRate: 10.0, // 1/s, board shoved out toward the stick's depth
     tweakRecover: 14.0, // 1/s, board springs back to spinFrame on release — sets how forgiving §6 is
+    untweakRate: 7.0, // 1/s, board brought back under while the hand still holds (stick eased in). 0 = tweakRecover
     tweakGain: 1.0, // extra board attitude at full push, × the grab's own, where no tweaked anchor exists
     /**
      * rad, cap on board pitch against the clean frame. A method wants 70–100°; at the old
@@ -282,6 +292,9 @@ export const params = {
     tailgrabPitch: -0.55,
     tailgrabRoll: -0.2,
     tailgrabYaw: 0,
+    tailBone: 1, // 1: the tail grab's full push is its own boned attitude below. 0: tweakGain × its base, as before
+    tailBonePitch: -1.3, // tail grab at full push: tail pulled up to the hip, front leg boned, nose kicked down
+    tailBoneRoll: -0.4,
     // Stick model 2's own grabs. First guesses until posed in pose mode and written back.
     seatbeltPitch: -0.52,
     seatbeltRoll: -0.37,

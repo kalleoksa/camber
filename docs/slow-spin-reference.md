@@ -192,27 +192,45 @@ Not proposed: making a spin easier or harder by which edge it leaves from. Rider
 ways off either edge. The edge changes how the spin looks (its tilt), not whether you can
 do it.
 
-## Plan
+## Plan — built
 
-1. **Preset, not defaults.** Put items 1, 2, 4, 5, 6, 8 in `presets/slow-style.json` so it A/Bs
-   against `default.json`. Change defaults only once it wins on the hill.
-2. **Boned tail grab** (items 3, 7): `tailBone` anchor and sibling, `tailgrab` free arm, in
-   pose mode against the `m-` stills. Check the hand still reaches the tail tip at full tweak.
-3. **Ride it** on a jump with ≥1.5 s real air. The test is the clip's rhythm: fast first
-   half-turn, spin slower under the tweak, picks up after release, land square.
-4. **`grab.untweakRate`** (body-movement section, step 7).
-5. **Edge-tilted takeoff (item 9).** Add `air.edgeTakeoffRoll` as in the toe-edge section
-   and ride a toeside pop with a slow pre-rotated 360. Only if that still lacks the lay-out,
-   add a render-only spine-pitch spring in `secondary.ts`.
+All new behaviour has a before-value in `recorder.ts` `BEFORE_PARAM`, so every recorded take
+replays unchanged (`npm run determinism`: 15/15).
+
+| What | Where | Default |
+| --- | --- | --- |
+| Slow-style preset (items 1, 2, 4, 5, 6, 8). Partial: load it on top, reload the page to go back | `presets/slow-style.json` | — |
+| Boned tail grab: `tailBone` pose, tailgrab's tweaked sibling (stick model 2) | `poses.ts` `TWEAKED`, `grabs.ts` | — |
+| Its board at full push | `grab.tailBone` (on/off), `grab.tailBonePitch`, `grab.tailBoneRoll` | 1, −1.3, −0.4 |
+| Tail grab's free arm straight out at shoulder height | `poses.ts` `tailgrab` | — |
+| Un-tweak while still holding, slower than the release | `grab.untweakRate` | 7/s (0 = `tweakRecover`) |
+| Board leaves the snow tilted on its edge | `air.edgeTakeoffRoll` | 0.55 rad per unit edge (= `rig.edgeRoll`) |
+| Winding up holds the edge instead of flattening it | `air.windEdgeHold` | 0.75 |
+
+Checks: pose gate passes all 9 grabs, held and along the crouch → grab path. The tailgrab →
+tailBone tweak path peaks at 0.99 reach. Outfit clip: tailBone 2.6 cm hip, 0.4 cm below deck
+(`hipX` 0.2; at 0.1 the straight front leg cut 4 cm through the deck).
+
+Probe, toe-edge counter-rotated (frontside) spins on the test slope, before → now: the board
+leaves 16–21° on its toe edge instead of flat, is levelled to 1–2° by touchdown, and every
+landing result is the same. Holding the edge through the wind-up turns the board 1–3.5° more
+before the lip. `npm run spin`'s table is unchanged.
+
+Not built: the render-only lay-out spring (item 9). Ride the edge tilt first.
+
+**Next: ride it** on a jump with ~2 s of real air (rate budget above). The test is the clip's
+rhythm: fast first half-turn, slower under the tweak, picks up after the release, lands blind
+and square.
 
 ## What to tune by feel
 
 - `air.extendMultiplier` — the whole style hangs on this. Too low and a tweak becomes a
   brake you can't spin out of; too high and the slow-down doesn't read.
 - `grab.tweakRate` vs `grab.tweakRecover` — the bloom should be slower than the release.
-- `land.rollClean` with the bigger `tweakRollMax` — a stronger tweak that is still out at
-  contact must bail; if it bails when released on time, recover is too slow, not the
-  landing too strict.
+- `grab.tailBonePitch` with `land.rollClean`: a boned tail still out at contact must bail;
+  if it bails when un-tweaked on time, `untweakRate` is too slow, not the landing too strict.
+- `air.windEdgeHold`: high holds the edge (and the carve) up the lip; if winding up pulls
+  you off the kicker's line, lower it. `air.edgeTakeoffRoll` sets how far the tilt goes.
 
 ## What not to take
 
