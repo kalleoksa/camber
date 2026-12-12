@@ -434,6 +434,9 @@ export const params = {
     indyPitch: -0.16,
     indyRoll: 0,
     indyYaw: 0,
+    indyNosebone: 1, // 1: indy's full push is its own attitude below, the nosebone. 0: tweakGain × its base, as before
+    indyNosebonePitch: -0.78, // indy at full push: front leg boned, nose pushed down and away
+    indyNoseboneRoll: 0,
     mutePitch: 0.34,
     muteRoll: -0.61,
     muteYaw: 0.37,
@@ -443,12 +446,21 @@ export const params = {
     melonPitch: 0.31,
     melonRoll: 0.35,
     melonYaw: 0,
+    melonBone: 1, // 1: melon's full push is its own boned attitude below. 0: tweakGain × its base, as before
+    melonBonePitch: -0.63, // melon at full push: front leg boned, nose down — the other way from the method's nose up
+    melonBoneRoll: 0.95, // heel edge up in the hand, the base turned out
     methodPitch: 0.55,
     methodRoll: 0.72,
     methodYaw: -1.01, // rad the whole rider and board turn about up while the grab is held (every grab has one; pose mode's `turn` writes it). Judged at touchdown like a held shifty
-    stalefishPitch: -0.18,
+    methodBone: 1, // 1: method's full push is its own boned attitude below. 0: tweakGain × its base, as before
+    methodBonePitch: 0.87, // method at full push: back leg kicked out straight, nose up
+    methodBoneRoll: 1, // the base turned right out
+    stalefishPitch: 0.35, // was −0.18 (nose a little down): the references hold it nose up
     stalefishRoll: 1,
     stalefishYaw: 0.7,
+    stalefishBone: 1, // 1: stalefish's full push is its own attitude below, nose up. 0: tweakGain × its base, as before
+    stalefishBonePitch: 0.8, // stalefish at full push: nose up in front of the rider, back knee tucked, front leg the longer
+    stalefishBoneRoll: 1,
     nosegrabPitch: 0.36,
     nosegrabRoll: -0.28,
     nosegrabYaw: 0,

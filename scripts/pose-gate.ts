@@ -53,7 +53,7 @@ type Geom = {
 };
 
 /** Every anchor that actually grabs. `neutral` and `crouch` have no hand on the board. */
-const GRABS = ['indy', 'mute', 'melon', 'method', 'stalefish', 'japan', 'nosegrab', 'tailgrab', 'tailBone'];
+const GRABS = ['indy', 'mute', 'melon', 'method', 'stalefish', 'japan', 'nosegrab', 'tailgrab', 'tailBone', 'indyNosebone', 'melonBone', 'stalefishBone', 'methodBone'];
 
 /**
  * Where the grip closes, from `grab.gripDelay`. Sampling below this measures a pose with no

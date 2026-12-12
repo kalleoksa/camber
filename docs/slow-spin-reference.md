@@ -265,3 +265,43 @@ Tune by feel: `rig.leadArm` (1.4) for how far the arm goes — overhead needs ab
 a riding arm; `rig.counterRotation` (0.6) also sets it, since a chest wound only 34° points its
 arms mostly along the board. `rig.leadArmEdge` (0.35) lower if the tilt only shows on a
 hard edge. Both `shoulderTilt` and `leadArm` at 0 is the old drawing.
+
+## Indy nosebone, boned melon, stalefish and method — tweaked siblings (eight clips, Dec 13, 2026)
+
+Screen recordings of eight reels, slowed in places, so order and shape rather than durations.
+No stills kept.
+
+| Clip | What it shows |
+|---|---|
+| Backside 540 indy (follow cam) | The plain indy: both knees up evenly, board level under the body, back hand on the toe edge between the feet, free arm thrown high. Held through most of the spin |
+| Backside 720 indy (backcountry) | The same plain indy, held for the whole 720 (about 2 s of slowed air); free arm out and up, then overhead |
+| Frontside 720 indy nosebone, off the toes | The tweak: front leg straight, nose pushed down and away (board about 40° to an upright torso), back knee tucked up to the hand, free arm straight overhead |
+| Backside 540 stalefish ×3 (the yellow-shirt one the most tweaked, three angles) | Held with the board nose up in front of the rider: hips over the tail, back knee tucked by the grabbing hand on the heel edge, front leg the longer one, free hand up. The side-on clips show the board 45–55° to an upright torso. More tweaked, the legs push further out and the body opens |
+| Method breakdown (one air, frozen at the tweak) | Front hand on the heel edge by the front foot, then the back leg kicked out straight, base turned right out, body arched, free arm straight up in line with the torso |
+| Frontside 720 melon (two angles) | Grab made compact and level, then boned: front leg long, nose down and away, heel edge lifted so the base turns out, body sat back behind the board, free arm straight out. Held about 1.2 s |
+
+**Built**, in the pattern japan and the tail bone use (stick model 2): full push on indy is the
+`indyNosebone` pose, on melon `melonBone`, on stalefish `stalefishBone` and on method `methodBone`
+(`poses.ts` `TWEAKED`), each with its own board attitude in the sim (`grab.<pose>Pitch`/`Roll`,
+switched by `grab.indyNosebone` / `melonBone` / `stalefishBone` / `methodBone`, 0 in `BEFORE_PARAM`). An indy pushed past
+0.6 is named "indy nosebone". Hips, lean and yaw of the four poses were found by search on the
+grab-path page, in pose mode and held in play: hand reach 0.97–0.98, overlaps 0.5–2 cm, trousers
+clear of the deck.
+
+The melon's bone is nose down, the opposite way from the method's nose up, so the two stay
+apart. The stalefish's and the method's are nose up, the nosebone's nose down.
+
+**The plain stalefish was re-posed** from the same clips: hips over the tail and the board a
+little nose up (`grab.stalefishPitch` 0.35, was −0.18), where it had crouched level over the
+middle of the board. Its old numbers are in the anchor's comment.
+
+**The stalefish tweak is milder than the yellow-shirt clip.** A first version had the back leg
+straight and the hips past the front foot, which legs do not do; and pushed further than it now
+is, the hand lets go of the edge. Pelvis roll, the hips' place between the feet and the knees'
+line are limited in the search for it and for the method.
+
+**Not changed:** the other plain anchors. The plain indy's free arm is lower in the anchor than
+in its two clips; left as authored.
+
+Tune by feel: `grab.indyNosebonePitch` (−0.78), `grab.melonBonePitch` (−0.63) and
+`grab.stalefishBonePitch` (0.8) and `grab.methodBonePitch` (0.87) for how far the board goes; the poses themselves in pose mode.

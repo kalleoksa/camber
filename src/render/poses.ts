@@ -392,17 +392,23 @@ export const ANCHORS: Record<string, RigDrivers> = {
     turn: -1.01,
   }),
 
-  /** Back hand, heel edge, t ≈ 0.4, arm behind the back leg. Authored. */
+  /**
+   * Back hand, heel edge, t ≈ 0.4, arm behind the back leg. Re-posed from three bs 540
+   * references: hips over the tail, board a little nose up (26° in the side view; it was 10°
+   * nose down, crouched level over the middle), free arm up. Was authored: hipX −0.03,
+   * hipY −0.68, hipZ −0.08, hipYaw −0.35, pelvisPitch −0.19, hipRoll −0.35, kneeSplay 0.53,
+   * shifty −0.05, boardPitch −0.18, front arm 1.49 / 0.38 / 0.54.
+   */
   stalefish: pose({
-    hipX: -0.03,
-    hipY: -0.68,
-    hipZ: -0.08,
-    hipYaw: -0.35,
-    pelvisPitch: -0.19,
-    hipRoll: -0.35,
+    hipX: -0.092,
+    hipY: -0.659,
+    hipZ: -0.235,
+    hipYaw: -0.611,
+    pelvisPitch: 0.018,
+    hipRoll: -0.399,
     spineBend: 0.17,
     spineSide: -0.04,
-    spineTwist: -0.77,
+    spineTwist: -0.772,
     spineCurl: 0,
     frontHandEdge: -0.46,
     frontHandT: 0.29,
@@ -410,21 +416,21 @@ export const ANCHORS: Record<string, RigDrivers> = {
     backHandT: 0.39,
     frontGrip: 0,
     backGrip: 1,
-    boardPitch: -0.18,
+    boardPitch: 0.35,
     tweakRoll: 1,
     headYaw: 1.02,
     headPitch: -0.03,
-    kneeSplay: 0.53,
+    kneeSplay: 0.204,
     stanceScale: 1,
-    frontShoulderSwing: 1.49,
-    frontShoulderOut: 0.38,
-    frontElbow: 0.54,
+    frontShoulderSwing: 2.0,
+    frontShoulderOut: -0.3,
+    frontElbow: 0.3,
     frontElbowPole: -2.97,
     backShoulderSwing: 0.79,
     backShoulderOut: -0.7,
     backElbow: 0.45,
     backElbowPole: 0.35,
-    shifty: -0.05,
+    shifty: 0.255,
     turn: 0.7,
   }),
 
@@ -578,6 +584,183 @@ export const ANCHORS: Record<string, RigDrivers> = {
     backElbowPole: -0.27,
   }),
 };
+
+/**
+ * Indy at full push: the nosebone. The front leg goes straight and the nose is pushed down and
+ * away (board −45° in the side view, knees 39/141°), the back knee stays tucked up to the hand,
+ * the torso comes up nearly upright and the free arm goes overhead. Stick model 2 blends
+ * indy → this by tweak; the board's attitude in play is `grab.indyNosebonePitch`/`Roll`, this
+ * pose's is for pose mode. From a toe-edge fs 720 indy nosebone reference; hips, lean and yaw
+ * found by search on the grab-path page, in pose mode and held in play, so the hand reaches
+ * (0.96 held) and nothing overlaps by more than a centimetre.
+ */
+ANCHORS.indyNosebone = pose({
+  hipX: 0.312,
+  hipY: -0.42,
+  hipZ: -0.1,
+  hipYaw: 0.856,
+  pelvisPitch: -0.301,
+  hipRoll: -0.221,
+  spineBend: 0.424,
+  spineSide: -0.209,
+  spineTwist: 0.702,
+  spineCurl: 0.098,
+  frontHandEdge: -0.28,
+  frontHandT: 0.34,
+  backHandEdge: 1,
+  backHandT: 0.43,
+  frontGrip: 0,
+  backGrip: 1,
+  boardPitch: -0.78,
+  tweakRoll: 0,
+  headYaw: 0.18,
+  headPitch: -0.07,
+  kneeSplay: 0.2, // with hipZ, the tucked back thigh's trouser clear of the deck (was 4 cm under it at 0.33 / −0.14)
+  stanceScale: 1.06,
+  // Free (front) arm straight up, a little forward.
+  frontShoulderSwing: 2.8,
+  frontShoulderOut: -0.2,
+  frontElbow: 0.1,
+  frontElbowPole: -2.7,
+  backShoulderSwing: 0.77,
+  backShoulderOut: -0.09,
+  backElbow: 0.37,
+  backElbowPole: -3.1,
+  shifty: -0.186,
+});
+
+/**
+ * Melon at full push: boned. The front leg straightens and the nose goes down and away, the
+ * heel edge comes up in the hand so the base turns out (knees 53/122°), the body sits back
+ * behind the board and the free arm is thrown straight out toward the tail. Kept apart from the
+ * method, which is its own grab: that one is nose up, back leg long. Stick model 2 blends
+ * melon → this by tweak; in play the board's attitude is `grab.melonBonePitch`/`Roll`. From a
+ * fs 720 melon reference; hips and lean found by search on the grab-path page, in pose mode and held in play (reach 0.97).
+ */
+ANCHORS.melonBone = pose({
+  hipX: -0.067,
+  hipY: -0.432,
+  hipZ: -0.417,
+  hipYaw: -0.946,
+  pelvisPitch: 0.998,
+  hipRoll: -0.062,
+  spineBend: 0.174,
+  spineSide: 0.281,
+  spineTwist: 0.812,
+  spineCurl: 0,
+  frontHandEdge: -1,
+  frontHandT: 0.55,
+  backHandEdge: -0.35,
+  backHandT: 0.26,
+  frontGrip: 1,
+  backGrip: 0,
+  boardPitch: -0.63,
+  tweakRoll: 0.95,
+  headYaw: 0.79,
+  headPitch: 0,
+  kneeSplay: 0.21,
+  stanceScale: 1,
+  frontShoulderSwing: -0.6,
+  frontShoulderOut: -1,
+  frontElbow: 0.65,
+  frontElbowPole: -0.47,
+  // Free (back) arm straight out toward the tail at shoulder height.
+  backShoulderSwing: 0.35,
+  backShoulderOut: -1.55,
+  backElbow: 0.05,
+  backElbowPole: -0.3,
+  shifty: -0.489,
+  turn: 0,
+});
+
+/**
+ * Stalefish at full push: nose up. The board comes up nose first in front of the rider (46° in
+ * the side view) with the hips over the tail, the back knee tucked by the grabbing hand and the
+ * front leg the longer one (knees 105/140°), the free arm thrown up. Stick model 2 blends
+ * stalefish → this by tweak; in play the board's attitude is `grab.stalefishBonePitch`/`Roll`.
+ * From three bs 540 stalefish references. Milder than the most tweaked of them, on purpose: a
+ * first version with the back leg straight and the hips past the front foot was not a shape
+ * legs make, and further than this the hand lets go of the edge. Hips and lean found by search
+ * on the grab-path page with the pelvis roll, the hips' place and the knees' line limited.
+ */
+ANCHORS.stalefishBone = pose({
+  hipX: -0.249,
+  hipY: -0.637,
+  hipZ: -0.294,
+  hipYaw: -0.827,
+  pelvisPitch: -0.038,
+  hipRoll: -0.399,
+  spineBend: 0.17,
+  spineSide: -0.16,
+  spineTwist: -0.77,
+  spineCurl: 0,
+  frontHandEdge: -0.46,
+  frontHandT: 0.29,
+  backHandEdge: -1,
+  backHandT: 0.39,
+  frontGrip: 0,
+  backGrip: 1,
+  boardPitch: 0.8,
+  tweakRoll: 1,
+  headYaw: 1.02,
+  headPitch: -0.03,
+  kneeSplay: 0.202,
+  stanceScale: 1,
+  // Free (front) arm up.
+  frontShoulderSwing: 2.5,
+  frontShoulderOut: -0.3,
+  frontElbow: 0.1,
+  frontElbowPole: -2.97,
+  backShoulderSwing: 0.79,
+  backShoulderOut: -0.7,
+  backElbow: 0.45,
+  backElbowPole: 0.35,
+  shifty: 0.413,
+  turn: 0.7,
+});
+
+/**
+ * Method at full push: boned and arched. The back leg kicks out straight and the nose comes up,
+ * the base turns right out, the chest opens back out of its fold and the free arm goes straight
+ * up in line with the torso — one long arc from the board to the hand. Stick model 2 blends
+ * method → this by tweak; in play the board's attitude is `grab.methodBonePitch`/`Roll`. From a
+ * method breakdown reference (board 50° nose up in the side view, knees 109/55°); hips and lean
+ * found by search on the grab-path page with the pelvis roll and the knees' line limited.
+ */
+ANCHORS.methodBone = pose({
+  hipX: 0.01,
+  hipY: -0.677,
+  hipZ: -0.133,
+  hipYaw: 0.827,
+  pelvisPitch: 0.512,
+  hipRoll: 0.186,
+  spineBend: 0.301,
+  spineSide: 0.307,
+  spineTwist: 0.21,
+  spineCurl: 0,
+  frontHandEdge: -1,
+  frontHandT: 0.83,
+  backHandEdge: 0,
+  backHandT: 0.34,
+  frontGrip: 1,
+  backGrip: 0,
+  boardPitch: 0.87,
+  tweakRoll: 1,
+  headYaw: 1.37,
+  headPitch: -0.12,
+  kneeSplay: 0.15,
+  stanceScale: 1,
+  frontShoulderSwing: 0.3,
+  frontShoulderOut: -0.9,
+  frontElbow: 0.61,
+  frontElbowPole: -0.34,
+  backShoulderSwing: 2.8,
+  backShoulderOut: -0.3,
+  backElbow: 0.05,
+  backElbowPole: -0.27,
+  shifty: 0.089,
+  turn: -1.01,
+});
 
 // Stick model 2's own grabs. Authored; board attitude and turn match `grab.<name>Pitch/Roll/Yaw`.
 /** Front hand across the body to the toe edge at the tail. Authored (pose_10). */
@@ -814,7 +997,7 @@ export function grabBody(out: RigDrivers, edge: number, t: number, tweak: number
 }
 
 /** Stick model 2's tweaked siblings: full push on the first is the second's pose. */
-const TWEAKED: Record<string, string> = { mute: 'japan', tailgrab: 'tailBone' };
+const TWEAKED: Record<string, string> = { mute: 'japan', tailgrab: 'tailBone', indy: 'indyNosebone', melon: 'melonBone', stalefish: 'stalefishBone', method: 'methodBone' };
 
 /**
  * Body pose for named grab `name`, `tweak` deep: that anchor exactly, blended toward its

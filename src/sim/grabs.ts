@@ -32,11 +32,11 @@ type Spot = {
 };
 
 export const GRABS: readonly Spot[] = [
-  { name: 'indy', edge: 1, t: 0.38, front: false, pitch: 'indyPitch', roll: 'indyRoll', yaw: 'indyYaw' },
+  { name: 'indy', edge: 1, t: 0.38, front: false, pitch: 'indyPitch', roll: 'indyRoll', yaw: 'indyYaw', tweakedPitch: 'indyNosebonePitch', tweakedRoll: 'indyNoseboneRoll', tweakedOn: 'indyNosebone' },
   { name: 'mute', edge: 1, t: 0.54, front: true, pitch: 'mutePitch', roll: 'muteRoll', yaw: 'muteYaw', tweakedPitch: 'japanPitch', tweakedRoll: 'japanRoll', tweakedYaw: 'japanYaw' },
-  { name: 'melon', edge: -1, t: 0.55, front: true, pitch: 'melonPitch', roll: 'melonRoll', yaw: 'melonYaw' },
-  { name: 'method', edge: -1, t: 0.83, front: true, pitch: 'methodPitch', roll: 'methodRoll', yaw: 'methodYaw' },
-  { name: 'stalefish', edge: -1, t: 0.39, front: false, pitch: 'stalefishPitch', roll: 'stalefishRoll', yaw: 'stalefishYaw' },
+  { name: 'melon', edge: -1, t: 0.55, front: true, pitch: 'melonPitch', roll: 'melonRoll', yaw: 'melonYaw', tweakedPitch: 'melonBonePitch', tweakedRoll: 'melonBoneRoll', tweakedOn: 'melonBone' },
+  { name: 'method', edge: -1, t: 0.83, front: true, pitch: 'methodPitch', roll: 'methodRoll', yaw: 'methodYaw', tweakedPitch: 'methodBonePitch', tweakedRoll: 'methodBoneRoll', tweakedOn: 'methodBone' },
+  { name: 'stalefish', edge: -1, t: 0.39, front: false, pitch: 'stalefishPitch', roll: 'stalefishRoll', yaw: 'stalefishYaw', tweakedPitch: 'stalefishBonePitch', tweakedRoll: 'stalefishBoneRoll', tweakedOn: 'stalefishBone' },
   { name: 'nosegrab', edge: 1, t: 1, front: true, pitch: 'nosegrabPitch', roll: 'nosegrabRoll', yaw: 'nosegrabYaw' },
   { name: 'tailgrab', edge: 1, t: 0, front: false, pitch: 'tailgrabPitch', roll: 'tailgrabRoll', yaw: 'tailgrabYaw', tweakedPitch: 'tailBonePitch', tweakedRoll: 'tailBoneRoll', tweakedOn: 'tailBone' },
   // Stick model 2 only — kept out of the (edge, t) blend below, where chicken salad and roast
