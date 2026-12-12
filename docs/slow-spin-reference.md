@@ -56,10 +56,44 @@ Most of this is already modelled; the clip says the magnitudes are off, not the 
 | 6 | Opens and spots ~0.5 s before touchdown | `rig.openTime` 0.3 s | Param: → ~0.4 |
 | 7 | Free arm fully extended and high through the whole grab | Per-anchor back arm; japan's is bent (`backElbow` 0.68) | Anchor: straighten and raise the free arm on japan and mute |
 | 8 | Approach: deep, chest over toe edge, hands by the knees | `rig.carveCrouch` 0.12 m; arms from the loose-body springs | Param: `rig.carveCrouch` → ~0.16; hands-low is a crouch-anchor edit |
-| 9 | Torso laid out mid-air, board fairly flat | No driver: a lay-out today is a real cork (board tilts too) | Try a mellow cork first (partial stick Y). Build only if that reads wrong — see below |
+| 9 | Torso laid out mid-air, mellow off-axis | No driver | Likely the toe-edge takeoff's tilt, not a separate move — see next section |
 
 Items 1–8 are params and anchor data: no code, no new state, replays of old takes are
 unaffected unless the preset is loaded.
+
+## Toe-edge takeoff
+
+The clip is also a clean toe-edge spin. The rider rides up the kicker on the toe edge, folded
+low over it (not the tall toeside carve posture: this is the pop load), and the spin starts
+while the board is still on that edge. Arms swing wide at the lip and the board leaves
+**tilted on its toe edge**: the base shows at 0.7–1.0. That tilt is what the spin carries
+into the mellow off-axis lay-out at 1.6–2.2. Levelling then brings it back flat for the
+landing.
+
+![Loading on the toe edge up the ramp](reference/ruka-slow-spin/t-toe-load-on-ramp.jpg)
+![Still on the toe edge at the lip](reference/ruka-slow-spin/t-toe-edge-at-lip.jpg)
+![Board leaves tilted, spin already going](reference/ruka-slow-spin/t-edge-tilted-exit.jpg)
+
+**Camber now:** the takeoff ignores the edge. `enterAir` builds `spinFrame` flat to the ground
+normal (`grounded.ts`, `setFromBasis(…, n, forward)`), so an edged pop leaves exactly like a
+flat one. Spin direction and axis come from the sticks alone. Pre-rotation (`preRotateGain`)
+already gives the slow, even start the clip shows.
+
+**Change (sim, one file plus params):** on a pop, roll `spinFrame` about the board's length by
+`state.edge × air.edgeTakeoffRoll` (new param, rad per rad of edge, default 0 so recorded
+takes replay unchanged). Nothing else is needed: the spin about board-up is then naturally
+off-axis by that roll, and `levelBoard` / `corkRecover` already bring it round for the
+landing. This is truer than a render-only lay-out: toe- and heelside spins come out tilted
+opposite ways, and a flat-base pop stays flat. It replaces step 4's render-only spring as the
+first thing to try.
+
+Tune `air.edgeTakeoffRoll` against `air.levelRate` (3/s). Too much roll, or too slow a
+level, and every carved pop lands on its edge. The landing test (`land.rollClean`) will say
+so, which is the point.
+
+Not proposed: making a spin easier or harder by which edge it leaves from. Riders spin both
+ways off either edge. The edge changes how the spin looks (its tilt), not whether you can
+do it.
 
 ## Plan
 
@@ -69,10 +103,9 @@ unaffected unless the preset is loaded.
    and can move any time; check the reach doesn't regress (the twist note in `poses.ts`).
 3. **Ride it** on a jump with ≥1.5 s real air. The test is the clip's rhythm: fast first
    half-turn, visible park under the tweak, resume after release, land square.
-4. **Lay-out (item 9), only if step 3 shows the need.** A render-side `airLay` spring in
-   `secondary.ts`: spine pitch toward horizontal driven by airtime fraction and fading before
-   `openTime`, board untouched. Render only, so sim, landing and determinism are unchanged.
-   One file plus params — inside the working agreement, but it is new behaviour, so it waits.
+4. **Edge-tilted takeoff (item 9).** Add `air.edgeTakeoffRoll` as in the toe-edge section
+   and ride a toeside pop with a slow pre-rotated 360. Only if that still lacks the lay-out,
+   add a render-only spine-pitch spring in `secondary.ts`.
 
 ## What to tune by feel
 
