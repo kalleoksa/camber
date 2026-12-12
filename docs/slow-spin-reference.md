@@ -199,22 +199,22 @@ replays unchanged (`npm run determinism`: 15/15).
 
 | What | Where | Default |
 | --- | --- | --- |
-| Slow-style preset (items 1, 2, 4, 5, 6, 8). Partial: load it on top, reload the page to go back | `presets/slow-style.json` | — |
+| Slow-style preset (items 1, 4, 6): spin under the tweak, compact air, early open. Partial: load it on top, reload the page to go back | `presets/slow-style.json` | — |
 | Boned tail grab: `tailBone` pose, tailgrab's tweaked sibling (stick model 2) | `poses.ts` `TWEAKED`, `grabs.ts` | — |
 | Its board at full push | `grab.tailBone` (on/off), `grab.tailBonePitch`, `grab.tailBoneRoll` | 1, −1.3, −0.4 |
 | Tail grab's free arm straight out at shoulder height | `poses.ts` `tailgrab` | — |
 | Un-tweak while still holding, slower than the release | `grab.untweakRate` | 7/s (0 = `tweakRecover`) |
-| Board leaves the snow tilted on its edge | `air.edgeTakeoffRoll` | 0.55 rad per unit edge (= `rig.edgeRoll`) |
-| Winding up holds the edge instead of flattening it | `air.windEdgeHold` | 0.75 |
+| Board leaves the snow tilted on its edge, in the sim, so the spin turns about the tilted board. While it is on, render's `rig.takeoffLean` is skipped (it would draw the same bank twice) | `air.edgeTakeoffRoll` | 0.55 rad per unit edge (= `rig.edgeRoll`) |
+
+Already on `main` when this merged, so not duplicated here: the wind-up keeps the edge (`air.windSteer` 0.6, the send flick held by `air.sendHold`), slower tweak (`grab.tweakRate` 4.5, item 2), `rig.carveCrouch` 0.2 (item 8), the arms coming up off the lip (`rig.popArms`, item 5).
 
 Checks: pose gate passes all 9 grabs, held and along the crouch → grab path. The tailgrab →
 tailBone tweak path peaks at 0.99 reach. Outfit clip: tailBone 2.6 cm hip, 0.4 cm below deck
 (`hipX` 0.2; at 0.1 the straight front leg cut 4 cm through the deck).
 
-Probe, toe-edge counter-rotated (frontside) spins on the test slope, before → now: the board
-leaves 16–21° on its toe edge instead of flat, is levelled to 1–2° by touchdown, and every
-landing result is the same. Holding the edge through the wind-up turns the board 1–3.5° more
-before the lip. `npm run spin`'s table is unchanged.
+Probe, toe-edge counter-rotated (frontside) spins on the test slope, roll 0 → 0.55: the board
+leaves 16–20° on its toe edge instead of flat, is levelled to under 2° by touchdown, and every
+landing result is the same.
 
 Not built: the render-only lay-out spring (item 9). Ride the edge tilt first.
 
@@ -229,8 +229,8 @@ and square.
 - `grab.tweakRate` vs `grab.tweakRecover` — the bloom should be slower than the release.
 - `grab.tailBonePitch` with `land.rollClean`: a boned tail still out at contact must bail;
   if it bails when un-tweaked on time, `untweakRate` is too slow, not the landing too strict.
-- `air.windEdgeHold`: high holds the edge (and the carve) up the lip; if winding up pulls
-  you off the kicker's line, lower it. `air.edgeTakeoffRoll` sets how far the tilt goes.
+- `air.edgeTakeoffRoll` sets how far the tilt goes; 0 gives back `main`'s render-only
+  `rig.takeoffLean` (banked for 0.35 s, then level). Compare the two on the same jump.
 
 ## What not to take
 

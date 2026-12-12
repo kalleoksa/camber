@@ -2,13 +2,8 @@
   "air": {
     "extendMultiplier": 0.6
   },
-  "grab": {
-    "tweakRate": 4
-  },
   "rig": {
     "airCrouch": 0.3,
-    "lipSpreadTime": 0.25,
-    "openTime": 0.4,
-    "carveCrouch": 0.16
+    "openTime": 0.4
   }
 }

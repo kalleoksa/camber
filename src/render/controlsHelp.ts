@@ -15,11 +15,11 @@ const ONE_STICK: [string, string, string][] = [
   ['Speed check (board sideways)', 'L2 / LT', 'Shift'],
   ['Crouch, then pop', 'Hold R2 / RT, release', 'Space'],
   ['Wind up a spin', 'While crouching, left stick against the spin', 'A / D'],
-  ['Send the spin', 'At the pop, left stick toward the spin (diagonal: cork)', 'A / D'],
+  ['Send the spin', 'At the pop, left stick toward the spin (diagonal: cork). Let go to centre: a smaller spin', 'A / D'],
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],
   ['Flip', 'At the pop, left stick ↑ / ↓', 'W / S'],
   ['Shifty', 'L1 / R1 alone, in the air', 'Q / E'],
-  ['Grab', 'Hold L1 (left hand) or R1 (right hand) + right stick', 'Q / E + arrows'],
+  ['Grab', 'Hold L1 (front hand) or R1 (back hand) + right stick', 'Q / E + arrows'],
   ['Tweak', 'Push the right stick all the way', '+ Shift'],
   ['Revert', 'Right after landing, flick the right stick the way you were spinning', '← / →'],
   ['Save a sketchy landing', 'Right after landing, push the right stick the way that lines the board up', '← / →'],
@@ -29,6 +29,27 @@ const ONE_STICK: [string, string, string][] = [
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
   ['This sheet', 'Touchpad', 'H'],
 ];
+
+/**
+ * `air.loadToward`: the spin loads the way it goes, so these rows read differently; a row
+ * mapped to null is dropped (the slow pre-rotation is gone — the load is the spin).
+ */
+const LOAD_TOWARD: Record<string, [string, string, string] | null> = {
+  'Wind up a spin': ['Load a spin', 'While crouching, left stick the way you want to spin — longer is more', 'A / D'],
+  'Send the spin': ['Send the spin', 'Let go of R2 / RT — the stick can stay or come back. Pushed the other way at the pop: no spin', 'Space'],
+  'Slow spin (big jumps)': null,
+  'Spin off the other edge': null,
+  Cork: ['Cork', 'Spin loaded: at the pop (or just after) push the left stick ↑ / ↓ too. Let go and it carries round', 'W/S + A/D'],
+};
+const rowsFor = (rows: [string, string, string][]): [string, string, string][] =>
+  params.air.spinModel > 0 && params.air.loadToward > 0
+    ? rows.flatMap((r) => {
+        const k = r[0];
+        if (!(k in LOAD_TOWARD)) return [r];
+        const sub = LOAD_TOWARD[k];
+        return sub ? [sub] : [];
+      })
+    : rows;
 
 /** Two sticks (input.scheme 1): left is the upper body, right the lower body. */
 const TWO_STICK: [string, string, string][] = [
@@ -41,14 +62,16 @@ const TWO_STICK: [string, string, string][] = [
   ['Crouch, then pop', 'Hold R2 / RT, release', 'Space'],
   ['Ollie / nollie', 'Right stick ↓ / ↑ at the pop (ollie is higher)', '↓ / ↑'],
   ['Wind up a spin', 'While crouching, left stick against the spin', 'A / D'],
-  ['Send the spin', 'At the pop, left stick toward the spin', 'A / D'],
+  ['Send the spin', 'At the pop, left stick toward the spin. Let go to centre: a smaller spin', 'A / D'],
+  ['Spin off the other edge', 'Wound up, bring the left stick across before the lip and hold it — the board rolls onto that edge and carves into the spin, which goes further. Then let go of R2 / RT', 'A / D, then Space'],
   ['Slow spin (big jumps)', 'Hold the left stick the way of the spin through the crouch and the pop — let go of R2 only. Diagonal: slow cork', 'hold A / D through Space'],
-  ['Flip', 'At the pop, flick the left stick ↑ / ↓ (a flick — a held tuck pops straight)', 'W / S'],
-  ['Cork', 'At the pop, flick the left stick diagonally', 'W/S + A/D'],
+  ['Wildcat / tamedog', 'At the pop, flick the left stick ↑ / ↓ (a flick — a held tuck pops straight). Hold toward it to keep flipping; let go as it comes round to spot the landing', 'W / S'],
+  ['Barrel roll (heels / toes)', 'Crouch with the left stick centred, then flick it ← / → at the pop — over the heels or toes. Hold toward it to keep flipping; let go as it comes round and you spot the landing', 'A / D at the pop'],
+  ['Cork', 'At the pop, flick the left stick diagonally — let go and it carries round, caught as it comes back', 'W/S + A/D'],
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],
   ['Shifty', 'Right stick ← → in the air, no bumper', '← / →'],
   ['Nose / tail poke', 'Right stick ↑ ↓ in the air, no bumper — bring it back before you land', '↑ / ↓'],
-  ['Grab', 'Hold L1 (left hand) or R1 (right hand) + right stick', 'Q / E + arrows'],
+  ['Grab', 'Hold L1 (front hand) or R1 (back hand) + right stick', 'Q / E + arrows'],
   ['Tweak', 'Push the right stick all the way', '+ Shift'],
   ['Revert', 'Right after landing, flick the right stick the way you were spinning', '← / →'],
   ['Save a sketchy landing', 'Right after landing, push the right stick the way that lines the board up', '← / →'],
@@ -115,7 +138,7 @@ export function createControlsHelp(onChange: (open: boolean) => void, onEdit: ()
     <div id="controls-rows"></div>
     <h2>Grabs — L1 / R1 + right stick</h2>
     ${table(['Stick', 'L1 · left (front) hand', 'R1 · right (back) hand'], GRABS)}
-    <p class="hint">Riding switch nothing mirrors: same buttons, same grab. Click, H, Esc or the touchpad to close.</p>
+    <p class="hint">Riding switch, same buttons give the switch grab (a switch method off the method input). Click, H, Esc or the touchpad to close.</p>
     <p><button id="controls-edit">Edit this park</button> <span class="hint">Tab switches between editing and riding once it's open.</span></p>
   </div>`;
   document.body.appendChild(sheet);
@@ -125,7 +148,7 @@ export function createControlsHelp(onChange: (open: boolean) => void, onEdit: ()
     open = !open;
     // Built on open, so it shows the mapping the sim is on (input.scheme is on the panel).
     const rows = sheet.querySelector('#controls-rows');
-    if (open && rows) rows.innerHTML = table(['', 'Gamepad', 'Keyboard'], params.input.scheme > 0 ? TWO_STICK : ONE_STICK);
+    if (open && rows) rows.innerHTML = table(['', 'Gamepad', 'Keyboard'], rowsFor(params.input.scheme > 0 ? TWO_STICK : ONE_STICK));
     sheet.style.display = open ? 'block' : 'none';
     onChange(open);
   };

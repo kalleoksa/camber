@@ -5,28 +5,59 @@
     <!-- Headless outfit clip check, driven by scripts/clip-check.ts. -->
     <script type="module">
       import * as THREE from 'three';
-      import { blendToGrab, createRig, gripWeight, neutralDrivers } from '/src/render/rig.ts';
+      import { blendToGrab, createRig, gripWeight, legWeight, neutralDrivers } from '/src/render/rig.ts';
       import { ANCHORS } from '/src/render/poses.ts';
-      import { OUTFIT, skirtProfile } from '/src/render/outfit.ts';
-      const SKIRT_WIDTH = OUTFIT.skirtWidth; // the widest way the skirt's lathe is stretched
       import { params } from '/src/sim/params.ts';
 
       const rig = createRig();
       rig.setDressed(true);
       const scene = new THREE.Scene();
       scene.add(rig.root);
-      const profile = skirtProfile(); // [radius, y] from hem (bottom) up
-      const hemY = profile[1][1];
-      const topY = profile[profile.length - 2][1];
-      // Outer radius of the skirt at a lathe height, by linear interpolation up its profile.
-      const skirtR = (y) => {
-        for (let i = 1; i < profile.length - 2; i++) {
-          const [r0, y0] = profile[i];
-          const [r1, y1] = profile[i + 1];
-          if (y >= y0 && y <= y1) return r0 + ((r1 - r0) * (y - y0)) / Math.max(y1 - y0, 1e-6);
+      // The jacket, posed: every vertex where skinning puts it.
+      const coat = rig.fit.jacket;
+      const coatPos = coat.geometry.getAttribute('position');
+      const COLS = coat.geometry.userData.cols; // ringTube: round, plus the seam column
+      const index = coat.geometry.getIndex();
+      const posed = Array.from({ length: coatPos.count }, () => new THREE.Vector3());
+      const restY = (i) => coatPos.getY(i);
+      const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+      function poseCoat() {
+        for (let i = 0; i < coatPos.count; i++) coat.getVertexPosition(i, posed[i]).applyMatrix4(coat.matrixWorld);
+      }
+      // How far a thigh point stands out through the jacket: from the hip joint out to it, where
+      // that line passes through the cloth above the band, how far past. A leg leaving under the
+      // hem crosses nothing. (Nearest-vertex depth read a thigh out in front, under a lifted hem,
+      // as poking through.)
+      const tris = [];
+      for (let f = 0; f < index.count; f += 3) {
+        const a = index.getX(f), b = index.getX(f + 1), c = index.getX(f + 2);
+        if (Math.min(Math.floor(a / COLS), Math.floor(b / COLS), Math.floor(c / COLS)) < 3) continue; // the band's edge
+        if (Math.max(restY(a), restY(b), restY(c)) > 0.3) continue;
+        tris.push(a, b, c);
+      }
+      const dir = new THREE.Vector3(), pv = new THREE.Vector3(), tv = new THREE.Vector3(), qv = new THREE.Vector3();
+      function poke(hip, v) {
+        dir.subVectors(v, hip);
+        const len = dir.length();
+        dir.multiplyScalar(1 / len);
+        let first = Infinity;
+        for (let k = 0; k < tris.length; k += 3) {
+          const p0 = posed[tris[k]], p1 = posed[tris[k + 1]], p2 = posed[tris[k + 2]];
+          e1.subVectors(p1, p0); e2.subVectors(p2, p0);
+          pv.crossVectors(dir, e2);
+          const det = e1.dot(pv);
+          if (Math.abs(det) < 1e-9) continue;
+          tv.subVectors(hip, p0);
+          const uu = tv.dot(pv) / det;
+          if (uu < 0 || uu > 1) continue;
+          qv.crossVectors(tv, e1);
+          const vv = dir.dot(qv) / det;
+          if (vv < 0 || uu + vv > 1) continue;
+          const t = e2.dot(qv) / det;
+          if (t > 0 && t < first) first = t;
         }
-        return 0;
-      };
+        return first < len ? len - first : 0;
+      }
       const DECK_TOP = 0.028; // board local: base 0.015 + thickness 0.013
       const v = new THREE.Vector3();
       const inv = new THREE.Matrix4();
@@ -34,36 +65,33 @@
       function measure(drivers) {
         rig.apply(drivers, params);
         rig.root.updateMatrixWorld(true);
-        const skirt = rig.fit.skirt;
-        inv.copy(skirt.matrixWorld).invert();
+        poseCoat();
         let hip = 0;
         for (const t of rig.fit.thighs) {
+          const hipAt = t.skeleton.bones[0].getWorldPosition(new THREE.Vector3());
           const pos = t.geometry.getAttribute('position');
-          for (let i = 0; i < pos.count; i++) {
+          for (let i = 0; i < pos.count; i += 2) {
             // The upper thigh, hip to past mid-thigh: in a wide stance it is the sides of the
-            // thigh that poke out, not just its top. Further down, a raised knee is meant to come
-            // out from under the hem. The leg is built in metres from the hip.
+            // thigh that poke out, not just its top. The leg is built in metres from the hip.
             if (pos.getY(i) > 0.6 * params.rig.thigh) continue;
-            t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld).applyMatrix4(inv);
-            if (v.y < hemY || v.y > topY) continue;
-            // Lathe space is unscaled inside the skirt's matrix, so the radius compares
-            // directly; the poke is scaled back to metres by the skirt's width.
-            const over = Math.hypot(v.x, v.z) - skirtR(v.y);
-            if (over > hip) { hip = over; window.__hipAt = [v.x.toFixed(3), v.y.toFixed(3), v.z.toFixed(3), skirtR(v.y).toFixed(3)]; }
+            t.getVertexPosition(i, v).applyMatrix4(t.matrixWorld);
+            const over = poke(hipAt, v);
+            if (over > hip) hip = over;
           }
         }
         inv.copy(rig.board.matrixWorld).invert();
         let deck = 0;
-        for (const s of [...rig.fit.thighs, ...rig.fit.shins]) { // the whole leg and the cuffs
+        const legs = [...rig.fit.thighs, ...rig.fit.shins];
+        for (const [li, s] of legs.entries()) { // the whole leg and the cuffs
           const pos = s.geometry.getAttribute('position');
           for (let i = 0; i < pos.count; i++) {
             s.getVertexPosition(i, v).applyMatrix4(s.matrixWorld).applyMatrix4(inv);
             if (Math.abs(v.x) > 0.15 || Math.abs(v.z) > 0.8) continue; // off the board: nothing to cut
             const below = DECK_TOP - v.y;
-            if (below > deck) { deck = below; window.__worst = [s.name, pos.getY(i).toFixed(3), v.y.toFixed(3)]; }
+            if (below > deck) { deck = below; window.__worst = [['thighF', 'thighB', 'shinF', 'shinB'][li] ?? s.name, pos.getY(i).toFixed(3), v.y.toFixed(3)]; }
           }
         }
-        return { hip: hip * SKIRT_WIDTH, hipAt: window.__hipAt, deck, worst: deck > 0 ? window.__worst : null }; // ×skirtWidth: the widest way the lathe is stretched
+        return { hip, deck, worst: deck > 0 ? window.__worst : null };
       }
 
       const rows = [];
@@ -76,16 +104,18 @@
       for (const name of ['indy', 'mute', 'melon', 'method', 'stalefish', 'japan', 'nosegrab', 'tailgrab']) {
         const a = ANCHORS[name];
         if (!a) continue;
-        let hip = 0, deck = 0, at = 0;
+        let hip = 0, deck = 0, at = 0, deckAt = 0, worst = null;
         for (let b = 0; b <= 1.0001; b += 0.05) {
-          blendToGrab(d, crouch, a, b, gripWeight(b, params.grab.gripDelay));
+          blendToGrab(d, crouch, a, b, gripWeight(b, params.grab.gripDelay), legWeight(b, params.grab.legLead));
           const m = measure(d);
           if (m.hip > hip) { hip = m.hip; at = b; }
-          if (m.deck > deck) deck = m.deck;
+          if (m.deck > deck) { deck = m.deck; deckAt = b; worst = m.worst; }
         }
-        rows.push({ pose: `${name} path`, hip, deck, at });
+        rows.push({ pose: `${name} path`, hip, deck, at, deckAt, worst });
       }
       window.__rows = rows;
+      // For tuning from a script: one anchor, some drivers overridden, measured as above.
+      window.__measure = (name, over) => measure({ ...ANCHORS[name], ...over });
       window.__done = true;
     </script>
   </body>

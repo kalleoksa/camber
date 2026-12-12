@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { createContact, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
+import { demField } from '../sim/dem.ts';
+import { params } from '../sim/params.ts';
+import { rockAt } from '../sim/rock.ts';
+import { createContact, groomedAt, type SlopeConfig, type Terrain } from '../sim/terrain.ts';
 
 /**
  * The terrain as chunks, each drawn at the detail its distance from the camera needs: fine near
@@ -27,17 +30,17 @@ export type TerrainMesh = {
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
 
 const CHUNK = 64; // m
-const CELLS = [0.5, 1.25, 3]; // m per level, finest first
-const NEAR = [90, 220]; // m from the camera within which level 0, then 1, is wanted
+const CELLS = [0.5, 1.25, 3, 8]; // m per level, finest first; the last only off the park, on the mountain round it
+const NEAR = [90, 220, 500]; // m from the camera within which level 0, 1, then 2 is wanted
 const DROP = 260; // m beyond which a fine (level 0) chunk is freed
 const SKIRT = 1.5; // m the skirt hangs below a chunk's edge
 const RUN_OUT = 20; // m of terrain above the start (z > 0)
-
 type Chunk = {
   x0: number;
   z0: number; // the chunk's uphill edge (larger z)
   cx: number;
   cz: number;
+  coarse: number; // the coarsest level it is drawn at
   levels: (THREE.Mesh | undefined)[];
   shown: THREE.Mesh | undefined;
   building: { level: number; rows: Generator<void, THREE.Mesh, void> } | undefined;
@@ -50,14 +53,38 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
   const group = new THREE.Group();
   const contact = createContact();
   const chunks: Chunk[] = [];
-  const zTop = RUN_OUT;
-  const zBottom = -cfg.length - RUN_OUT;
+  // The park, or the whole mountain round it when the ground goes on past it (FieldConfig.around).
+  const around = cfg.field?.around ? demField(cfg.field.around) : undefined;
+  const half = cfg.width / 2;
+  const zTop = around ? around.z0 - around.cell : RUN_OUT;
+  const zBottom = around ? around.z0 - (around.rows - 2) * around.cell : -cfg.length - RUN_OUT;
+  const xStart = around ? around.x0 + around.cell : -half;
+  const xEnd = around ? around.x0 + (around.cols - 2) * around.cell : half;
+  const last = CELLS.length - 1;
+
+  // What the snow is like, per vertex (the `ground` attribute: rock, groomed), from the ground
+  // under the features — a kicker's face is snow however steep. Generated ground is all groomed
+  // piste; on real ground, the park's own ground file is groomed and the mountain round it
+  // untracked (a backcountry zone: all of it), and its steep faces show rock.
+  const dem = cfg.field?.dem ? demField(cfg.field.dem) : undefined;
+  const untracked = cfg.field?.untracked === true;
+  const groundAt = (x: number, z: number, out: Float32Array, k: number): void => {
+    if (!dem) {
+      out[k * 2] = 0;
+      out[k * 2 + 1] = 1;
+      return;
+    }
+    const groomed = untracked ? 0 : around ? groomedAt(dem, x, z) : 1; // as the sim rides it
+    // Rock by the sim's own rule (rock.ts), so what is drawn as rock is what can't be ridden.
+    out[k * 2] = terrain.field ? rockAt(terrain.field, x, z, params) * (1 - groomed) : 0;
+    out[k * 2 + 1] = groomed;
+  };
   for (let z0 = zTop; z0 > zBottom; z0 -= CHUNK) {
-    for (let x0 = -cfg.width / 2; x0 < cfg.width / 2; x0 += CHUNK) {
-      chunks.push({ x0, z0, cx: x0 + CHUNK / 2, cz: z0 - CHUNK / 2, levels: [], shown: undefined, building: undefined, stale: false });
+    for (let x0 = xStart; x0 < xEnd; x0 += CHUNK) {
+      const off = x0 + CHUNK <= -half || x0 >= half || z0 - CHUNK >= RUN_OUT || z0 <= -cfg.length - RUN_OUT;
+      chunks.push({ x0, z0, cx: x0 + CHUNK / 2, cz: z0 - CHUNK / 2, coarse: off ? last : last - 1, levels: [], shown: undefined, building: undefined, stale: false });
     }
   }
-  const xEnd = cfg.width / 2;
 
   /** One chunk at one level, yielding after each row so the caller can stop on its budget. */
   function* build(c: Chunk, level: number): Generator<void, THREE.Mesh, void> {
@@ -73,6 +100,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     const pos = new Float32Array(count * 3);
     const nor = new Float32Array(count * 3);
     const uv = new Float32Array(count * 2);
+    const ground = new Float32Array(count * 2);
     for (let j = 0; j < rows; j++) {
       const z = c.z0 - (d * j) / nz;
       for (let i = 0; i < cols; i++) {
@@ -89,6 +117,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
         nor[k * 3 + 2] = contact.normal.z;
         uv[k * 2] = x / 4; // one texture tile per 4 m, whatever the detail
         uv[k * 2 + 1] = z / 4;
+        groundAt(x, z, ground, k);
       }
       yield;
     }
@@ -117,6 +146,8 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
       nor[k * 3 + 2] = nor[v * 3 + 2] ?? 0;
       uv[k * 2] = uv[v * 2] ?? 0;
       uv[k * 2 + 1] = uv[v * 2 + 1] ?? 0;
+      ground[k * 2] = ground[v * 2] ?? 0;
+      ground[k * 2 + 1] = ground[v * 2 + 1] ?? 1;
     });
     for (let n = 0; n < border.length; n++) {
       const a = border[n] ?? 0;
@@ -129,10 +160,12 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.setAttribute('ground', new THREE.BufferAttribute(ground, 2));
     geometry.setIndex(index);
     geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;
+    mesh.castShadow = true; // lips, rolls and ridges shade the snow below them
     return mesh;
   }
 
@@ -146,8 +179,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     }
   };
   // The coarsest level everywhere, now: nothing is ever missing.
-  const coarse = CELLS.length - 1;
-  for (const c of chunks) finish(c, coarse, build(c, coarse));
+  for (const c of chunks) finish(c, c.coarse, build(c, c.coarse));
 
   const show = (c: Chunk, mesh: THREE.Mesh | undefined): void => {
     if (c.shown === mesh) return;
@@ -157,7 +189,8 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
   };
   const want = (c: Chunk, camera: THREE.Vector3): number => {
     const d = Math.hypot(c.cx - camera.x, c.cz - camera.z);
-    return d < (NEAR[0] ?? 90) ? 0 : d < (NEAR[1] ?? 220) ? 1 : coarse;
+    const l = d < (NEAR[0] ?? 90) ? 0 : d < (NEAR[1] ?? 220) ? 1 : d < (NEAR[2] ?? 500) ? 2 : last;
+    return Math.min(l, c.coarse);
   };
 
   return {
@@ -183,7 +216,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
         }
         // Show the finest built at or coarser than what's wanted.
         let shown: THREE.Mesh | undefined;
-        for (let l = level; l <= coarse && !shown; l++) shown = c.levels[l];
+        for (let l = level; l <= c.coarse && !shown; l++) shown = c.levels[l];
         if (c.stale) {
           if (!c.levels[level]) continue; // the old mesh until the wanted detail is rebuilt
           c.shown?.geometry.dispose();
@@ -206,7 +239,7 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
         c.levels = [];
         c.building = undefined;
         if (c.shown) c.stale = true;
-        finish(c, coarse, build(c, coarse));
+        finish(c, c.coarse, build(c, c.coarse));
       }
     },
     dispose() {

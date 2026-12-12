@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { params as defaults, type Params } from '../sim/params.ts';
 import { aimShaft, BOARD, createBinding, createDeck, NOSE_END, rise, TAIL_END } from './board.ts';
 import { dress, SPINE_CURL_AT, type Outfit } from './outfit.ts';
-import { outlineAll } from './toon.ts';
 
 /**
  * The rider, inverted from a normal character rig (design §7.1): the feet are bolted to
@@ -226,6 +225,14 @@ export function blendDrivers(out: RigDrivers, from: RigDrivers, to: RigDrivers, 
   }
 }
 
+/** Grab drivers that come in on the legs' ramp (`grab.legLead`): crouch, hips, knees, board. */
+export const LEG_KEYS: readonly (keyof RigDrivers)[] = ['hipX', 'hipY', 'hipZ', 'hipYaw', 'hipRoll', 'pelvisPitch', 'kneeSplay', 'stanceScale', 'boardPitch', 'tweakRoll'];
+
+/** Legs' weight for a grab blend at raw (uneased) progress `x`, legs fully in by `lead`. */
+export function legWeight(x: number, lead: number): number {
+  return smoothstep(lead > 0 && lead < 1 ? x / lead : x);
+}
+
 /** Ease so the extremes settle instead of arriving at full speed. */
 export function smoothstep(t: number): number {
   const x = Math.min(Math.max(t, 0), 1);
@@ -243,6 +250,10 @@ export function smoothstep(t: number): number {
  *
  * Delaying the grip fixes it because it is also what actually happens: you get your body
  * where it needs to be, and only then does the hand close on the board.
+ *
+ * Within the body the legs lead (`legs`, from `grab.legLead`): the knees pull the board up
+ * to the hand, then the chest folds to it. With the board coming up early the hand can
+ * commit early too, which is what lets `gripDelay` sit low without over-reaching.
  */
 export function blendToGrab(
   out: RigDrivers,
@@ -250,8 +261,10 @@ export function blendToGrab(
   to: RigDrivers,
   body: number,
   grip: number,
+  legs = body,
 ): void {
   blendDrivers(out, from, to, body);
+  for (const k of LEG_KEYS) out[k] = from[k] + (to[k] - from[k]) * legs;
   out.frontGrip = from.frontGrip + (to.frontGrip - from.frontGrip) * grip;
   out.backGrip = from.backGrip + (to.backGrip - from.backGrip) * grip;
 }
@@ -264,6 +277,8 @@ export function gripWeight(body: number, delay: number): number {
 
 /** Tip distance from the stance centre, for pinning a pressed tip. The drawn board (board.ts). */
 export const BOARD_HALF = BOARD.length / 2;
+/** m above the deck the ankle sits, where the shin meets the boot bolted into the binding. */
+export const ANKLE_HEIGHT = 0.09;
 // Grab geometry stays at the board the anchors were authored on (1.55 m, 0.29 m at the
 // edges), so resizing the drawn board doesn't move a single hand.
 const GRAB_HALF = 0.775;
@@ -271,6 +286,8 @@ const EDGE_X = 0.145; // m, the edge the hand wraps
 
 /** Fraction of `t` at each end over which the two edge splines converge on the tip. */
 const TIP_TAPER = 0.15;
+/** Fraction of `t` at each end over which the edge offset closes onto the centre line. */
+const TIP_NARROW = 0.06;
 
 /**
  * A grab is a coordinate on the board, not one of eight buttons (§7.3). `edge` picks
@@ -283,19 +300,25 @@ const TIP_TAPER = 0.15;
  * approaches 0 or 1, which is what makes a tailgrab and a nosegrab expressible at all.
  *
  * The taper only bites over the outer 15%, so every grab between the bindings — indy, mute,
- * melon, method, stalefish, japan — sits at exactly the width it did before.
+ * melon, method, stalefish, japan — sits at exactly the width it did before. The width
+ * closes over the outer 6% only: the drawn board keeps its full width to within ~10 cm of
+ * the tip, and narrowing it over the whole 15% put a seatbelt's mitt inside the deck.
  */
-export function edgePoint(out: THREE.Vector3, edge: number, t: number): THREE.Vector3 {
+export function edgePoint(out: THREE.Vector3, edge: number, t: number, gripOut = 0): THREE.Vector3 {
   const fromTip = Math.min(t, 1 - t);
   const taper = Math.min(Math.max(fromTip / TIP_TAPER, 0), 1);
+  const narrow = Math.min(Math.max(fromTip / TIP_NARROW, 0), 1);
   // Over the same outer 15% the point runs on out to the drawn board's tip and up its kick,
   // so a nose or tail grab holds the actual end of the board — the 1.55 m grab board stopped
   // 9 cm short of the 1.62 m one drawn. Between the bindings nothing moves.
   const z0 = (t * 2 - 1) * (GRAB_HALF - 0.06);
-  const tip = t >= 0.5 ? NOSE_END - TIP_HOLD : TAIL_END + TIP_HOLD;
+  // `gripOut` (the hand target only) pushes the point past the edge and the tip, so the mitt
+  // wraps the board instead of sitting half inside it. The pivots keep the board's own point.
+  const hold = TIP_HOLD - gripOut;
+  const tip = t >= 0.5 ? NOSE_END - hold : TAIL_END + hold;
   const z = z0 + (1 - taper) * (tip - z0);
   // state.edge is + for toe, and the toe side is board-local −X.
-  out.set(-edge * EDGE_X * taper, 0.035 + (1 - taper) * rise(z), z);
+  out.set(-edge * (EDGE_X + gripOut) * narrow, 0.035 + (1 - taper) * rise(z), z);
   return out;
 }
 
@@ -458,6 +481,224 @@ function solveArmFK(
  * Analytic two-bone IK, law of cosines (§7.5). Twenty lines, no CCD, no FABRIK. Writes
  * the middle joint into `outJoint`; the chain reaches as far as it can and no further.
  */
+type LegSeg = readonly [THREE.Vector3, THREE.Vector3, 'thighRadius' | 'shinRadius' | 'hipsRadius'];
+const onArm = new THREE.Vector3();
+const onLeg = new THREE.Vector3();
+const segU = new THREE.Vector3();
+const segV = new THREE.Vector3();
+const segW = new THREE.Vector3();
+const elbowPush = new THREE.Vector3();
+const handPush = new THREE.Vector3();
+const clearPole = new THREE.Vector3();
+
+/** Closest points of segments p1q1 and p2q2 into `onArm` and `onLeg`; their distance. */
+function closestSegments(p1: THREE.Vector3, q1: THREE.Vector3, p2: THREE.Vector3, q2: THREE.Vector3): number {
+  segU.subVectors(q1, p1);
+  segV.subVectors(q2, p2);
+  segW.subVectors(p1, p2);
+  const a = segU.dot(segU);
+  const e = segV.dot(segV);
+  const f = segV.dot(segW);
+  let s = 0;
+  let t = 0;
+  if (a < 1e-9) t = e < 1e-9 ? 0 : Math.min(1, Math.max(0, f / e));
+  else {
+    const c = segU.dot(segW);
+    if (e < 1e-9) s = Math.min(1, Math.max(0, -c / a));
+    else {
+      const b = segU.dot(segV);
+      const den = a * e - b * b;
+      s = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) {
+        t = 0;
+        s = Math.min(1, Math.max(0, -c / a));
+      } else if (t > 1) {
+        t = 1;
+        s = Math.min(1, Math.max(0, (b - c) / a));
+      }
+    }
+  }
+  onArm.copy(p1).addScaledVector(segU, s);
+  onLeg.copy(p2).addScaledVector(segV, t);
+  return onArm.distanceTo(onLeg);
+}
+
+/**
+ * Keeps the arm out of the legs, the hips and the board. Where the upper arm or forearm sinks into a thigh or shin
+ * (the forearm also into the lower torso)
+ * (dressed radii, `rig.*Radius`), the elbow and the hand are pushed out along the contact
+ * normal and the arm re-solved, a few passes. So a hand on its way to the board goes round a knee instead
+ * of through it. The elbow is free and goes the whole way; the hand only by what it isn't
+ * yet holding (1 − grip), so a held grab stays exactly on its point.
+ *
+ * The board: an arm segment crossing the deck inside its outline has its lower end moved out,
+ * up over the deck or out past the edge, whichever is nearer — a hand comes round the edge
+ * to a grab instead of up through the base. The same for a mitt sitting in the deck.
+ */
+function clearArm(legSegs: readonly LegSeg[], board: THREE.Object3D, chestQuat: THREE.Quaternion, shoulder: THREE.Vector3, elbow: THREE.Vector3, hand: THREE.Vector3, grip: number, r: Params['rig']): void {
+  bendOf(bend0, shoulder, elbow, hand);
+  const twistCap = Math.max(Math.abs(elbowTwist(chestQuat, shoulder, elbow, hand)), r.armTwistMax);
+  for (let pass = 0; pass < 8; pass++) {
+    elbowPush.set(0, 0, 0);
+    handPush.set(0, 0, 0);
+    for (const [p, q, radius] of legSegs) {
+      const need = r.armRadius + r[radius];
+      // Forearm: shared between the elbow and the hand by where along it the contact is.
+      let d = closestSegments(elbow, hand, p, q);
+      if (d < need && d > 1e-6) {
+        const s = onArm.distanceTo(elbow) / Math.max(elbow.distanceTo(hand), 1e-6);
+        const k = ((need - d) / d) * r.armClear;
+        // The hand goes the whole way, so a straight arm swings off the leg from the shoulder.
+        elbowPush.addScaledVector(segW.subVectors(onArm, onLeg), k * (1 - s));
+        handPush.addScaledVector(segW, k);
+      }
+      // The upper arm hangs from the torso: only the forearm is kept out of it.
+      if (radius === 'hipsRadius') continue;
+      d = closestSegments(shoulder, elbow, p, q);
+      if (d < need && d > 1e-6) {
+        const s = onArm.distanceTo(shoulder) / Math.max(shoulder.distanceTo(elbow), 1e-6);
+        const k = ((need - d) / d) * r.armClear * s;
+        elbowPush.addScaledVector(segW.subVectors(onArm, onLeg), k);
+        handPush.addScaledVector(segW, k);
+      }
+    }
+    if (r.armClear > 0) {
+      boardInv.copy(board.quaternion).invert();
+      localOf(locS, shoulder, board);
+      localOf(locE, elbow, board);
+      localOf(locH, hand, board);
+      if (locS.y > DECK_Y) {
+        // Upper arm through the deck: the elbow out, the forearm carried with it.
+        if (deckCross(locS, locE)) {
+          outOfDeck(boardPush, locS, locE);
+          boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear);
+          elbowPush.add(boardPush);
+          handPush.add(boardPush);
+        } else if (deckCross(locE, locH)) {
+          outOfDeck(boardPush, locE, locH);
+          handPush.add(boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear));
+        } else if (inDeck(locH)) {
+          // The least move out: off the face it is resting on, or past the edge. Always the
+          // edge sent a mitt grazing the deck mid-board 15 cm sideways, and one a millimetre
+          // higher not at all — the hand jumped between the two on the way in and out.
+          const up = DECK_HAND_Y - Math.abs(locH.y - DECK_Y);
+          const side = DECK_HALF_W + DECK_CLEAR - Math.abs(locH.x);
+          if (up <= side) boardPush.set(0, locH.y >= DECK_Y ? up : -up, 0);
+          else boardPush.set(locH.x >= 0 ? side : -side, 0, 0);
+          handPush.add(boardPush.applyQuaternion(board.quaternion).multiplyScalar(r.armClear));
+        }
+      }
+    }
+    if (elbowPush.lengthSq() < 1e-8 && handPush.lengthSq() < 1e-8) return;
+    hand.addScaledVector(handPush, 1 - grip);
+    // Pushed, the hand still can't go further than the arm reaches.
+    segW.subVectors(hand, shoulder);
+    const reach = r.upperArm + r.forearm;
+    if (segW.length() > reach) hand.copy(shoulder).addScaledVector(segW, reach / segW.length());
+    clearPole.copy(elbow).add(elbowPush);
+    // The elbow may swing round the leg, never over to the other side of the arm: past
+    // `armClearTurn` from where it started it would be breaking backward.
+    bendOf(clearPole, shoulder, clearPole, hand);
+    const cos = clearPole.dot(bend0);
+    const max = Math.cos(r.armClearTurn);
+    if (bend0.lengthSq() > 0.5 && cos < max) {
+      // Rotate bend0 toward the pushed direction by exactly the limit, about the chord.
+      segU.subVectors(hand, shoulder).normalize();
+      segV.crossVectors(bend0, clearPole);
+      clearPole.copy(bend0).applyAxisAngle(segU, segV.dot(segU) >= 0 ? r.armClearTurn : -r.armClearTurn);
+    }
+    elbowWas.copy(elbow);
+    solveTwoBone(elbow, shoulder, hand, r.upperArm, r.forearm, clearPole);
+    // Never by twisting the upper arm past what a shoulder does (or further than it already
+    // was): then the elbow keeps its side and only the hand moves.
+    if (Math.abs(elbowTwist(chestQuat, shoulder, elbow, hand)) > twistCap) {
+      clearPole.subVectors(elbowWas, shoulder);
+      solveTwoBone(elbow, shoulder, hand, r.upperArm, r.forearm, clearPole);
+    }
+  }
+}
+
+const elbowWas = new THREE.Vector3();
+const twUp = new THREE.Vector3();
+const twAxis = new THREE.Vector3();
+const twBack = new THREE.Vector3();
+const twDir = new THREE.Vector3();
+const twQ = new THREE.Quaternion();
+/**
+ * rad the upper arm is twisted to put the elbow where it is: the elbow's bend direction
+ * against where it points with no twist (the hanging arm's, carried up the shortest arc), in
+ * the chest's frame. 0 for an arm too straight to have a bend direction. grab-path.html's
+ * elbow column, the same rule.
+ */
+function elbowTwist(chestQuat: THREE.Quaternion, shoulder: THREE.Vector3, elbow: THREE.Vector3, hand: THREE.Vector3): number {
+  twAxis.subVectors(elbow, shoulder).normalize();
+  twDir.subVectors(hand, elbow).normalize();
+  if (twDir.dot(twAxis) > Math.cos(0.44)) return 0;
+  twUp.set(0, -1, 0).applyQuaternion(chestQuat);
+  twQ.setFromUnitVectors(twUp, twAxis);
+  // Hanging, the elbow points back — away from the toe side, chest +X.
+  twBack.set(1, 0, 0).applyQuaternion(chestQuat).applyQuaternion(twQ);
+  twBack.addScaledVector(twAxis, -twBack.dot(twAxis)).normalize();
+  bendOf(twDir, shoulder, elbow, hand);
+  return Math.atan2(twUp.crossVectors(twBack, twDir).dot(twAxis), twBack.dot(twDir));
+}
+
+const bend0 = new THREE.Vector3();
+const locS = new THREE.Vector3();
+const locE = new THREE.Vector3();
+const locH = new THREE.Vector3();
+const boardPush = new THREE.Vector3();
+const boardInv = new THREE.Quaternion();
+/** The deck as the arm sees it, board-local m: top face, half-width, half-length, clearance. */
+const DECK_Y = 0.02;
+const DECK_HALF_W = 0.14;
+const DECK_HALF_L = 0.78;
+const DECK_CLEAR = 0.04;
+/** m, mitt centre to the deck's mid-plane: the mitt's 4 cm plus half the 13 mm deck. */
+const DECK_HAND_Y = 0.047;
+function localOf(out: THREE.Vector3, p: THREE.Vector3, board: THREE.Object3D): void {
+  out.subVectors(p, board.position).applyQuaternion(boardInv);
+}
+/** Segment a→b passes through the deck plane inside the board's outline. */
+function deckCross(a: THREE.Vector3, b: THREE.Vector3): boolean {
+  const ya = a.y - DECK_Y;
+  const yb = b.y - DECK_Y;
+  if (ya * yb >= 0) return false;
+  const k = ya / (ya - yb);
+  return Math.abs(a.x + (b.x - a.x) * k) < DECK_HALF_W && Math.abs(a.z + (b.z - a.z) * k) < DECK_HALF_L;
+}
+/** A hand point sunk in the deck, short of wrapping its edge. */
+function inDeck(p: THREE.Vector3): boolean {
+  return Math.abs(p.y - DECK_Y) < DECK_HAND_Y && Math.abs(p.x) < DECK_HALF_W + DECK_CLEAR && Math.abs(p.z) < DECK_HALF_L;
+}
+/**
+ * Board-local push for `b`, the lower end of a segment from `a` through the deck, that takes
+ * it clear: lift `b` back over the deck, or slide it until the crossing passes outside the
+ * edge or the tip — whichever is the least move. A crossing a fraction `k` down the segment
+ * moves only `k` as far as `b` does.
+ */
+function outOfDeck(out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): void {
+  const ya = a.y - DECK_Y;
+  const k = Math.max(ya / (ya - (b.y - DECK_Y)), 0.2);
+  const cx = a.x + (b.x - a.x) * k;
+  const cz = a.z + (b.z - a.z) * k;
+  const up = DECK_Y + DECK_CLEAR - b.y;
+  const side = (DECK_HALF_W + DECK_CLEAR - Math.abs(cx)) / k;
+  const end = (DECK_HALF_L + DECK_CLEAR - Math.abs(cz)) / k;
+  if (up <= side && up <= end) out.set(0, up, 0);
+  else if (side <= end) out.set(cx >= 0 ? side : -side, 0, 0);
+  else out.set(0, 0, cz >= 0 ? end : -end);
+}
+/** Unit direction `mid` sits off the root→end chord (zero if on it), into `out`. */
+function bendOf(out: THREE.Vector3, root: THREE.Vector3, mid: THREE.Vector3, end: THREE.Vector3): void {
+  segU.subVectors(end, root).normalize();
+  out.subVectors(mid, root);
+  out.addScaledVector(segU, -out.dot(segU));
+  if (out.lengthSq() > 1e-10) out.normalize();
+  else out.set(0, 0, 0);
+}
+
 export function solveTwoBone(
   outJoint: THREE.Vector3,
   root: THREE.Vector3,
@@ -492,6 +733,13 @@ export function solveTwoBone(
 export type Rig = {
   root: THREE.Group;
   board: THREE.Group;
+  /**
+   * Per arm: its elbow pole was mirrored by the gripping rule (−pole) while the arm may
+   * still be free. The free-arm bend then needs π more to be the true mirror (π − pole), so
+   * one pole number mirrors right in both roles all the way through a switch grab's reach.
+   * Set by the scene per frame; pose mode leaves it off.
+   */
+  poleFlip: { front: boolean; back: boolean };
   /** Shoulder-to-hand distance over arm reach. Above 1 means the arm is coming up short. */
   strain: { front: number; back: number };
   /**
@@ -511,6 +759,8 @@ export type Rig = {
   elbowAt: { front: THREE.Vector3; back: THREE.Vector3 };
   /** Spine direction, hips to shoulders. The frame board attitude should be measured in. */
   torsoAxis: THREE.Vector3;
+  /** Joint positions in the root's frame after `apply`: a diagnostic for the grab-path check (scripts/grab-path.ts). */
+  joints: RigJoints;
   /** Foot separation the leg solve produced. A diagnostic — the board is derived from it. */
   readonly stance: number;
   apply(drivers: RigDrivers, params: Params): void;
@@ -519,6 +769,11 @@ export type Rig = {
    * binding — the tail pushed round, as in a speed check. Set before `apply`.
    */
   shiftPivot: number;
+  /**
+   * rad the board is rolled about its own length under the body, + toe edge down: the edge
+   * the feet have set, ahead of (or past) the body's lean. Set before `apply`.
+   */
+  edgeTip: number;
   /** Dressed rider (outfit.ts) or the bare segments the poses were authored on. */
   setDressed(on: boolean): void;
   /** Pivots the cloth springs turn (9c): the jacket skirt at the waist, the hood at the neck. */
@@ -526,6 +781,11 @@ export type Rig = {
   /** Outfit pieces the clip check measures (scripts/clip-check.ts). */
   fit: Outfit['fit'];
 };
+
+export type RigJoints = Record<
+  'hip' | 'hipF' | 'hipB' | 'kneeF' | 'kneeB' | 'footF' | 'footB' | 'midBack' | 'chest' | 'head' | 'shoulderF' | 'shoulderB' | 'handF' | 'handB',
+  THREE.Vector3
+>;
 
 const pivotAt = new THREE.Vector3();
 const pivotMoved = new THREE.Vector3();
@@ -537,6 +797,9 @@ const MITT = 0x1b3f8f;
 const SHORT = 0xff2d2d;
 /** Valid, but at full extension — no elbow room left, so no arm routing. */
 const SNUG = 0xffa524;
+
+/** Hip joints out from the pelvis centre, as a fraction of half the stance. */
+const HIP_SPREAD = 0.42;
 
 export function createRig(): Rig {
   const root = new THREE.Group();
@@ -622,10 +885,6 @@ export function createRig(): Rig {
     { pelvis, torso, chest, head, thighs: [thighL, thighR], shins: [shinL, shinR], upperArms: [armLU, armRU], forearms: [armLL, armRL], mitts: [mittF, mittB], bootShafts: [bindF.shaft, bindB.shaft] },
     defaults.rig,
   );
-  // Toon outlines on everything dressed and on the board and bindings; the bare segments
-  // keep their plain look, since they are the authoring view.
-  outlineAll(board);
-  for (const piece of outfit.pieces) outlineAll(piece);
   // Hiding a segment's material, not the mesh, keeps its outfit children drawn.
   const bare = [pelvis, torso, chest, head, visor, thighL, shinL, thighR, shinR, armLU, armLL, armRU, armRL, mittF, mittB];
 
@@ -668,20 +927,36 @@ export function createRig(): Rig {
   const legSpan = { front: 0, back: 0 };
   const elbowAt = { front: new THREE.Vector3(), back: new THREE.Vector3() };
   const torsoAxis = new THREE.Vector3(0, 1, 0);
+  const v3 = (): THREE.Vector3 => new THREE.Vector3();
+  const joints: RigJoints = {
+    hip: v3(), hipF: v3(), hipB: v3(), kneeF: v3(), kneeB: v3(), footF: v3(), footB: v3(), midBack: v3(),
+    chest: v3(), head: v3(), shoulderF: v3(), shoulderB: v3(), handF: v3(), handB: v3(),
+  };
   const kneeF = new THREE.Vector3();
   const kneeB = new THREE.Vector3();
+  const legSegs: readonly LegSeg[] = [
+    [hipL, kneeF, 'thighRadius'],
+    [kneeF, footF, 'shinRadius'],
+    [hipR, kneeB, 'thighRadius'],
+    [kneeB, footB, 'shinRadius'],
+    // Lower torso: a hand reaching down between the knees goes round the belly, not through it.
+    [hipCentre, midBack, 'hipsRadius'],
+  ];
   const boardLong = new THREE.Vector3();
   let effectiveStance = 0;
 
   const rig: Rig = {
     shiftPivot: 0,
+    edgeTip: 0,
     root,
     board,
     strain,
     shortfall,
     legSpan,
     elbowAt,
+    poleFlip: { front: false, back: false },
     torsoAxis,
+    joints,
     showReach(on: boolean): void {
       reachOverlay = on;
       if (!on) {
@@ -743,15 +1018,22 @@ export function createRig(): Rig {
       if (d.shifty !== 0) {
         tmpQuat.setFromAxisAngle(yAxis, d.shifty);
         // About the front binding when the tail is pushed round: hold that binding where it was.
-        if (rig.shiftPivot > 0) pivotAt.set(0, 0.09, halfStance).applyQuaternion(board.quaternion).add(board.position);
+        if (rig.shiftPivot > 0) pivotAt.set(BOARD.bootSetback, ANKLE_HEIGHT, halfStance).applyQuaternion(board.quaternion).add(board.position);
         board.quaternion.premultiply(tmpQuat);
         board.position.applyQuaternion(tmpQuat);
         if (rig.shiftPivot > 0) board.position.addScaledVector(pivotAt.sub(pivotMoved.copy(pivotAt).applyQuaternion(tmpQuat)), rig.shiftPivot);
       }
 
+      // The edge the feet have set: the board rolled about its own length, where it now lies.
+      if (rig.edgeTip !== 0) {
+        boardLong.set(0, 0, 1);
+        tmpQuat.setFromAxisAngle(boardLong, rig.edgeTip);
+        board.quaternion.multiply(tmpQuat);
+      }
+
       // 1. Feet, bolted to the bindings, following the board.
-      footF.set(0, 0.09, halfStance);
-      footB.set(0, 0.09, -halfStance);
+      footF.set(BOARD.bootSetback, ANKLE_HEIGHT, halfStance);
+      footB.set(BOARD.bootSetback, ANKLE_HEIGHT, -halfStance);
       bootF.position.copy(footF);
       bootB.position.copy(footB);
       footF.applyQuaternion(board.quaternion).add(board.position);
@@ -768,8 +1050,8 @@ export function createRig(): Rig {
       hipQuat.multiply(tmpQuat);
       pelvis.position.copy(hipCentre);
       pelvis.quaternion.copy(hipQuat);
-      hipL.set(0, 0, halfStance * 0.42).applyQuaternion(hipQuat).add(hipCentre);
-      hipR.set(0, 0, -halfStance * 0.42).applyQuaternion(hipQuat).add(hipCentre);
+      hipL.set(0, 0, halfStance * HIP_SPREAD).applyQuaternion(hipQuat).add(hipCentre);
+      hipR.set(0, 0, -halfStance * HIP_SPREAD).applyQuaternion(hipQuat).add(hipCentre);
       // A leg can't stretch: if a binding is out of reach — a board tweaked hard about the
       // hand swings one end away — the body comes down to it, rather than the shin stopping
       // short of the boot. Twice, so pulling toward one foot can't leave the other out.
@@ -821,7 +1103,23 @@ export function createRig(): Rig {
       tmpQuat.setFromAxisAngle(zAxis, d.headPitch);
       head.quaternion.multiply(tmpQuat);
 
-      // 5. Arms. `reach` stays an output and a validity test: above 1.0 the hand cannot touch
+      // 5. Legs, hips to the bolted feet — before the arms, which keep clear of them. Knee bend emerges from where the pelvis ended
+      // up (§7.8); `kneeSplay` only picks which way it breaks — past π/2 the pole's X goes
+      // positive and the knees break backward toward the heel side, which a method needs.
+      legSpan.front = hipL.distanceTo(footF);
+      legSpan.back = hipR.distanceTo(footB);
+      // The knees point the board's way, not the body's: feet are bolted to the board, so a
+      // shifty turns the knees with it. Without this a 90° shifty pointed both knees along
+      // the board, into each other, and the legs crossed.
+      pole.set(-Math.cos(d.kneeSplay), 0, Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
+      solveTwoBone(kneeF, hipL, footF, r.thigh, r.shin, pole);
+      placeBone(thighL, hipL, kneeF, r.thigh);
+      placeBone(shinL, kneeF, footF, r.shin);
+      pole.set(-Math.cos(d.kneeSplay), 0, -Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
+      solveTwoBone(kneeB, hipR, footB, r.thigh, r.shin, pole);
+      placeBone(thighR, hipR, kneeB, r.thigh);
+      placeBone(shinR, kneeB, footB, r.shin);
+      // 6. Arms. `reach` stays an output and a validity test: above 1.0 the hand cannot touch
       // the grab point, and the IK clamps rather than stretching, so it shows as a gap.
       const armReach = r.upperArm + r.forearm;
       for (const side of [1, -1]) {
@@ -836,14 +1134,15 @@ export function createRig(): Rig {
         const poleAngle = front ? d.frontElbowPole : d.backElbowPole;
 
         // Free arm: pure FK, so both hands are placeable joint by joint and independently.
-        solveArmFK(elbow, hand, shoulder, chestQuat, swing, outward, flex, poleAngle, side, r);
+        const fkPole = (front ? rig.poleFlip.front : rig.poleFlip.back) ? poleAngle + Math.PI : poleAngle;
+        solveArmFK(elbow, hand, shoulder, chestQuat, swing, outward, flex, fkPole, side, r);
         // Where the shoulder drivers aimed the elbow. Keep it — the grip solve needs it.
         elbowAim.subVectors(elbow, shoulder);
 
         const g = front ? d.frontGrip : d.backGrip;
         if (g > 0) {
           // Gripping: the hand is pulled to the grab point and the elbow solves to suit.
-          edgePoint(grab, front ? d.frontHandEdge : d.backHandEdge, front ? d.frontHandT : d.backHandT);
+          edgePoint(grab, front ? d.frontHandEdge : d.backHandEdge, front ? d.frontHandT : d.backHandT, params.grab.gripOut);
           grab.applyQuaternion(board.quaternion).add(board.position);
           fkHand.copy(hand);
           hand.lerp(grab, Math.min(g, 1));
@@ -860,6 +1159,7 @@ export function createRig(): Rig {
           gripPole(pole, elbowAim, shoulder, fkHand, grab, hand, poleAngle, Math.min(g, 1));
           solveTwoBone(elbow, shoulder, hand, r.upperArm, r.forearm, pole);
         }
+        if (r.armClear > 0) clearArm(legSegs, board, chestQuat, shoulder, elbow, hand, Math.min(g, 1), r);
         const span = shoulder.distanceTo(hand);
         const need = span / armReach;
         const missing = g > 0 ? Math.max(span - armReach, 0) : 0;
@@ -872,6 +1172,7 @@ export function createRig(): Rig {
         }
 
         (front ? elbowAt.front : elbowAt.back).copy(elbow);
+        (front ? joints.shoulderF : joints.shoulderB).copy(shoulder);
         placeBone(front ? armLU : armRU, shoulder, elbow, r.upperArm);
         placeBone(front ? armLL : armRL, elbow, hand, r.forearm);
         // The mitt rides the end of the forearm, not the target, so a hand that cannot
@@ -905,23 +1206,19 @@ export function createRig(): Rig {
         tint(mitt, short ? SHORT : snug ? SNUG : MITT);
       }
 
-      // 6. Legs last, hips to the bolted feet. Knee bend emerges from where the pelvis ended
-      // up (§7.8); `kneeSplay` only picks which way it breaks — past π/2 the pole's X goes
-      // positive and the knees break backward toward the heel side, which a method needs.
-      legSpan.front = hipL.distanceTo(footF);
-      legSpan.back = hipR.distanceTo(footB);
-      // The knees point the board's way, not the body's: feet are bolted to the board, so a
-      // shifty turns the knees with it. Without this a 90° shifty pointed both knees along
-      // the board, into each other, and the legs crossed.
-      pole.set(-Math.cos(d.kneeSplay), 0, Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
-      solveTwoBone(kneeF, hipL, footF, r.thigh, r.shin, pole);
-      placeBone(thighL, hipL, kneeF, r.thigh);
-      placeBone(shinL, kneeF, footF, r.shin);
-      pole.set(-Math.cos(d.kneeSplay), 0, -Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
-      solveTwoBone(kneeB, hipR, footB, r.thigh, r.shin, pole);
-      placeBone(thighR, hipR, kneeB, r.thigh);
-      placeBone(shinR, kneeB, footB, r.shin);
-      outfit.poseLegs();
+      outfit.pose();
+      joints.hip.copy(hipCentre);
+      joints.hipF.copy(hipL);
+      joints.hipB.copy(hipR);
+      joints.kneeF.copy(kneeF);
+      joints.kneeB.copy(kneeB);
+      joints.footF.copy(footF);
+      joints.footB.copy(footB);
+      joints.midBack.copy(midBack);
+      joints.chest.copy(chestPos);
+      joints.head.copy(head.position);
+      joints.handF.copy(mittF.position);
+      joints.handB.copy(mittB.position);
       // Boot shafts follow the shins, in the board's frame.
       tmpQuat.copy(board.quaternion).invert();
       aimShaft(bindF, dir.subVectors(kneeF, footF).applyQuaternion(tmpQuat));

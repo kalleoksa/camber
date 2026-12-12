@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { lcg, toon } from './toon.ts';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fabric, lcg } from './fabric.ts';
+import { loadModel, piece } from './model.ts';
 
 /**
  * Board and bindings, drawn only. Board local: +Z nose, +Y up, +X heel side; the rider
@@ -27,19 +29,30 @@ export const BOARD = {
   topLine: 0x5fae9c, // its contour lines
   base: 0xa9a7a8, // grey base — light against the topsheet, so a tweak's roll reads
   side: 0x111316,
+  edge: 0xc4c9ce, // the steel edge round the base
+  edgeHeight: 0.002, // m of steel showing at the foot of the sidewall, and round the base
+  bevel: 0.003, // m the topsheet's rim is chamfered down to the sidewall
 
   stanceFront: 0.26, // rad of duck on the front binding, toe toward the nose
   stanceBack: -0.26, // rad on the back, toe toward the tail
+  // m heelward of the board centreline to the ankle. The boot sole runs 0.025 m toeward of
+  // the ankle, so this centres the boot: toe and heel overhang the edges about equally.
+  bootSetback: 0.025,
   // Binding and boot, from your references: white chassis and highback, black straps with
-  // white ratchets, dark footbed; olive boot with a black collar, white midsole, black sole.
+  // white ratchets, dark footbed. Boot: black lower and toe, cream cuff panel, black collar,
+  // cream midsole, black sole with mint lugs. The black toe ends the foot against the white
+  // binding and snow, the one part of the boot the pant stack leaves showing.
   chassis: 0xe6e8ea,
   footbed: 0x34363a,
   strap: 0x16171a,
   ratchet: 0xf2f2f2,
-  boot: 0x6c7350,
+  leanAdjuster: 0x6b6233, // the olive-gold forward-lean block at the foot of the highback
+  boot: 0x1c1d20, // lower shell and toe
+  bootCuff: 0xd9d2bd, // cream panel round the top of the shaft
   collar: 0x16171a,
-  midsole: 0xeeeeea,
+  midsole: 0xd9d2bd,
   outsole: 0x1b1b1b,
+  lugs: 0x7fc4a4, // mint tread under the sole
   maxFlex: 0.7, // rad the boot shaft can follow the shin off the binding's up
 };
 
@@ -90,10 +103,11 @@ function topsheet(): THREE.CanvasTexture {
   const w = 256;
   const h = 1024;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = w * 2; // drawn in 256 x 1024 units at twice the pixels: the lines stay fine up close
+  c.height = h * 2;
   const g = c.getContext('2d');
   if (!g) throw new Error('2d canvas unavailable');
+  g.scale(2, 2);
   g.fillStyle = `#${BOARD.top.toString(16).padStart(6, '0')}`;
   g.fillRect(0, 0, w, h);
   const rnd = lcg(7);
@@ -118,12 +132,32 @@ function topsheet(): THREE.CanvasTexture {
     const y = rowAt(vAt(z), h);
     g.fillStyle = '#8f9496';
     g.fillRect(w / 2 - 4, y - 70, 8, 140);
+    g.fillStyle = '#3c4042'; // the slot down the channel's middle
+    g.fillRect(w / 2 - 1, y - 68, 2, 136);
     g.fillStyle = '#111';
     g.fillRect(w / 2 - 7, z > 0 ? y + 62 : y - 76, 14, 14);
   }
+  // Contact shadow under each binding: its footprint, turned to its stance angle, soft at the
+  // edge. The bindings never move on the board, so it is painted rather than cast.
+  for (const [z, angle] of [[0.26, BOARD.stanceFront], [-0.26, BOARD.stanceBack]] as const) {
+    const hw = halfWidth(z);
+    const sx = w / (2 * hw); // px per m across the board here
+    const sz = h / (NOSE_END - TAIL_END); // px per m along it
+    g.save();
+    g.translate(((BOARD.bootSetback + hw) / (2 * hw)) * w, rowAt(vAt(z), h));
+    g.transform(sx * Math.cos(angle), sz * Math.sin(angle), sx * Math.sin(angle), -sz * Math.cos(angle), 0, 0); // binding-local m
+    g.scale(0.215, 0.1);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, 'rgba(0,0,0,0.5)');
+    grad.addColorStop(0.72, 'rgba(0,0,0,0.42)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -191,168 +225,75 @@ export function createDeck(): THREE.Group {
     return m;
   };
 
+  // Across the board, edge to edge: the steel edge round the base and up the foot of the
+  // sidewall, the sidewall, a chamfer, the topsheet inside it. The steel and the chamfer are
+  // what catch the light along the edge.
+  const top = (z: number): number => yBase(z) + b.thickness;
+  const inner = (z: number, inset: number): number => Math.max(halfWidth(z) - inset, 0);
+  const steel = fabric(b.edge, { roughness: 0.35, metalness: 0.4, twoSided: true }); // mostly its own colour: there is no environment to mirror
+  const wall = fabric(b.side, { twoSided: true, roughness: 0.5 });
   const group = new THREE.Group();
   group.add(
     mesh(
-      strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z) + b.thickness, z], true),
-      toon(0xffffff, { map: topsheet() }),
+      strip((z, s) => [s ? inner(z, b.bevel) : -inner(z, b.bevel), top(z), z], true),
+      fabric(0xffffff, { map: topsheet(), roughness: 0.35 }),
     ),
     mesh(
-      strip((z, s) => [s ? halfWidth(z) : -halfWidth(z), yBase(z), z], false),
-      toon(0xffffff, { map: baseGraphic() }),
+      strip((z, s) => [s ? inner(z, b.edgeHeight) : -inner(z, b.edgeHeight), yBase(z), z], false),
+      fabric(0xffffff, { map: baseGraphic(), roughness: 0.3 }),
     ),
   );
-  const wall = toon(b.side, { twoSided: true });
-  group.add(
-    mesh(strip((z, s) => [halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], false), wall),
-    mesh(strip((z, s) => [-halfWidth(z), yBase(z) + (s ? b.thickness : 0), z], true), wall),
-  );
+  // Both sides' strips of a material as one mesh: the detail costs no draw calls.
+  const walls: THREE.BufferGeometry[] = [];
+  const steels: THREE.BufferGeometry[] = [];
+  for (const side of [1, -1]) {
+    const flip = side < 0;
+    walls.push(
+      strip((z, s) => [side * (s ? inner(z, b.bevel) : halfWidth(z)), top(z) - (s ? 0 : b.bevel), z], flip),
+      strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.thickness - b.bevel : b.edgeHeight), z], flip),
+    );
+    steels.push(
+      strip((z, s) => [side * halfWidth(z), yBase(z) + (s ? b.edgeHeight : 0), z], flip),
+      strip((z, s) => [side * (s ? halfWidth(z) : inner(z, b.edgeHeight)), yBase(z), z], flip),
+    );
+  }
+  group.add(mesh(mergeGeometries(walls), wall), mesh(mergeGeometries(steels), steel));
   return group;
 }
 
-function part(geometry: THREE.BufferGeometry, color: number, twoSided = false): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, toon(color, { twoSided }));
-  mesh.castShadow = true;
-  return mesh;
-}
-
-function blob(color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number): THREE.Mesh {
-  const mesh = part(new THREE.SphereGeometry(1, 16, 10), color);
-  mesh.position.set(x, y, z);
-  mesh.scale.set(sx, sy, sz);
-  return mesh;
-}
-
-/**
- * The highback: a shell round the back of the calf about an axis at `cx`, its half-angle
- * of wrap tapering from the heel cup to the waist and flaring again at the top.
- */
-function highbackShell(cx: number, r: number, y0: number, y1: number): THREE.Mesh {
-  const cols = 14;
-  const rows = 10;
-  const pos: number[] = [];
-  const idx: number[] = [];
-  for (let j = 0; j <= rows; j++) {
-    const v = j / rows;
-    const wrap = 1.45 - 0.55 * Math.sin(Math.min(v / 0.7, 1) * Math.PI * 0.5) + (v > 0.7 ? 0.25 * ((v - 0.7) / 0.3) : 0);
-    // Top corners rounded off: the last row pulls in.
-    const w = j === rows ? wrap * 0.8 : wrap;
-    for (let i = 0; i <= cols; i++) {
-      const a = -w + (2 * w * i) / cols; // 0 is straight behind (+X)
-      pos.push(cx + r * Math.cos(a), y0 + (y1 - y0) * v, r * Math.sin(a));
-    }
-  }
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const a = j * (cols + 1) + i;
-      const b = a + cols + 1;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return part(g, BOARD.chassis, true);
-}
-
-/** A band arched over the foot: across it along board-local Z, `width` along the foot. */
-function strapArc(ry: number, rz: number, width: number, color: number): THREE.Mesh {
-  const mesh = part(new THREE.CylinderGeometry(1, 1, width, 18, 1, true, 0, Math.PI), color, true);
-  mesh.rotation.z = Math.PI / 2; // axis along the foot, the half-arc over the top
-  mesh.scale.set(ry, 1, rz);
-  return mesh;
+// The boot and binding are a modelled mesh (model.ts): two rigid pieces, `fixed` and `shaft`,
+// in the frame createBinding documents, coloured from BOARD by material name. Loaded once,
+// before anything can build a rig: importing this module waits for it.
+const gear = await loadModel(new URL('./models/binding.glb', import.meta.url).href);
+const gearMaterials = new Map<string, THREE.Material>();
+function gearMaterial(name: string): THREE.Material | undefined {
+  const color = (BOARD as Record<string, unknown>)[name];
+  if (typeof color !== 'number') return undefined;
+  let m = gearMaterials.get(name);
+  if (!m) gearMaterials.set(name, (m = fabric(color, { roughness: 0.6 })));
+  return m;
 }
 
 export type Binding = {
   group: THREE.Group;
-  /** Boot shaft and highback, pivoting at the ankle to follow the shin. */
+  /** Boot shaft, ankle strap and highback, pivoting at the ankle to follow the shin. */
   shaft: THREE.Group;
 };
 
 /**
  * Boot in a binding, origin at the ankle point the rig bolts the leg to (0.09 m above the
  * board origin). Toe toward −X, the way the rider faces, turned by `angle` of duck.
- * `outside` is which way (±Z) the outer side of this foot faces — where the dials go.
+ * `outside` is which way (±Z) the outer side of this foot faces — where the ratchets go.
+ * The model is the +Z foot; the other is its mirror image.
  */
 export function createBinding(angle: number, outside: 1 | -1): Binding {
-  const b = BOARD;
   const g = new THREE.Group();
-  const deckTop = b.bottom + b.thickness - 0.09; // relative to the ankle point
-
-  // Chassis: base, footbed, two side walls rising to a heel cup.
-  const base = part(new THREE.BoxGeometry(0.27, 0.012, 0.155), b.chassis);
-  base.position.set(-0.01, deckTop + 0.006, 0);
-  g.add(base);
-  const footbed = part(new THREE.BoxGeometry(0.26, 0.006, 0.135), b.footbed);
-  footbed.position.set(-0.015, deckTop + 0.015, 0);
-  g.add(footbed);
-  const wall = new THREE.Shape();
-  wall.moveTo(0.06, 0);
-  wall.lineTo(0.06, 0.085);
-  wall.quadraticCurveTo(0.0, 0.08, -0.04, 0.04);
-  wall.quadraticCurveTo(-0.09, 0.02, -0.135, 0.012);
-  wall.lineTo(-0.135, 0);
-  wall.closePath();
-  const window = new THREE.Path();
-  window.moveTo(0.035, 0.022);
-  window.lineTo(0.035, 0.06);
-  window.lineTo(-0.02, 0.028);
-  window.closePath();
-  wall.holes.push(window);
-  const wallGeometry = new THREE.ExtrudeGeometry(wall, { depth: 0.01, bevelEnabled: false });
-  for (const side of [1, -1]) {
-    const w = part(wallGeometry, b.chassis);
-    w.position.set(0, deckTop + 0.006, side > 0 ? 0.068 : -0.078);
-    g.add(w);
-  }
-  const heelCup = part(new THREE.CylinderGeometry(0.076, 0.076, 0.08, 16, 1, true, 0, Math.PI), b.chassis, true);
-  heelCup.position.set(0.06, deckTop + 0.046, 0);
-  g.add(heelCup);
-
-  // Boot lower: outsole, midsole, the foot. Fixed in the binding.
-  const soleBottom = deckTop + 0.018;
-  const outsole = part(new THREE.BoxGeometry(0.31, 0.014, 0.112), b.outsole);
-  outsole.position.set(-0.025, soleBottom + 0.007, 0);
-  g.add(outsole);
-  const midsole = part(new THREE.BoxGeometry(0.3, 0.022, 0.108), b.midsole);
-  midsole.position.set(-0.025, soleBottom + 0.025, 0);
-  g.add(midsole);
-  g.add(blob(b.boot, -0.085, soleBottom + 0.058, 0, 0.1, 0.045, 0.056)); // toe box
-  g.add(blob(b.boot, 0.035, soleBottom + 0.07, 0, 0.085, 0.06, 0.058)); // heel and instep
-
-  // Boot shaft and highback pivot at the ankle and follow the shin (rig.ts aims them).
   const shaft = new THREE.Group();
-  const upper = part(new THREE.CylinderGeometry(0.066, 0.07, 0.19, 16), b.boot);
-  upper.position.set(0.02, 0.07, 0);
-  shaft.add(upper);
-  const collar = part(new THREE.CylinderGeometry(0.068, 0.066, 0.035, 16), b.collar);
-  collar.position.set(0.022, 0.18, 0);
-  shaft.add(collar);
-  for (const [y, x] of [[0.125, 0.0], [0.06, -0.035]] as const) {
-    const dial = part(new THREE.CylinderGeometry(0.014, 0.016, 0.014, 12), b.collar);
-    dial.rotation.x = Math.PI / 2;
-    dial.position.set(x + 0.02, y, outside * 0.068);
-    shaft.add(dial);
-  }
-  shaft.add(highbackShell(0.02, 0.082, -0.03, 0.2));
-  g.add(shaft);
-
-  // Straps: a wide ankle strap across the instep with its ratchet outside, a toe cap.
-  const ankleTilt = new THREE.Group();
-  ankleTilt.add(strapArc(0.078, 0.078, 0.065, b.strap));
-  const ratchet = part(new THREE.BoxGeometry(0.05, 0.018, 0.012), b.ratchet);
-  ratchet.position.set(0.035, 0, outside * 0.08);
-  ankleTilt.add(ratchet);
-  ankleTilt.position.set(-0.035, soleBottom + 0.05, 0);
-  ankleTilt.rotation.z = 0.55; // lying on the instep, top forward
-  g.add(ankleTilt);
-  const toeTilt = new THREE.Group();
-  toeTilt.add(strapArc(0.05, 0.064, 0.035, b.strap));
-  toeTilt.position.set(-0.14, soleBottom + 0.03, 0);
-  toeTilt.rotation.z = -0.9; // capped over the front of the toe
-  g.add(toeTilt);
-
+  const fixed = piece(gear, 'fixed', gearMaterial);
+  const cuff = piece(gear, 'shaft', gearMaterial);
+  fixed.scale.z = cuff.scale.z = outside;
+  shaft.add(cuff);
+  g.add(fixed, shaft);
   g.rotation.y = angle;
   return { group: g, shaft };
 }

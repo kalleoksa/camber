@@ -30,7 +30,7 @@
     -->
     <script type="module">
       import * as THREE from 'three';
-      import { blendToGrab, createRig, gripWeight, smoothstep } from './src/render/rig.ts';
+      import { blendToGrab, createRig, gripWeight, legWeight, smoothstep } from './src/render/rig.ts';
       import { ANCHORS } from './src/render/poses.ts';
       import { params } from './src/sim/params.ts';
 
@@ -72,7 +72,7 @@
       if (blend !== null) {
         const body = smoothstep(Number(blend));
         const delay = q.has('gripDelay') ? Number(q.get('gripDelay')) : params.grab.gripDelay;
-        blendToGrab(drivers, ANCHORS.crouch, { ...drivers }, body, gripWeight(body, delay));
+        blendToGrab(drivers, ANCHORS.crouch, { ...drivers }, body, gripWeight(body, delay), legWeight(Number(blend), params.grab.legLead));
       }
 
       // The reach overlay is an authoring aid, so show it in the coloured views and keep it

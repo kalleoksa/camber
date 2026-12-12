@@ -1,42 +1,64 @@
 # Rider look — plan (milestone 9a–9c)
 
-Status: 9a–9c first pass built (`outfit.ts`, `board.ts`, `toon.ts`, cloth in `secondary.ts`). Gates are yours. Implements `docs/visual-identity.md` §6 steps 9a–9c.
+Status: 9a–9c first pass built (`outfit.ts`, `board.ts`, `fabric.ts`, cloth in `secondary.ts`). Gates are yours. Implements `docs/visual-identity.md` §6 steps 9a–9c.
 The constraints there (render-side only, no cloth solver, replay reproduces cloth, bare
 silhouette view kept) apply unchanged and are not repeated here.
 
 Decision taken: **procedural**. No mesh files, no modelling tool, no new dependency.
+One exception since (2026-12): the boot, binding, goggles and mitts are Blender-modelled meshes,
+`src/render/models/*.glb` from `scripts/model-gear.py`. Rigid hard gear is where
+generated shapes looked most primitive; cloth and body stay procedural.
 
 ---
 
 ## 0. As built (9a)
 
-- **Rigid pieces, not skinning.** Each piece is a lathe tube or blob parented to the rig's
-  existing segment mesh. Limb tubes have domed ends centred on the joints, so the thigh's
-  and the shin's domes are one sphere at the knee: a bend reads as a bent tube, not a gap.
-  No bones, no bind pose. Skinning (below) stays the upgrade path if knee/elbow creasing or
-  waist twist ever reads badly.
+- **Skinned cloth, rigid trim.** The jacket is one skinned shell, cut 90s: cropped at the
+  hips, the body bloused over a cinched band, from superellipse cross-sections with separate
+  front and back depths (`OUTFIT.jacketRings`), on the skirt pivot, lower spine and upper back. Each sleeve is one skinned tube on the upper back, upper arm and
+  forearm; each pant leg one on thigh and shin. Bones rest at identity in the hips-up frame
+  and hang on the segments, or are posed from them each frame (`Outfit.pose`), always
+  without twist about the limb. Head, mitts, seat, hood and pant cuffs stay rigid pieces
+  parented to their segment.
+- **Soft shading (replaced 9b's toon, from your game references).** Matte `fabric()`
+  materials (`fabric.ts`): cloth gets a sky-tinted sheen, the board and bindings a lower
+  roughness, no outlines. Jacket and sleeves carry painted construction (zip and placket,
+  yoke and side seams, pocket zips, hem, collar and cuff bands) and painted structural folds
+  (armpit drapes, gathers over the band, elbow rings). The same fold height moves the
+  shell's vertices (`FOLD_RELIEF`), so folds break the silhouette, and drives a normal map and
+  cavity darkening — the code-side stand-in for a sculpted fold bake. Pants keep generic noise
+  folds.
 - Silhouette from your references:
-  - Olive, wide straight-leg pant with a soft break over the boot.
-  - Boxy raglan shell ending just below the hips, black (was teal yoke, sleeves and hood
-    over a rust body).
-  - Face covered (your lift photo): goggles on, a black neck gaiter pulled up to them, an
-    olive slouchy beanie over the ears.
-  - Oversized mitts.
+  - Olive shell pant, baggy through the thigh and knee, narrowing to a hem that sits on the
+    boot (toe, straps and highback show below it): angled cargo zips on
+    pocket panels at the front thighs, flapped cargo pockets on the outer thighs, articulated knee seams, a seam across the back of the
+    knee, darker scuff guards round the inside/back of the hem (`legLook`, `cuffLook`). Camo
+    on an olive ground is still there behind `OUTFIT.pantsCamo`.
+  - Cropped 90s shell, colour-blocked from your reference: a stone body stepped up to the
+    chin beside the zip, a burgundy yoke, collar, sleeves and hood, stone cuffs and underarm
+    panels, a chest zip and an angled flap pocket. The hood has a stiffened brim
+    (`OUTFIT.hoodBrim`), a peak over the brow, and centre-panel seams; its back comes out over a
+    storm collar that stands up to the nose (`STORM_COLLAR`, on the upper back, so the head turns
+    inside it) with a zip up its front; pale drawcords with cord locks hang from the collar, cord locks at the hem's sides, a zip puller (`coatTrims`). (Was black, then teal with sleeve tape: black hid the folds and seams.)
+  - Face covered (your lift photo): white-framed rose-lens goggles with a nose cutout, a black
+    face mask up under them, the
+    hood up over them (`OUTFIT.hoodUp`; off, it lies on the back and an olive slouchy beanie
+    is on instead). Up, it is two rigid shells: one on the head framing the goggles, one on
+    the upper back so the hood still slopes onto it while the head turns inside.
+  - Oversized mitts from your reference: boxy burnt-orange shell, black leather palm, thumb and
+    fingertips, a diagonal zip on the back; undercuff, a slim wrist up inside the sleeve (`mitten`, `mittLook`).
 - Fit numbers and palette are the `OUTFIT` const in `outfit.ts`, edited in code (Vite
   reloads). They aren't in Tweakpane yet.
 - `status → dressed` toggles the dressed view; `?look=bare` starts bare. The reach overlay
   tints the bare segments only.
 
-- **9b as built:**
-  - `MeshToonMaterial` with a 3-step ramp.
-  - Inverted-hull outlines, pushed out in view space so the width holds at any distance
-    and limb scale.
+- **9b as built (toon and outlines since replaced by soft shading, above):**
   - Seeded, tileable camo on the pants from your reference, with UVs in metres along each
     tube so the patches keep their size.
-  - The board and bindings are toon too; the terrain isn't.
 - **9c as built:**
-  - The jacket skirt (pivot at the waist) and the hood (pivot at the neck) are 2-axis
-    springs on the fixed tick in `Secondary`. The skirt is blown back by travel in the
+  - The jacket skirt (pivot at the waist) and, with `OUTFIT.hoodUp` off, the hood (worn down: a
+    rim round the collar and a shield-shaped pouch on the back, pivot at the back of the collar)
+    are 2-axis springs on the fixed tick in `Secondary`. The skirt is blown back by travel in the
     board frame; the hood trails the spin; both kick on the landing tick.
   - Shell flutter is a vertex offset from sim time and speed only.
   - Params live in `params.cloth`. The determinism check has a cloth vacuity test: a skirt

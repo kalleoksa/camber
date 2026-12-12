@@ -58,9 +58,9 @@ const GRABS = ['indy', 'mute', 'melon', 'method', 'stalefish', 'japan', 'nosegra
 /**
  * Where the grip closes, from `grab.gripDelay`. Sampling below this measures a pose with no
  * grab constraint at all, which passes trivially — so the sweep starts a little before the
- * commit and runs to the end in small steps.
+ * commit and runs to the end in small steps. gripDelay 0.3 commits at blend ≈ 0.36.
  */
-const PATH_FROM = 0.68;
+const PATH_FROM = 0.3;
 const PATH_STEP = 0.02;
 
 const browser = await chromium.launch({ executablePath: BROWSER });

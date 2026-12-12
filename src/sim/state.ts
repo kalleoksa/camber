@@ -55,6 +55,18 @@ export type RiderState = {
   posture: number;
   /** The press the last pop went off, −1 tail (ollie) .. +1 nose (nollie), board frame. 0 for an air not popped (a lip ridden off). */
   popStance: number;
+  /** The edge the board was on the tick it left the snow, −1 heel .. +1 toe — tilts a popped flip over it (`air.edgeTilt`). Not hashed: only read in the pop window, and what it does there is the spin, which is. */
+  popEdge: number;
+  /** rad/s the carve was turning the board (heading rate, + toward the heel) as it was popped off the snow; 0 off a rail, a wall or a pipe's lip. Feeds a thrown spin (`air.carveCarry`). Not hashed, as `popEdge`. */
+  popYaw: number;
+  /** s the stick has been held across a loaded wind-up on the snow — the board rolled onto the other edge, shoulders still wound (`air.windHold`). Not hashed: what it does is the wind-up, which is. */
+  windCross: number;
+  /** m up the board to the centre of mass a flip is turning about, as the body's shape put it last tick; 0 when not flipping. Not hashed: what it does is the position, which is. */
+  com: number;
+  /** m the legs have drawn the board up toward the centre of mass in the air — the suck-up (`air.suckUp`). 0 on leaving the snow. Not hashed: what it does is the position, which is. */
+  legDraw: number;
+  /** World offset the draw has moved the board by, so letting it out undoes exactly that, wherever the board has turned since. Not hashed. */
+  drawOffset: Vec3;
   /** Two sticks: rad of board pitch under the body in the air, nose up +, right stick Y with no bumper. Judged at landing like the shifty. */
   airPitch: number;
   /** The built wall (terrain.panels) being ridden while walled; −1 for none — then walled is the snow wall. */
@@ -95,6 +107,8 @@ export type RiderState = {
   grabHeld: boolean;
   /** rad/s the board keeps turning on the snow after a landing — the spin carried into a skid. + raises heading. */
   skid: number;
+  /** Two sticks: rad the speed check's skid has swung the board off its line, eased toward the right stick. + raises heading. Applied to heading as it changes. */
+  skidOffset: number;
   /** A sketchy landing that was sketchy only for being under- or over-rotated: a counter-push on the right stick in the landing window saves it. */
   saveable: boolean;
   /** This landing was reverted (right stick flicked the way of the skid in the landing window). */
@@ -156,6 +170,12 @@ export function createRiderState(spawn: Spawn): RiderState {
     flipRef: 0,
     posture: 0,
     popStance: 0,
+    popEdge: 0,
+    popYaw: 0,
+    windCross: 0,
+    com: 0,
+    legDraw: 0,
+    drawOffset: vec3(),
     airPitch: 0,
     panelIndex: -1,
     spinArmed: true,
@@ -170,6 +190,7 @@ export function createRiderState(spawn: Spawn): RiderState {
     grabId: -1,
     grabHeld: false,
     skid: 0,
+    skidOffset: 0,
     saveable: false,
     reverted: false,
     stickArmed: false,
@@ -203,6 +224,15 @@ export function createRiderState(spawn: Spawn): RiderState {
 }
 
 /** Reachable from `tick()` via the reset button, so it writes in place (invariant 7). */
+/** Hands off the board and the board back under the body: what a landing does, for every way down. */
+export function dropGrab(state: RiderState): void {
+  state.grip = 0;
+  state.grabHeld = false;
+  state.tweak = 0;
+  state.shifty = 0;
+  state.airPitch = 0;
+}
+
 export function resetRiderState(state: RiderState): void {
   const spawn = state.spawn;
   state.tick = 0;
@@ -221,6 +251,12 @@ export function resetRiderState(state: RiderState): void {
   state.flipRef = 0;
   state.posture = 0;
   state.popStance = 0;
+  state.popEdge = 0;
+  state.popYaw = 0;
+  state.windCross = 0;
+  state.com = 0;
+  state.legDraw = 0;
+  setXYZ(state.drawOffset, 0, 0, 0);
   state.airPitch = 0;
   state.panelIndex = -1;
   state.spinArmed = true;
@@ -235,6 +271,7 @@ export function resetRiderState(state: RiderState): void {
   state.grabId = -1;
   state.grabHeld = false;
   state.skid = 0;
+  state.skidOffset = 0;
   state.saveable = false;
   state.reverted = false;
   state.stickArmed = false;
@@ -285,6 +322,12 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.flipRef = src.flipRef;
   dst.posture = src.posture;
   dst.popStance = src.popStance;
+  dst.popEdge = src.popEdge;
+  dst.popYaw = src.popYaw;
+  dst.windCross = src.windCross;
+  dst.com = src.com;
+  dst.legDraw = src.legDraw;
+  copyInto(dst.drawOffset, src.drawOffset);
   dst.airPitch = src.airPitch;
   dst.panelIndex = src.panelIndex;
   dst.spinArmed = src.spinArmed;
@@ -299,6 +342,7 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.grabId = src.grabId;
   dst.grabHeld = src.grabHeld;
   dst.skid = src.skid;
+  dst.skidOffset = src.skidOffset;
   dst.saveable = src.saveable;
   dst.reverted = src.reverted;
   dst.stickArmed = src.stickArmed;

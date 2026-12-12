@@ -81,6 +81,7 @@ export function hashState(state: RiderState, into: Hasher = shared): string {
   into.push(state.grabId);
   into.push(state.grabHeld ? 1 : 0);
   into.push(state.skid);
+  into.push(state.skidOffset);
   into.push(state.saveable ? 1 : 0);
   into.push(state.reverted ? 1 : 0);
   into.push(state.stickArmed ? 1 : 0);
