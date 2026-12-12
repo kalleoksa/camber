@@ -554,7 +554,8 @@ export const params = {
     leanGain: 1.0, // × the balance angle drawn. 0: older look, the edge stick's roll only
     leanLead: 0.15, // rad the body tips with the edge stick itself, ahead of the balance
     edgeAgree: 0.3, // |edge| by which the board has taken up all of the body's lean, where the stick and the lean agree
-    legAngleMax: 0.45, // rad (26°) the board can be edged away from the body's lean — through an edge change the board leads; past this it brings the body with it
+    legAngleMax: 0.3, // rad (17°; was 0.45, which read as loose ankles: the board rolled 26° under an upright rider) the board can be edged away from the body's lean — through an edge change the board leads; past this it brings the body with it
+    leanAhead: 1.0, // 0..1 of the load the edge is asking for (the board's turn rate at this speed) the body leans for before it arrives — it crosses over with the edge change, not a quarter second after it. 0: the felt load only, the body late
     leanRate: 11.0, // rad/s natural rate of the lean spring — lower is a looser, later body (was 7: the edge change lagged)
     leanDamping: 0.75, // ζ of it — under 1 swings a little through the edge change
     leanMax: 1.05, // rad (60°), the most the rider and board tip

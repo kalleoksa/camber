@@ -609,7 +609,20 @@ function stepLoose(sec: Secondary, state: RiderState, params: Params, dt: number
     gravityUp.y = params.world.gravity;
     gravityUp.z = 0;
     rotate(felt, inverseOf(state.spinFrame), gravityUp);
-    const fx = felt.x + sec.accX;
+    // The load the edge is asking for: the board's own turn rate at this speed, which reverses
+    // with the edge. The felt load only follows once the travel has come round — a quarter of
+    // a second later — and a body that waited for it stood upright through every edge change
+    // with the board rolled over under it. A rider goes across to meet the turn. Only as far
+    // as the edge is set (a flat board spinning in a butter asks for nothing), and only ever
+    // ahead of the felt load, never in place of it: a skidded turn still leans by what it pulls.
+    let ax = sec.accX;
+    if (r.leanAhead > 0) {
+      const along = v.x * dm.sin(state.heading) + v.z * dm.cos(state.heading);
+      const most = Math.abs(state.edge) * params.world.gravity * dm.tan(r.leanMax);
+      const ahead = clamp(along * (wrapPi(state.heading - sec.lastHeading) / dt), most) * r.leanAhead;
+      if (ahead > 0 ? ahead > ax : ahead < 0 && ahead < ax) ax = ahead;
+    }
+    const fx = felt.x + ax;
     const fy = felt.y + sec.accY;
     leanTarget = clamp(dm.atan2(fx, Math.max(fy, 1e-3)), r.leanMax);
   }
