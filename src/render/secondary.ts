@@ -109,9 +109,13 @@ export type Secondary = {
   lastUpX: number; // board up, world, last tick
   lastUpY: number;
   lastUpZ: number;
+  // (not hashed) The side that is up, for the shoulder tilt (scene.ts): +X the heel side,
+  // +Z the nose, about −1..1. Eased toward the wind-up's edge on snow, the spin axis's tilt in the air.
+  leanX: number;
+  leanZ: number;
 };
 
-const LAND_KEYS = ['drawX', 'drawY', 'drawZ', 'draw', 'tip', 'landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ'] as const;
+const LAND_KEYS = ['drawX', 'drawY', 'drawZ', 'draw', 'tip', 'landNose', 'landNoseVel', 'landHeel', 'landHeelVel', 'landFold', 'landFoldVel', 'hasUp', 'lastUpX', 'lastUpY', 'lastUpZ', 'leanX', 'leanZ'] as const;
 type LandKey = (typeof LAND_KEYS)[number];
 
 const CLOTH_KEYS = [
@@ -219,6 +223,8 @@ export function createSecondary(): Secondary {
     landHeelVel: 0,
     landFold: 0,
     landFoldVel: 0,
+    leanX: 0,
+    leanZ: 0,
     hasUp: 0,
     lastUpX: 0,
     lastUpY: 1,
@@ -485,6 +491,23 @@ export function stepSecondary(sec: Secondary, state: RiderState, params: Params,
   }
   sec.tip = r.tipRate > 0 ? sec.tip + (tipTarget - sec.tip) * (1 - dm.exp(-r.tipRate * dt)) : tipTarget;
 
+  // Which side is up, for the shoulder tilt. On snow only while winding up: the edge it is
+  // loaded on, toe edge heel-side up. In the air the spin axis's up end, leaning off board up
+  // toward a side; scaled by how much of it is still spin (2|y|), so a flat spin and a pure
+  // flip both stay square — a flip has its own arms (scene.ts).
+  let leanX = 0;
+  let leanZ = 0;
+  if (grounded && state.panelIndex < 0) leanX = clamp((state.edge * Math.abs(wind)) / Math.max(r.leadArmEdge, 1e-3), 1);
+  else if (airborne) {
+    const s = ax.y < 0 ? -1 : 1;
+    const spin = Math.min(1, 2 * Math.abs(ax.y));
+    leanX = ax.x * s * spin;
+    leanZ = ax.z * s * spin;
+  }
+  const leanK = r.leadArmRate > 0 ? 1 - dm.exp(-r.leadArmRate * dt) : 1;
+  sec.leanX += (leanX - sec.leanX) * leanK;
+  sec.leanZ += (leanZ - sec.leanZ) * leanK;
+
   stepLanding(sec, state, params, absorb, dt);
   stepCloth(sec, state, params, dt);
   stepLoose(sec, state, params, dt);
@@ -723,6 +746,8 @@ export function sampleSecondary(out: Secondary, prev: Secondary, cur: Secondary,
   out.landNose = prev.landNose + (cur.landNose - prev.landNose) * alpha;
   out.landHeel = prev.landHeel + (cur.landHeel - prev.landHeel) * alpha;
   out.landFold = prev.landFold + (cur.landFold - prev.landFold) * alpha;
+  out.leanX = prev.leanX + (cur.leanX - prev.leanX) * alpha;
+  out.leanZ = prev.leanZ + (cur.leanZ - prev.leanZ) * alpha;
 }
 
 // Reused so hashing per tick doesn't allocate a closure (invariant 7).

@@ -551,6 +551,14 @@ export const params = {
     popExtend: 0.12, // m the hips rise off the board at a full pop — the legs straightening. 0: off
     popArms: 0.35, // rad the arms come up and out with it — the spread off the lip (replaces lipSpreadTime's step)
     popArmsTime: 0.4, // s the arms swell up and settle back over
+    // The shoulder line tipped toward the side that is down. Winding up on an edge the chest
+    // leans over it and the arm on the high side lifts while the low one drops — a toe-edge
+    // backside, opened up, has the heel-side arm up. In the air the same from the spin axis's
+    // tilt, so a cork's lead arm stays up through the cork. 0 and 0 = off
+    shoulderTilt: 0.25, // rad of chest lean toward the low side at full tilt
+    leadArm: 1.4, // rad the high-side arm lifts at full tilt; the low one drops half that
+    leadArmRate: 6, // 1/s the tilt eases toward its target — the lip's tilt carries into the air
+    leadArmEdge: 0.35, // |edge| × wind-up on the snow for the full tilt — a set edge, wound most of the way
     popExtendTime: 0.2, // s after leaving the snow the extension lasts (was 0.15: over before the legs got there)
     popSnap: 3.0, // × hip spring stiffness while the legs drive long off the snow — the pop is explosive, the rest of the body isn't. 0 or 1: off
     popExtendSpeed: 3.0, // m/s rising off the surface left (the pop's own speed, not the kicker's) for the full extension — a big charge opens more

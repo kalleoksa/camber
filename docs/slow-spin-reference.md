@@ -238,3 +238,30 @@ and square.
 - A timed "slow-mo spin" curve. The slow-down must come from the tweak the player holds, not
   from a rate profile authored over airtime — that would be a clip (invariant 3) and would
   take the timing out of the player's hands.
+
+## Backside 1620 tail grab off the toes — body movement (Stubai, drone, slowed)
+
+A second toe-edge reference: the board does what camber already does (backside off the
+toes, carving into the spin); the body is what was missing. Times are clip time from the lip;
+after takeoff the footage is slowed, so they are order, not duration.
+
+| t | Board | Body |
+|---|---|---|
+| −1.1 … −0.6 | Straight at the kicker | Quiet, upright, arms low |
+| −0.4 | Rolls onto the toe edge up the kicker | Arms open to a wide T: the backside wind-up opens the chest |
+| −0.3 … −0.2 | Toe edge set, spray off the tail | Shoulder line tips over the toe edge: heel-side arm high, toe-side arm low; back stacked over the board |
+| −0.1 … 0 | Still on the lip, still on the toes | Shoulders and head well into the spin ahead of the board |
+| +0.05 | Leaves banked on the toe edge | Lead arm thrown overhead, board follows — the tilted throw that corks it |
+| +0.1 … +0.3 | Lifting | Knees straight up, back hand to the tail, free arm out |
+
+**Built: shoulder tilt and lead arm** (render only, `secondary.ts` → `scene.ts`). Which side is
+up: on snow the edge × the wind-up (`rig.leadArmEdge` for full), in the air the spin axis's
+tilt off board up, so a flat spin lets go within ~0.3 s and a cork keeps it. The chest leans
+toward the low side (`rig.shoulderTilt`), the free arm on the high side lifts (`rig.leadArm`),
+the other drops half that, eased at `rig.leadArmRate`. Which arm is high follows the chest's
+yaw off the board, so the more the shoulders are wound or opened, the more it reads.
+
+Tune by feel: `rig.leadArm` (1.4) for how far the arm goes — overhead needs about 2.2 from
+a riding arm; `rig.counterRotation` (0.6) also sets it, since a chest wound only 34° points its
+arms mostly along the board. `rig.leadArmEdge` (0.35) lower if the tilt only shows on a
+hard edge. Both `shoulderTilt` and `leadArm` at 0 is the old drawing.
