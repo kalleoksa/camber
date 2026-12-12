@@ -6,7 +6,7 @@ recording time. Stills in `reference/ruka-slow-spin/`.
 ## What the clip shows
 
 One kicker air: low toeside approach, pop, roughly a 360 (back → front → back to camera; the
-camera pans, so the count is a read, not a measurement), one-hand toe-edge grab tweaked until
+camera pans, so the count is a read, not a measurement), front-hand nose grab tweaked until
 the board is near vertical, release, land. Airtime on screen is ~4 s, which is too long for the
 jump's size: the clip is slowed, probably ~2×. Read rates as ratios, not absolutes.
 
@@ -19,7 +19,7 @@ grab, and the rotation visibly parks under the tweak and finishes after the rele
 | 0.6–0.9 | Lip | Shoulders already turned; both arms thrown wide, trailing arm high. Arms stay wide ~0.3 s |
 | 0.9–1.6 | First half-turn | Knees pulled hard to the chest, compact; ~180° in 0.7 s — the fastest part of the spin |
 | 1.6–2.2 | Lay-out | Torso near horizontal, mellow off-axis; free arm out; hand starts toward the board |
-| 2.2–3.8 | Grab + tweak | One hand on the toe edge near the front foot, held ~1.5 s (~40% of the air). Tweak blooms over ~0.7 s to the board near vertical, base to camera. Only ~90° of rotation in this 1.5 s |
+| 2.2–3.8 | Grab + tweak | Front hand on the nose tip, held ~1.5 s (~40% of the air). Tweak blooms over ~0.7 s to the board near vertical, base to camera. Only ~90° of rotation in this 1.5 s |
 | 3.8–4.4 | Un-tweak, release, spot | Board brought back under *while still held*, then let go late; arms wide, head to the landing; the last ~90° comes back at speed |
 
 ![Approach](reference/ruka-slow-spin/01-approach-low-toeside.jpg)
@@ -42,7 +42,9 @@ Most of this is already modelled; the clip says the magnitudes are off, not the 
   the early release seen at 3.8.
 - Body sequencing: arms → shoulders → hips lead the spin, arms spread at the lip and before
   touchdown, head spots the landing (`secondary.ts`).
-- Japan anchor exists as the tweaked mute.
+- A nose grab exists (`nosegrab` anchor, `grab.nosegrab*`), and tip grabs already don't
+  speed the spin up (`air.grabSpinByPlace`, `tipMultiplier` 1.0). That matches the clip.
+  It has no tweaked pose of its own, though. Under stick model 2 only mute has one (japan).
 
 ## Gaps against the clip
 
@@ -50,11 +52,11 @@ Most of this is already modelled; the clip says the magnitudes are off, not the 
 | --- | --- | --- | --- |
 | 1 | Rotation drops to ~⅓–½ under full tweak | `air.extendMultiplier` 0.85 — the tweak barely reads in the spin | Param: 0.85 → ~0.45 |
 | 2 | Tweak blooms over ~0.35 s real | `grab.tweakRate` 10/s, near instant | Param: → ~4/s. Keep `grab.tweakRecover` 14 so release stays quick |
-| 3 | Board near vertical at peak: nose up behind the back, mostly pitch | Board attitude is sim params, not the anchor: `grab.japanPitch` 0.91, `grab.japanRoll` 1 × `grab.tweakRollMax` 0.6 rad | Param: `grab.japanPitch` → ~1.3 (under the `grab.tweakPitchMax` 1.75 clamp). Leave `tweakRollMax`, which moves every grab |
+| 3 | Board near vertical at peak: nose pulled up to the chest, tail kicked down — mostly pitch | Nose grab tweak is `tweakGain` × its own attitude: `grab.nosegrabPitch` 0.36 → 0.72 rad at full push | New tweaked sibling for the nose grab (see movement section), pitch ~1.3 under the `grab.tweakPitchMax` 1.75 clamp |
 | 4 | Knees to chest before the grab | `rig.airCrouch` 0.22 m | Param: → ~0.30 |
 | 5 | Arms wide ~0.3 s off the lip | `rig.lipSpreadTime` 0.12 s | Param: → ~0.25 |
 | 6 | Opens and spots ~0.5 s before touchdown | `rig.openTime` 0.3 s | Param: → ~0.4 |
-| 7 | Free arm fully extended and high through the whole grab | Per-anchor back arm; japan's is bent (`backElbow` 0.68) | Anchor: straighten and raise the free arm on japan and mute |
+| 7 | Free arm straight out at grab entry, low and slack at full tweak | `nosegrab` free arm is "down and in" (`backShoulderSwing` 0.93, `backElbow` 0.42), and nothing changes with tweak | Anchor: free arm out on `nosegrab`; low on the new tweaked sibling |
 | 8 | Approach: deep, chest over toe edge, hands by the knees | `rig.carveCrouch` 0.12 m; arms from the loose-body springs | Param: `rig.carveCrouch` → ~0.16; hands-low is a crouch-anchor edit |
 | 9 | Torso laid out mid-air, mellow off-axis | No driver | Likely the toe-edge takeoff's tilt, not a separate move — see next section |
 
@@ -75,30 +77,45 @@ follows and orbits — so this is about order and shape, not numbers.
    pulled tighter.
 
 **Grab (2.2–4.4)**
-4. The board comes up to the hand (knees), the body doesn't fold down to it. Front hand,
-   toe edge, just ahead of the front binding: the mute spot.
-5. At grab entry the silhouette is an **X**: grab arm down to the board, free arm straight out
-   the other side at shoulder height, head down toward the grab.
-6. The tweak (2.8–3.6) pulls the nose up and **behind the back**, front knee to chest, back leg
-   straightened: the board goes near vertical with the base to camera. That's a japan. As
-   it grows, the free arm drops low and goes slack, and the back turns toward the camera.
-7. **Un-tweak before release** (3.8–4.2): the board comes back under the feet with the hand
-   still on it, ~0.25 s real; then the hand lets go and both arms open for the landing.
 
+Stance first: on the approach the rider looks over the left shoulder toward the lip with
+their back to camera, so the left foot leads: regular (still 0.75). In the air the left
+hand, the front hand, holds the end of the board by the left foot. **It's a nose grab, not
+a mute.** The hand is on the tip, past the binding (2.5–3.9).
+
+4. The front knee brings the nose up to the hand; the body doesn't fold down to it.
+5. At grab entry the silhouette is an **X**: grab arm down to the nose, free arm straight out
+   the other side at shoulder height, head toward the grab.
+6. The tweak (2.8–3.6) pulls the nose up toward the chest and shoulder, keeps the front knee
+   tucked, and **straightens the back leg**, kicking the tail down. The board goes near
+   vertical, mostly pitch: a boned nose grab. As it grows, the free arm drops to the hip,
+   low and slack.
+7. **Un-tweak before release** (3.8–4.2): the board comes back under the feet with the hand
+   still on the nose, ~0.25 s real; then the hand lets go and both arms open for the landing.
+
+![Stance: regular, looking over the left shoulder](reference/ruka-slow-spin/m-stance-regular.jpg)
 ![Front knee first](reference/ruka-slow-spin/m-front-knee-first.jpg)
 ![Grab entry: the X](reference/ruka-slow-spin/m-grab-x-shape.jpg)
-![Japan: board behind the back](reference/ruka-slow-spin/m-japan-board-behind.jpg)
+![Front hand on the nose tip](reference/ruka-slow-spin/m-hand-on-nose-tip.jpg)
+![Boned: tail kicked down, back leg long](reference/ruka-slow-spin/m-nose-bone-peak.jpg)
 ![Un-tweaked, still held](reference/ruka-slow-spin/m-untweaked-still-held.jpg)
 
-**In camber.** The grab pose is the blend `grabBody(edge, t, tweak)`: mute untweaked, japan
-at full tweak (`poses.ts`, `BLENDED`). So steps 4–6 are **anchor data**. Author the free
-arm, legs and head on both anchors, and the stick's tweak moves the body from one to the
-other:
+**In camber.** Under stick model 2 the grab body is `namedGrabBody(name, tweak)`: the
+anchor, blended toward a tweaked sibling where `TWEAKED` names one (`poses.ts`). Only
+`mute → japan` exists. The nose grab's board goes to `tweakGain` × its own attitude
+(0.36 → 0.72 rad), and its body doesn't move with the tweak at all. So the clip's
+movement needs a **boned nose grab sibling**, following the crail and japan pattern:
 
-| Anchor | Set it to | Drivers |
+| Where | Add | Set to |
 | --- | --- | --- |
-| mute | Free (back) arm straight out at shoulder height; head pitched down to the grab; knees up, hips not dropped | `backShoulderOut/Swing`, `backElbow` → ~0, `headPitch` +, `hipY` less negative |
-| japan | Nose up behind the back; front knee to chest, back leg long; free arm low and slack; shoulders turned back off the board | `boardPitch` ↑, `kneeSplay`, `backShoulderSwing` down, `backElbow` ~0.4, `spineTwist` −, `headYaw` toward the spin |
+| `poses.ts` `nosegrab` | (edit) | Free arm straight out at shoulder height (`backShoulderOut/Swing`, `backElbow` ~0); head toward the nose |
+| `poses.ts` new `noseBone` | anchor; `TWEAKED.nosegrab = 'noseBone'` | Front knee to chest, back leg long (hips toward the nose, `pelvisPitch` up); hand still on the nose tip; free arm low by the hip; head over the nose |
+| `grabs.ts` `nosegrab` spot | `tweakedPitch`, `tweakedRoll` | `grab.noseBonePitch` ~1.3, `grab.noseBoneRoll` ~−0.3 (new params, on the panel) |
+
+Three files, all data and one table entry, in the pattern crail and japan already use.
+Takes with a recorded nose-grab tweak would replay differently, since the board attitude
+changes. Pin them, or start the new pitch at the old `tweakGain` value and raise it in
+play.
 
 Steps 1–3 are already in `secondary.ts`: lead arm (`rig.armLead`), lip spread
 (`rig.lipSpreadTime`, see item 5), compact air (`rig.airCrouch`). The front knee leading
@@ -150,12 +167,11 @@ do it.
 
 1. **Preset, not defaults.** Put items 1, 2, 4, 5, 6, 8 in `presets/slow-style.json` so it A/Bs
    against `default.json`. Change defaults only once it wins on the hill.
-2. **`grab.japanPitch`** (item 3) **and the japan and mute anchors** (item 7) in pose mode, against stills 06–08. Anchors are data
-   and can move any time; check the reach doesn't regress (the twist note in `poses.ts`).
+2. **Boned nose grab** (items 3, 7): `noseBone` anchor and sibling, `nosegrab` free arm, in
+   pose mode against the `m-` stills. Check the hand still reaches the tip at full tweak.
 3. **Ride it** on a jump with ≥1.5 s real air. The test is the clip's rhythm: fast first
    half-turn, visible park under the tweak, resume after release, land square.
-4. **Mute and japan movement** (body-movement section): free arm, legs, head on both anchors;
-   then `grab.untweakRate`.
+4. **`grab.untweakRate`** (body-movement section, step 7).
 5. **Edge-tilted takeoff (item 9).** Add `air.edgeTakeoffRoll` as in the toe-edge section
    and ride a toeside pop with a slow pre-rotated 360. Only if that still lacks the lay-out,
    add a render-only spine-pitch spring in `secondary.ts`.
