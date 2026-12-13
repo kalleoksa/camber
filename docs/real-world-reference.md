@@ -151,8 +151,12 @@ not real life and are not repeated here.
   the north side 50 m at 8–9° (`scripts/mielakka-survey.ts`).
 - **Lifts and runs:** OpenStreetMap's (© OpenStreetMap contributors, ODbL): three T-bars with their pylons, the
   carpet, four runs as lines. Lift sizes are typical for the kind.
-- **The park itself:** the Street and the Snowpark on the north side are guesses laid out to rules; no photo or
-  map of them was found. No trees yet. All of it, with every number's source: `docs/mielakka-reference.md`.
+- **The park itself:** the north side follows the user's own photos, clips and words: one big jump at the west
+  edge, then blood-orange rails; and kodan hänkkä, the stair rail behind the restaurant. Where a picture shows
+  nothing it is a guess, and says so.
+- **Trees, lights, night:** trees are planted inside OpenStreetMap's forest outlines, not surveyed; the park is
+  set at night (`light.night`), with light poles placed by eye. All of it, with every number's source:
+  `docs/mielakka-reference.md`.
 
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)
 
@@ -201,8 +205,9 @@ of Finland Elevation model 2 m, 12/2026.**
   are the importer's own. It needs Python with rasterio; nothing in the game does.
 - The zone's tiles: `python3 scripts/nls-tiles.py L4443D.tif <dir> 484 486 6746 6748`, then
   `node scripts/import-dem.ts <dir> mielakka`, `npm run mielakka`.
-- There is no surface model beside it, so no trees yet; the lifts and the runs are OpenStreetMap's
-  (`scripts/import-osm.ts mielakka`, `scripts/import-osm-lifts.ts mielakka`). All of it: `docs/mielakka-reference.md`.
+- There is no surface model beside it, so no surveyed trees: `scripts/osm-trees.ts` plants OpenStreetMap's forest
+  outlines instead. The lifts, the runs and the buildings are OpenStreetMap's too (`scripts/import-osm.ts mielakka`,
+  `scripts/import-osm-lifts.ts mielakka`). All of it: `docs/mielakka-reference.md`.
 
 ### Canada (NRCan HRDEM)
 

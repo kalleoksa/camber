@@ -2,8 +2,9 @@
 
 `?park=mielakka` is Mielakan rinnekeskus (Ojaniityntie 3, Kouvola): a wooded hill directly south
 of the rail yard, with cleared runs falling south-west to the base and north toward the rail
-yard. The ground, the lifts and where the runs go are real. Everything built on the snow is a
-guess. This says where every number came from.
+yard. The ground, the lifts, the woods' edges and where the runs go are real. What is built on
+the snow follows the user's own photos, clips and words where they show it, and is a guess where
+they don't. This says where every number came from.
 
 Coordinates below are the game's: **x is metres east of the top, z is metres north of the car
 park (negative is north)**. The frame is `MIELAKKA_FRAME` in `scripts/swisstopo.ts`: origin
@@ -17,18 +18,23 @@ south is up on it).
 | Source | Licence | What it gives | How far to trust it |
 |---|---|---|---|
 | National Land Survey of Finland, Elevation model 2 m, map sheet L4443D | CC BY 4.0. Retrieved 12/2026 from CSC's mirror, `nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L44/L4443D.tif` | The bare ground from airborne lidar on a 2 m grid, heights in N2000 | Surveyed. The folder is "the latest since 2008"; the sheet's own flight year is not in the file. It is the hill in summer: no snow, nothing a park crew shapes |
-| OpenStreetMap | © OpenStreetMap contributors, ODbL | Every run as a line, the three T-bars with their pylons, the carpet, the rental building, the centre's outline | Hand-traced from aerial photos, undated. A run is one line, not an outline: its width is not there |
+| OpenStreetMap | © OpenStreetMap contributors, ODbL | Every run as a line, the three T-bars with their pylons, the carpet, the buildings, the steps to the kota, the forest outlines | Hand-traced from aerial photos, undated, good to 3–5 m. A run is one line, not an outline |
+| The user (grew up riding it), 13–14 Dec 2026 | their words | "Snowpark has one big jump. Then there's blood orange rails e.g.: rainbow, S, long kinky (down-flat-down), flat-down." Kodan hänkkä is "the rail behind main restaurant", "straight down, much longer and higher", on wooden steps. The backward kinky is "used wrong way so flat-up-flat". The hill "should have night with lights" | First hand |
+| Winter aerial of the north side, from over the rail yard (from the user, undated; they marked the big jump on a copy) | unknown: not in the repository | The whole north side: the big jump at the west edge, the T-bar on the east, the tree lines, light poles, a kota and a red hut on top | One winter's build. Positions read by eye against the ground, 20–30 m |
+| Two clips filmed on the north side, Feb 2022 (the user's own: `IMG_5460.MOV`, `IMG_5467.MOV`) | the user's: not in the repository | A flat-down tube rail and a long down-flat-down rail ridden; what stands up and down the slope from each; the rails' look | Filmed from beside each rail: where each stands is worked out from what is in view, 20–30 m |
+| Night photo of the stairs to the kota (from the user) | unknown: not in the repository | Kodan hänkkä: the flight, the handrail, the kota, the snow banked beside it | A count of steps and the layout; no scale but a handrail's own |
+| Four posts by kouvolasnowboarders (Instagram, Dec 2017–Mar 2018; photos from 2002–06 by Saku Sydänmaanlakka and Mikko Rusko), as screenshots from the user | theirs: looked at only, not in the repository | Kodan hänkkä ridden, 2005–06 (twice); the rainbow, 2003–04; the backward kinky, 2002–03 | Sizes by eye against the rider. Twenty years before the clips: the rails' paint and places have changed since |
 | ski.fi (the Finnish ski area association) | read, not copied | 77 m vertical, longest run 450 m, six lit slopes, three T-bars, a carpet and a rope tow. History: first lift 1966, the hill raised 15 m in the 1980s, front-side lifts from 1987, the north side and its lift in the early 2000s | Published figures; see §3 for which the survey supports |
 | Finnish Wikipedia, "Mielakan hiihtokeskus" | read, not copied | 71 m high, longest run about 350 m, seven lit slopes, five lifts; no operator, closed for now | The same |
-| Visit Kouvola (search snippets only; the page is gone) | read, not copied | The north slope has the Snow Park, a Street "with rails and obstacles, rebuilt every year", and a BigAir | That these exist, not where anything stands |
-| NLS MapSite hillshade and aerial layer; Wikimedia Commons `File:Mielakanhiihtokeskus.jpg` (2008, CC BY 2.0) | looked at only | The graded runs, lift lines and banks; a summer panorama | Not used for any number |
+| Visit Kouvola (search snippets only; the page is gone) | read, not copied | The north slope has the Snow Park, a Street "with rails and obstacles, rebuilt every year", and a BigAir | That these exist |
 
-**Not found:** a piste map, or any photo or video of the Street's rails or the Snowpark's jumps.
-The centre's own site (mielakka.com) fails its TLS certificate check.
+None of the pictures is in the repository: their licences are not known, and it is public. Copies
+are kept outside it (`~/sites/camber-data/mielakka/reference/`), with frame sheets cut from the
+two clips.
 
 The ground files carry the survey's attribution in their `source` field
-(`parks/ground/mielakka.json`, `mielakka-around.json`), the lift and outline files
-OpenStreetMap's (`parks/lifts/mielakka.json`, `parks/reference/mielakka.json`).
+(`parks/ground/mielakka.json`, `mielakka-around.json`); the lift, tree and outline files carry
+OpenStreetMap's (`parks/lifts/`, `parks/trees/`, `parks/reference/mielakka.json`).
 
 ## 2. The frame, and why
 
@@ -36,8 +42,7 @@ The hill has two faces off one top. One zone holds both, as Marushka's holds bot
 ridge:
 
 - **−Z is due north**, the north side's fall line: its three runs bear 0–2° on OpenStreetMap.
-  That is where the Street and the Snowpark are, and a park's lanes are simplest laid straight
-  down −Z.
+  That is where the park is, and a park's lanes are simplest laid straight down −Z.
 - **The origin is 300 m due south of the top**, at the car park. The zone is 600 × 700 m: the
   base at z −60 to −130, the front side climbing to the top at z −300, the north side falling to
   its foot at z −625, the flat before the rail yard to z −700.
@@ -55,8 +60,11 @@ Grounds (`scripts/import-dem.ts`, site `mielakka`):
 | `parks/ground/mielakka-around.json` | x −700..700, z 460..−1160: the woods, the streets, the rail yard | 4 m | 351 × 406 nodes |
 
 Softened 3 m, as every site is (`snow: 3`): it takes off ditches and stones and keeps the runs'
-banks and rolls, which are 10 m and more across. Heights are stored relative to the origin, which
-is 69.1 m above sea level.
+banks and rolls, which are 10 m and more across. One place is softened 0.8 m instead (`sharp`):
+the bank behind the restaurant that the kota's stairs climb, x −100..−76, z −62..−102. It is
+3.3 m in 8 m as surveyed, 22°; softened 3 m it was 16° over twice the distance, and the stair
+rail down it was the wrong shape. Heights are stored relative to the origin, which is 69.1 m
+above sea level.
 
 To build it again (the tile stays out of the repository):
 
@@ -70,6 +78,8 @@ node scripts/mielakka-survey.ts <dir>
 npm run mielakka
 ```
 
+`import-dem.ts` and `import-osm-lifts.ts` each print a checksum that `scripts/build-mielakka.ts`
+names (`ground`, `around`, `lifts`); the trees are planted by the build itself.
 `scripts/nls-tiles.py` needs Python with rasterio; nothing in the game does. The sheet's 2 m
 cells fall exactly where the importer's nodes do, so nothing is resampled.
 
@@ -129,151 +139,183 @@ over the origin):
 | −560 to −600 | Run-out | 10°, easing |
 | under −610 | Flat | 3–4 m; the rail yard beyond |
 
-The bench is too level and too wide to be the hill's own. It reads as a built deck — a table for
-a big jump, or a road's old line — but which is not known. The T-bar's track is a raised bank
-along x 25–35 from z −550 down: the snow beside it tilts 5–10°.
+The bench is too level and too wide to be the hill's own. The aerial (§1) shows what it is for:
+the big jump's table. The T-bar's track is a raised bank along x 25–35 from z −550 down: the
+snow beside it tilts 5–10°.
 
-## 4. What is built, and what is a guess
+## 4. What is built
 
-`scripts/build-mielakka.ts` writes `parks/mielakka.json`. The ground is left as surveyed: no
-trail is groomed into it and nothing is graded.
+`scripts/build-mielakka.ts` writes `parks/mielakka.json`. The ground is as surveyed but for one
+groomed in-run. A map of it all: `docs/reference/mielakka/map.svg`.
 
-**Real**
+### The north side
 
-- The ground, and the ground round it.
-- The lifts (`parks/lifts/mielakka.json`): each T-bar's two stations and its pylons where
-  OpenStreetMap has them (3 on the north one, 5 and 4 on the front pair), and the carpet's two
-  ends. Solid, as Laax's are.
-- Where each run goes (`runs`): Pohjoisrinne, Turistirinne, Kilparinne and Vauhtirinne, as
-  OpenStreetMap's ways, to the nearest metre. Nothing is built on them. The check bot rides each
-  from its top to its end at 50 km/h.
+Read from the aerial and the clips against the ground (§3):
 
-**Typical, not measured**
+- **The big jump is at the west edge.** The aerial shows a wedge of a takeoff under the summit
+  and a squared landing block below it, hard against the trees — the bench's west end, where the
+  roll off it is the ground's own 23–25°. The bench is its table.
+- **Everything else is rails**, down the middle and the lift side. The user's arrow on the
+  aerial runs from the jump's landing left into the middle of the slope.
+- **Clip `IMG_5467`**: the long down-flat-down stands where the first pitch runs onto the bench
+  (from its foot the bench's edge is 30 m ahead, the jump's block to the left on it, another
+  rail on that edge). Another rail stands further up the pitch on the lift side.
+- **Clip `IMG_5460`**: the flat-down tube stands mid-slope on the even ground, about 90 m below
+  the bench's edge, where two rails stand on snow platforms. Below it: a low rail to the west
+  and something small near the foot.
+- **The rails**: blood-orange steel, a black mesh skirt down to the snow, orange posts. The
+  flat-down is a fat round tube; the down-flat-down a flat bar.
 
-- The lifts' sizes: a T-bar's pylons 7 m tall, its stations 6 × 3 × 4 m (as
-  `scripts/import-lifts.ts` has them for Laax). The carpet is drawn as two knee-high lines
-  between two small boxes: there is no belt in the game to draw.
+| Line | z | What | From | Bot arrives |
+|---|---|---|---|---|
+| **Snowpark, big jump** (x −32) | −311 to −394 | In-run, groomed 12 m wide off the highest ground | Aerial: a built ramp down the top's shoulder, which as surveyed falls away west at 20–25° | |
+| | −402 | Takeoff 3 m high at 30° on the bench, nothing built after it: the roll is the landing | Aerial, the user's "one big jump". Height by eye | 40 km/h, clean |
+| | then | Left across the slope to the rails line, as the user's arrow goes | | |
+| **Snowpark, rails** (x −10) | −370 | Long down-flat-down, 16 m | Clip, the user's list. Place within 20 m | 25 km/h |
+| | −404 | Flat-down, 16 m, off the bench's edge | Clip shows two rails here; their kind is a guess | 36 km/h |
+| | −500 | Flat-down tube, 10 m | Clip, the user's list. Place within 30 m | 41 km/h |
+| | −592 | Rainbow, 6.5 m across, 1.4 m of arch | Size from the 2003–04 photo; place a guess | 30 km/h |
+| **Street** (x 14, lift side) | −370 | Rail, 10 m | Clip shows a rail up here; kind a guess | 37 km/h |
+| | −402 | S rail, 16 m, off the bench's edge | The user's list; place a guess | 40 km/h |
+| | −466 | Backward kinky: flat-up-flat, 6 m, 1.3 m of rise, a galvanised double tube | The 2002–03 photo and the user's words; place a guess | 41 km/h |
+| | −506 | Rail, 12 m | A guess | 41 km/h |
+| | −588 | Box on a snow platform | Clip shows something small near the foot; kind a guess | 40 km/h |
 
-**A guess**
-
-- **All of the Street and all of the Snowpark.** No photo or map of either was found, and the
-  Street is rebuilt every winter. Both are laid out to `docs/park-flow-plan.md`'s rules on the
-  ground's own shapes, each on one lane near where OpenStreetMap draws its line.
-- That the Snowpark's first jump stands at the bench's edge. The bench is the one place on the
-  north side shaped like a jump's deck, and OpenStreetMap's Snowpark line crosses it, but
-  nothing says a jump was built there.
-
-**The Street** (x 12, then x 2 for the last): seven jibs about 30 m apart.
-
-| z | What | Bot arrives |
-|---|---|---|
-| −378 | Box on a snow platform, 8 m | 37 km/h |
-| −402 | Flat-down rail, 20 m: off the bench's edge and down its roll | 40 km/h |
-| −450 | Kinked box, 14 m | 41 km/h |
-| −480 | Rainbow box on a platform, 12 m | 41 km/h |
-| −508 | Rail, 12 m | 41 km/h |
-| −532 | Flat-down box, 22 m: over the lower roll | 41 km/h |
-| −588 | Box on a platform, 12 m | 39 km/h |
-
-One every 2.5 s (2.1–5.1 s). Rule 1's rail beat is 2.5–5 s.
-
-**The Snowpark** (x −10 to the bench, then x −28): four jumps.
-
-| z | What | Bot arrives |
-|---|---|---|
-| −411 | Medium kicker at the bench's edge, its landing down the roll | 36 km/h, clean |
-| −501 | Medium kicker | 35 km/h, clean |
-| −555 | Medium kicker over the lower roll | 35 km/h, clean |
-| −598 | Quarterpipe on the flat | 37 km/h, sketchy |
-
-One every 5.6 s (5.2–9.3 s). Rule 3 wants 8–11 hits in a run; this hill gives a run of 25–30 s,
-so four is the same beat on a shorter hill.
+The kit's rail got three shapes it lacked for this (`src/gen/kit.ts`, `designRail`): S (7),
+down-flat-down (8), flat-up-flat (9).
 
 **Tried and dropped**
 
-- A "BigAir": a takeoff with nothing built after it, landing on the bench's west end where the
-  roll is the earth's own 23–25°. The only way there crosses the top's west shoulder, and the bot
-  reached the lip at 20–27 km/h where the kit wants 29 at least. Straight down from the top the
-  bench is reached at 44 km/h at best, before any lip is climbed. A real big air here would have
-  needed a built drop-in; none is known.
-- Larger kickers: a large one at the bench's edge is reached 5 km/h too slow.
-- A rail behind a takeoff ramp as the Street's last jib: missed. Under x 12 the T-bar track's
-  bank tilts the snow there, so the last box stands at x 2 on a platform.
+- Jumps down the west side below the big one. The aerial shows three more shaped blocks there;
+  the user says the Snowpark has one big jump, so they are not built.
+- A rail over the lower roll (z −540): a guess of mine that kept putting the bot off its line
+  for the next rail.
+- The rainbow on the bench: at its real size the bot gets onto it only at 30 km/h and only just,
+  so it stands last on its line.
 
-**Not built**
+### Kodan hänkkä
 
-- **Trees.** The hill is wooded everywhere but the runs; in the game it is all open snow, so the
-  runs have no edges. See §5.
-- The rental building, the lift hut at the base, the lights, the bike-park trails, the rope tow,
-  Harjoitusrinne, the children's slope and the sled hill (their ground is there; nothing marks
-  them).
-- The Siirtymäreitti as a line (the transfer from the front side's top round to Pohjoisrinne, 4°).
-- The park's own light (`Layout.light`): the hill is lit for night riding and its north side is
-  in shade all winter; the park uses the game's defaults.
+"The kota's handrail": the stair rail behind the main restaurant, a local spot. Start 3.
 
-**Starts** (`Layout.starts`)
+- **Where.** OpenStreetMap draws the steps (way 1182526150, 9.8 m) and the kota (way 155135194,
+  a 5 m hut) on the bank behind the restaurant (way 155135092). As drawn the kota stands in the
+  flight's own line; in the photos it is to the right of the rail looking up. So the flight is
+  set 5 m north of the drawn one, along the bank, and the kota left where it is drawn.
+- **The flight.** 22 timber steps (counted in the night photo; 20 treads show beside the rail in
+  the others), 8.4 m long, on the survey's 3.3 m of bank: 0.38 m a tread, 0.15 m a riser. Dark
+  planks with snow between.
+- **The rail.** Straight, 9.9 m, a metre over the ground at both ends, 18°, dark red, a grey sheet
+  under it, on the flight's north side. The user asked for it longer, higher and steeper than
+  two earlier tries; this is all the bank has. Longer or steeper than this means more fall than
+  the survey's 3.3 m, which would have to be built on purpose (see §6).
+- **The way on.** Snow banked over the rail's first post, 1.1 m high over 7 m of the kota's
+  yard, as in every photo. A rider slides off its end onto the rail. The park's bot hops at
+  every rail and sails over one that dives from its start, so this rail has its own check
+  (in the build script): ridden on without a hop, it is on the rail for 7.6 m of the 9.9.
+- **The run-in.** From the knoll above the kota, 36 m back up the rail's own line and 9 m above
+  it: 30 km/h at the rail. Where riders really start from is not known.
+- **The kota** is three stacked boxes, for want of a cone. The sheet under the rail is drawn
+  and stops nobody (a solid face there caught the bot as a wallride).
+
+### What stands on the hill
+
+- **Lifts** (`parks/lifts/mielakka.json`): each T-bar's two stations and its pylons where
+  OpenStreetMap has them (3 on the north one, 5 and 4 on the front pair), and the carpet's two
+  ends. Solid. Sizes are typical for the kind, not measured: T-bar pylons 7 m, stations
+  6 × 3 × 4 m. The carpet is two knee-high lines between two small boxes.
+- **Buildings**: the restaurant, the rental, the lift hut, a hut by the restaurant, the hut on
+  the summit (red in the aerial) and one on the front shelf. Each a plain box on OpenStreetMap's
+  outline, snow on its roof. Heights are OpenStreetMap's where it gives one, else 3.2 m a storey.
+- **Trees** (`parks/trees/mielakka.json`, 9,546): §5.
+- **Light poles**: 20, in four rows. §5.
+- **Runs** (`runs`): Pohjoisrinne, Turistirinne, Kilparinne and Vauhtirinne as OpenStreetMap's
+  ways, nothing built on them. The bot rides each from top to end at 50 km/h, among the trees.
+
+**Not built:** the rope tow, the fences and banners, the bike-park trails, Harjoitusrinne, the
+children's slope and the sled hill (their ground is there; nothing marks them), the
+Siirtymäreitti as a line.
+
+### Starts (`Layout.starts`)
 
 | # | Name | Where | Why there |
 |---|---|---|---|
-| 0 | North side | x −8, z −336, facing north | On the crest north of the top, 25 m clear of the front T-bars' top stations, where the ground already falls 9°. The Street is down to the right, the Snowpark to the left |
-| 1 | Front side | x −58, z −279, facing west-south-west | The runs' own tops are on a level shelf 40 m across; a rider set down there does not move. This is its west edge, where Kilparinne tips over at 15° |
+| 0 | North side | x −8, z −336, facing north | On the crest north of the top, where the ground already falls 9°. The rails are straight down, the Street to the right |
+| 1 | Big jump | x −30, z −313, facing north | The top of the jump's in-run, on the highest ground |
+| 2 | Front side | x −58, z −279, facing west-south-west | The runs' own tops are on a level shelf 40 m across; a rider set down there does not move. This is its west edge, where Kilparinne tips over at 15° |
+| 3 | Kodan hänkkä | x −50, z −105, facing down the rail | The knoll above the kota |
 
 The bot rides the front runs from OpenStreetMap's own tops with 5 m/s to start (`SKATE`): a few
 pushes off the lift.
 
-## 5. Trees: options, none built
+## 5. Trees, lights and night
 
-The existing tree import (`scripts/import-scenery.ts`) takes a 0.5 m surface model beside the
-ground model and finds each crown. Finland publishes no ready surface raster with the 2 m
-ground. Three ways to get trees:
+**Trees** are planted, not surveyed (`scripts/osm-trees.ts`, called by the build). A spruce
+stands in every 5.5 m square inside OpenStreetMap's forest outlines (24 ways, less two clearings), moved up to 2 m,
+12–22 m tall, by the seeded PRNG. The outlines' edges are the hill's real tree lines — they
+match the aerial, the island of trees between the north side's foot and the T-bar included.
+None within 13 m of a run's drawn line, 7 m of a lift's, 10 m of a line built here, 4 m of a
+building. They are solid, and carry snow (`light.treeSnow`).
 
-1. **The NLS lidar point cloud** (`laserkeilaus/2008_latest/` on the same mirror; CC BY 4.0).
-   The real trees, one by one. It needs a `.laz` reader (Python `laspy` with `lazrs`, through
-   `uv` like rasterio), a small script that makes a 0.5 m surface model of the highest returns,
-   and a Mielakka site in `import-scenery.ts`. A download of unknown size (not checked).
-2. **A ready canopy-height raster**, if one covers Kouvola (the Finnish Forest Centre publishes
-   one from the same lidar; not checked for this sheet or its licence). Canopy height plus the
-   ground is the surface model `import-scenery.ts` wants, so this would be the shortest path.
-3. **OpenStreetMap's forest outlines** (27 `landuse=forest` and 14 `natural=wood` ways on and
-   round the hill), with trees scattered inside them by the seeded PRNG and kept off the runs. Real forest
-   edges, invented trees. No download beyond what `import-osm.ts` already fetches.
+Real trees, one by one, would need a surface model, which Finland does not publish beside the
+2 m ground: the NLS lidar point cloud (`laserkeilaus/2008_latest/` on the same mirror; a `.laz`
+reader and a new download) or a canopy-height raster if one covers Kouvola (not checked). Then
+`scripts/import-scenery.ts` finds them as it does elsewhere.
 
-Whichever is used, the cleared runs must stay clear: OpenStreetMap gives each run as a line
-with no width, so a width per run (or the point cloud's own gaps, with option 1) decides it.
+**Night.** The hill is ridden at night under its lights, and the park is set so
+(`light.night: 1`). Night is the game's fourth setting of its one light, beside day, golden and
+sunny (`src/render/light.ts`): the sky dark with a town's glow in it, as in the night photo; the
+shadows near black; and the one light standing for the floodlights — white, high, from the lift
+side. It lights the woods as much as the runs: there are no pools of light and no dark between
+them. Day is `light.night` 0 in the panel.
 
-## 6. What a photo, a video or a piste map would settle
+**Light poles** are in the lift file as a kind of their own (`LiftKind.lamp`): 9 m posts with a
+lit head, a wire from one to the next, solid. Poles show in every picture of the north side;
+where each stands is not known and OpenStreetMap has none. The 20 here are set by eye: a row
+beside the T-bar, one down the west edge, one beside the front T-bars, three at the base. Their
+heads are lit by day too.
 
-- Whether the bench carried the BigAir, and which way its landing ran.
-- The Street: how many features, which kinds, whether they stood on the bench.
-- The Snowpark: how many jumps, and their sizes against a rider.
-- How wide each run is cleared, and where the lights and the fences stand.
-- Whether the Street and the Snowpark share the top or start below the lift.
+## 6. Open questions
+
+- **Kodan hänkkä's size.** The survey gives the bank 3.3 m. If the rail was longer and steeper
+  than 9.9 m at 18°, either the flight ran further down toward the restaurant's yard (another
+  1.5 m of fall over 15 m), or the game should make it bigger than life on purpose, as
+  Marushka's spines are. Which?
+- **Where its riders start from**, and which side they come onto it from.
+- **Which rail stood where** on the bench's edge and below the tube, and whether the rainbow and
+  the S were up there.
+- **The big jump's size**: its lip against a rider, and how far up the first pitch it stood.
+- **What the aerial's three lower blocks were**, and from which winter the aerial is.
+- **The pictures' licences**, if any of them should be in the repository.
 
 ## 7. For the pad
 
 Nothing here says how it rides. To try:
 
-- **The north side's speed.** The bot holds 40 km/h down the Street and 50 on the plain runs by
-  braking. Unbraked, a straight line down the Street's lane is at 44 km/h on the bench, 65 at
-  z −520 and 76 at the foot. Whether the first pitch gets a rider going soon enough is the thing
-  to feel: it is 9° at the start. The snow's own levers, for every park at once, are
-  `ground.friction` and `ground.drag` in `src/sim/params.ts`.
-- **The bench kicker** (z −411): whether its air reaches the roll or comes down on the flat.
-  The pop decides it with the entry speed (`pop.*`); a smaller lip is an edit to its size in
-  `scripts/build-mielakka.ts` (`'M'` → `'S'`), a longer run-in is not available.
-- **The two flat-down rails** (z −402 and −532): whether the lock holds over the knuckle
-  (`rail.*`).
-- **The quarterpipe** (z −598): the bot comes off it sketchy at 37 km/h.
-- **Kilparinne** from the front start: 22° for 50 m, the steepest ground on the hill, and whether
-  an edge holds on it (`ground.*`).
-- **The top**: both starts are on its edges because the top itself is level. Whether a rider can
-  cross from one start's side to the other is worth knowing; `?start=0` and `?start=1`.
+- **The big jump** (`?start=1`): unbraked from the top the bot reaches the lip at 40 km/h and
+  lands the roll clean. Whether it feels like the hill's big jump is the question; its lip is
+  `BIG` in `scripts/build-mielakka.ts` (3 m at 30°), and the pop is `pop.*`.
+- **Kodan hänkkä** (`?start=3`): slide off the banked snow onto the rail, no hop. Whether a hand
+  finds that, and whether the lock holds on 18° (`rail.*`). The restaurant's wall is 20 m past
+  the rail's foot.
+- **The rainbow** (z −592): the bot only just gets on. `arch` and `height` on its line in the
+  build script.
+- **The backward kinky** (Street, z −466): up 1.3 m and off its high end into the air.
+- **The down-flat-down** (z −370): met at 25 km/h, slower than the rest; whether the first
+  pitch gets a rider there with enough.
+- **The north side's speed.** The bot holds 40 km/h down the rails by braking. Unbraked, a
+  straight line is at 44 km/h on the bench, 65 at z −520 and 76 at the foot. The snow's own
+  levers, for every park at once, are `ground.friction` and `ground.drag`.
+- **Night.** Whether the snow reads under it: `light.sunIntensity`, `light.fill`,
+  `light.exposure`, and `light.night` itself for day.
+- **Kilparinne** from `?start=2`: 22° for 50 m, the steepest ground on the hill, between trees.
 
 ## Sources
 
 - National Land Survey of Finland, Elevation model 2 m (Korkeusmalli 2 m), sheet L4443D, 12/2026,
   CC BY 4.0. From CSC's mirror of the survey's open data,
   `https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/`.
-- © OpenStreetMap contributors, ODbL: ways 144870143, 144870145, 155135115, 155135122, 263232460,
-  263232463, 343216644–343216653, 343217735.
+- © OpenStreetMap contributors, ODbL: the ways listed in `scripts/import-osm.ts` (site
+  `mielakka`), written to `parks/reference/mielakka.json`.
+- The user's photos, clips and words, 13–14 Dec 2026; kouvolasnowboarders on Instagram (posts of
+  21–22 Dec 2017, 8–9 Jan 2018 and 4–6 Mar 2018), looked at as the user's screenshots.
 - ski.fi, "Mielakka"; Finnish Wikipedia, "Mielakan hiihtokeskus"; Visit Kouvola (search snippets).

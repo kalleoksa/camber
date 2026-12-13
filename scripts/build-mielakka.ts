@@ -139,14 +139,15 @@ const MIELAKKA = {
     run: 8.4,
     head: -0.5,
     wood: 0x4a3324, // the treads: dark planks, snow in the gaps
-    // The rail: straight from head to foot, a metre over the snow at both ends — a handrail's
-    // height — and `past` m beyond the flight at each. That is all the steepness the bank has:
-    // 20° for 9.6 m. `side`: m north of the flight's middle. `sheet`: the grey sheet under it.
+    // The rail: straight, a metre over the ground at both ends — a handrail's height — from
+    // `before` m short of the flight's head, on the kota's yard, to `after` m past its foot. That
+    // is all the bank has: 3.3 m of fall, 18° over 9.9 m. `side`: m north of the flight's middle.
+    // `sheet`: the grey sheet under it.
     rail: { before: 1.2, after: 0.3, height: 1, side: 1.2, sheet: 0xb4b8bd, speed: [5, 9] as [number, number] },
     // The snow banked up at the rail's head, as in every photo: a ramp over `length` m of the
     // kota's yard to just over the rail's first post (`height` m: the rail's metre and a hand
-    // more), ending there. A rider slides off its end onto the rail — no hop: the rail dives at
-    // 20° from its first post, and a hop sails over it.
+    // more), ending there. A rider slides off its end onto the rail — no hop: the rail dives
+    // from its first post, and a hop sails over it.
     bank: { height: 1.1, length: 7, width: 2.6, taper: 1 },
     dropIn: 36, // m back up the flight's own line the run starts: on the knoll above the kota, 9 m over the rail's head
     out: 14, // m the line runs on past the rail's foot: the restaurant's wall is 20 m past it
