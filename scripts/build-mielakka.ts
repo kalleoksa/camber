@@ -173,11 +173,12 @@ const MIELAKKA = {
         { at: 1, from: 18, size: 'S', kind: 'rail', speed: [6, 11], inputs: { length: 16, height: 0.7, box: 0, flatDown: 0, shape: 8, kink: 0.3 } }, // the long down-flat-down: off the first pitch onto the bench
         { at: 1, from: 52, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 16, height: 0.5, box: 0, flatDown: 0, shape: 5 } }, // off the bench's edge and down its roll: the first clip shows two rails standing here, too far off to tell their kind
         { at: 1, from: 148, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 10, height: 0.6, box: 0, flatDown: 0, shape: 5 }, look: TUBE }, // the tube
-        { at: 1, from: 192, size: 'S', kind: 'rail', speed: [6, 13], inputs: { length: 18, height: 0.5, box: 0, flatDown: 0, shape: 5 } }, // over the lower roll
         // The rainbow, at the size of the one photographed in 2003–04: 6.5 m across, 1.4 m of arch.
-        // Last on the line, on the flattest snow: the bot gets onto it at 32 km/h and no faster,
-        // and after it was not on its line for whatever came next.
-        { at: 1, from: 236, size: 'S', kind: 'rail', speed: [5, 9], inputs: { length: 6.5, height: 0.45, box: 0, flatDown: 0, shape: 1, arch: 1.4 } },
+        // Its ends climb at 34°, and the bot only just gets onto it: at 31 km/h and no faster, its
+        // start 0.3 m over the snow, and not at every place tried (4 m up the hill it was missed
+        // from the big jump's side). So it stands last, on the flattest snow, where nothing
+        // after it depends on how a rider comes off.
+        { at: 1, from: 240, size: 'S', kind: 'rail', speed: [5, 9], inputs: { length: 6.5, height: 0.3, box: 0, flatDown: 0, shape: 1, arch: 1.4 } },
       ],
     },
     {
