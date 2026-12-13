@@ -3,7 +3,7 @@
  "name": "mielakka",
  "about": {
   "title": "Mielakka",
-  "line": "Kouvola's ski hill on its real ground: a Street line and a Snowpark on the north side, the front side's runs, three T-bars",
+  "line": "Kouvola's ski hill on its real ground: Street and Snowpark on the north side, the front runs, T-bars",
   "group": "park"
  },
  "ground": {
@@ -45,7 +45,7 @@
  },
  "starts": [
   {
-   "name": "North side: Street and Snowpark",
+   "name": "North side",
    "spawn": {
     "x": -8,
     "z": -336,

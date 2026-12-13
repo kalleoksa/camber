@@ -71,7 +71,7 @@ const MIELAKKA = {
   // shelf 40 m across (51 m over the origin from x −50 to 0), so this is on its west edge, where
   // Kilparinne tips over at 15°, facing down it.
   starts: {
-    north: { name: 'North side: Street and Snowpark', at: [-8, -336] as [number, number], toward: [-8, -360] as [number, number] },
+    north: { name: 'North side', at: [-8, -336] as [number, number], toward: [-8, -360] as [number, number] },
     front: { name: 'Front side', at: [-58, -279] as [number, number], toward: [-75, -276] as [number, number] },
   },
   cruise: 14, // m/s the bot holds between features and down the plain runs (50 km/h)
@@ -170,7 +170,7 @@ const spawn = starts[0]?.spawn ?? { x: 0, z: 0, heading: Math.PI };
 const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({
   version: 1,
   name: 'mielakka',
-  about: { title: 'Mielakka', line: "Kouvola's ski hill on its real ground: a Street line and a Snowpark on the north side, the front side's runs, three T-bars", group: 'park' },
+  about: { title: 'Mielakka', line: "Kouvola's ski hill on its real ground: Street and Snowpark on the north side, the front runs, T-bars", group: 'park' },
   ground,
   spawn,
   starts,

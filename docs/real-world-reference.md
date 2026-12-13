@@ -141,6 +141,19 @@ not real life and are not repeated here.
 - **The check rider** rides four lines top to bottom braked to 12–14 m/s: two down the fan's troughs, one down the
   north-west side, and one down a fin's crest for its whole 490 m.
 
+### Mielakka, Kouvola, Finland — the home hill (`?park=mielakka`)
+
+- **Ground:** National Land Survey of Finland, Elevation model 2 m, sheet L4443D (CC BY 4.0): the whole hill, both
+  faces, in one zone of 600 × 700 m (`mielakka`, 2 m) with 1400 × 1620 m round it (`mielakka-around`, 4 m).
+- **Frame:** origin ETRS-TM35FIN E 485797, N 6747341 — 300 m due south of the top — with −Z due north, the north
+  side's fall line (`MIELAKKA_FRAME`, `scripts/swisstopo.ts`). A game x is metres east of the top.
+- **Measured:** 67.4 m from the highest ground (125.3 m) to the lowest lift foot; the front side 62 m at up to 22°,
+  the north side 50 m at 8–9° (`scripts/mielakka-survey.ts`).
+- **Lifts and runs:** OpenStreetMap's (© OpenStreetMap contributors, ODbL): three T-bars with their pylons, the
+  carpet, four runs as lines. Lift sizes are typical for the kind.
+- **The park itself:** the Street and the Snowpark on the north side are guesses laid out to rules; no photo or
+  map of them was found. No trees yet. All of it, with every number's source: `docs/mielakka-reference.md`.
+
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)
 
 - **Source:** the FIS plans of Aug 2013. The course is 635 m long with a 151 m drop: three jib sections, then three
@@ -176,6 +189,20 @@ year, so take the newest.
 - **Snow softening:** a 3 m Gaussian (`snow: 3`). Snow cover and grooming fill everything smaller than that, so the
   stored ground is an approximation of the snow surface, not summer rock.
 - **Trees under 3 m** (`treeMin`) count as buried in snow and are left out.
+
+### Finland (National Land Survey, 2 m elevation model)
+
+Mielakka comes from the National Land Survey of Finland's Elevation model 2 m: bare ground from airborne lidar,
+heights in N2000, as 6 × 6 km GeoTIFF map sheets on ETRS-TM35FIN (EPSG:3067). Open data, CC BY 4.0; fetched from
+CSC's mirror (`nic.funet.fi/index/geodata/mml/dem2m/2008_latest/`). **Contains data from the National Land Survey
+of Finland Elevation model 2 m, 12/2026.**
+
+- `scripts/nls-tiles.py` cuts a sheet into tiles shaped like swisstopo's. Nothing is resampled: the sheet's cells
+  are the importer's own. It needs Python with rasterio; nothing in the game does.
+- The zone's tiles: `python3 scripts/nls-tiles.py L4443D.tif <dir> 484 486 6746 6748`, then
+  `node scripts/import-dem.ts <dir> mielakka`, `npm run mielakka`.
+- There is no surface model beside it, so no trees yet; the lifts and the runs are OpenStreetMap's
+  (`scripts/import-osm.ts mielakka`, `scripts/import-osm-lifts.ts mielakka`). All of it: `docs/mielakka-reference.md`.
 
 ### Canada (NRCan HRDEM)
 
