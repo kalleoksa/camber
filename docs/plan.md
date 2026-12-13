@@ -405,3 +405,57 @@ Open before building:
   A camera intro fits that; any on-screen text needs agreeing as a new exception first.
 - Data, not code (milestone 7): the intro belongs in each park's JSON, so a new park brings
   its own. Parks today: flow, hochwang, laax, lines, ridge, talma-jumps, talma-reference.
+
+## 16. Street spots, park list and starts (2026-12-13) — plan
+
+Decision: **one park per real spot.** Not several small spots combined into one park.
+- Each real spot has its own ground, approach and run-out (Kouvola's tunnel stairs sit on
+  the city's real ground). Combining spots means inventing the ground between them, and riding
+  from one to the next is dead time.
+- Street riding is a session on one spot: hit it, walk or winch back, again. What the game needs
+  is a fast way back to the start, not a bigger map.
+- A take belongs to one park, so small parks keep takes, determinism checks and the
+  per-spot build scripts (`scripts/build-kouvola.ts`) small.
+- Exception: spots that really stand near each other in one city can share one park on that
+  city's real ground. That is one place, not a compilation.
+
+Builds on PR #35 (`docs/street-spots-reference.md`, Kouvola tunnel stairs, winch, skating).
+Merge that first; street work goes on top of it, not beside it.
+
+### Steps, in order
+
+1. **Merge PR #35.**
+2. **Named starts in a layout.** `starts: { name, spawn, speed?, winch? }[]`, the first one the
+   default. A start is where and how you drop in, nothing more. Fold `kouvola-winch.json` into
+   `kouvola.json` as its second start (same build, same ground). Takes record the start index
+   with the park; an old take with none uses start 0. URL: `?park=kouvola&start=1`. Open
+   question: whether the mountain parks' `lines` (Hochwang's couloir) become starts too, or
+   stay as they are (they are LineSpecs for the generator's graph, a different thing).
+3. **Load a park's files only when it is picked.** `src/park/parks.ts` bundles every park's
+   ground, trees and lifts at startup (`import.meta.glob` eager). Fine for 7 parks, not for 30
+   street spots. Make them lazy like `scenery` already is, so a page carries only its park.
+   Contained to `parks.ts` and the one `await` in `main.ts`.
+4. **Park list.** Needs the CLAUDE.md exception below agreed first.
+   - Shown at boot when there is no `?park=`, and from pause (Start).
+   - Park → start, grouped: mountain, park, street (by city).
+   - Gamepad first: stick or D-pad to move, A to pick, B back. Keyboard the same.
+   - Picking reloads the page with `?park=…&start=…`. Everything already works through that URL,
+     so nothing has to be torn down in place and no state leaks between parks.
+   - Each park's entry is its name and one line of what it is modelled on, from the park's
+     JSON. No thumbnails at first.
+5. **Back to start.** One button returns to the current start: rider reset, winch rehooked.
+   Street spots need this most; every park gets it.
+6. **Park intros** (§15) slot in here: pick → intro → drop in.
+7. **More street spots,** one park each, from `docs/street-spots-reference.md`.
+
+### Proposed CLAUDE.md wording (not yet in CLAUDE.md)
+
+> Fourth agreed exception: the park list (`render/parkList.ts`). Shown at boot without
+> `?park=` and from pause. Parks and their starts only, picked with gamepad or keys; picking
+> reloads the page with the park in the URL. No settings, profiles, unlocks or anything else
+> behind it.
+
+### Not in this plan
+
+No settings screen, no progress, no unlocks, no favourites, no search. Tuning stays in
+Tweakpane. If the list outgrows one screen, group it more before adding anything else.
