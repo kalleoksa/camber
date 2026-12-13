@@ -78,10 +78,15 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
   const { layout, terrain } = load('kouvola');
   for (const side of [1, -1]) {
     const x = side * (layout.spawn.x - 0.05);
-    const log = ride(terrain, grounded(terrain, x, layout.spawn.z, Math.PI, layout.spawn.speed ?? 1), 10, (s, inp) => holdLine(s, inp, x));
+    // Held straight on, the line runs into the baseball field stand's end ~20 m past the landing
+    // (z −101): a bail there is the stand's, not the landing's.
+    let bail = false;
+    const log = ride(terrain, grounded(terrain, x, layout.spawn.z, Math.PI, layout.spawn.speed ?? 1), 10, (s, inp) => holdLine(s, inp, x), (r) => {
+      if (r.mode === 'bailed' && r.position.z > -95) bail = true;
+    });
     const name = side > 0 ? 'north' : 'south';
     console.log(`  ${name} drop-in: ${log.modes.join('>')}, ${log.railMetres.toFixed(1)} m on the rail, off at ${log.offSpeed.toFixed(1)} m/s, landed ${log.landing}`);
-    expect(log.railMetres > 6.5 && log.landing === 'clean' && !log.bail, `${name} railing from the pile: whole rail, clean off the end`);
+    expect(log.railMetres > 6.5 && log.landing === 'clean' && !bail, `${name} railing from the pile: whole rail, clean off the end`);
   }
 }
 
@@ -134,15 +139,16 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     if (past > 0) console.log(`  ${what}: inside for ${past} ticks, ended at ${log.end.position.x.toFixed(2)}, ${log.end.position.y.toFixed(2)}, ${log.end.position.z.toFixed(2)}`);
     expect(past === 0, `into ${what} at ${speed} m/s: stopped (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
-  // The bank against the school's south wall (x 18) is a way into a wallride: in at 10 m/s,
-  // ~46° off along the wall.
-  {
-    const off = 0.8;
-    const heading = Math.PI / 2 + off; // π/2 faces +X, into the wall; `off` turns it along it, west
-    const x = 14 - 6 * Math.cos(off);
-    const s = grounded(terrain, x, -108, heading, 10);
+  // The bank against the baseball field stand's back wall (its long section, the wall's middle at
+  // (21.76, −102.31), facing (0.671, 0.742)) is a way into a wallride: in at 10 m/s, ~46° off
+  // along the wall. Heading h faces (sin h, cos h).
+  for (const off of [0.8, -0.8]) {
+    const [nx, nz] = [0.671, 0.742];
+    const heading = Math.atan2(-nx, -nz) + off; // into the wall, turned along it
+    const [fx, fz] = [21.76 + nx * 4, -102.31 + nz * 4]; // the bank's foot
+    const s = grounded(terrain, fx - Math.sin(heading) * 6, fz - Math.cos(heading) * 6, heading, 10);
     const log = ride(terrain, s, 4, () => {});
-    expect(log.modes.includes('walled'), `up the school's wall bank at 10 m/s: a wallride (${log.bail ? 'bailed' : log.modes.join('>')})`);
+    expect(log.modes.includes('walled'), `up the baseball stand's wall bank at 10 m/s, ${off > 0 ? 'one way' : 'the other'}: a wallride (${log.bail ? 'bailed' : log.modes.join('>')})`);
   }
   // Copings are rails: dropped onto one along it, it is caught and ridden. The stand's front
   // ledge (0.5 m); a bench on the fourth row (1.7 m); the office's roof edge over the path

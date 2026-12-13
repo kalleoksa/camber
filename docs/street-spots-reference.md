@@ -307,11 +307,17 @@ candidate — heights not measured yet.
     the outer two (photos; their place along it a guess). Its entrance building on the south side
     (OSM, 4 m), dark. The white membrane in the 2018 aerial (x 62–100) was temporary: not built.
   - Not built: the sunken ramp with its dark handrail down to the hall's front door (the user's
-    description; its place unmeasured). The school block from the first build stands in the
-    baseball field's stand (photos, aerial): a guess the photos contradict.
+    description; its place unmeasured).
+  - The baseball field's stand (2018 aerial; photos: yellow seats, an orange railing on top),
+    replacing the first build's school block, which stood where it is: two sections bending round
+    the field (x 26–31 along z −135..−123, then x 3–25 along z −121..−101), 10.6 and 12 m deep,
+    rows up to ~4 m (guesses), a 1 m back wall with an orange coping, the yard behind at the
+    field's level. The school's wallride bank moved to the stand's back wall. Ridden straight on
+    off the first tunnel's north rail, the line meets the stand's end ~20 m past the landing.
   - The generated ground widened to 760 m so the ice hall stands on the flat, short of the
     generated side banks.
-- **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
+- **Context:** the old baseball stand and the school (since replaced by the baseball field's
+  stand, 2026-12-13), solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
   - Copings: a box rail 0.3 m across on every roof's edge (offices, school, baseball stand,

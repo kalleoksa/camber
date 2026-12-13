@@ -135,16 +135,31 @@ const SPOT = {
   // own rail.
   coping: { width: 0.3, proud: 0.03, inset: 0.3, roof: 0x9ea3a6, ledge: 0xc4c0b6 },
   // Snow shovelled against walls (guesses, as a crew would build them). `bank`: against the
-  // school's south wall and the baseball stand's east wall, a way into a wallride.
+  // baseball field stand's back wall and the old baseball stand's east wall, a way into a wallride.
   drift: {
     bank: { height: 1.5, length: 4, taper: 1.5 },
   },
-  // Context, all solid: the old baseball stand (west, south of the run-out), the school
-  // (west, north). x, dz from the path, size.
-  context: [
-    { name: 'baseball stand', x: -28, dz: -30, width: 26, length: 6, height: 5, color: 0x9a7b5c },
-    { name: 'school', x: 30, dz: -45, width: 24, length: 20, height: 9, color: 0xc9b89a },
-  ],
+  // Context, all solid: the old baseball stand (west, south of the run-out). x, dz from the path, size.
+  context: [{ name: 'baseball stand', x: -28, dz: -30, width: 26, length: 6, height: 5, color: 0x9a7b5c }],
+  // The baseball field's stand below the plaza (2018 aerial; photos: yellow seats, an orange
+  // railing along its top): two sections bending round the field, each its rows from the front
+  // edge (`from` to `to`, x, z) back `depth` m, facing the field, a 1 m wall along the back with a
+  // coping, the yard behind it at the field's level. Rows and their height: guesses (~0.8 m
+  // treads, the back row ~4 m up).
+  pesis: {
+    tread: 0.8,
+    low: 0.5,
+    top: 4.1,
+    parapet: 1.0,
+    color: 0xa8a59d,
+    roof: 0xb7b4ac,
+    seat: 0xe8b923,
+    rail: 0xd8642a,
+    sections: [
+      { from: [31.4, -135], to: [26.2, -123.2], depth: 10.6 },
+      { from: [24.5, -121], to: [2.9, -101.4], depth: 12 },
+    ],
+  },
 };
 
 const b = SPOT.bank;
@@ -498,6 +513,56 @@ function grandstand(sec: (typeof SPOT.grandstand.sections)[number], group: numbe
   return out;
 }
 
+/**
+ * A section of the baseball field's stand (SPOT.pesis): rows along its front edge, each a block
+ * from its edge back to the wall, turned to the edge's line; a seat along each row behind the
+ * front one's ledge; the back wall over the top row, a coping on it.
+ */
+function pesisStand(sec: (typeof SPOT.pesis.sections)[number], group: number): FeatureSpec[] {
+  const g = SPOT.pesis;
+  const cp = SPOT.coping;
+  const [ax, az] = sec.from;
+  const [bx, bz] = sec.to;
+  const length = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / length, (bz - az) / length]; // along the front
+  // Back, away from the field: the side of the front line away from the field's middle (SW).
+  let [nx, nz] = [uz, -ux];
+  if (nx * (-30 - ax) + nz * (-170 - az) > 0) [nx, nz] = [-nx, -nz];
+  const yaw = Math.atan2(nx, -nz); // a row's axis (sin yaw, −cos yaw) back, its width along the front
+  const rows = Math.round(sec.depth / g.tread);
+  const tread = sec.depth / rows;
+  const riser = (g.top - g.low) / (rows - 1);
+  const rowTop = (k: number): number => g.low + k * riser;
+  const at = (along: number, back: number): [number, number] => [ax + ux * along + nx * back, az + uz * along + nz * back];
+  const out: FeatureSpec[] = [];
+  for (let k = 0; k < rows; k++) {
+    const edge = k * tread;
+    const [cx, cz] = at(length / 2, (edge + sec.depth) / 2);
+    const row: BlockConfig = { x: cx, z: cz, yaw, length: sec.depth - edge, width: length, height: rowTop(k), ...(k > 0 ? { foot: rowTop(k - 1) } : {}), ground: true, retaining: true, color: g.color, roof: g.roof };
+    out.push({ kind: 'block', cfg: row, meta: { type: 'baseball stand row', group } });
+    const y = rowTop(k) + cp.proud;
+    const [x0, z0] = at(cp.inset, edge + 0.15);
+    const [x1, z1] = at(length - cp.inset, edge + 0.15);
+    const color = k === 0 ? cp.ledge : g.seat;
+    out.push({ kind: 'rail', cfg: { points: [[x0, y, z0], [x1, y, z1]], width: cp.width, ground: true, look: { color, coping: true } }, meta: { type: k === 0 ? 'stand ledge' : 'seats', group } });
+  }
+  const th = SPOT.grandstand.parapet.thickness;
+  const h = g.top + g.parapet;
+  const [wx, wz] = at(length / 2, sec.depth - th / 2);
+  const wall: BlockConfig = { x: wx, z: wz, yaw, length: th, width: length, height: h, ground: true, color: SPOT.grandstand.parapet.color };
+  const [cx0, cz0] = at(cp.inset, sec.depth - th / 2);
+  const [cx1, cz1] = at(length - cp.inset, sec.depth - th / 2);
+  out.push(
+    { kind: 'block', cfg: wall, meta: { type: 'stand wall', group } },
+    { kind: 'rail', cfg: { points: [[cx0, h + cp.proud, cz0], [cx1, h + cp.proud, cz1]], width: cp.width, ground: true, look: { color: g.rail, coping: true } }, meta: { type: 'wall coping', group } },
+  );
+  // Snow banked against the back wall's outside, along its middle: a way into a wallride.
+  const bk = SPOT.drift.bank;
+  const [dx, dz] = at(length / 2, sec.depth);
+  out.push({ kind: 'shape', cfg: { kind: 'drift', x: dx, z: dz, yaw, height: bk.height, length: bk.length, width: length - 6, taper: bk.taper, form: 'bank' }, meta: { type: 'wall drift', group } });
+  return out;
+}
+
 /** A square `size` m across at (x, z), solid to `height` m and not drawn: what is solid of a prop. */
 function post(x: number, z: number, size: number, height: number, type: string, group: number): FeatureSpec[] {
   return blockFaces({ x, z, yaw: 0, length: size, width: size, height }).map((cfg) => ({ kind: 'panel' as const, cfg: { ...cfg, hidden: true }, meta: { type, group } }));
@@ -611,15 +676,12 @@ function spot(name: string, drop: boolean): Layout {
     const block: BlockConfig = { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, ground: true, color: c.color };
     features.push({ kind: 'block', cfg: block, meta: { type: c.name, group: 10 + i } }, ...roofEdges(block, 10 + i, true));
   });
-  // Banks to wallride: the school's south wall (toward −X) and the baseball stand's east wall (+Z).
+  // The baseball field's stand; a bank to wallride against the old baseball stand's east wall (+Z).
+  SPOT.pesis.sections.forEach((sec) => features.push(...pesisStand(sec, 11)));
   const bk = SPOT.drift.bank;
-  const school = SPOT.context[1];
   const stand = SPOT.context[0];
-  if (school && stand) {
-    features.push(
-      { kind: 'shape', cfg: { kind: 'drift', x: school.x - school.width / 2, z: SPOT.z + school.dz, yaw: -Math.PI / 2, height: bk.height, length: bk.length, width: school.length - 6, taper: bk.taper, form: 'bank' }, meta: { type: 'wall drift', group: 11 } },
-      { kind: 'shape', cfg: { kind: 'drift', x: stand.x, z: SPOT.z + stand.dz + stand.length / 2, yaw: Math.PI, height: bk.height, length: bk.length, width: stand.width - 8, taper: bk.taper, form: 'bank' }, meta: { type: 'wall drift', group: 10 } },
-    );
+  if (stand) {
+    features.push({ kind: 'shape', cfg: { kind: 'drift', x: stand.x, z: SPOT.z + stand.dz + stand.length / 2, yaw: Math.PI, height: bk.height, length: bk.length, width: stand.width - 8, taper: bk.taper, form: 'bank' }, meta: { type: 'wall drift', group: 10 } });
   }
   // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, facing the tunnel.
   // The tow's start: on the east railing's line, out on the field, heading up it.
