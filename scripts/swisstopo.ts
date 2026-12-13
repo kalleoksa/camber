@@ -39,6 +39,18 @@ export const MONTANA_FRAME = { top: [424152, 5644395] as [number, number], beari
  */
 export const MARUSHKA_FRAME = { top: [556080, 6855450] as [number, number], bearing: 60 };
 
+/**
+ * Mielakka, Kouvola's ski hill, on ETRS-TM35FIN (EPSG:3067): one wooded top with two faces — the
+ * front side falling south-west to the base, and the north side (Pohjoisrinne, the Street, the
+ * Snowpark) falling due north toward the rail yard (docs/mielakka-reference.md). The bearing is
+ * the north side's fall line (its three runs bear 0–2° on OpenStreetMap), since that is where the
+ * park is built. The origin is 300 m due south of the top (OpenStreetMap's, E 485797 N 6747641),
+ * at the car park's latitude, so one zone holds both faces: the front side climbs from z −60 to
+ * the top at z −300, and the north side falls from there to its foot at z −625. With the top's
+ * easting kept, a game x is metres east of the top.
+ */
+export const MIELAKKA_FRAME = { top: [485797, 6747341] as [number, number], bearing: 0 };
+
 /** Every km tile from `e[0]`–`e[1]` × `n[0]`–`n[1]`, named like '2735-1188'. */
 export function tileRange(e: [number, number], n: [number, number]): string[] {
   const out: string[] = [];
