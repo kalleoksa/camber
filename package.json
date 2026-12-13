@@ -42,6 +42,7 @@
     "hochwang": "node scripts/build-hochwang.ts",
     "montana": "node scripts/build-montana.ts",
     "marushka": "node scripts/build-marushka.ts",
+    "mielakka": "node scripts/build-mielakka.ts",
     "bot-take": "node scripts/bot-take.ts",
     "powder": "node scripts/powder-check.ts",
     "kouvola": "node scripts/build-kouvola.ts && node scripts/kouvola-check.ts"
