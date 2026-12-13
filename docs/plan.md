@@ -435,7 +435,7 @@ Merge that first; street work goes on top of it, not beside it.
    ground, trees and lifts at startup (`import.meta.glob` eager). Fine for 7 parks, not for 30
    street spots. Make them lazy like `scenery` already is, so a page carries only its park.
    Contained to `parks.ts` and the one `await` in `main.ts`.
-4. **Park list.** Needs the CLAUDE.md exception below agreed first.
+4. **Park list.** Agreed as a CLAUDE.md exception (below).
    - Shown at boot when there is no `?park=`, and from pause (Start).
    - Park → start, grouped: mountain, park, street (by city).
    - Gamepad first: stick or D-pad to move, A to pick, B back. Keyboard the same.
@@ -448,12 +448,9 @@ Merge that first; street work goes on top of it, not beside it.
 6. **Park intros** (§15) slot in here: pick → intro → drop in.
 7. **More street spots,** one park each, from `docs/street-spots-reference.md`.
 
-### Proposed CLAUDE.md wording (not yet in CLAUDE.md)
+### CLAUDE.md
 
-> Fourth agreed exception: the park list (`render/parkList.ts`). Shown at boot without
-> `?park=` and from pause. Parks and their starts only, picked with gamepad or keys; picking
-> reloads the page with the park in the URL. No settings, profiles, unlocks or anything else
-> behind it.
+Agreed 2026-12-13: the park list is CLAUDE.md's fourth exception to "no menus / no UI chrome".
 
 ### Not in this plan
 

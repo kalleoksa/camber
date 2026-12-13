@@ -153,6 +153,10 @@ gameplay wiring to the rig does not wait on them.
   Third agreed exception: the park editor (`src/editor/`, `docs/park-editor-plan.md`), opened
   with `?edit=1` and loaded by dynamic import. Edit mode only — nothing of it shows while
   riding. Tweakpane panels, one 2D canvas, a gizmo; no menus, no UI framework.
+  Fourth agreed exception: the park list (`render/parkList.ts`, `docs/plan.md` §16). Shown at
+  boot without `?park=` and from pause. Parks and their starts only, picked with gamepad or
+  keys; picking reloads the page with the park in the URL. No settings, profiles, unlocks or
+  anything else behind it.
 - Feel cannot be delegated. When a milestone lands, stop and say what to tune and which
   params to reach for. Don't guess at whether it feels right.
 
