@@ -43,14 +43,14 @@ const SPOT = {
   // The sunken ramp by the hall's south-west corner (2018 aerial, Google's, Yle's photos; the
   // user's account): its head the plaza's edge from points[9] to [10], on the wide stairs' crest;
   // it runs `length` m down along the crest, toward the car park, to the ground, its sides
-  // sheer: a wall on the stairs' side, and on the other a wall with the dark rail on it from the
-  // tunnel deck's ledge corner, down it `kink` m, where it turns square to it down a short flight
-  // (`steps`: m wide, m long, steps) into the car park as a handrail, toward its cars (the user's
-  // photo, marked). The tunnel deck, the
+  // sheer: a wall on the stairs' side, and on the other a ledge level with the plaza from the
+  // tunnel deck's corner, the dark rail along it `kink` m, where it turns square to it down a
+  // flight (`steps`: m wide, m long, steps) into the car park as a handrail, toward its cars (the
+  // user's photos, marked; the rail starts level with the plaza). The tunnel deck, the
   // plaza from points[10] to [11] on the hall's corner: its front faces the car park, the tunnel's
   // mouth to the hall's front door in it (`mouth`: m wide, m tall). Door A on the corner past it,
   // at the ground's level (`door`: its middle, m wide, m tall). Sizes: guesses.
-  ramp: { length: 11, kink: 6.5, steps: { width: 1.4, run: 3, count: 4 }, rail: 0x2b2b2b, mouth: { width: 3.5, height: 2.6 }, door: { x: 90.3, z: -170.3, width: 3, height: 2.6, color: 0x1c2329 } },
+  ramp: { length: 11, kink: 6.5, steps: { width: 1.4, run: 5.6, count: 16 }, rail: 0x2b2b2b, mouth: { width: 3.5, height: 2.6 }, door: { x: 90.3, z: -170.3, width: 3, height: 2.6, color: 0x1c2329 } },
   // Stairs (OpenStreetMap `highway=steps`): x, z of the top, rad, m. Down the bank south of the
   // notch from the path; from the plaza down to the baseball field by the spruces; the wide flight
   // down to the baseball field by the hall's corner (photos; its place along the crest a guess).
@@ -530,19 +530,31 @@ function frontDoor(group: number): FeatureSpec[] {
     const [x1, z1] = along(d1, teeth);
     return wallFrom(x0, z0, x1, z1, Math.max(0.02, floorAt(d0) - 0.05), Math.max(0.02, floorAt(d1) - 0.05), bx + vx * 5, bz + vz * 5, white, 'ramp wall', group);
   };
-  // The deck's side wall either side of the flight; the flight's bank, a sliver at the ramp's
-  // floor by the flight's middle falling `run` m out to the car park.
-  const deckSide = deckWall(0, k0);
-  const deckLow = deckWall(k1, L);
-  const hs = floorAt((k0 + k1) / 2);
-  const [sx0, sz0] = along(k0, 0);
-  const [sx1, sz1] = along(k1, 0);
-  const [sx2, sz2] = along(k1, 0.3);
-  const [sx3, sz3] = along(k0, 0.3);
-  const [scx, scz] = [(sx0 + sx2) / 2, (sz0 + sz2) / 2];
-  const bank: FeatureSpec = { kind: 'shape', cfg: { kind: 'plateau', x: scx, z: scz, yaw: 0, height: hs, points: [[sx0 - scx, sz0 - scz], [sx1 - scx, sz1 - scz], [sx2 - scx, sz2 - scz], [sx3 - scx, sz3 - scz]], runs: [0, 0, r.steps.run - 0.3, 0] }, meta: { type: 'ramp steps', group } };
-  const [tx0, tz0] = along((k0 + k1) / 2, 0.3);
-  const flight: FeatureSpec = { kind: 'prop', cfg: { kind: 'stairs', x: tx0, z: tz0, yaw: Math.atan2(vx, -vz), width: r.steps.width, run: r.steps.run - 0.3, steps: r.steps.count }, meta: { type: 'stairs', group } };
+  // The ledge along the ramp's deck side, `ledge` m wide, level with the plaza from the deck's
+  // corner past the flight's far side; the flight's bank falling from it `run` m out to the car
+  // park. Its walls: into the ramp, out to the car park up to the flight, either side of the
+  // flight falling with it, and across its end over the ramp; past it the ramp's own side wall.
+  const ledge = 0.5;
+  const top = 0.8; // m out from the ramp to the flight's top step
+  const run = r.steps.run - top;
+  const poly: [number, number][] = [along(0, 0), along(k1, 0), along(k1, top), along(k0, top), along(k0, ledge), along(0, ledge)];
+  const bank: FeatureSpec = { kind: 'shape', cfg: { kind: 'plateau', x: bx, z: bz, yaw: 0, height: H, points: poly.map(([x, z]): [number, number] => [x - bx, z - bz]), runs: [0, 0, run, 0, 0, 0] }, meta: { type: 'ramp ledge', group } };
+  const level = (d0: number, k0: number, d1: number, k1: number, t: [number, number], type: string): FeatureSpec => {
+    const [x0, z0] = along(d0, k0);
+    const [x1, z1] = along(d1, k1);
+    return wallFrom(x0, z0, x1, z1, H - 0.05, H - 0.05, t[0], t[1], white, type, group);
+  };
+  const inner = level(0, -teeth, k1 + teeth, -teeth, along(k1 / 2, -5), 'ramp wall');
+  const outer = level(0, ledge + teeth, k0, ledge + teeth, along(k0 / 2, 5), 'ramp wall');
+  const end = level(k1 + teeth, -teeth, k1 + teeth, top, along(k1 + 5, 0), 'ramp wall');
+  const wing = (d: number, side: number): FeatureSpec => {
+    const [x0, z0] = along(d + side * teeth, top);
+    const [x1, z1] = along(d + side * teeth, r.steps.run);
+    return wallFrom(x0, z0, x1, z1, H - 0.05, 0.02, x0 + ux * side * 5, z0 + uz * side * 5, white, 'wing wall', group);
+  };
+  const deckLow = deckWall(k1 + teeth, L);
+  const [tx0, tz0] = along((k0 + k1) / 2, top);
+  const flight: FeatureSpec = { kind: 'prop', cfg: { kind: 'stairs', x: tx0, z: tz0, yaw: Math.atan2(vx, -vz), width: r.steps.width, run, steps: r.steps.count }, meta: { type: 'stairs', group } };
   const stairSide = wallFrom(ax - vx * teeth, az - vz * teeth, ax + (ux * L) - vx * teeth, az + (uz * L) - vz * teeth, H - 0.05, 0.02, ax - vx * 5, az - vz * 5, white, 'ramp wall', group);
   // The deck's front, white, the tunnel's mouth dark `open.ahead` m out from its edge.
   const f = Math.hypot(dx - bx, dz - bz);
@@ -556,19 +568,19 @@ function frontDoor(group: number): FeatureSpec[] {
   const half = r.mouth.width / 2;
   const [cx, cz] = [(bx + dx) / 2 + kx, (bz + dz) / 2 + kz];
   const mouth = wallFrom(cx - fx * half, cz - fz * half, cx + fx * half, cz + fz * half, r.mouth.height, r.mouth.height, cx + kx * 10, cz + kz * 10, SPOT.portal, 'tunnel', group);
-  // The rail (the user's photos): from the deck's ledge corner, flush with its top, down over the
-  // deck's side wall to the flight, where it turns square to the ramp, down beside the flight
-  // toward the car park as a handrail, 0.9 m over the ground at its foot.
-  const [px, pz] = along(0, teeth);
-  const [qx, qz] = along(k0, teeth);
-  const [fx2, fz2] = along(k0, r.steps.run + 0.3);
-  const rail: FeatureSpec = { kind: 'rail', cfg: { points: [[px, H + 0.05, pz], [qx, floorAt(k0) + 0.9, qz], [fx2, 0.9, fz2]], ground: true, look: { size: 0.05, color: r.rail, posts: 2.5 } }, meta: { type: 'handrail', group } };
+  // The rail (the user's photos): from the deck's corner along the ledge, level with the plaza, to
+  // the flight, where it turns square to the ramp, down beside the flight toward the car park as
+  // a handrail, 0.9 m over the ground at its foot.
+  const [px, pz] = along(0, ledge / 2);
+  const [qx, qz] = along(k0 + 0.15, ledge / 2);
+  const [fx2, fz2] = along(k0 + 0.15, r.steps.run + 0.3);
+  const rail: FeatureSpec = { kind: 'rail', cfg: { points: [[px, H + 0.05, pz], [qx, H + 0.05, qz], [fx2, 0.9, fz2]], ground: true, look: { size: 0.05, color: r.rail, posts: 2.5 } }, meta: { type: 'handrail', group } };
   // Door A on the hall's corner past the deck, facing out of it, on the ground.
   const d = r.door;
   const [ex, ez] = [Math.SQRT1_2, -Math.SQRT1_2]; // along the corner
   const o = 0.06;
   const door = wallFrom(d.x - (ex * d.width) / 2 - Math.SQRT1_2 * o, d.z - (ez * d.width) / 2 - Math.SQRT1_2 * o, d.x + (ex * d.width) / 2 - Math.SQRT1_2 * o, d.z + (ez * d.width) / 2 - Math.SQRT1_2 * o, d.height, d.height, d.x - 5, d.z - 5, d.color, 'door', group);
-  return [floor, deckSide, deckLow, bank, flight, stairSide, front, mouth, rail, door];
+  return [floor, bank, inner, outer, end, wing(k0, -1), wing(k1, 1), deckLow, flight, stairSide, front, mouth, rail, door];
 }
 
 /**
