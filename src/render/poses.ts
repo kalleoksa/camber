@@ -393,22 +393,22 @@ export const ANCHORS: Record<string, RigDrivers> = {
   }),
 
   /**
-   * Back hand, heel edge, t ≈ 0.4, arm behind the back leg. Re-posed from three bs 540
-   * references: hips over the tail, board a little nose up (26° in the side view; it was 10°
-   * nose down, crouched level over the middle), free arm up. Was authored: hipX −0.03,
-   * hipY −0.68, hipZ −0.08, hipYaw −0.35, pelvisPitch −0.19, hipRoll −0.35, kneeSplay 0.53,
-   * shifty −0.05, boardPitch −0.18, front arm 1.49 / 0.38 / 0.54.
+   * Back hand, heel edge, t ≈ 0.4, arm behind the back leg. Authored: a compact tuck like the
+   * mute's, the grab the other hand on the other edge. The board is a little nose up like the
+   * mute's (boardPitch 0.3; it was authored at −0.18, a little nose down) — the one change from
+   * the author's numbers. Two re-poses that sat back with the nose well up were too far for a
+   * plain grab; the milder of them is now the tweak (`stalefishBone`).
    */
   stalefish: pose({
-    hipX: -0.092,
-    hipY: -0.659,
-    hipZ: -0.235,
-    hipYaw: -0.611,
-    pelvisPitch: 0.018,
-    hipRoll: -0.399,
+    hipX: -0.03,
+    hipY: -0.68,
+    hipZ: -0.08,
+    hipYaw: -0.35,
+    pelvisPitch: -0.19,
+    hipRoll: -0.35,
     spineBend: 0.17,
     spineSide: -0.04,
-    spineTwist: -0.772,
+    spineTwist: -0.77,
     spineCurl: 0,
     frontHandEdge: -0.46,
     frontHandT: 0.29,
@@ -416,21 +416,21 @@ export const ANCHORS: Record<string, RigDrivers> = {
     backHandT: 0.39,
     frontGrip: 0,
     backGrip: 1,
-    boardPitch: 0.35,
+    boardPitch: 0.3,
     tweakRoll: 1,
     headYaw: 1.02,
     headPitch: -0.03,
-    kneeSplay: 0.204,
+    kneeSplay: 0.53,
     stanceScale: 1,
-    frontShoulderSwing: 2.0,
-    frontShoulderOut: -0.3,
-    frontElbow: 0.3,
+    frontShoulderSwing: 1.49,
+    frontShoulderOut: 0.38,
+    frontElbow: 0.54,
     frontElbowPole: -2.97,
     backShoulderSwing: 0.79,
     backShoulderOut: -0.7,
     backElbow: 0.45,
     backElbowPole: 0.35,
-    shifty: 0.255,
+    shifty: -0.05,
     turn: 0.7,
   }),
 
@@ -674,14 +674,13 @@ ANCHORS.melonBone = pose({
 });
 
 /**
- * Stalefish at full push: nose up. The board comes up nose first in front of the rider (46° in
- * the side view) with the hips over the tail, the back knee tucked by the grabbing hand and the
- * front leg the longer one (knees 105/140°), the free arm thrown up. Stick model 2 blends
- * stalefish → this by tweak; in play the board's attitude is `grab.stalefishBonePitch`/`Roll`.
- * From three bs 540 stalefish references. Milder than the most tweaked of them, on purpose: a
- * first version with the back leg straight and the hips past the front foot was not a shape
- * legs make, and further than this the hand lets go of the edge. Hips and lean found by search
- * on the grab-path page with the pelvis roll, the hips' place and the knees' line limited.
+ * Stalefish at full push: nose up. From the plain tuck the hips move back over the tail and the
+ * board comes up nose first in front of the rider (37° to the torso in play; knees 105/140°),
+ * the back knee tucked by the grabbing hand, the free arm up. As far as an untweaked reference
+ * stalefish (fs 720) already holds it, and no further: versions with a leg pushed out long were
+ * too much. Stick model 2 blends stalefish → this by tweak; in play the board's attitude is
+ * `grab.stalefishBonePitch`/`Roll`. Hips and lean found by search on the grab-path page with
+ * the pelvis roll, the hips' place and the knees' line limited.
  */
 ANCHORS.stalefishBone = pose({
   hipX: -0.249,
@@ -700,16 +699,16 @@ ANCHORS.stalefishBone = pose({
   backHandT: 0.39,
   frontGrip: 0,
   backGrip: 1,
-  boardPitch: 0.8,
+  boardPitch: 0.65,
   tweakRoll: 1,
   headYaw: 1.02,
   headPitch: -0.03,
   kneeSplay: 0.202,
   stanceScale: 1,
   // Free (front) arm up.
-  frontShoulderSwing: 2.5,
+  frontShoulderSwing: 2.0,
   frontShoulderOut: -0.3,
-  frontElbow: 0.1,
+  frontElbow: 0.3,
   frontElbowPole: -2.97,
   backShoulderSwing: 0.79,
   backShoulderOut: -0.7,

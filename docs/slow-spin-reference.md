@@ -291,17 +291,17 @@ clear of the deck.
 The melon's bone is nose down, the opposite way from the method's nose up, so the two stay
 apart. The stalefish's and the method's are nose up, the nosebone's nose down.
 
-**The plain stalefish was re-posed** from the same clips: hips over the tail and the board a
-little nose up (`grab.stalefishPitch` 0.35, was −0.18), where it had crouched level over the
-middle of the board. Its old numbers are in the anchor's comment.
-
-**The stalefish tweak is milder than the yellow-shirt clip.** A first version had the back leg
-straight and the hips past the front foot, which legs do not do; and pushed further than it now
-is, the hand lets go of the edge. Pelvis roll, the hips' place between the feet and the knees'
-line are limited in the search for it and for the method.
+**The stalefish, after three tries.** The plain stalefish is the authored compact tuck, like
+the mute's with the other hand on the other edge; the one change is the board a little nose up
+like the mute's (`grab.stalefishPitch` 0.3, was −0.18). The tweak (`grab.stalefishBonePitch` 0.65)
+moves the hips back over the tail and brings the board up nose first in front of the rider, as
+far as the untweaked fs 720 reference already holds it. Rejected on the way: a tweak with the
+back leg straight and the hips past the front foot (not a shape legs make), then a plain and a
+tweak that both sat back with the nose well up and a leg pushed out (too much tweak in both).
+Pelvis roll, the hips' place and the knees' line are limited in the search for it and the method.
 
 **Not changed:** the other plain anchors. The plain indy's free arm is lower in the anchor than
 in its two clips; left as authored.
 
 Tune by feel: `grab.indyNosebonePitch` (−0.78), `grab.melonBonePitch` (−0.63) and
-`grab.stalefishBonePitch` (0.8) and `grab.methodBonePitch` (0.87) for how far the board goes; the poses themselves in pose mode.
+`grab.stalefishBonePitch` (0.65) and `grab.methodBonePitch` (0.87) for how far the board goes; the poses themselves in pose mode.

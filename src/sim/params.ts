@@ -455,11 +455,11 @@ export const params = {
     methodBone: 1, // 1: method's full push is its own boned attitude below. 0: tweakGain × its base, as before
     methodBonePitch: 0.87, // method at full push: back leg kicked out straight, nose up
     methodBoneRoll: 1, // the base turned right out
-    stalefishPitch: 0.35, // was −0.18 (nose a little down): the references hold it nose up
+    stalefishPitch: 0.3, // a little nose up, like the mute's 0.34 (was −0.18)
     stalefishRoll: 1,
     stalefishYaw: 0.7,
     stalefishBone: 1, // 1: stalefish's full push is its own attitude below, nose up. 0: tweakGain × its base, as before
-    stalefishBonePitch: 0.8, // stalefish at full push: nose up in front of the rider, back knee tucked, front leg the longer
+    stalefishBonePitch: 0.65, // stalefish at full push: nose up in front of the rider, hips back over the tail
     stalefishBoneRoll: 1,
     nosegrabPitch: 0.36,
     nosegrabRoll: -0.28,
