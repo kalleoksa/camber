@@ -23,6 +23,8 @@ const STEEL = new THREE.MeshLambertMaterial({ color: 0x8b939d });
 const HOUSE = new THREE.MeshLambertMaterial({ color: 0x5f6873 });
 const SEAT = new THREE.MeshLambertMaterial({ color: 0x2d333a });
 const CABLE = new THREE.LineBasicMaterial({ color: 0x2a2d31 });
+// A light pole's lit head (LiftKind.lamp): its own brightness, whatever the hour — not tone mapped, not hazed.
+const LAMP = new THREE.MeshBasicMaterial({ color: 0xfff4d8, toneMapped: false, fog: false });
 
 function carrierGeometry(kind: string): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -54,6 +56,7 @@ export function createLiftMeshes(lifts: readonly PlacedLift[]): LiftMeshes {
   const pylons = bucket();
   const arms = bucket();
   const stations = bucket();
+  const lamps = bucket();
   const carriers = new Map<string, Bucket>();
   const cables: { near: number[]; far: number[] } = { near: [], far: [] };
   const m = new THREE.Matrix4();
@@ -74,15 +77,18 @@ export function createLiftMeshes(lifts: readonly PlacedLift[]): LiftMeshes {
       const b = pts[Math.min(last, i + 1)] ?? p;
       return Math.atan2(b.x - a.x, b.z - a.z);
     });
-    const top = pts.map((p, i) => p.y + (i === 0 || i === last ? k.station[2] * STATION_CABLE : k.pylonHeight));
+    // A row of light poles has a pole at its ends too, where a lift has its stations.
+    const end = (i: number): boolean => (i === 0 || i === last) && !k.lamp;
+    const top = pts.map((p, i) => p.y + (end(i) ? k.station[2] * STATION_CABLE : k.pylonHeight));
     pts.forEach((p, i) => {
       const y = yaw[i] ?? 0;
-      if (i === 0 || i === last) {
+      if (end(i)) {
         const [l, w, h] = k.station;
         put(stations, p.ridden, new THREE.Vector3(p.x, p.y + h / 2, p.z), y, new THREE.Vector3(w, h, l));
       } else {
         put(pylons, p.ridden, new THREE.Vector3(p.x, p.y, p.z), y, new THREE.Vector3(k.pylonRadius, k.pylonHeight, k.pylonRadius));
         put(arms, p.ridden, new THREE.Vector3(p.x, p.y + k.pylonHeight, p.z), y, new THREE.Vector3(k.gauge + 1, 0.35, 0.35));
+        if (k.lamp) put(lamps, p.ridden, new THREE.Vector3(p.x, p.y + k.pylonHeight - 0.3, p.z), y, new THREE.Vector3(k.lamp, 0.3, 0.5));
       }
     });
     // Cables and what hangs on them, span by span, either side.
@@ -147,6 +153,7 @@ export function createLiftMeshes(lifts: readonly PlacedLift[]): LiftMeshes {
   instanced(new THREE.CylinderGeometry(0.6, 1, 1, 8).translate(0, 0.5, 0), STEEL, pylons);
   instanced(new THREE.BoxGeometry(1, 1, 1), STEEL, arms);
   instanced(new THREE.BoxGeometry(1, 1, 1), HOUSE, stations);
+  instanced(new THREE.BoxGeometry(1, 1, 1), LAMP, lamps);
   for (const [kind, c] of carriers) instanced(carrierGeometry(kind), SEAT, c);
   for (const [list, group] of [
     [cables.near, near],

@@ -759,6 +759,7 @@ export const params = {
     sunIntensity: 5.5,
     golden: 0, // 0 day .. 1 golden hour: sun, sky, shadows and haze toward the low sun's pink and lavender. A park can set its own light (Layout.light)
     sunny: 0, // 0 .. 1 a clear afternoon: the sun yellow, the haze pale gold, shadows staying sky blue. Over `golden`
+    night: 0, // 0 .. 1 a lit slope at night: the sky dark under a town's glow, the shadows near black, and the one light the slope's floodlights — white, from wherever the sun is set (high, and from the poles' side). Over both
     treeSnow: 0, // 0 bare green .. 1 rimed white: snow on the trees' branches, the undersides and every other tip left dark
     tykky: 0, // 0 .. 1 share of trees drawn buried in crown snow (Lapland tykky): candles, drooping heads, bent arches, lumpy towers. Drawn only; the sim's cone is the same
     fill: 1.6, // blue sky fill: how light the shadows are

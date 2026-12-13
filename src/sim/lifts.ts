@@ -10,6 +10,7 @@ export type LiftKind = {
   pylonRadius: number; // m, solid at the foot
   gauge: number; // m between the up and the down cable
   station: [number, number, number]; // m: length along the line, width across, height
+  lamp?: number; // render only: a row of light poles, not a lift — m across the lit head on each pole's arm, and no station drawn at its ends
 };
 export type Lift = {
   name: string;
