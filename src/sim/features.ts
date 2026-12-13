@@ -195,6 +195,10 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
       pz[i] = p.z + (p.points[i]?.[1] ?? 0);
       run[i] = p.runs[i] ?? 0;
     }
+    // Which side of an edge is out: twice the signed area, positive with the inside on the left.
+    let area = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) area += (px[j] ?? 0) * (pz[i] ?? 0) - (px[i] ?? 0) * (pz[j] ?? 0);
+    const out = area > 0 ? -1 : 1;
     return turned(p.x, p.z, p.yaw, (x, z) => {
       let inside = false;
       let best = 0;
@@ -209,6 +213,8 @@ export function shapeProfile(cfg: ShapeConfig): Profile {
         if (r <= 0) continue;
         const ex = bx - ax;
         const ez = bz - az;
+        // A face falls outward only: inside a notch the edge beside it doesn't fill it.
+        if ((ex * (z - az) - ez * (x - ax)) * out < 0) continue;
         let t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
         if (t < 0 || t > 1) {
           // Round a corner only between two faces: past a face's end at a sheer edge, nothing.

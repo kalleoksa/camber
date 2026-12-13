@@ -165,6 +165,14 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     const log = ride(terrain, s, 3, () => {});
     expect(log.railMetres > 4.5, `onto ${what} at 6 m/s: ${log.railMetres.toFixed(1)} m on it (${log.modes.join('>')})`);
   }
+  // The handrail down the hall's front-door ramp, dropped onto from the plaza going down it.
+  {
+    const s = createRiderState({ position: { x: 78.85, y: 3.9, z: -150 }, heading: Math.PI });
+    s.velocity.z = -6;
+    s.velocity.y = -0.85;
+    const log = ride(terrain, s, 3, () => {});
+    expect(log.railMetres > 8, `down the ramp's handrail at 6 m/s: ${log.railMetres.toFixed(1)} m on it (${log.modes.join('>')})`);
+  }
 }
 
 // 3. The tow (parks/kouvola-winch.json): from the start on the athletics field, the rope pulls

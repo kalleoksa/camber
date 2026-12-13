@@ -289,25 +289,31 @@ candidate — heights not measured yet.
     field. East mouth: OSM's retaining walls, a 6.4 m cut at x 54.2 from the portal (z −70.4) 12 m
     out to the field. West portal: the notch's north end, x 38.5, z −72..−79. Railings on its
     walls: guesses, as the first tunnel's (no handrails in OSM).
-  - The plaza (photos; OSM's walls and footways): west of the stands, from the notch north round
-    the ice hall, level with the path and the stands' tops; north of x 38 the path is the tunnel
+  - The plaza (photos; OSM's walls and footways): west of the stands, from the notch north to
+    the ice hall's south and east sides, level with the path and the stands' tops; north of x 38 the path is the tunnel
     under it, not on top. A new terrain shape, `plateau`: a polygon, each edge a face or sheer.
     Its edge: the tunnel's portal and OSM's retaining wall along the notch (sheer, a wall 0.5 m out
     to hide the snow mesh's teeth, carrying on down beside the face), then a 6.8 m bank down to the
-    baseball field along OSM's footway on its crest; round the hall's west and north sides a
-    guess. The baseball field below it, at the athletics field's level.
+    baseball field along OSM's footway on its crest, on to the hall's south-west corner; along
+    the hall's east side to stand C (a guess). The hall's west and north sides at the car park's
+    level, the field's (Yle photo, 2019). The baseball field below it, at the field's level too.
+    Bank 2 stops at stand C's north end (x 102).
+    A plateau face falls outward only: where two edges meet in a notch, neither fills it.
   - The notch: OSM's retaining wall on the path's west edge, x 24.4–38.5, the bank cut back to it,
     level ground in front; the big spruce in it, another on the plaza by the stairs (aerial;
     heights guesses). Stairs (OSM `highway=steps`): down the bank south of the notch, from the
     plaza down to the baseball field by the spruces, and a wide flight by the hall's corner
     (photos; its place a guess). The floodlight tower, OSM `tower:type=lighting` at (19.6, −75.1):
     lattice, 30 m (a guess).
-  - The ice hall on the plaza (OSM "Kouvolan jäähalli", 11 m): its rounded rectangle as crossed
+  - The ice hall (OSM "Kouvolan jäähalli", 11 m): its rounded rectangle as crossed
     boxes and chamfered corners, white, three raised bands along the roof and four guyed masts on
     the outer two (photos; their place along it a guess). Its entrance building on the south side
     (OSM, 4 m), dark. The white membrane in the 2018 aerial (x 62–100) was temporary: not built.
-  - Not built: the sunken ramp with its dark handrail down to the hall's front door (the user's
-    description; its place unmeasured).
+  - The sunken ramp to the hall's front door (the user's description; Yle photo, 2019): a 4 m
+    wide ramp down along the hall's south face from the plaza (z −146) to the car park (z −168.5),
+    the plaza's retaining wall on its west side falling with the plaza's face past the corner, a
+    dark handrail 0.9 m over it beside the wall, rideable. The door on the hall's south-west
+    chamfer, at ground level. Its width and length are guesses.
   - The baseball field's stand (2018 aerial; photos: yellow seats, an orange railing on top),
     replacing the first build's school block, which stood where it is: two sections bending round
     the field (x 26–31 along z −135..−123, then x 3–25 along z −121..−101), 10.6 and 12 m deep,
