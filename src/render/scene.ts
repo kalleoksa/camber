@@ -132,6 +132,14 @@ const view: RiderView = {
   push: 0,
 };
 
+// A free arm's Out (− outward, toward overhead) for a shoulder `high` up (+) or down (−):
+// up lifts by the full `lift`, down drops by half and stops at hanging (0) — past it the arm
+// would swing across the body. An authored pose already past hanging is left there.
+function tiltArm(out: number, high: number, lift: number): number {
+  if (high >= 0) return out - high * lift;
+  return Math.min(out - high * 0.5 * lift, Math.max(out, 0));
+}
+
 function lerpInto(out: Vec3, a: Vec3, b: Vec3, t: number): void {
   out.x = a.x + (b.x - a.x) * t;
   out.y = a.y + (b.y - a.y) * t;
@@ -975,22 +983,31 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // far part goes in the scenery's far pass when there is one.
   let trees: Trees | undefined;
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
+  let tykky = 0; // params.light.tykky as last drawn: a change rebuilds the trees
+  let standing: Terrain | undefined;
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
   const setStanding = (t: Terrain): void => {
+    standing = t;
+    plantTrees(t);
+    lifts?.dispose();
+    lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
+    if (lifts) scene.add(lifts.near);
+    placeFar();
+    showStanding();
+  };
+  const plantTrees = (t: Terrain): void => {
     if (trees) {
       scene.remove(trees.group);
       trees.dispose();
     }
-    lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow) : undefined;
-    lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
-    if (trees) scene.add(trees.group);
-    if (lifts) scene.add(lifts.near);
-    placeFar();
-    showStanding();
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow, tykky) : undefined;
+    if (trees) {
+      trees.group.visible = !staged;
+      scene.add(trees.group);
+    }
   };
   const showStanding = (): void => {
     if (trees) trees.group.visible = !staged;
@@ -1311,6 +1328,21 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.backShoulderSwing += (secondary.armYaw - secondary.armX) * bg;
     drivers.frontShoulderOut -= (secondary.armOpen + secondary.armZ) * fg;
     drivers.backShoulderOut += (secondary.armZ - secondary.armOpen) * bg;
+    // Shoulder tilt (secondary.ts: leanX/Z, the side that is up). The chest leans toward the
+    // low side and the arm on the high side lifts, the other drops. Which arm is high turns
+    // with the chest's yaw off the board: square, a heel-side tilt lifts neither; opened up for
+    // a backside the front shoulder points heel, so a toe-edge wind-up lifts the front arm.
+    const tiltX = secondary.leanX;
+    const tiltZ = secondary.leanZ;
+    if ((tiltX !== 0 || tiltZ !== 0) && (r.shoulderTilt !== 0 || r.leadArm !== 0)) {
+      drivers.spineBend += tiltX * r.shoulderTilt;
+      drivers.spineSide -= tiltZ * r.shoulderTilt;
+      // Front shoulder at the chest's +Z, yawed about board up: (sin, ·, cos) in (heel, ·, nose).
+      const chestYaw = drivers.hipYaw + drivers.spineTwist;
+      const high = Math.sin(chestYaw) * tiltX + Math.cos(chestYaw) * tiltZ;
+      drivers.frontShoulderOut = tiltArm(drivers.frontShoulderOut, high * fg, r.leadArm);
+      drivers.backShoulderOut = tiltArm(drivers.backShoulderOut, -high * bg, r.leadArm);
+    }
     // Tucked (two sticks), the arms come in: forward and bent, close to the knees.
     const tucked = Math.max(0, view.posture);
     drivers.frontShoulderSwing += tucked * r.tuckArmSwing * fg;
@@ -1491,7 +1523,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         rig.root.quaternion.multiply(roll);
         rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(tilt.board)) * BOARD_WAIST_HALF * r.edgeLift);
         rig.edgeTip = edgeRel;
-      } else if (view.mode === 'airborne' && (leanRoll !== 0 || edgeRel !== 0) && view.airTime < params.rig.takeoffLean) {
+      } else if (view.mode === 'airborne' && params.air.edgeTakeoffRoll === 0 && (leanRoll !== 0 || edgeRel !== 0) && view.airTime < params.rig.takeoffLean) {
+        // With air.edgeTakeoffRoll the sim board already leaves banked; drawing this too doubles it.
         const t = view.airTime / params.rig.takeoffLean;
         const left = 1 - t * t * (3 - 2 * t);
         roll.setFromAxisAngle(zAxis, leanRoll * left);
@@ -1591,6 +1624,10 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     updateLight(camera, params) {
       light.update(camera, params);
       treeSnow = params.light.treeSnow;
+      if (tykky !== params.light.tykky) {
+        tykky = params.light.tykky;
+        if (standing) plantTrees(standing);
+      }
       if (trees && trees.snow !== treeSnow) trees.setSnow(treeSnow);
       trees?.update(camera.position);
       SURFACE.drift.value = params.surface.drift;

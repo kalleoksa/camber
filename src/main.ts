@@ -62,7 +62,7 @@ import { GEN } from './gen/config.ts';
 import { loadGenerated } from './gen/load.ts';
 import { computeSpeedMap, type SpeedMap } from './gen/speedmap.ts';
 import type { Rect } from './render/terrainMesh.ts';
-import { toSlopeConfig, type Layout } from './park/layout.ts';
+import { toSlopeConfig, withStart, type Layout } from './park/layout.ts';
 import { localCopy, parkKey } from './editor/store.ts';
 import type { Editor } from './editor/editor.ts';
 import { HOME, PARKS, sceneryFor } from './park/parks.ts';
@@ -80,15 +80,16 @@ const SEED = 1;
 // (src/park/park.ts), ?park=sochi for Sochi 2014, ?park=slopestyle for the first park,
 // ?park=file for a layout loaded from a JSON file (park folder). All full size under real
 // gravity. A take stores its terrain and params, so takes from before (16 m/s², 0.61-scale
-// parks) replay as they were.
+// parks) replay as they were. &start=n picks a park's named start (Layout.starts), 0 when absent.
 const query = new URLSearchParams(location.search);
 const parkName = query.get('park') ?? (query.has('seed') ? 'gen' : 'ridge');
+const startIndex = Math.max(0, Math.round(Number(query.get('start') ?? 0)) || 0);
 const seed = Math.max(1, Math.round(Number(query.get('seed') ?? 1)) || 1);
 // The park as shipped, and what is ridden: the park editor's local copy of it when this browser
 // has one (src/editor/store.ts), until "reset to the shipped park" drops it.
 const shipped: Layout = parkName === 'gen' ? await generating(seed) : parkName === 'file' ? (loadedLayout() ?? HOME) : (PARKS[parkName] ?? HOME);
 const edited = localCopy(parkKey(shipped));
-let layout: Layout = edited ? edited.layout : structuredClone(shipped);
+let layout: Layout = withStart(edited ? edited.layout : structuredClone(shipped), startIndex);
 let slopeConfig: SlopeConfig = toSlopeConfig(layout);
 // ?spin=0 starts on the older spin model (air.spinModel in the panel switches live).
 if (query.get('spin') === '0') params.air.spinModel = 0;

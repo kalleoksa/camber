@@ -1,8 +1,8 @@
 /**
  * The Kouvola tunnel stairs (docs/street-spots-reference.md, spot 0), built as layouts:
- * `node scripts/build-kouvola.ts` writes parks/kouvola.json (drop in off the snow pile at the
- * top of each west rail) and parks/kouvola-winch.json (no piles; towed from the athletics field
- * through the tunnel at the east rails). Every number is in SPOT below; the script only places.
+ * `node scripts/build-kouvola.ts` writes parks/kouvola.json with two starts: drop in off the snow
+ * pile at the top of a west rail (start 0), or towed from the athletics field through the tunnel
+ * at the east rail (start 1, `?start=1`). Every number is in SPOT below; the script only places.
  *
  * Frame: flat ground, +X north, −Z west (heading π faces west). A footpath runs north–south on an
  * embankment; the tunnel runs east–west under it. Each mouth is an approach cut into the
@@ -11,7 +11,7 @@
  * The railing runs on flat over the portal. The east mouth is the west one mirrored.
  */
 import { writeFileSync } from 'node:fs';
-import type { FeatureSpec, Layout } from '../src/park/layout.ts';
+import type { FeatureSpec, Layout, Start } from '../src/park/layout.ts';
 import type { RailConfig } from '../src/sim/rails.ts';
 import type { BlockConfig } from '../src/sim/walls.ts';
 
@@ -36,8 +36,9 @@ const SPOT = {
   // short of the rail's — a board that close under the rail is on the rail, not in the fence.
   fence: { under: 0.2 },
   stairs: { width: 2, steps: 19, wood: 0x8a6a48 }, // south of the south wall; `wood`: the east one's far handrail
-  pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35 }, // m above the path, flat top, rad face; centred `offset` out from the rail
-  kiosk: { depth: 1.5, width: 2.4, height: 2.6, color: 0x7a5b46 }, // on the path's east half, behind each west pile; short of its edge, which is the cut's
+  // m above the path, flat top, rad face; centred `offset` out from the rail. `back`: m its back
+  // slopes down to the path over, toward the path's east edge, where the east railing tops out.
+  pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35, back: 1.4 },
   // The tow: the winch out west on the baseball field, the rope through the tunnel; the start on
   // the athletics field east, on the line of the south railing (the east mouth's only one). m/s
   // it tows to, m from the path.
@@ -267,26 +268,26 @@ function fieldStand(x: number, group: number): FeatureSpec[] {
   return out;
 }
 
-/** The snow pile at the top of a west railing, against its kiosk: ride down it straight onto the rail. */
+/**
+ * The snow pile at the top of a west railing: ride down it straight onto the rail. Shovelled up on
+ * the path, its back slopes down toward the path's east edge, so a rider topping out from the east
+ * railing meets a bank, not a wall.
+ */
 function dropIn(x: number, group: number): FeatureSpec[] {
   const p = SPOT.pile;
-  const k = SPOT.kiosk;
-  const front = SPOT.z + 0.4; // the kiosk's front, on the path's east half
+  const top = SPOT.z + 0.4; // where its flat top starts, on the path's east half
   const out = Math.sign(x) * (railX + p.offset);
-  const kiosk: BlockConfig = { x: out, z: front + k.depth / 2, yaw: 0, length: k.depth, width: k.width, height: k.height, color: k.color };
   return [
     {
       kind: 'shape',
       // Heights merge by max from the ground, so the pile is measured from there: the path plus its own.
-      cfg: { kind: 'shelf', x: out, z: front, yaw: 0, height: b.height + p.above, rise: 0.05, top: p.top, face: p.face, width: p.width, taper: p.taper },
+      cfg: { kind: 'shelf', x: out, z: top + p.back, yaw: 0, height: b.height + p.above, rise: p.back, top: p.top, face: p.face, width: p.width, taper: p.taper },
       meta: { type: 'snow pile', group },
     },
-    { kind: 'block', cfg: kiosk, meta: { type: 'kiosk', group } },
-    ...roofEdges(kiosk, group, false),
   ];
 }
 
-function spot(name: string, drop: boolean): Layout {
+function spot(): Layout {
   const features: FeatureSpec[] = [];
   features.push({
     kind: 'shape',
@@ -294,11 +295,10 @@ function spot(name: string, drop: boolean): Layout {
     meta: { type: 'embankment', group: 1 },
   });
   features.push(...mouth(1, 1));
-  // The east mouth: the same, its railings ridden up from the field on a tow. Not with the piles,
-  // whose kiosks stand where the east railings top out.
+  // The east mouth: the same, its railing ridden up from the field on a tow.
   // One railing, the south, angled out; the stairs' wooden handrail on their far side.
-  features.push(...mouth(-1, 1, drop ? [] : [-1], [SPOT.splay, 0], true, SPOT.cut * Math.tan(SPOT.skew)));
-  if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
+  features.push(...mouth(-1, 1, [-1], [SPOT.splay, 0], true, SPOT.cut * Math.tan(SPOT.skew)));
+  features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
   // The south stand's north end `gap` m past the stairs' far side where they end on the field,
@@ -320,23 +320,18 @@ function spot(name: string, drop: boolean): Layout {
       { kind: 'shape', cfg: { kind: 'drift', x: stand.x, z: SPOT.z + stand.dz + stand.length / 2, yaw: Math.PI, height: bk.height, length: bk.length, width: stand.width - 8, taper: bk.taper, form: 'bank' }, meta: { type: 'wall drift', group: 10 } },
     );
   }
-  // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, facing the tunnel.
-  // The tow's start: on the east railing's line, out on the field, heading up it.
+  // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, on the east
+  // railing's line, heading up it toward the tunnel.
   const out = SPOT.start.dz - b.top / 2;
-  const spawn = drop
-    ? { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 }
-    : { x: -railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay };
-  const layout: Layout = { version: 1, name, ground: { ...SPOT.ground, pitch: 0 }, spawn, features, lines: [], links: [] };
-  if (!drop) layout.winch = { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed };
-  return layout;
+  const drop: Start = { name: 'drop-in', spawn: { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } };
+  const tow: Start = {
+    name: 'tow',
+    spawn: { x: -railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay },
+    winch: { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed },
+  };
+  return { version: 1, name: 'kouvola', ground: { ...SPOT.ground, pitch: 0 }, spawn: drop.spawn, features, lines: [], links: [], starts: [drop, tow] };
 }
 
-for (const [file, layout] of [
-  ['kouvola.json', spot('kouvola', true)],
-  ['kouvola-winch.json', spot('kouvola-winch', false)],
-] as const) {
-  writeFileSync(new URL(`../parks/${file}`, import.meta.url), JSON.stringify(layout, null, 1) + '\n');
-  console.log(`parks/${file}: ${layout.features.length} features`);
-}
-
-export { SPOT };
+const layout = spot();
+writeFileSync(new URL('../parks/kouvola.json', import.meta.url), JSON.stringify(layout, null, 1) + '\n');
+console.log(`parks/kouvola.json: ${layout.features.length} features, starts ${layout.starts?.map((s) => s.name).join(', ')}`);

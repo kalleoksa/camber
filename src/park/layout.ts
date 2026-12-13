@@ -21,12 +21,27 @@ export type Layout = {
   spawn: { x: number; z: number; heading: number; speed?: number }; // heading in rad, π = nose down the fall line; speed m/s along it (a hop off a drop-in)
   /** A winch (street spots): runs start on its rope, towed toward it at `speed` m/s (winch.speed when absent). */
   winch?: { x: number; z: number; speed?: number };
+  /** Named ways into the park (`?start=n`, from 0), when it has more than one. Start 0 is the park's own `spawn` and `winch`, repeated here. */
+  starts?: Start[];
   features: FeatureSpec[];
   lines: LineSpec[];
   links: LinkSpec[];
   /** The park's own light, over the defaults (params.light): its time of day. */
   light?: Partial<Params['light']>;
 };
+
+/** One way into a park: where the run starts, and the winch when it is towed. */
+export type Start = { name: string; spawn: Layout['spawn']; winch?: Layout['winch'] };
+
+/** The layout ridden from start `n`: that start's spawn and winch in place of the park's own. A start it hasn't leaves it as it is. */
+export function withStart(layout: Layout, n: number): Layout {
+  const s = layout.starts?.[n];
+  if (!s) return layout;
+  const out: Layout = { ...layout, spawn: { ...s.spawn } };
+  if (s.winch) out.winch = { ...s.winch };
+  else delete out.winch;
+  return out;
+}
 
 /** The base slope: a plane at `pitch` reshaped by grades down the hill, or a generated field. */
 export type Ground = { length: number; width: number; pitch: number; grades?: GradeConfig[]; field?: FieldConfig };
