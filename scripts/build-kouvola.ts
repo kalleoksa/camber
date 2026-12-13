@@ -10,8 +10,9 @@
  * of the south wall a flight of stairs (snowed over), north of the north wall the bank itself.
  * The railing runs on flat over the portal. The east mouth is the west one mirrored.
  *
- * North along the path: the grandstand over the field, the second tunnel under it, a notch in the
- * bank's west side with a spruce in it, the floodlight tower, and the ice hall behind (OpenStreetMap
+ * North along the path: the grandstand over the field and, west of it, the plaza round the ice
+ * hall at the path's level, the baseball field below it; the second tunnel under the plaza from the
+ * field to a notch in the bank, a spruce in it; the floodlight tower (OpenStreetMap
  * through Overture Maps, the 2018 city aerial, photos: docs/street-spots-reference.md).
  */
 import { writeFileSync } from 'node:fs';
@@ -24,9 +25,26 @@ const SPOT = {
   ground: { length: 200, width: 760 }, // flat; the generated banks start 152 m out either side, past the ice hall
   // The path's embankment, x −45..40 (`x` its middle): 19 treads × 0.35, 20 risers × 0.16: ~25°.
   bank: { x: -2.5, height: 3.2, top: 4, run: 6.8, length: 85, taper: 8 },
-  // North of the notch the path jogs `z` west, on its own bank, the same section (OpenStreetMap:
-  // the stand's back walls at z −70.5, the second tunnel's portal at −70.4). x 41..105, middle `x`.
-  north: { x: 73, z: -72.5, length: 64, taper: 3 },
+  // North of the notch the bank's east face steps `z` west (OpenStreetMap: the stands' back walls at
+  // z −70.5, the second tunnel's portal at −70.4), the plaza behind it. x 41..160, middle `x`.
+  north: { x: 100.5, z: -72.5, length: 119, taper: 3 },
+  // The plaza round the ice hall, level with the path (photos: the stands' tops, the hall's
+  // forecourt; the baseball field below it, a bank between). Its edge, x, z: the tunnel's west
+  // portal, the retaining wall along the notch's north side (OpenStreetMap), then the bank down to
+  // the baseball field along OpenStreetMap's footway on its crest, round the hall's west and
+  // north sides (guesses) and back along the stands. `runs`: m each edge's face falls, 0 sheer.
+  plaza: {
+    points: [[38.5, -72.5], [38.5, -79], [34.7, -81.9], [31, -84.8], [36, -93], [52.5, -106], [61.8, -133], [64.8, -141.8], [84.1, -187.7], [88.5, -198], [160, -198], [160, -72.5]],
+    runs: [0, 0, 0, 6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 0],
+  },
+  // Stairs (OpenStreetMap `highway=steps`): x, z of the top, rad, m. Down the bank south of the
+  // notch from the path; from the plaza down to the baseball field by the spruces; the wide flight
+  // down to the baseball field by the hall's corner (photos; its place along the crest a guess).
+  flights: [
+    { x: 23.1, z: -72, yaw: 0, run: 7.6, width: 1.8, steps: 20 },
+    { x: 39.5, z: -88.6, yaw: -1.115, run: 11.4, width: 2.5, steps: 19 },
+    { x: 74, z: -163.7, yaw: -1.172, run: 6.8, width: 14, steps: 12 },
+  ],
   cut: 6, // m between the wing walls at the portal
   // rad the east mouth's south wall (its railing the mouth's only one, its stairs and their
   // wooden handrail with it) turns out, toward the south stand, going down: the cut widens
@@ -51,14 +69,17 @@ const SPOT = {
   // it tows to, m from the path.
   winch: { dz: -40, speed: 12.5 },
   start: { dz: 60 },
-  // The second tunnel, under the north bank to the field between stands B and C. OpenStreetMap's
-  // retaining walls: the cut 6.4 m wide at x 54.2, its walls from the portal out `reach` m to the
-  // field, `low` m tall at the end, where the rows beside them are. Railings on them: a guess,
-  // as the first tunnel's. The west mouth isn't mapped: a straight cut, as the first's west.
+  // The second tunnel (OpenStreetMap, the user's account): from the field between stands B and C
+  // west under the plaza, then south under it to the notch, its west portal facing the baseball
+  // field. East mouth, OpenStreetMap's retaining walls: the cut 6.4 m wide at x 54.2, its walls
+  // from the portal out `reach` m to the field, `low` m tall at the end, where the rows beside
+  // them are. Railings on them: a guess, as the first tunnel's.
   tunnel2: { x: 54.2, cut: 6.4, reach: 12.1, low: 0.9 },
-  // The bank's west face cut back to a retaining wall on the path's edge for x 24.4–38.3
-  // (OpenStreetMap), the ground in front of it level; the big spruce stands in it. Railing: a guess.
-  notch: { x: 31.35, width: 13.9 },
+  // The notch: the bank's west face cut back to a retaining wall on the path's edge for x
+  // 24.4–38.5 (OpenStreetMap), level ground in front, the tunnel's west portal its north end
+  // (`portal`: z from–to), the plaza's retaining wall its west side; the big spruce in it.
+  // Railings on the walls: guesses.
+  notch: { x: 31.45, width: 14.1, portal: [-72, -79] },
   // The athletics field's office and storage building north of the east mouth, on the ground
   // with the bank against it, its back wall on the footpath's edge, against the north wing wall;
   // in front, stand A, concrete rows facing east over the field, a wooden bench on each. Its
@@ -99,13 +120,16 @@ const SPOT = {
     { x: 30, z: -75.5, height: 17, solid: 2 },
     { x: 34.5, z: -86.5, height: 12, solid: 1.6 },
   ],
-  // Behind stand C: the long white hall (2018 aerial: a membrane roof, x 62–100; photos: a white
-  // building, brown ribs, three guyed masts). Height and masts' place guesses.
-  hall: { x0: 62, x1: 100, z0: -104, z1: -82, height: 9, color: 0xe9e7e0, masts: [70, 81, 92], mast: { z: -80.5, height: 20, stay: 6 } },
-  // The ice hall (OpenStreetMap "Kouvolan jäähalli", 11 m): a rectangle, corners rounded off at
-  // `corner` m, and the low building against its west side (OpenStreetMap, 4 m).
-  arena: { x0: 82.5, x1: 149.5, z0: -172.5, z1: -76.5, height: 11, corner: 10, color: 0x8e979e, roof: 0xe9edf0 },
-  annex: { x0: 64.5, x1: 82.5, z0: -139, z1: -108.6, height: 4, color: 0x9a9690, roof: 0xe9edf0 },
+  // The ice hall on the plaza (OpenStreetMap "Kouvolan jäähalli", 11 m): a rectangle, corners
+  // rounded off at `corner` m, white; on its roof three raised bands along it (`ridge`: m up, m
+  // across, x of each) and four guyed masts on the outer two (photos; z where along, guesses).
+  // The entrance building against its south side (OpenStreetMap, 4 m).
+  arena: {
+    x0: 82.5, x1: 149.5, z0: -172.5, z1: -76.5, height: 11, corner: 10, color: 0xd8d6cf, roof: 0xe4e7e9,
+    ridge: { height: 1.5, width: 4, x: [99.25, 116, 132.75], inset: 8 },
+    masts: { z: [-105, -144], height: 14, stay: 14 },
+  },
+  annex: { x0: 64.5, x1: 82.5, z0: -139, z1: -108.6, height: 4, color: 0x4a4744, roof: 0xe4e7e9 },
   // Every roof's edge and every low wall's top is ridden: a coping on it, a box rail `width`
   // across, `proud` m over what it tops, stopping `inset` m short of a corner so each edge is its
   // own rail.
@@ -357,6 +381,86 @@ function fieldStand(x: number, group: number, away: 1 | -1): FeatureSpec[] {
 }
 
 /**
+ * A wall from (ax, az) to (bx, bz), `from` m tall at its start falling to `to`, on the ground, its
+ * face toward (tx, tz): a retaining wall, the ground behind it at its top.
+ */
+function wallFrom(ax: number, az: number, bx: number, bz: number, from: number, to: number, tx: number, tz: number, color: number, type: string, group: number): FeatureSpec {
+  const yaw = Math.atan2(bx - ax, az - bz); // its axis (sin yaw, −cos yaw) along it
+  const side: 1 | -1 = Math.cos(yaw) * (tx - ax) + Math.sin(yaw) * (tz - az) > 0 ? 1 : -1;
+  return { kind: 'panel', cfg: { x: ax, z: az, yaw, length: Math.hypot(bx - ax, bz - az), height: from, heightEnd: to, lean: 0, side, foot: 0, retaining: true, ground: true, color }, meta: { type, group } };
+}
+
+/**
+ * A street railing through `points` (x, y over the ground, z) and the fence under it: two hidden
+ * faces back to back on each run, `over` m tall over what they stand on.
+ */
+function railing(points: [number, number, number][], over: number, group: number): FeatureSpec[] {
+  const r = SPOT.rail;
+  const out: FeatureSpec[] = [{ kind: 'rail', cfg: { points, ground: true, look: { size: r.size, color: r.color, posts: r.posts, fence: true } }, meta: { type: 'railing', group } }];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, , az] = points[i - 1] ?? [0, 0, 0];
+    const [bx, , bz] = points[i] ?? [0, 0, 0];
+    for (const face of [1, -1] as const) {
+      out.push({ kind: 'panel', cfg: { x: ax, z: az, yaw: Math.atan2(bx - ax, az - bz), length: Math.hypot(bx - ax, bz - az), height: over - SPOT.fence.under, lean: 0, side: face, foot: 0, retaining: true, hidden: true }, meta: { type: 'fence', group } });
+    }
+  }
+  return out;
+}
+
+/**
+ * The notch (bank 1's cut, SPOT.notch): the path's retaining wall along its east side, the bank's
+ * end wall at its south end falling with the face, the second tunnel's west portal at its north
+ * end, dark below and white over it, and the plaza's retaining wall along its west side; a
+ * railing along every top.
+ */
+function notch(group: number): FeatureSpec[] {
+  const n = SPOT.notch;
+  const H = b.height - 0.05;
+  const r = SPOT.rail;
+  const white = SPOT.wall.color;
+  const south = n.x - n.width / 2;
+  const north = n.x + n.width / 2;
+  const edge = SPOT.z - b.top / 2; // the path's west edge
+  const foot = edge - b.run;
+  const [p0, p1] = n.portal;
+  const plaza = SPOT.plaza.points;
+  const west: [number, number][] = [[north, p1], plaza[2] ?? [0, 0], plaza[3] ?? [0, 0]]; // along the plaza's sheer edge
+  const out: FeatureSpec[] = [
+    wallFrom(south, edge, north, edge, H, H, south + 1, edge - 1, white, 'retaining wall', group),
+    wallFrom(south, edge, south, foot, H, 0.02, south + 1, edge - 3, white, 'wing wall', group),
+    wallFrom(north, p0, north, p1, H, H, north - 1, (p0 + p1) / 2, white, 'portal', group),
+    wallFrom(north - SPOT.open.ahead, p0 - 0.4, north - SPOT.open.ahead, p1 + 0.4, SPOT.open.height, SPOT.open.height, north - 1, (p0 + p1) / 2, SPOT.portal, 'tunnel', group),
+  ];
+  // The plaza's wall stands `teeth` m out from its edge, into the notch: the snow mesh steps along
+  // a diagonal sheer edge, in teeth out to a cell from it, which the wall hides.
+  const teeth = 0.5;
+  for (let i = 1; i < west.length; i++) {
+    const [ax, az] = west[i - 1] ?? [0, 0];
+    const [bx, bz] = west[i] ?? [0, 0];
+    const l = Math.hypot(bx - ax, bz - az);
+    const [ux, uz] = [((bz - az) / l) * teeth, (-(bx - ax) / l) * teeth]; // out of the plaza
+    out.push(wallFrom(ax + ux, az + uz, bx + ux, bz + uz, H, H, n.x, edge - 3, white, 'retaining wall', group));
+  }
+  // Past the sheer edge's end the plaza's face falls toward the baseball field: the wall carries on
+  // down beside it (OpenStreetMap), square to the face, falling with it.
+  {
+    const [dx, dz] = plaza[3] ?? [0, 0];
+    const [ex, ez] = plaza[4] ?? [0, 0];
+    const run = SPOT.plaza.runs[3] ?? 0;
+    const l = Math.hypot(ex - dx, ez - dz);
+    const [wx, wz] = [dx + ((ez - dz) / l) * run, dz - ((ex - dx) / l) * run]; // the face's foot, square out from its corner
+    const m = Math.hypot(wx - dx, wz - dz);
+    const [ux, uz] = [((wz - dz) / m) * teeth, (-(wx - dx) / m) * teeth];
+    out.push(wallFrom(dx + ux, dz + uz, wx + ux, wz + uz, H, 0.02, n.x, edge - 3, white, 'wing wall', group));
+  }
+  const top = b.height + r.above;
+  // Along the path's edge, then down the bank's end wall; over the portal and along the plaza's wall.
+  out.push(...railing([[north, top, edge + 0.15], [south - 0.15, top, edge + 0.15], [south - 0.15, r.end, foot + 0.2]], r.above, group));
+  out.push(...railing([[north + 0.15, top, p0], [north + 0.15, top, p1 - 0.15], [(plaza[2]?.[0] ?? 0) + 0.1, top, (plaza[2]?.[1] ?? 0) - 0.15], [(plaza[3]?.[0] ?? 0) + 0.1, top, (plaza[3]?.[1] ?? 0) - 0.15]], r.above, group));
+  return out;
+}
+
+/**
  * A grandstand section north of stand A: rows from the field's edge back to the wall along the
  * path, as stand A's, a seat along each row behind the front one's ledge; its back wall, a coping
  * on it.
@@ -408,16 +512,24 @@ function box(x0: number, x1: number, z0: number, z1: number, height: number, col
 function arena(group: number): FeatureSpec[] {
   const a = SPOT.arena;
   const c = a.corner;
-  const blocks = [box(a.x0, a.x1, a.z0 + c, a.z1 - c, a.height, a.color, a.roof), box(a.x0 + c, a.x1 - c, a.z0, a.z1, a.height, a.color, a.roof)];
+  const h = b.height + a.height; // on the plaza
+  const blocks = [box(a.x0, a.x1, a.z0 + c, a.z1 - c, h, a.color, a.roof), box(a.x0 + c, a.x1 - c, a.z0, a.z1, h, a.color, a.roof)];
   // Each corner's box centred on the crossed boxes' inner corner, its face c/√2 out: the chamfer.
   for (const x of [a.x0 + c, a.x1 - c]) {
-    for (const z of [a.z0 + c, a.z1 - c]) blocks.push({ x, z, yaw: Math.PI / 4, length: c * Math.SQRT2, width: c * Math.SQRT2, height: a.height, ground: true, color: a.color, roof: a.roof });
+    for (const z of [a.z0 + c, a.z1 - c]) blocks.push({ x, z, yaw: Math.PI / 4, length: c * Math.SQRT2, width: c * Math.SQRT2, height: h, ground: true, color: a.color, roof: a.roof });
   }
+  const r = a.ridge;
+  for (const x of r.x) blocks.push(box(x - r.width / 2, x + r.width / 2, a.z0 + r.inset, a.z1 - r.inset, h + r.height, a.color, a.roof));
   const n = SPOT.annex;
-  return [...blocks.map((cfg) => ({ kind: 'block' as const, cfg, meta: { type: 'ice hall', group } })), { kind: 'block', cfg: box(n.x0, n.x1, n.z0, n.z1, n.height, n.color, n.roof), meta: { type: 'ice hall annex', group } }];
+  const out: FeatureSpec[] = [...blocks.map((cfg) => ({ kind: 'block' as const, cfg, meta: { type: 'ice hall', group } })), { kind: 'block', cfg: box(n.x0, n.x1, n.z0, n.z1, b.height + n.height, n.color, n.roof), meta: { type: 'ice hall annex', group } }];
+  const m = a.masts;
+  for (const x of [r.x[0] ?? 0, r.x[r.x.length - 1] ?? 0]) {
+    for (const z of m.z) out.push({ kind: 'prop', cfg: { kind: 'mast', x, z, yaw: 0, height: m.height, stay: m.stay, on: h + r.height }, meta: { type: 'mast', group } });
+  }
+  return out;
 }
 
-/** West of the path and behind the stands: the floodlight tower, the spruces, the white hall and its masts. */
+/** West of the path: the floodlight tower, the spruces, the stairs. */
 function scenery(): FeatureSpec[] {
   const out: FeatureSpec[] = [];
   const t = SPOT.tower;
@@ -426,9 +538,7 @@ function scenery(): FeatureSpec[] {
   for (const tr of SPOT.trees) {
     out.push({ kind: 'prop', cfg: { kind: 'tree', x: tr.x, z: tr.z, yaw: 0, height: tr.height }, meta: { type: 'spruce', group: 19 } }, ...post(tr.x, tr.z, tr.solid, tr.height * 0.4, 'spruce', 19));
   }
-  const h = SPOT.hall;
-  out.push({ kind: 'block', cfg: box(h.x0, h.x1, h.z0, h.z1, h.height, h.color), meta: { type: 'white hall', group: 17 } });
-  for (const x of h.masts) out.push({ kind: 'prop', cfg: { kind: 'mast', x, z: h.mast.z, yaw: 0, height: h.mast.height, stay: h.mast.stay }, meta: { type: 'mast', group: 17 } });
+  for (const f of SPOT.flights) out.push({ kind: 'prop', cfg: { kind: 'stairs', ...f }, meta: { type: 'stairs', group: 17 } });
   return out;
 }
 
@@ -469,7 +579,7 @@ function spot(name: string, drop: boolean): Layout {
   const t2 = SPOT.tunnel2;
   features.push({
     kind: 'shape',
-    cfg: { kind: 'embankment', x: nb.x, z: nb.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: nb.length, taper: nb.taper, cuts: [{ side: 1, at: t2.x - nb.x, width: t2.cut }, { side: -1, at: t2.x - nb.x, width: t2.cut }] },
+    cfg: { kind: 'embankment', x: nb.x, z: nb.z, yaw: 0, height: b.height, top: b.top, run: b.run, length: nb.length, taper: nb.taper, cuts: [{ side: -1, at: t2.x - nb.x, width: t2.cut }] },
     meta: { type: 'embankment', group: 12 },
   });
   features.push(...mouth(1, 1));
@@ -478,11 +588,13 @@ function spot(name: string, drop: boolean): Layout {
   // One railing, the south, angled out; the stairs' wooden handrail on their far side.
   features.push(...mouth(-1, 1, { handrails: drop ? [] : [-1], splay: [SPOT.splay, 0], wood: true, skew: SPOT.cut * Math.tan(SPOT.skew) }));
   if (drop) features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
-  // The second tunnel's mouths, and the notch: a mouth with no tunnel, its portal a retaining wall.
+  // The plaza, the second tunnel's east mouth, the notch with its west portal.
+  const pz = SPOT.plaza;
+  const [ox, oz] = [100, -135];
   features.push(
-    ...mouth(1, 12, { x: t2.x, z: nb.z, cut: t2.cut, stairs: false }),
+    { kind: 'shape', cfg: { kind: 'plateau', x: ox, z: oz, yaw: 0, height: b.height, points: pz.points.map(([x, z]) => [x - ox, z - oz] as [number, number]), runs: pz.runs }, meta: { type: 'plaza', group: 13 } },
     ...mouth(-1, 12, { x: t2.x, z: nb.z, cut: t2.cut, stairs: false, reach: t2.reach, low: t2.low }),
-    ...mouth(1, 13, { x: SPOT.notch.x, cut: SPOT.notch.width, stairs: false, portal: SPOT.wall.color }),
+    ...notch(13),
   );
   // Stand A's south end on the north wing wall's back; B and C on north of it.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;

@@ -793,6 +793,7 @@ function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const lamp = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, emissive: 0x403e36, roughness: 0.4 });
   const needles = new THREE.MeshStandardMaterial({ color: 0x34573a, roughness: 0.95, flatShading: true });
   const bark = new THREE.MeshStandardMaterial({ color: 0x4a3828, roughness: 1 });
+  const rust = new THREE.MeshStandardMaterial({ color: 0x6e3b2a, roughness: 0.8 });
   const contact = createContact();
   const ground = (x: number, z: number): number => terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height;
   for (const prop of cfg.props ?? []) {
@@ -842,17 +843,17 @@ function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       }
       group.add(head);
     } else if (prop.kind === 'mast') {
-      // A pole and four stays to the ground, diagonally out from it.
-      const y0 = ground(prop.x, prop.z);
+      // A pole and four stays down to what it stands on, diagonally out from it.
+      const y0 = prop.on ?? ground(prop.x, prop.z);
       const top = new THREE.Vector3(prop.x, y0 + prop.height, prop.z);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, prop.height, 8), steel);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, prop.height, 10), rust);
       pole.position.set(prop.x, y0 + prop.height / 2, prop.z);
       group.add(pole);
       for (let k = 0; k < 4; k++) {
         const a = prop.yaw + Math.PI / 4 + (k * Math.PI) / 2;
         const x = prop.x + Math.sin(a) * prop.stay;
         const z = prop.z - Math.cos(a) * prop.stay;
-        group.add(bar(top, new THREE.Vector3(x, ground(x, z), z), 0.02, steel));
+        group.add(bar(top, new THREE.Vector3(x, prop.on ?? ground(x, z), z), 0.03, rust));
       }
     } else {
       // A spruce: a trunk and tiers of cones, each narrower, the lowest a third of the way up.

@@ -284,19 +284,31 @@ candidate — heights not measured yet.
     the back row level with the path, a 1 m wall over it with a coping. Seats on each row: B in
     dark, white, red (aerial) and yellow (photo; where, unknown), C grey. C's north end: OSM's
     retaining wall at x ~100. A wooden booth on B's top (photo; place a guess).
-  - The second tunnel: OSM's retaining walls, a 6.4 m cut at x 54.2 from the portal (z −70.4)
-    12 m out to the field, between B and C. Its west mouth isn't mapped: a straight cut. Railings
-    on both mouths' walls: guesses, as the first tunnel's (no handrails in OSM).
-  - North of the office the path jogs west (OSM: the walls, the portal): a second bank, x 41–105,
-    centred z −72.5.
-  - The notch: OSM's retaining wall on the path's west edge, x 24.4–38.3, the bank cut back to it,
-    level ground in front, a railing on it (a guess). The big spruce in it, another behind
-    (aerial; heights guesses). The floodlight tower, OSM `tower:type=lighting` at (19.6, −75.1):
+  - The second tunnel (OSM's tunnel footway; the user, 2026-12-13): from the field between B and
+    C west under the stands' top, south under the plaza, out at the notch facing the baseball
+    field. East mouth: OSM's retaining walls, a 6.4 m cut at x 54.2 from the portal (z −70.4) 12 m
+    out to the field. West portal: the notch's north end, x 38.5, z −72..−79. Railings on its
+    walls: guesses, as the first tunnel's (no handrails in OSM).
+  - The plaza (photos; OSM's walls and footways): west of the stands, from the notch north round
+    the ice hall, level with the path and the stands' tops; north of x 38 the path is the tunnel
+    under it, not on top. A new terrain shape, `plateau`: a polygon, each edge a face or sheer.
+    Its edge: the tunnel's portal and OSM's retaining wall along the notch (sheer, a wall 0.5 m out
+    to hide the snow mesh's teeth, carrying on down beside the face), then a 6.8 m bank down to the
+    baseball field along OSM's footway on its crest; round the hall's west and north sides a
+    guess. The baseball field below it, at the athletics field's level.
+  - The notch: OSM's retaining wall on the path's west edge, x 24.4–38.5, the bank cut back to it,
+    level ground in front; the big spruce in it, another on the plaza by the stairs (aerial;
+    heights guesses). Stairs (OSM `highway=steps`): down the bank south of the notch, from the
+    plaza down to the baseball field by the spruces, and a wide flight by the hall's corner
+    (photos; its place a guess). The floodlight tower, OSM `tower:type=lighting` at (19.6, −75.1):
     lattice, 30 m (a guess).
-  - Behind C: the long white hall (2018 aerial: a membrane roof, x 62–100; photo: white, brown
-    ribs, three guyed masts; height, masts and ribs' absence guesses). The ice hall (OSM
-    "Kouvolan jäähalli", 11 m): its rounded rectangle as crossed boxes and chamfered corners, the
-    4 m building on its west side.
+  - The ice hall on the plaza (OSM "Kouvolan jäähalli", 11 m): its rounded rectangle as crossed
+    boxes and chamfered corners, white, three raised bands along the roof and four guyed masts on
+    the outer two (photos; their place along it a guess). Its entrance building on the south side
+    (OSM, 4 m), dark. The white membrane in the 2018 aerial (x 62–100) was temporary: not built.
+  - Not built: the sunken ramp with its dark handrail down to the hall's front door (the user's
+    description; its place unmeasured). The school block from the first build stands in the
+    baseball field's stand (photos, aerial): a guess the photos contradict.
   - The generated ground widened to 760 m so the ice hall stands on the flat, short of the
     generated side banks.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
