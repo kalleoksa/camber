@@ -1,12 +1,12 @@
 /**
- * The Kouvola tunnel stairs ridden (parks/kouvola*.json, scripts/build-kouvola.ts):
+ * The Kouvola tunnel stairs ridden (parks/kouvola.json, scripts/build-kouvola.ts):
  * `npm run kouvola`. A bot with a thumb for the balance rides each line; prints what happened
  * and exits non-zero when one doesn't do what the spot is for.
  */
 import { readFileSync } from 'node:fs';
 import { TICK_DT } from '../src/core/loop.ts';
 import { neutralInput, type InputSnapshot } from '../src/input/snapshot.ts';
-import { toSlopeConfig, type Layout } from '../src/park/layout.ts';
+import { toSlopeConfig, withStart, type Layout } from '../src/park/layout.ts';
 import { params } from '../src/sim/params.ts';
 import { tick } from '../src/sim/rider.ts';
 import { createRiderState, type RiderState } from '../src/sim/state.ts';
@@ -19,8 +19,8 @@ import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts'
 params.rail.lockModel = 0;
 params.air.holdG = 0;
 
-const load = (name: string): { layout: Layout; terrain: Terrain } => {
-  const layout = JSON.parse(readFileSync(new URL(`../parks/${name}.json`, import.meta.url), 'utf8')) as Layout;
+const load = (name: string, start = 0): { layout: Layout; terrain: Terrain } => {
+  const layout = withStart(JSON.parse(readFileSync(new URL(`../parks/${name}.json`, import.meta.url), 'utf8')) as Layout, start);
   return { layout, terrain: createSlope(toSlopeConfig(layout)) };
 };
 const c = createContact();
@@ -163,7 +163,7 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
   }
 }
 
-// 3. The tow (parks/kouvola-winch.json): from the start on the athletics field, the rope pulls
+// 3. The tow (parks/kouvola.json, start 1): from the start on the athletics field, the rope pulls
 // up to the spot's speed; let go (X, or a pop) and hit a line. Each line is swept over a few
 // timings — the bot isn't a rider — and passes when one of them is clean.
 // `line`: x at the start; `slant`: rad the line turns toward +X going west (up the east railing's; −: toward −X).
@@ -214,7 +214,7 @@ function tow(t: Terrain, layout: Layout, plan: Tow): TowLog {
 }
 const SPOT_Z = -70;
 {
-  const { layout, terrain } = load('kouvola-winch');
+  const { layout, terrain } = load('kouvola', 1);
   const target = layout.winch?.speed ?? params.winch.speed;
   const plain = tow(terrain, layout, { line: 0, letGo: SPOT_Z + 15, pop: 0 });
   expect(Math.abs(plain.speedAtLetGo - target) < 0.3, `tow: ${plain.speedAtLetGo.toFixed(1)} m/s after ${plain.distance.toFixed(0)} m, the spot's ${target} m/s; X lets go`);

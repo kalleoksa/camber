@@ -637,12 +637,15 @@ Merge that first; street work goes on top of it, not beside it.
 ### Steps, in order
 
 1. **Merge PR #35.**
-2. **Named starts in a layout.** `starts: { name, spawn, speed?, winch? }[]`, the first one the
-   default. A start is where and how you drop in, nothing more. Fold `kouvola-winch.json` into
-   `kouvola.json` as its second start (same build, same ground). Takes record the start index
-   with the park; an old take with none uses start 0. URL: `?park=kouvola&start=1`. Open
-   question: whether the mountain parks' `lines` (Hochwang's couloir) become starts too, or
-   stay as they are (they are LineSpecs for the generator's graph, a different thing).
+2. **Named starts in a layout. Done (2026-12-13).** `Layout.starts: { name, spawn, winch? }[]`;
+   `withStart(layout, n)` puts start n's spawn and winch in place of the park's own, so
+   everything downstream is unchanged. URL: `?park=kouvola&start=1`. Takes need no start
+   index: they already store the spawn and winch they were ridden from. `kouvola-winch.json`
+   is folded into `kouvola.json` (start 1, `tow`); the two had different features, settled as:
+   no kiosks, piles with sloped backs, the east railing (street-spots-reference.md, Built).
+   Open: the editor's "reset to the shipped park" goes back to start 0's spawn; whether the
+   mountain parks' `lines` (Hochwang's couloir) become starts (they are LineSpecs for the
+   generator's graph, a different thing).
 3. **Load a park's files only when it is picked.** `src/park/parks.ts` bundles every park's
    ground, trees and lifts at startup (`import.meta.glob` eager). Fine for 7 parks, not for 30
    street spots. Make them lazy like `scenery` already is, so a page carries only its park.
