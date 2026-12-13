@@ -62,6 +62,8 @@ const RAMP = { seat: 2, ramp: 0.8, rampAngle: 22, gap: 1, seatWidth: 3, seatTape
 const STEEL = { size: 0.09, color: 0xe2471d, posts: 3, fence: true };
 const TUBE = { ...STEEL, size: 0.17 };
 // A staircase's handrail: thin square tube in dark red, a post every few steps, nothing under it.
+// The backward kinky's: a fat double tube, galvanised.
+const GALVANISED = { size: 0.14, color: 0xb9bdc3, posts: 2 };
 const HANDRAIL = { size: 0.05, color: 0x9a1b22, posts: 3.2 };
 const WOOD = 0xb08a52; // a log hut's wall
 const SNOW = 0xf1f4f8; // on a roof
@@ -169,10 +171,13 @@ const MIELAKKA = {
       ],
       spots: [
         { at: 1, from: 18, size: 'S', kind: 'rail', speed: [6, 11], inputs: { length: 16, height: 0.7, box: 0, flatDown: 0, shape: 8, kink: 0.3 } }, // the long down-flat-down: off the first pitch onto the bench
-        { at: 1, from: 52, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.5, box: 0, flatDown: 0, shape: 1, arch: 0.4 } }, // a rainbow over the bench's edge
+        { at: 1, from: 52, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 16, height: 0.5, box: 0, flatDown: 0, shape: 5 } }, // off the bench's edge and down its roll: the first clip shows two rails standing here, too far off to tell their kind
         { at: 1, from: 148, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 10, height: 0.6, box: 0, flatDown: 0, shape: 5 }, look: TUBE }, // the tube
         { at: 1, from: 186, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 18, height: 0.6, box: 0, flatDown: 0, shape: 5 } }, // over the lower roll
-        { at: 1, from: 236, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
+        // The rainbow, at the size of the one photographed in 2003–04: 6.5 m across, 1.4 m of arch.
+        // Last on the line, on the flattest snow: the bot gets onto it at 32 km/h and no faster,
+        // and after it was not on its line for whatever came next.
+        { at: 1, from: 236, size: 'S', kind: 'rail', speed: [5, 9], inputs: { length: 6.5, height: 0.45, box: 0, flatDown: 0, shape: 1, arch: 1.4 } },
       ],
     },
     {
@@ -209,7 +214,7 @@ const MIELAKKA = {
       spots: [
         { at: 2, from: 6, size: 'S', kind: 'rail', speed: [5, 11], inputs: { length: 10, height: 0.5, box: 0, flatDown: 0 } },
         { at: 3, from: 0, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 16, height: 0.6, box: 0, flatDown: 0, shape: 7, bend: 12 } }, // an S over the bench's edge
-        { at: 4, from: 48, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 14, height: 0.6, box: 0, flatDown: 0, shape: 3, kink: 0.3 } }, // 48 m past the S: nearer, the bot was not back on its line (a bar catches 0.35 m either side)
+        { at: 4, from: 48, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 6, height: 0.5, box: 0, flatDown: 0, shape: 9, rise: 1.3 }, look: GALVANISED }, // the backward kinky (photographed 2002–03): a kinked handrail ridden up it, flat-up-flat; // 48 m past the S: nearer, the bot was not back on its line (a bar catches 0.35 m either side)
         { at: 4, from: 88, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.7, box: 0, flatDown: 0 } },
         { at: 6, from: 40, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
       ],

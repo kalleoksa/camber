@@ -551,7 +551,12 @@ export function designRail(place: Place, d: Draw, cfg: GenConfig, ground?: Terra
     // twice that (flatter than the hill), a quarter falling back to where it started.
     const k = d.inputs.kink ?? r.kink;
     points = [at(0, h), at(len * 0.25, h - k), at(len * 0.75, h + k), at(len, h)];
-    type = 'downFlatDown';
+    type = 'downFlatDown';  } else if (shape === 9) {
+    // Flat-up-flat: a kinked handrail ridden the wrong way — along its low end, up the kink
+    // `rise` m, along its high end and off that into the air.
+    const rise = d.inputs.rise ?? 0;
+    points = [at(0, h), at(len * 0.3, h), at(len * 0.7, h + rise), at(len, h + rise)];
+    type = 'flatUpFlat';
   }
   const rail: RailConfig = box ? { points, width: r.boxWidth } : { points };
   return { kind: 'rail', cfg: rail, meta: { type } };
