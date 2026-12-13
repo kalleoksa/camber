@@ -335,7 +335,7 @@ function spot(): Layout {
     spawn: { x: -railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay },
     winch: { x: 0, z: SPOT.z + SPOT.winch.dz, speed: SPOT.winch.speed },
   };
-  return { version: 1, name: 'kouvola', ground: { ...SPOT.ground, pitch: 0 }, spawn: drop.spawn, features, lines: [], links: [], starts: [drop, tow] };
+  return { version: 1, name: 'kouvola', about: { title: 'Kouvola tunnel stairs', line: "The tunnel stairs at Kouvola sports park: twin down rails, wing walls, the field's stands", group: 'street' }, ground: { ...SPOT.ground, pitch: 0 }, spawn: drop.spawn, features, lines: [], links: [], starts: [drop, tow] };
 }
 
 const layout = spot();

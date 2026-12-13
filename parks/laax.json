@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "laax",
+ "about": {
+  "title": "Laax",
+  "line": "The snowpark under Crap Sogn Gion, on its real ground: pro kicker line, pipes, hips, P60",
+  "group": "park"
+ },
  "ground": {
   "length": 1340,
   "width": 1300,

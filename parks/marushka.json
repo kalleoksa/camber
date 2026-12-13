@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "marushka",
+ "about": {
+  "title": "Marushka",
+  "line": "Big mountain on real ground: spines off a 1,355 m top in Alaska's Tordrillo Mountains",
+  "group": "mountain"
+ },
  "ground": {
   "length": 2100,
   "width": 1700,

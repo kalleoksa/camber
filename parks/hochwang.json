@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "hochwang",
+ "about": {
+  "title": "Hochwang",
+  "line": "Backcountry on real ground in Switzerland: the Hochwang's north-west couloir, a bowl, glades",
+  "group": "mountain"
+ },
  "ground": {
   "length": 2250,
   "width": 1200,

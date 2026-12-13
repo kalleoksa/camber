@@ -23,12 +23,17 @@ export type Layout = {
   winch?: { x: number; z: number; speed?: number };
   /** Named ways into the park (`?start=n`, from 0), when it has more than one. Start 0 is the park's own `spawn` and `winch`, repeated here. */
   starts?: Start[];
+  /** What the park list shows for it (render/parkList.ts). Without it the park is listed by its name, under the test parks. */
+  about?: About;
   features: FeatureSpec[];
   lines: LineSpec[];
   links: LinkSpec[];
   /** The park's own light, over the defaults (params.light): its time of day. */
   light?: Partial<Params['light']>;
 };
+
+/** A park's entry in the park list: its name as shown, one line of what it is modelled on, and the heading it goes under. */
+export type About = { title: string; line: string; group: 'mountain' | 'park' | 'street' | 'test' };
 
 /** One way into a park: where the run starts, and the winch when it is towed. */
 export type Start = { name: string; spawn: Layout['spawn']; winch?: Layout['winch'] };

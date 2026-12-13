@@ -650,14 +650,22 @@ Merge that first; street work goes on top of it, not beside it.
    ground, trees and lifts at startup (`import.meta.glob` eager). Fine for 7 parks, not for 30
    street spots. Make them lazy like `scenery` already is, so a page carries only its park.
    Contained to `parks.ts` and the one `await` in `main.ts`.
-4. **Park list.** Agreed as a CLAUDE.md exception (below).
-   - Shown at boot when there is no `?park=`, and from pause (Start).
-   - Park → start, grouped: mountain, park, street (by city).
-   - Gamepad first: stick or D-pad to move, A to pick, B back. Keyboard the same.
+4. **Park list. Done (2026-12-13), before step 3.** Agreed as a CLAUDE.md exception (below).
+   `render/parkList.ts`, wired in `main.ts`.
+   - Shown at boot when there is no `?park=` (nor `seed`, `edit` or `at`), over the default park,
+     and from Start or Esc, which holds the game. P still holds the frame with nothing over it.
+   - One level, not park → start: a park's starts are on its row, ← → picks one.
+     Grouped: mountains, parks, street, test parks. Street is one heading until there is a second
+     city; rows sort by title, so naming a spot city first groups it.
+   - Gamepad first: stick or D-pad to move, A to pick, B back. Keyboard the same (arrows or
+     W A S D, Enter, Esc); a click picks too.
    - Picking reloads the page with `?park=…&start=…`. Everything already works through that URL,
      so nothing has to be torn down in place and no state leaks between parks.
-   - Each park's entry is its name and one line of what it is modelled on, from the park's
-     JSON. No thumbnails at first.
+   - Each park's entry is its title and one line of what it is modelled on, from the park's
+     JSON (`Layout.about`, set in its build script). No thumbnails. A park without `about` is
+     listed by its name under the test parks.
+   - Open: it reads every park at startup, so step 3 will need the entries apart from the
+     layouts (an index the build scripts write, say).
 5. **Back to start.** One button returns to the current start: rider reset, winch rehooked.
    Street spots need this most; every park gets it.
 6. **Park intros** (§16) slot in here: pick → intro → drop in.

@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "talma-jumps",
+ "about": {
+  "title": "Talma jumps",
+  "line": "The Talma park's jump strip rebuilt in earth: a big line and a small line side by side",
+  "group": "park"
+ },
  "ground": {
   "length": 370,
   "width": 110,

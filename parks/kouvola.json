@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "kouvola",
+ "about": {
+  "title": "Kouvola tunnel stairs",
+  "line": "The tunnel stairs at Kouvola sports park: twin down rails, wing walls, the field's stands",
+  "group": "street"
+ },
  "ground": {
   "length": 200,
   "width": 200,

@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "flow",
+ "about": {
+  "title": "Flow",
+  "line": "A made-up hill of stepped decks in a valley: a wall lane, a transition lane and a jump lane",
+  "group": "test"
+ },
  "ground": {
   "length": 640,
   "width": 250,
