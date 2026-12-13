@@ -238,7 +238,7 @@ candidate — heights not measured yet.
     - Spine transfer on the bank south of the south stand (x −35; both stands fill the bank
       beside the mouth): let go ~10 m before the foot and leave the crest at ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
 - **The field's buildings and stands (2026-12-11):** north and south of the east mouth, the
-  athletics field's office and storage building (24 × 6 m, 5.5 m) on the ground, its back wall
+  athletics field's office and storage building (19.9 × 5.6 m, 6 m) on the ground, its back wall
   on the footpath's edge; the bank stays beside it and is buried inside it. Blocks gained
   `ground`: a building's walls stand on the ground, not on the snow just outside them, which
   beside a bank is the bank's face. In front of each, the field's stand: concrete rows with a
@@ -254,16 +254,30 @@ candidate — heights not measured yet.
   - Photos (2026-12-11): the north building's south-west corner is on the path at the east
     mouth's north wall; the stand runs north along the track's
     straight from there. The real stand goes on north past the building in a second
-    section with an aisle between; not built.
+    section with an aisle between (measured below; not built).
   - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
     against the path's east edge, from ~4 to ~25 m north of the tunnel's centre line, with
     ~8 terrace rows (~7.2 m) in front facing the track; south of the mouth (2004 and 2008, gone
     by 2018), a white-roofed building ~21 × 8–9 m following the track's curve, ~2–23 m south of
     the centre line and ~10–32 m east of the path.
-  - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
-    (from x 3.3, the wing wall's back, to 27.3). The south one copies it, its north end ~2 m
-    past the foot of the east mouth's stairs and their wooden handrail (x −32.7 to −8.7; photos), rather than following the white-roofed
-    building's curve.
+  - Measured, OpenStreetMap and the 2018 city aerial (2026-12-13): OSM has the north building
+    (`building=service`, `building:levels=2`, no height), 19.9 × 5.6 m, x 3.0–22.9 and its back
+    wall 0.6 m into the path in this frame (within OSM's accuracy; built on the path's edge).
+    The frame: the OSM footpath and tunnel turned ~5° (the path's line, the tunnel's 4.8°, the
+    building's 5.0°), its origin where their centre lines cross. OSM came through Overture Maps'
+    buildings and transportation themes (release 2026-11-18.0, S3), Overpass not answering from
+    here. The aerial, resampled into this frame: the stand's rows from the office's front to
+    z ≈ −55.3 (7.3 m), on past the office's north end to x ≈ 27.3, in front of an aisle down
+    from the path; beyond, a second section (x ≈ 27–52) whose rows climb the bank from the
+    track to the path, a block with stairs (x ≈ 52–59) and a third section north of it; not
+    built (their heights unknown). Overture's Microsoft-ML outline of the stand is wrong (over
+    the track). Nothing south of the mouth in OSM or the 2018 aerial: the stairs, grass and the
+    track's curve.
+  - Not measured: every height. The building's 6 m is a guess for 2 storeys, its back half
+    buried by the bank (2.8 m over the path); the rows' riser and the front wall too. No Street
+    View: its imagery needs a Maps Platform API key. The south one copies the north, its north
+    end ~2 m past the foot of the east mouth's stairs and their wooden handrail (x −33.1 to
+    −8.75; photos), rather than following the white-roofed building's curve.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
