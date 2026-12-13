@@ -312,8 +312,9 @@ candidate — heights not measured yet.
   - The sunken ramp and the tunnel to the hall's front door (the user's account; the 2018 aerial,
     Google's, Yle's photos): from the plaza's edge on the wide stairs' crest, by the hall's
     south-west corner, 11 m down along the crest toward the car park, ~4.5 m wide, walled both
-    sides. The dark handrail runs down its deck side, square to the bank, from the tunnel deck's
-    corner to the bank's foot, and can be ridden. The tunnel deck: the plaza carried to the hall's
+    sides. The dark rail, square to the bank, starts at the tunnel deck's ledge corner, flush with
+    its top, and runs down over the ramp's deck-side wall toward the car park, 0.9 m over the
+    ground at its foot (Yle's photo; the user); it can be ridden. The tunnel deck: the plaza carried to the hall's
     corner, its front facing the car park with the tunnel's dark mouth (to the front door). Door A
     on the corner past it, at ground level. The wide stairs shortened to end at the ramp's head
     (they really run on below it). Sizes: guesses.

@@ -43,8 +43,8 @@ const SPOT = {
   // The sunken ramp by the hall's south-west corner (2018 aerial, Google's, Yle's photos; the
   // user's account): its head the plaza's edge from points[9] to [10], on the wide stairs' crest;
   // it runs `length` m down along the crest, toward the car park, to the ground, its sides
-  // sheer: a wall on the stairs' side, and on the other a wall with the dark handrail down it
-  // from the tunnel deck's corner to the bank's foot, square to the bank. The tunnel deck, the
+  // sheer: a wall on the stairs' side, and on the other a wall with the dark rail on it from the
+  // tunnel deck's ledge corner down toward the car park, square to the bank. The tunnel deck, the
   // plaza from points[10] to [11] on the hall's corner: its front faces the car park, the tunnel's
   // mouth to the hall's front door in it (`mouth`: m wide, m tall). Door A on the corner past it,
   // at the ground's level (`door`: its middle, m wide, m tall). Sizes: guesses.
@@ -532,10 +532,10 @@ function frontDoor(group: number): FeatureSpec[] {
   const half = r.mouth.width / 2;
   const [cx, cz] = [(bx + dx) / 2 + kx, (bz + dz) / 2 + kz];
   const mouth = wallFrom(cx - fx * half, cz - fz * half, cx + fx * half, cz + fz * half, r.mouth.height, r.mouth.height, cx + kx * 10, cz + kz * 10, SPOT.portal, 'tunnel', group);
-  // The handrail, 0.25 m in from the deck's side, 0.9 m over the ramp: from the deck's corner to
-  // the bank's foot.
-  const [px, pz] = [bx - vx * 0.25, bz - vz * 0.25];
-  const rail: FeatureSpec = { kind: 'rail', cfg: { points: [[px + ux * 0.8, 0.9, pz + uz * 0.8], [px + ux * (L + 0.3), 0.9, pz + uz * (L + 0.3)]], look: { size: 0.05, color: r.rail, posts: 2.5 } }, meta: { type: 'handrail', group } };
+  // The rail on the deck's side wall (Yle's photo; the user): from the ledge's corner, flush with
+  // the deck's top, down over the wall toward the car park, 0.9 m over the ground at its foot.
+  const [px, pz] = [bx + vx * teeth, bz + vz * teeth];
+  const rail: FeatureSpec = { kind: 'rail', cfg: { points: [[px, H + 0.05, pz], [px + ux * (L + 0.3), 0.9, pz + uz * (L + 0.3)]], ground: true, look: { size: 0.05, color: r.rail, posts: 2.5 } }, meta: { type: 'handrail', group } };
   // Door A on the hall's corner past the deck, facing out of it, on the ground.
   const d = r.door;
   const [ex, ez] = [Math.SQRT1_2, -Math.SQRT1_2]; // along the corner
