@@ -117,11 +117,12 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     });
     expect(past === 0, `into the north handrail's fence at ${speed} m/s, ${((angle * 180) / Math.PI).toFixed(0)}° off square: stays on the bank (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
-  // The north field office and its stand (x 3.3–27.6, dz 1.6–14.8): solid from every side a winch
-  // can pull you at them. Heading 0 faces +Z (east), π/2 +X (north), 3π/2 −X.
+  // The north field office and its stand (x 3.3–27.6, dz 1.6–14.8), stands B and C on north of it
+  // to x 99: solid from every side a winch can pull you at them. Heading 0 faces +Z (east), π/2 +X
+  // (north), 3π/2 −X.
   const solid: [string, number, number, number, number, (x: number, z: number, y: number) => boolean][] = [
     ["the stand's front, from the field", 7, -40, Math.PI, 9, (x, z) => z < -55.5],
-    ["the stand's north end, from the field", 33, -58, Math.PI * 1.5, 7, (x, z) => x < 27.4 && z > -62 && z < -55.2],
+    ["stand C's north end, from the field", 104, -62, Math.PI * 1.5, 7, (x, z) => x < 98.8 && z > -70 && z < -57.6],
     ["the stand's south end, from the east mouth", -1.5, -58, Math.PI / 2, 6, (x, z) => x > 3.5 && z > -62 && z < -55.2],
     ["the office's back wall, from the path", 15, -70, 0, 5, (x, z) => z > -67.8],
   ];
@@ -132,11 +133,6 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     });
     if (past > 0) console.log(`  ${what}: inside for ${past} ticks, ended at ${log.end.position.x.toFixed(2)}, ${log.end.position.y.toFixed(2)}, ${log.end.position.z.toFixed(2)}`);
     expect(past === 0, `into ${what} at ${speed} m/s: stopped (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
-  }
-  // The stand's ends are open: along a row, off its end, down to the field.
-  for (const [row, z] of [[4, -58.5], [7, -61.1]] as const) {
-    const log = ride(terrain, grounded(terrain, 22, z, Math.PI / 2, 6), 3, () => {});
-    expect(log.end.position.x > 27.8 && !log.bail, `along the ${row}th row off the stand's north end at 6 m/s: out on the field (${log.end.position.x.toFixed(1)}, ${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
   // The bank against the school's south wall (x 18) is a way into a wallride: in at 10 m/s,
   // ~46° off along the wall.
@@ -149,12 +145,14 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     expect(log.modes.includes('walled'), `up the school's wall bank at 10 m/s: a wallride (${log.bail ? 'bailed' : log.modes.join('>')})`);
   }
   // Copings are rails: dropped onto one along it, it is caught and ridden. The stand's front
-  // ledge (0.5 m); a bench on the fourth row (1.7 m); the office's
-  // roof edge over the path (5.5 m).
+  // ledge (0.5 m); a bench on the fourth row (1.7 m); the office's roof edge over the path
+  // (5.5 m); stand B's seats on its sixth row (1.3 m); stand C's back wall over the path (4.2 m).
   for (const [what, x, y, z] of [
     ["the stand's front ledge", 3.9, 1.1, -55.35],
     ["the fourth row's bench", 3.9, 2.3, -58.05],
     ["the office's roof edge", 4, 6.6, -67.925],
+    ["stand B's sixth row's seats", 28.5, 2.0, -59.82],
+    ["stand C's back wall", 60.5, 4.8, -70.575],
   ] as const) {
     const s = createRiderState({ position: { x, y, z }, heading: Math.PI / 2 });
     s.velocity.x = 6;

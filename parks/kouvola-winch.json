@@ -3,7 +3,7 @@
  "name": "kouvola-winch",
  "ground": {
   "length": 200,
-  "width": 200,
+  "width": 760,
   "pitch": 0
  },
  "spawn": {
@@ -16,23 +16,23 @@
    "kind": "shape",
    "cfg": {
     "kind": "embankment",
-    "x": 0,
+    "x": -2.5,
     "z": -70,
     "yaw": 0,
     "height": 3.2,
     "top": 4,
     "run": 6.8,
-    "length": 90,
-    "taper": 10,
+    "length": 85,
+    "taper": 8,
     "cuts": [
      {
       "side": 1,
-      "at": 0,
+      "at": 2.5,
       "width": 6
      },
      {
       "side": -1,
-      "at": 0,
+      "at": 2.5,
       "width": 6,
       "splay": [
        0.20943951023931953,
@@ -40,12 +40,47 @@
       ],
       "skew": 2.7978459489299916,
       "landing": 2.3
+     },
+     {
+      "side": 1,
+      "at": 33.85,
+      "width": 13.9
      }
     ]
    },
    "meta": {
     "type": "embankment",
     "group": 1
+   }
+  },
+  {
+   "kind": "shape",
+   "cfg": {
+    "kind": "embankment",
+    "x": 73,
+    "z": -72.5,
+    "yaw": 0,
+    "height": 3.2,
+    "top": 4,
+    "run": 6.8,
+    "length": 64,
+    "taper": 3,
+    "cuts": [
+     {
+      "side": 1,
+      "at": -18.799999999999997,
+      "width": 6.4
+     },
+     {
+      "side": -1,
+      "at": -18.799999999999997,
+      "width": 6.4
+     }
+    ]
+   },
+   "meta": {
+    "type": "embankment",
+    "group": 12
    }
   },
   {
@@ -656,6 +691,828 @@
    }
   },
   {
+   "kind": "panel",
+   "cfg": {
+    "x": 57.400000000000006,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 6.8,
+    "height": 3.1500000000000004,
+    "heightEnd": 0.02,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 15131612
+   },
+   "meta": {
+    "type": "wing wall",
+    "group": 12
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      57.550000000000004,
+      1,
+      -74
+     ],
+     [
+      57.550000000000004,
+      1,
+      -74.5
+     ],
+     [
+      57.550000000000004,
+      0.8,
+      -81.1
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 57.550000000000004,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 57.550000000000004,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 51,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 6.8,
+    "height": 3.1500000000000004,
+    "heightEnd": 0.02,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 15131612
+   },
+   "meta": {
+    "type": "wing wall",
+    "group": 12
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.85,
+      1,
+      -74
+     ],
+     [
+      50.85,
+      1,
+      -74.5
+     ],
+     [
+      50.85,
+      0.8,
+      -81.1
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 51,
+    "z": -74.5,
+    "yaw": 1.5707963267948966,
+    "length": 6.4,
+    "height": 3.1500000000000004,
+    "heightEnd": 3.1500000000000004,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 1382428
+   },
+   "meta": {
+    "type": "portal",
+    "group": 12
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.85,
+      1,
+      -74.4
+     ],
+     [
+      57.550000000000004,
+      1,
+      -74.4
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "railing",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -74.4,
+    "yaw": 1.5707963267948966,
+    "length": 6.7,
+    "height": 0.8,
+    "heightEnd": 0.8,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -74.4,
+    "yaw": 1.5707963267948966,
+    "length": 6.7,
+    "height": 0.8,
+    "heightEnd": 0.8,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 57.400000000000006,
+    "z": -70.5,
+    "yaw": 3.141592653589793,
+    "length": 12.1,
+    "height": 3.1500000000000004,
+    "heightEnd": 0.9,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 15131612
+   },
+   "meta": {
+    "type": "wing wall",
+    "group": 12
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      57.550000000000004,
+      1,
+      -71
+     ],
+     [
+      57.550000000000004,
+      1,
+      -70.5
+     ],
+     [
+      57.550000000000004,
+      1.9,
+      -58.6
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 57.550000000000004,
+    "z": -70.5,
+    "yaw": 3.141592653589793,
+    "length": 11.9,
+    "height": 0.8,
+    "heightEnd": 1.7,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 57.550000000000004,
+    "z": -70.5,
+    "yaw": 3.141592653589793,
+    "length": 11.9,
+    "height": 0.8,
+    "heightEnd": 1.7,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 51,
+    "z": -70.5,
+    "yaw": -3.141592653589793,
+    "length": 12.1,
+    "height": 3.1500000000000004,
+    "heightEnd": 0.9,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 15131612
+   },
+   "meta": {
+    "type": "wing wall",
+    "group": 12
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.85,
+      1,
+      -71
+     ],
+     [
+      50.85,
+      1,
+      -70.5
+     ],
+     [
+      50.85,
+      1.9,
+      -58.6
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -70.5,
+    "yaw": -3.141592653589793,
+    "length": 11.9,
+    "height": 0.8,
+    "heightEnd": 1.7,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -70.5,
+    "yaw": -3.141592653589793,
+    "length": 11.9,
+    "height": 0.8,
+    "heightEnd": 1.7,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 51,
+    "z": -70.5,
+    "yaw": 1.5707963267948966,
+    "length": 6.4,
+    "height": 3.1500000000000004,
+    "heightEnd": 3.1500000000000004,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 1382428
+   },
+   "meta": {
+    "type": "portal",
+    "group": 12
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.85,
+      1,
+      -70.6
+     ],
+     [
+      57.550000000000004,
+      1,
+      -70.6
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "railing",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -70.6,
+    "yaw": 1.5707963267948966,
+    "length": 6.7,
+    "height": 0.8,
+    "heightEnd": 0.8,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 50.85,
+    "z": -70.6,
+    "yaw": 1.5707963267948966,
+    "length": 6.7,
+    "height": 0.8,
+    "heightEnd": 0.8,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 12
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 38.300000000000004,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.8,
+    "height": 3.1500000000000004,
+    "heightEnd": 0.02,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 15131612
+   },
+   "meta": {
+    "type": "wing wall",
+    "group": 13
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.45,
+      1,
+      -71.5
+     ],
+     [
+      38.45,
+      1,
+      -72
+     ],
+     [
+      38.45,
+      0.8,
+      -78.6
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 38.45,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 38.45,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 24.400000000000002,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.8,
+    "height": 3.1500000000000004,
+    "heightEnd": 0.02,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 15131612
+   },
+   "meta": {
+    "type": "wing wall",
+    "group": 13
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      24.25,
+      1,
+      -71.5
+     ],
+     [
+      24.25,
+      1,
+      -72
+     ],
+     [
+      24.25,
+      0.8,
+      -78.6
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "handrail",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 24.25,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 24.25,
+    "z": -72,
+    "yaw": 0,
+    "length": 6.6,
+    "height": 0.8,
+    "heightEnd": 0.6000000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 24.400000000000002,
+    "z": -72,
+    "yaw": 1.5707963267948966,
+    "length": 13.9,
+    "height": 3.1500000000000004,
+    "heightEnd": 3.1500000000000004,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "ground": true,
+    "color": 15131612
+   },
+   "meta": {
+    "type": "portal",
+    "group": 13
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      24.25,
+      1,
+      -71.9
+     ],
+     [
+      38.45,
+      1,
+      -71.9
+     ]
+    ],
+    "look": {
+     "size": 0.055,
+     "color": 11127204,
+     "posts": 2,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "railing",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 24.25,
+    "z": -71.9,
+    "yaw": 1.5707963267948966,
+    "length": 14.200000000000001,
+    "height": 0.8,
+    "heightEnd": 0.8,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 13
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 24.25,
+    "z": -71.9,
+    "yaw": 1.5707963267948966,
+    "length": 14.200000000000001,
+    "height": 0.8,
+    "heightEnd": 0.8,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true
+   },
+   "meta": {
+    "type": "fence",
+    "group": 13
+   }
+  },
+  {
    "kind": "block",
    "cfg": {
     "x": 13.25,
@@ -1158,136 +2015,11 @@
   {
    "kind": "block",
    "cfg": {
-    "x": -18.695384619356147,
-    "z": -65.2,
+    "x": 39.175,
+    "z": -62.6,
     "yaw": 0,
-    "length": 5.6,
-    "width": 19.9,
-    "height": 6,
-    "ground": true,
-    "color": 9277322
-   },
-   "meta": {
-    "type": "field office",
-    "group": 9
-   }
-  },
-  {
-   "kind": "rail",
-   "cfg": {
-    "points": [
-     [
-      -8.820384619356147,
-      6.03,
-      -62.775000000000006
-     ],
-     [
-      -8.820384619356147,
-      6.03,
-      -67.625
-     ]
-    ],
-    "width": 0.3,
-    "ground": true,
-    "look": {
-     "color": 10396582,
-     "coping": true
-    }
-   },
-   "meta": {
-    "type": "roof edge",
-    "group": 9
-   }
-  },
-  {
-   "kind": "rail",
-   "cfg": {
-    "points": [
-     [
-      -28.570384619356147,
-      6.03,
-      -62.775000000000006
-     ],
-     [
-      -28.570384619356147,
-      6.03,
-      -67.625
-     ]
-    ],
-    "width": 0.3,
-    "ground": true,
-    "look": {
-     "color": 10396582,
-     "coping": true
-    }
-   },
-   "meta": {
-    "type": "roof edge",
-    "group": 9
-   }
-  },
-  {
-   "kind": "rail",
-   "cfg": {
-    "points": [
-     [
-      -28.270384619356147,
-      6.03,
-      -67.925
-     ],
-     [
-      -9.120384619356148,
-      6.03,
-      -67.925
-     ]
-    ],
-    "width": 0.3,
-    "ground": true,
-    "look": {
-     "color": 10396582,
-     "coping": true
-    }
-   },
-   "meta": {
-    "type": "roof edge",
-    "group": 9
-   }
-  },
-  {
-   "kind": "rail",
-   "cfg": {
-    "points": [
-     [
-      -28.270384619356147,
-      6.03,
-      -62.475
-     ],
-     [
-      -9.120384619356148,
-      6.03,
-      -62.475
-     ]
-    ],
-    "width": 0.3,
-    "ground": true,
-    "look": {
-     "color": 10396582,
-     "coping": true
-    }
-   },
-   "meta": {
-    "type": "roof edge",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -58.800000000000004,
-    "yaw": 0,
-    "length": 7.200000000000003,
-    "width": 24.299999999999997,
+    "length": 14.799999999999997,
+    "width": 23.15,
     "height": 0.5,
     "ground": true,
     "retaining": true,
@@ -1295,148 +2027,8 @@
     "roof": 12039340
    },
    "meta": {
-    "type": "stand row",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -59.25,
-    "yaw": 0,
-    "length": 6.300000000000004,
-    "width": 24.299999999999997,
-    "height": 0.9,
-    "foot": 0.5,
-    "ground": true,
-    "retaining": true,
-    "color": 11052445,
-    "roof": 12039340
-   },
-   "meta": {
-    "type": "stand row",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -59.7,
-    "yaw": 0,
-    "length": 5.400000000000006,
-    "width": 24.299999999999997,
-    "height": 1.3,
-    "foot": 0.9,
-    "ground": true,
-    "retaining": true,
-    "color": 11052445,
-    "roof": 12039340
-   },
-   "meta": {
-    "type": "stand row",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -60.150000000000006,
-    "yaw": 0,
-    "length": 4.5,
-    "width": 24.299999999999997,
-    "height": 1.7000000000000002,
-    "foot": 1.3,
-    "ground": true,
-    "retaining": true,
-    "color": 11052445,
-    "roof": 12039340
-   },
-   "meta": {
-    "type": "stand row",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -60.60000000000001,
-    "yaw": 0,
-    "length": 3.6000000000000014,
-    "width": 24.299999999999997,
-    "height": 2.1,
-    "foot": 1.7000000000000002,
-    "ground": true,
-    "retaining": true,
-    "color": 11052445,
-    "roof": 12039340
-   },
-   "meta": {
-    "type": "stand row",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -61.050000000000004,
-    "yaw": 0,
-    "length": 2.700000000000003,
-    "width": 24.299999999999997,
-    "height": 2.5,
-    "foot": 2.1,
-    "ground": true,
-    "retaining": true,
-    "color": 11052445,
-    "roof": 12039340
-   },
-   "meta": {
-    "type": "stand row",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -61.5,
-    "yaw": 0,
-    "length": 1.8000000000000043,
-    "width": 24.299999999999997,
-    "height": 2.9000000000000004,
-    "foot": 2.5,
-    "ground": true,
-    "retaining": true,
-    "color": 11052445,
-    "roof": 12039340
-   },
-   "meta": {
-    "type": "stand row",
-    "group": 9
-   }
-  },
-  {
-   "kind": "block",
-   "cfg": {
-    "x": -20.895384619356147,
-    "z": -61.95,
-    "yaw": 0,
-    "length": 0.9000000000000057,
-    "width": 24.299999999999997,
-    "height": 3.3000000000000003,
-    "foot": 2.9000000000000004,
-    "ground": true,
-    "retaining": true,
-    "color": 11052445,
-    "roof": 12039340
-   },
-   "meta": {
-    "type": "stand row",
-    "group": 9
+    "type": "stand B row",
+    "group": 14
    }
   },
   {
@@ -1444,12 +2036,12 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
+      27.900000000000002,
       0.53,
       -55.35
      ],
      [
-      -9.045384619356149,
+      50.45,
       0.53,
       -55.35
      ]
@@ -1463,7 +2055,27 @@
    },
    "meta": {
     "type": "stand ledge",
-    "group": 9
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -63.0625,
+    "yaw": 0,
+    "length": 13.875,
+    "width": 23.15,
+    "height": 0.68,
+    "foot": 0.5,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
    }
   },
   {
@@ -1471,26 +2083,26 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
-      0.93,
-      -56.25
+      27.900000000000002,
+      0.7100000000000001,
+      -56.275
      ],
      [
-      -9.045384619356149,
-      0.93,
-      -56.25
+      37.7,
+      0.7100000000000001,
+      -56.275
      ]
     ],
     "width": 0.3,
     "ground": true,
     "look": {
-     "color": 9398853,
+     "color": 2829099,
      "coping": true
     }
    },
    "meta": {
-    "type": "bench",
-    "group": 9
+    "type": "seats",
+    "group": 14
    }
   },
   {
@@ -1498,26 +2110,26 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
-      1.33,
-      -57.15
+      38.3,
+      0.7100000000000001,
+      -56.275
      ],
      [
-      -9.045384619356149,
-      1.33,
-      -57.15
+      44.7,
+      0.7100000000000001,
+      -56.275
      ]
     ],
     "width": 0.3,
     "ground": true,
     "look": {
-     "color": 9398853,
+     "color": 15132384,
      "coping": true
     }
    },
    "meta": {
-    "type": "bench",
-    "group": 9
+    "type": "seats",
+    "group": 14
    }
   },
   {
@@ -1525,26 +2137,26 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
-      1.7300000000000002,
-      -58.050000000000004
+      45.3,
+      0.7100000000000001,
+      -56.275
      ],
      [
-      -9.045384619356149,
-      1.7300000000000002,
-      -58.050000000000004
+      49.7,
+      0.7100000000000001,
+      -56.275
      ]
     ],
     "width": 0.3,
     "ground": true,
     "look": {
-     "color": 9398853,
+     "color": 11743276,
      "coping": true
     }
    },
    "meta": {
-    "type": "bench",
-    "group": 9
+    "type": "seats",
+    "group": 14
    }
   },
   {
@@ -1552,26 +2164,46 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
-      2.13,
-      -58.95
+      50.3,
+      0.7100000000000001,
+      -56.275
      ],
      [
-      -9.045384619356149,
-      2.13,
-      -58.95
+      50.45,
+      0.7100000000000001,
+      -56.275
      ]
     ],
     "width": 0.3,
     "ground": true,
     "look": {
-     "color": 9398853,
+     "color": 14267434,
      "coping": true
     }
    },
    "meta": {
-    "type": "bench",
-    "group": 9
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -63.525000000000006,
+    "yaw": 0,
+    "length": 12.949999999999996,
+    "width": 23.15,
+    "height": 0.8600000000000001,
+    "foot": 0.68,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
    }
   },
   {
@@ -1579,26 +2211,26 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
-      2.53,
-      -59.85
+      27.900000000000002,
+      0.8900000000000001,
+      -57.2
      ],
      [
-      -9.045384619356149,
-      2.53,
-      -59.85
+      37.7,
+      0.8900000000000001,
+      -57.2
      ]
     ],
     "width": 0.3,
     "ground": true,
     "look": {
-     "color": 9398853,
+     "color": 2829099,
      "coping": true
     }
    },
    "meta": {
-    "type": "bench",
-    "group": 9
+    "type": "seats",
+    "group": 14
    }
   },
   {
@@ -1606,26 +2238,26 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
-      2.93,
-      -60.75
+      38.3,
+      0.8900000000000001,
+      -57.2
      ],
      [
-      -9.045384619356149,
-      2.93,
-      -60.75
+      44.7,
+      0.8900000000000001,
+      -57.2
      ]
     ],
     "width": 0.3,
     "ground": true,
     "look": {
-     "color": 9398853,
+     "color": 15132384,
      "coping": true
     }
    },
    "meta": {
-    "type": "bench",
-    "group": 9
+    "type": "seats",
+    "group": 14
    }
   },
   {
@@ -1633,26 +2265,3041 @@
    "cfg": {
     "points": [
      [
-      -32.745384619356145,
-      3.33,
-      -61.65
+      45.3,
+      0.8900000000000001,
+      -57.2
      ],
      [
-      -9.045384619356149,
-      3.33,
-      -61.65
+      49.7,
+      0.8900000000000001,
+      -57.2
      ]
     ],
     "width": 0.3,
     "ground": true,
     "look": {
-     "color": 9398853,
+     "color": 11743276,
      "coping": true
     }
    },
    "meta": {
-    "type": "bench",
-    "group": 9
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      0.8900000000000001,
+      -57.2
+     ],
+     [
+      50.45,
+      0.8900000000000001,
+      -57.2
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -63.9875,
+    "yaw": 0,
+    "length": 12.024999999999999,
+    "width": 23.15,
+    "height": 1.04,
+    "foot": 0.8600000000000001,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      1.07,
+      -58.125
+     ],
+     [
+      37.7,
+      1.07,
+      -58.125
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      1.07,
+      -58.125
+     ],
+     [
+      44.7,
+      1.07,
+      -58.125
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      1.07,
+      -58.125
+     ],
+     [
+      49.7,
+      1.07,
+      -58.125
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      1.07,
+      -58.125
+     ],
+     [
+      50.45,
+      1.07,
+      -58.125
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -64.45,
+    "yaw": 0,
+    "length": 11.099999999999994,
+    "width": 23.15,
+    "height": 1.2200000000000002,
+    "foot": 1.04,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      1.2500000000000002,
+      -59.050000000000004
+     ],
+     [
+      37.7,
+      1.2500000000000002,
+      -59.050000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      1.2500000000000002,
+      -59.050000000000004
+     ],
+     [
+      44.7,
+      1.2500000000000002,
+      -59.050000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      1.2500000000000002,
+      -59.050000000000004
+     ],
+     [
+      49.7,
+      1.2500000000000002,
+      -59.050000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      1.2500000000000002,
+      -59.050000000000004
+     ],
+     [
+      50.45,
+      1.2500000000000002,
+      -59.050000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -64.9125,
+    "yaw": 0,
+    "length": 10.174999999999997,
+    "width": 23.15,
+    "height": 1.4000000000000001,
+    "foot": 1.2200000000000002,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      1.4300000000000002,
+      -59.975
+     ],
+     [
+      37.7,
+      1.4300000000000002,
+      -59.975
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      1.4300000000000002,
+      -59.975
+     ],
+     [
+      44.7,
+      1.4300000000000002,
+      -59.975
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      1.4300000000000002,
+      -59.975
+     ],
+     [
+      49.7,
+      1.4300000000000002,
+      -59.975
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      1.4300000000000002,
+      -59.975
+     ],
+     [
+      50.45,
+      1.4300000000000002,
+      -59.975
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -65.375,
+    "yaw": 0,
+    "length": 9.25,
+    "width": 23.15,
+    "height": 1.58,
+    "foot": 1.4000000000000001,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      1.61,
+      -60.9
+     ],
+     [
+      37.7,
+      1.61,
+      -60.9
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      1.61,
+      -60.9
+     ],
+     [
+      44.7,
+      1.61,
+      -60.9
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      1.61,
+      -60.9
+     ],
+     [
+      49.7,
+      1.61,
+      -60.9
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      1.61,
+      -60.9
+     ],
+     [
+      50.45,
+      1.61,
+      -60.9
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -65.8375,
+    "yaw": 0,
+    "length": 8.324999999999996,
+    "width": 23.15,
+    "height": 1.7600000000000002,
+    "foot": 1.58,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      1.7900000000000003,
+      -61.825
+     ],
+     [
+      37.7,
+      1.7900000000000003,
+      -61.825
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      1.7900000000000003,
+      -61.825
+     ],
+     [
+      44.7,
+      1.7900000000000003,
+      -61.825
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      1.7900000000000003,
+      -61.825
+     ],
+     [
+      49.7,
+      1.7900000000000003,
+      -61.825
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      1.7900000000000003,
+      -61.825
+     ],
+     [
+      50.45,
+      1.7900000000000003,
+      -61.825
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -66.3,
+    "yaw": 0,
+    "length": 7.399999999999999,
+    "width": 23.15,
+    "height": 1.9400000000000002,
+    "foot": 1.7600000000000002,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      1.9700000000000002,
+      -62.75
+     ],
+     [
+      37.7,
+      1.9700000000000002,
+      -62.75
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      1.9700000000000002,
+      -62.75
+     ],
+     [
+      44.7,
+      1.9700000000000002,
+      -62.75
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      1.9700000000000002,
+      -62.75
+     ],
+     [
+      49.7,
+      1.9700000000000002,
+      -62.75
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      1.9700000000000002,
+      -62.75
+     ],
+     [
+      50.45,
+      1.9700000000000002,
+      -62.75
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -66.7625,
+    "yaw": 0,
+    "length": 6.474999999999994,
+    "width": 23.15,
+    "height": 2.12,
+    "foot": 1.9400000000000002,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      2.15,
+      -63.675000000000004
+     ],
+     [
+      37.7,
+      2.15,
+      -63.675000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      2.15,
+      -63.675000000000004
+     ],
+     [
+      44.7,
+      2.15,
+      -63.675000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      2.15,
+      -63.675000000000004
+     ],
+     [
+      49.7,
+      2.15,
+      -63.675000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      2.15,
+      -63.675000000000004
+     ],
+     [
+      50.45,
+      2.15,
+      -63.675000000000004
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -67.225,
+    "yaw": 0,
+    "length": 5.549999999999997,
+    "width": 23.15,
+    "height": 2.3000000000000003,
+    "foot": 2.12,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      2.33,
+      -64.60000000000001
+     ],
+     [
+      37.7,
+      2.33,
+      -64.60000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      2.33,
+      -64.60000000000001
+     ],
+     [
+      44.7,
+      2.33,
+      -64.60000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      2.33,
+      -64.60000000000001
+     ],
+     [
+      49.7,
+      2.33,
+      -64.60000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      2.33,
+      -64.60000000000001
+     ],
+     [
+      50.45,
+      2.33,
+      -64.60000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -67.6875,
+    "yaw": 0,
+    "length": 4.625,
+    "width": 23.15,
+    "height": 2.4800000000000004,
+    "foot": 2.3000000000000003,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      2.5100000000000002,
+      -65.525
+     ],
+     [
+      37.7,
+      2.5100000000000002,
+      -65.525
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      2.5100000000000002,
+      -65.525
+     ],
+     [
+      44.7,
+      2.5100000000000002,
+      -65.525
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      2.5100000000000002,
+      -65.525
+     ],
+     [
+      49.7,
+      2.5100000000000002,
+      -65.525
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      2.5100000000000002,
+      -65.525
+     ],
+     [
+      50.45,
+      2.5100000000000002,
+      -65.525
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -68.15,
+    "yaw": 0,
+    "length": 3.700000000000003,
+    "width": 23.15,
+    "height": 2.66,
+    "foot": 2.4800000000000004,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      2.69,
+      -66.45
+     ],
+     [
+      37.7,
+      2.69,
+      -66.45
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      2.69,
+      -66.45
+     ],
+     [
+      44.7,
+      2.69,
+      -66.45
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      2.69,
+      -66.45
+     ],
+     [
+      49.7,
+      2.69,
+      -66.45
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      2.69,
+      -66.45
+     ],
+     [
+      50.45,
+      2.69,
+      -66.45
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -68.6125,
+    "yaw": 0,
+    "length": 2.7750000000000057,
+    "width": 23.15,
+    "height": 2.8400000000000003,
+    "foot": 2.66,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      2.87,
+      -67.375
+     ],
+     [
+      37.7,
+      2.87,
+      -67.375
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      2.87,
+      -67.375
+     ],
+     [
+      44.7,
+      2.87,
+      -67.375
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      2.87,
+      -67.375
+     ],
+     [
+      49.7,
+      2.87,
+      -67.375
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      2.87,
+      -67.375
+     ],
+     [
+      50.45,
+      2.87,
+      -67.375
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -69.075,
+    "yaw": 0,
+    "length": 1.8499999999999943,
+    "width": 23.15,
+    "height": 3.0200000000000005,
+    "foot": 2.8400000000000003,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      3.0500000000000003,
+      -68.30000000000001
+     ],
+     [
+      37.7,
+      3.0500000000000003,
+      -68.30000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      3.0500000000000003,
+      -68.30000000000001
+     ],
+     [
+      44.7,
+      3.0500000000000003,
+      -68.30000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      3.0500000000000003,
+      -68.30000000000001
+     ],
+     [
+      49.7,
+      3.0500000000000003,
+      -68.30000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      3.0500000000000003,
+      -68.30000000000001
+     ],
+     [
+      50.45,
+      3.0500000000000003,
+      -68.30000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 39.175,
+    "z": -69.5375,
+    "yaw": 0,
+    "length": 0.9249999999999972,
+    "width": 23.15,
+    "height": 3.2,
+    "foot": 3.0200000000000005,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand B row",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      27.900000000000002,
+      3.23,
+      -69.22500000000001
+     ],
+     [
+      37.7,
+      3.23,
+      -69.22500000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 2829099,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      38.3,
+      3.23,
+      -69.22500000000001
+     ],
+     [
+      44.7,
+      3.23,
+      -69.22500000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 15132384,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      45.3,
+      3.23,
+      -69.22500000000001
+     ],
+     [
+      49.7,
+      3.23,
+      -69.22500000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 11743276,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      50.3,
+      3.23,
+      -69.22500000000001
+     ],
+     [
+      50.45,
+      3.23,
+      -69.22500000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 14267434,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 38.325,
+    "z": -69.875,
+    "yaw": 0,
+    "length": 0.25,
+    "width": 24.85,
+    "height": 4.2,
+    "ground": true,
+    "color": 13223356
+   },
+   "meta": {
+    "type": "stand wall",
+    "group": 14
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      26.2,
+      4.23,
+      -69.875
+     ],
+     [
+      50.45,
+      4.23,
+      -69.875
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 12894390,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "wall coping",
+    "group": 14
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -64.15,
+    "yaw": 0,
+    "length": 13.100000000000001,
+    "width": 41.3,
+    "height": 0.5,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      0.53,
+      -57.75
+     ],
+     [
+      98.7,
+      0.53,
+      -57.75
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 12894390,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "stand ledge",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -64.58666666666667,
+    "yaw": 0,
+    "length": 12.226666666666667,
+    "width": 41.3,
+    "height": 0.6928571428571428,
+    "foot": 0.5,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      0.7228571428571429,
+      -58.623333333333335
+     ],
+     [
+      98.7,
+      0.7228571428571429,
+      -58.623333333333335
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -65.02333333333334,
+    "yaw": 0,
+    "length": 11.353333333333332,
+    "width": 41.3,
+    "height": 0.8857142857142857,
+    "foot": 0.6928571428571428,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      0.9157142857142857,
+      -59.49666666666667
+     ],
+     [
+      98.7,
+      0.9157142857142857,
+      -59.49666666666667
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -65.46000000000001,
+    "yaw": 0,
+    "length": 10.480000000000004,
+    "width": 41.3,
+    "height": 1.0785714285714287,
+    "foot": 0.8857142857142857,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      1.1085714285714288,
+      -60.37
+     ],
+     [
+      98.7,
+      1.1085714285714288,
+      -60.37
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -65.89666666666668,
+    "yaw": 0,
+    "length": 9.60666666666667,
+    "width": 41.3,
+    "height": 1.2714285714285714,
+    "foot": 1.0785714285714287,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      1.3014285714285714,
+      -61.24333333333333
+     ],
+     [
+      98.7,
+      1.3014285714285714,
+      -61.24333333333333
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -66.33333333333334,
+    "yaw": 0,
+    "length": 8.733333333333334,
+    "width": 41.3,
+    "height": 1.4642857142857144,
+    "foot": 1.2714285714285714,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      1.4942857142857144,
+      -62.11666666666667
+     ],
+     [
+      98.7,
+      1.4942857142857144,
+      -62.11666666666667
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -66.77000000000001,
+    "yaw": 0,
+    "length": 7.859999999999999,
+    "width": 41.3,
+    "height": 1.6571428571428573,
+    "foot": 1.4642857142857144,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      1.6871428571428573,
+      -62.99
+     ],
+     [
+      98.7,
+      1.6871428571428573,
+      -62.99
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -67.20666666666668,
+    "yaw": 0,
+    "length": 6.986666666666665,
+    "width": 41.3,
+    "height": 1.85,
+    "foot": 1.6571428571428573,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      1.8800000000000001,
+      -63.86333333333334
+     ],
+     [
+      98.7,
+      1.8800000000000001,
+      -63.86333333333334
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -67.64333333333335,
+    "yaw": 0,
+    "length": 6.11333333333333,
+    "width": 41.3,
+    "height": 2.0428571428571427,
+    "foot": 1.85,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      2.0728571428571425,
+      -64.73666666666668
+     ],
+     [
+      98.7,
+      2.0728571428571425,
+      -64.73666666666668
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -68.08000000000001,
+    "yaw": 0,
+    "length": 5.239999999999995,
+    "width": 41.3,
+    "height": 2.2357142857142858,
+    "foot": 2.0428571428571427,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      2.2657142857142856,
+      -65.61000000000001
+     ],
+     [
+      98.7,
+      2.2657142857142856,
+      -65.61000000000001
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -68.51666666666668,
+    "yaw": 0,
+    "length": 4.36666666666666,
+    "width": 41.3,
+    "height": 2.428571428571429,
+    "foot": 2.2357142857142858,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      2.4585714285714286,
+      -66.48333333333335
+     ],
+     [
+      98.7,
+      2.4585714285714286,
+      -66.48333333333335
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -68.95333333333333,
+    "yaw": 0,
+    "length": 3.4933333333333394,
+    "width": 41.3,
+    "height": 2.6214285714285714,
+    "foot": 2.428571428571429,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      2.6514285714285712,
+      -67.35666666666667
+     ],
+     [
+      98.7,
+      2.6514285714285712,
+      -67.35666666666667
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -69.39,
+    "yaw": 0,
+    "length": 2.6200000000000045,
+    "width": 41.3,
+    "height": 2.8142857142857145,
+    "foot": 2.6214285714285714,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      2.8442857142857143,
+      -68.23
+     ],
+     [
+      98.7,
+      2.8442857142857143,
+      -68.23
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -69.82666666666667,
+    "yaw": 0,
+    "length": 1.7466666666666697,
+    "width": 41.3,
+    "height": 3.007142857142857,
+    "foot": 2.8142857142857145,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      3.037142857142857,
+      -69.10333333333334
+     ],
+     [
+      98.7,
+      3.037142857142857,
+      -69.10333333333334
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 78.35,
+    "z": -70.26333333333334,
+    "yaw": 0,
+    "length": 0.8733333333333348,
+    "width": 41.3,
+    "height": 3.2,
+    "foot": 3.007142857142857,
+    "ground": true,
+    "retaining": true,
+    "color": 11052445,
+    "roof": 12039340
+   },
+   "meta": {
+    "type": "stand C row",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      58,
+      3.23,
+      -69.97666666666667
+     ],
+     [
+      98.7,
+      3.23,
+      -69.97666666666667
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 7171954,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "seats",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 68.25,
+    "z": -70.575,
+    "yaw": 0,
+    "length": 0.25,
+    "width": 17.300000000000004,
+    "height": 4.2,
+    "ground": true,
+    "color": 13223356
+   },
+   "meta": {
+    "type": "stand wall",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      59.9,
+      4.23,
+      -70.575
+     ],
+     [
+      76.60000000000001,
+      4.23,
+      -70.575
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 12894390,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "wall coping",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 87.05,
+    "z": -70.575,
+    "yaw": 0,
+    "length": 0.25,
+    "width": 15.900000000000006,
+    "height": 4.2,
+    "ground": true,
+    "color": 13223356
+   },
+   "meta": {
+    "type": "stand wall",
+    "group": 15
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      79.39999999999999,
+      4.23,
+      -70.575
+     ],
+     [
+      94.7,
+      4.23,
+      -70.575
+     ]
+    ],
+    "width": 0.3,
+    "ground": true,
+    "look": {
+     "color": 12894390,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "wall coping",
+    "group": 15
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 30,
+    "z": -68.85,
+    "yaw": 0,
+    "length": 1.7999999999999972,
+    "width": 2.3999999999999986,
+    "height": 5.5,
+    "ground": true,
+    "color": 9071176
+   },
+   "meta": {
+    "type": "booth",
+    "group": 14
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "tower",
+    "x": 19.6,
+    "z": -75.1,
+    "yaw": 3.141592653589793,
+    "height": 30,
+    "base": 2.2
+   },
+   "meta": {
+    "type": "floodlight tower",
+    "group": 18
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 20.700000000000003,
+    "z": -74,
+    "yaw": 0,
+    "length": 2.2,
+    "height": 30,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "floodlight tower",
+    "group": 18
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 18.5,
+    "z": -74,
+    "yaw": 0,
+    "length": 2.2,
+    "height": 30,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "floodlight tower",
+    "group": 18
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 18.5,
+    "z": -76.19999999999999,
+    "yaw": 1.5707963267948966,
+    "length": 2.2,
+    "height": 30,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "floodlight tower",
+    "group": 18
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 18.5,
+    "z": -74,
+    "yaw": 1.5707963267948966,
+    "length": 2.2,
+    "height": 30,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "floodlight tower",
+    "group": 18
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "tree",
+    "x": 30,
+    "z": -75.5,
+    "yaw": 0,
+    "height": 17
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 31,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 2,
+    "height": 6.800000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 29,
+    "z": -74.5,
+    "yaw": 0,
+    "length": 2,
+    "height": 6.800000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 29,
+    "z": -76.5,
+    "yaw": 1.5707963267948966,
+    "length": 2,
+    "height": 6.800000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 29,
+    "z": -74.5,
+    "yaw": 1.5707963267948966,
+    "length": 2,
+    "height": 6.800000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "tree",
+    "x": 34.5,
+    "z": -86.5,
+    "yaw": 0,
+    "height": 12
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 35.3,
+    "z": -85.7,
+    "yaw": 0,
+    "length": 1.6,
+    "height": 4.800000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 33.7,
+    "z": -85.7,
+    "yaw": 0,
+    "length": 1.6,
+    "height": 4.800000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 33.7,
+    "z": -87.3,
+    "yaw": 1.5707963267948966,
+    "length": 1.6,
+    "height": 4.800000000000001,
+    "lean": 0,
+    "side": -1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": 33.7,
+    "z": -85.7,
+    "yaw": 1.5707963267948966,
+    "length": 1.6,
+    "height": 4.800000000000001,
+    "lean": 0,
+    "side": 1,
+    "foot": 0,
+    "ground": false,
+    "retaining": false,
+    "hidden": true
+   },
+   "meta": {
+    "type": "spruce",
+    "group": 19
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 81,
+    "z": -93,
+    "yaw": 0,
+    "length": 22,
+    "width": 38,
+    "height": 9,
+    "ground": true,
+    "color": 15329248
+   },
+   "meta": {
+    "type": "white hall",
+    "group": 17
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "mast",
+    "x": 70,
+    "z": -80.5,
+    "yaw": 0,
+    "height": 20,
+    "stay": 6
+   },
+   "meta": {
+    "type": "mast",
+    "group": 17
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "mast",
+    "x": 81,
+    "z": -80.5,
+    "yaw": 0,
+    "height": 20,
+    "stay": 6
+   },
+   "meta": {
+    "type": "mast",
+    "group": 17
+   }
+  },
+  {
+   "kind": "prop",
+   "cfg": {
+    "kind": "mast",
+    "x": 92,
+    "z": -80.5,
+    "yaw": 0,
+    "height": 20,
+    "stay": 6
+   },
+   "meta": {
+    "type": "mast",
+    "group": 17
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 116,
+    "z": -124.5,
+    "yaw": 0,
+    "length": 76,
+    "width": 67,
+    "height": 11,
+    "ground": true,
+    "color": 9344926,
+    "roof": 15330800
+   },
+   "meta": {
+    "type": "ice hall",
+    "group": 16
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 116,
+    "z": -124.5,
+    "yaw": 0,
+    "length": 96,
+    "width": 47,
+    "height": 11,
+    "ground": true,
+    "color": 9344926,
+    "roof": 15330800
+   },
+   "meta": {
+    "type": "ice hall",
+    "group": 16
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 92.5,
+    "z": -162.5,
+    "yaw": 0.7853981633974483,
+    "length": 14.142135623730951,
+    "width": 14.142135623730951,
+    "height": 11,
+    "ground": true,
+    "color": 9344926,
+    "roof": 15330800
+   },
+   "meta": {
+    "type": "ice hall",
+    "group": 16
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 92.5,
+    "z": -86.5,
+    "yaw": 0.7853981633974483,
+    "length": 14.142135623730951,
+    "width": 14.142135623730951,
+    "height": 11,
+    "ground": true,
+    "color": 9344926,
+    "roof": 15330800
+   },
+   "meta": {
+    "type": "ice hall",
+    "group": 16
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 139.5,
+    "z": -162.5,
+    "yaw": 0.7853981633974483,
+    "length": 14.142135623730951,
+    "width": 14.142135623730951,
+    "height": 11,
+    "ground": true,
+    "color": 9344926,
+    "roof": 15330800
+   },
+   "meta": {
+    "type": "ice hall",
+    "group": 16
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 139.5,
+    "z": -86.5,
+    "yaw": 0.7853981633974483,
+    "length": 14.142135623730951,
+    "width": 14.142135623730951,
+    "height": 11,
+    "ground": true,
+    "color": 9344926,
+    "roof": 15330800
+   },
+   "meta": {
+    "type": "ice hall",
+    "group": 16
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": 73.5,
+    "z": -123.8,
+    "yaw": 0,
+    "length": 30.400000000000006,
+    "width": 18,
+    "height": 4,
+    "ground": true,
+    "color": 10131088,
+    "roof": 15330800
+   },
+   "meta": {
+    "type": "ice hall annex",
+    "group": 16
    }
   },
   {

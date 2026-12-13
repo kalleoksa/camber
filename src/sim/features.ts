@@ -139,11 +139,18 @@ export type EmbankmentConfig = {
 export type DriftConfig = { kind: 'drift'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number; form: 'bank' | 'ramp' };
 
 /**
- * Render-only dressing, never ridden: the sim ignores it (it isn't terrain). Stairs: the step
- * nosings of a flight buried in snow, `steps` of them over `run` m from (x, z) down the axis,
- * `width` m across, each a few cm proud of the snow — the snow is the ridden surface.
+ * Render-only dressing, never ridden: the sim ignores it (it isn't terrain); what of it is solid
+ * is a hidden panel beside it in the layout. Stairs: the step nosings of a flight buried in snow,
+ * `steps` of them over `run` m from (x, z) down the axis, `width` m across, each a few cm proud of
+ * the snow — the snow is the ridden surface. Tower: a lattice floodlight mast `height` m tall,
+ * `base` m square at the foot, its lamps facing along the yaw's axis. Mast: a pole `height` m
+ * tall held by four stays out `stay` m. Tree: a spruce `height` m tall.
  */
-export type PropConfig = { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number };
+export type PropConfig =
+  | { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number }
+  | { kind: 'tower'; x: number; z: number; yaw: number; height: number; base: number }
+  | { kind: 'mast'; x: number; z: number; yaw: number; height: number; stay: number }
+  | { kind: 'tree'; x: number; z: number; yaw: number; height: number };
 
 type Profile = (x: number, z: number) => number;
 

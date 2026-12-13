@@ -253,8 +253,7 @@ candidate — heights not measured yet.
   keeps its own slope, taken against the roof.
   - Photos (2026-12-11): the north building's south-west corner is on the path at the east
     mouth's north wall; the stand runs north along the track's
-    straight from there. The real stand goes on north past the building in a second
-    section with an aisle between (measured below; not built).
+    straight from there. Stands B and C carry on north of it (below).
   - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
     against the path's east edge, from ~4 to ~25 m north of the tunnel's centre line, with
     ~8 terrace rows (~7.2 m) in front facing the track; south of the mouth (2004 and 2008, gone
@@ -269,15 +268,37 @@ candidate — heights not measured yet.
     here. The aerial, resampled into this frame: the stand's rows from the office's front to
     z ≈ −55.3 (7.3 m), on past the office's north end to x ≈ 27.3, in front of an aisle down
     from the path; beyond, a second section (x ≈ 27–52) whose rows climb the bank from the
-    track to the path, a block with stairs (x ≈ 52–59) and a third section north of it; not
-    built (their heights unknown). Overture's Microsoft-ML outline of the stand is wrong (over
+    track to the path, a block with stairs (x ≈ 52–59) and a third section north of it (built
+    since: below). Overture's Microsoft-ML outline of the stand is wrong (over
     the track). Nothing south of the mouth in OSM or the 2018 aerial: the stairs, grass and the
     track's curve.
   - Not measured: every height. The building's 6 m is a guess for 2 storeys, its back half
     buried by the bank (2.8 m over the path); the rows' riser and the front wall too. No Street
-    View: its imagery needs a Maps Platform API key. The south one copies the north, its north
-    end ~2 m past the foot of the east mouth's stairs and their wooden handrail (x −33.1 to
-    −8.75; photos), rather than following the white-roofed building's curve.
+    View: its imagery needs a Maps Platform API key. South of the mouth only the stairs and their
+    wooden handrail are left (photos, 2026-12-13): no south stand.
+- **North along the path (2026-12-13):** OpenStreetMap's barriers, buildings and footways
+  through Overture Maps (base theme `infrastructure`, release 2026-11-18.0), the 2018 aerial,
+  two photos from the south bank.
+  - Stand B (x 27.6–50.75) and C (x 57.7–99): rows from the field's edge (B z −55.2, C −57.6)
+    back to OSM's walls along the path (`barrier=wall`: B z −70, C −70.7 in two runs with a gap),
+    the back row level with the path, a 1 m wall over it with a coping. Seats on each row: B in
+    dark, white, red (aerial) and yellow (photo; where, unknown), C grey. C's north end: OSM's
+    retaining wall at x ~100. A wooden booth on B's top (photo; place a guess).
+  - The second tunnel: OSM's retaining walls, a 6.4 m cut at x 54.2 from the portal (z −70.4)
+    12 m out to the field, between B and C. Its west mouth isn't mapped: a straight cut. Railings
+    on both mouths' walls: guesses, as the first tunnel's (no handrails in OSM).
+  - North of the office the path jogs west (OSM: the walls, the portal): a second bank, x 41–105,
+    centred z −72.5.
+  - The notch: OSM's retaining wall on the path's west edge, x 24.4–38.3, the bank cut back to it,
+    level ground in front, a railing on it (a guess). The big spruce in it, another behind
+    (aerial; heights guesses). The floodlight tower, OSM `tower:type=lighting` at (19.6, −75.1):
+    lattice, 30 m (a guess).
+  - Behind C: the long white hall (2018 aerial: a membrane roof, x 62–100; photo: white, brown
+    ribs, three guyed masts; height, masts and ribs' absence guesses). The ice hall (OSM
+    "Kouvolan jäähalli", 11 m): its rounded rectangle as crossed boxes and chamfered corners, the
+    4 m building on its west side.
+  - The generated ground widened to 760 m so the ice hall stands on the flat, short of the
+    generated side banks.
 - **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
