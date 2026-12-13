@@ -983,22 +983,31 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // far part goes in the scenery's far pass when there is one.
   let trees: Trees | undefined;
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
+  let tykky = 0; // params.light.tykky as last drawn: a change rebuilds the trees
+  let standing: Terrain | undefined;
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
   const setStanding = (t: Terrain): void => {
+    standing = t;
+    plantTrees(t);
+    lifts?.dispose();
+    lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
+    if (lifts) scene.add(lifts.near);
+    placeFar();
+    showStanding();
+  };
+  const plantTrees = (t: Terrain): void => {
     if (trees) {
       scene.remove(trees.group);
       trees.dispose();
     }
-    lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow) : undefined;
-    lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
-    if (trees) scene.add(trees.group);
-    if (lifts) scene.add(lifts.near);
-    placeFar();
-    showStanding();
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow, tykky) : undefined;
+    if (trees) {
+      trees.group.visible = !staged;
+      scene.add(trees.group);
+    }
   };
   const showStanding = (): void => {
     if (trees) trees.group.visible = !staged;
@@ -1615,6 +1624,10 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     updateLight(camera, params) {
       light.update(camera, params);
       treeSnow = params.light.treeSnow;
+      if (tykky !== params.light.tykky) {
+        tykky = params.light.tykky;
+        if (standing) plantTrees(standing);
+      }
       if (trees && trees.snow !== treeSnow) trees.setSnow(treeSnow);
       trees?.update(camera.position);
       SURFACE.drift.value = params.surface.drift;
