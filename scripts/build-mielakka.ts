@@ -72,8 +72,8 @@ const SKATE = 5; // m/s: a few pushes off the lift
 const BIG: Spot = { at: 0, from: 78, size: 'L', kind: 'booter', inputs: { height: 3, angle: 30, width: 8, top: 20 } };
 
 const MIELAKKA = {
-  ground: { name: 'mielakka', checksum: '9823b937ece162ae' }, // parks/ground/mielakka.json; the import prints the checksum
-  around: { name: 'mielakka-around', checksum: '2efe699ebe105555' }, // the woods, the streets and the rail yard round the hill, at 4 m
+  ground: { name: 'mielakka', checksum: '202bdbfe1c5b7847' }, // parks/ground/mielakka.json; the import prints the checksum
+  around: { name: 'mielakka-around', checksum: '6824b951bc7ff0ea' }, // the woods, the streets and the rail yard round the hill, at 4 m
   lifts: { name: 'mielakka', checksum: 'c7d2cbdad7347dd5' }, // parks/lifts/mielakka.json, pylons and stations solid; scripts/import-osm-lifts.ts
   length: 700, // m, south to north: the car park, over the top, to the flat under the north side
   width: 600, // m, 300 either side of the top
@@ -124,15 +124,23 @@ const MIELAKKA = {
     top: [-83.0, -89.6] as [number, number], // the drawn flight's head and foot, moved: they give the line
     bottom: [-92.0, -85.6] as [number, number],
     width: 2.4, // m, the flight's
-    // 22 steps, counted in the night photo (20 treads show beside the rail in the others), which
-    // at 0.16 m a riser is the survey's 3.5 m. 0.5 m a tread, as deep as the planks look: 11 m,
-    // a metre more than the map draws.
+    // 22 timber steps, counted in the night photo (20 treads show beside the rail in the others),
+    // which at 0.16 m a riser is the survey's 3.3–3.5 m. The bank is that tall over 8 m, 22°
+    // (the ground file keeps it as surveyed here: scripts/import-dem.ts, `sharp`), so a tread is
+    // 0.38 m. `head`: m down the line from `top` the first step is — where the bank tips over.
     steps: 22,
-    run: 11,
-    // The rail: straight from head to foot, half a metre past the flight at each end, a metre
-    // over the snow at both — a handrail's height; the snow is banked part-way up it at the head
-    // in every photo. `side`: m north of the flight's middle. `sheet`: m, the grey sheet's height.
-    rail: { past: 0.5, height: 1, side: 1.2, sheet: 0.85, speed: [5, 9] as [number, number] },
+    run: 8.4,
+    head: -0.5,
+    wood: 0x4a3324, // the treads: dark planks, snow in the gaps
+    // The rail: straight from head to foot, a metre over the snow at both ends — a handrail's
+    // height — and `past` m beyond the flight at each. That is all the steepness the bank has:
+    // 20° for 9.6 m. `side`: m north of the flight's middle. `sheet`: the grey sheet under it.
+    rail: { before: 1.2, after: 0.3, height: 1, side: 1.2, sheet: 0xb4b8bd, speed: [5, 9] as [number, number] },
+    // The snow banked up at the rail's head, as in every photo: a ramp over `length` m of the
+    // kota's yard to just over the rail's first post (`height` m: the rail's metre and a hand
+    // more), ending there. A rider slides off its end onto the rail — no hop: the rail dives at
+    // 20° from its first post, and a hop sails over it.
+    bank: { height: 1.1, length: 7, width: 2.6, taper: 1 },
     dropIn: 36, // m back up the flight's own line the run starts: on the knoll above the kota, 9 m over the rail's head
     out: 14, // m the line runs on past the rail's foot: the restaurant's wall is 20 m past it
     // The kota as three boxes, for want of a cone: a log wall, and a roof in two steps.
@@ -218,11 +226,11 @@ const drawn = Math.hypot(H.bottom[0] - H.top[0], H.bottom[1] - H.top[1]);
 const hu: [number, number] = [(H.bottom[0] - H.top[0]) / drawn, (H.bottom[1] - H.top[1]) / drawn]; // down the flight
 const hn: [number, number] = [-hu[1], hu[0]]; // across it, toward the north (−Z)
 const flight = H.run;
-const head = (drawn - flight) / 2; // m down the drawn line the flight starts: centred on it
+const head = H.head;
 /** A point `t` m down the flight from its head, `side` m north of its middle. */
 const onFlight = (t: number, side: number): [number, number] => [H.top[0] + hu[0] * (head + t) + hn[0] * side, H.top[1] + hu[1] * (head + t) + hn[1] * side];
 const onRail = (t: number): [number, number] => onFlight(t, H.rail.side);
-const railEnds: [[number, number], [number, number]] = [onRail(-H.rail.past), onRail(flight + H.rail.past)];
+const railEnds: [[number, number], [number, number]] = [onRail(-H.rail.before), onRail(flight + H.rail.after)];
 const hankka: LineDef = {
   name: 'kodan hänkkä',
   cruise: H.rail.speed[1],
@@ -329,9 +337,12 @@ starts.push({ name: 'Kodan hänkkä', spawn: { x: onRail(-H.dropIn)[0], z: onRai
 function buildHankka(): number[] {
   const at = features.length;
   const [[x0, z0], [x1, z1]] = railEnds;
-  features.push({ kind: 'rail', cfg: { points: [[x0, H.rail.height, z0], [x1, H.rail.height, z1]], look: HANDRAIL }, meta: { type: 'handrail', speed: H.rail.speed, group: at } });
-  const sheet = { x: x0, z: z0, yaw: Math.atan2(hu[0], -hu[1]), length: Math.hypot(x1 - x0, z1 - z0), height: H.rail.sheet, lean: 0, foot: 0.05, retaining: true, color: 0xb4b8bd };
-  for (const side of [1, -1] as const) features.push({ kind: 'panel', cfg: { ...sheet, side }, meta: { type: 'handrail sheet', group: at } });
+  // `ground`: a metre over the ground at both ends, whatever snow is banked under its head.
+  // A rail's heights are over the snow, and its head stands in the banked snow: less the bank's own height there.
+  features.push({ kind: 'rail', cfg: { points: [[x0, H.rail.height - H.bank.height, z0], [x1, H.rail.height, z1]], look: { ...HANDRAIL, sheet: H.rail.sheet } }, meta: { type: 'handrail', speed: H.rail.speed, group: at } });
+  features.push({ kind: 'shape', cfg: { kind: 'drift', x: x0, z: z0, yaw: Math.atan2(-hu[0], hu[1]), ...H.bank, form: 'ramp' }, meta: { type: 'banked snow', group: at } });
+  // The sheet is drawn by the rail's look and stops nobody: with a solid face under the rail, a
+  // rider hopping on along its line met the face first (the bot ended up on it as on a wallride).
   return [at];
 }
 const lines: LineSpec[] = [...defs.map((l) => ({ name: l.name, features: l === hankka ? buildHankka() : build(l), speed: [] as number[], path: path(l.points) })), ...MIELAKKA.runs.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
@@ -341,7 +352,7 @@ defs.forEach((l, li) => {
 });
 
 // What stands there and is not on a line: the flight's steps under the snow, the kota, the buildings.
-features.push({ kind: 'prop', cfg: { kind: 'stairs', x: onFlight(0, 0)[0], z: onFlight(0, 0)[1], yaw: Math.atan2(hu[0], -hu[1]), width: H.width, run: flight, steps: H.steps }, meta: { type: 'stairs' } });
+features.push({ kind: 'prop', cfg: { kind: 'stairs', x: onFlight(0, 0)[0], z: onFlight(0, 0)[1], yaw: Math.atan2(hu[0], -hu[1]), width: H.width, run: flight, steps: H.steps, wood: H.wood }, meta: { type: 'stairs' } });
 const box = (b: BlockConfig, type: string): void => void features.push({ kind: 'block', cfg: { ...b, ground: true, roof: SNOW }, meta: { type } }); // every roof under snow, as in the photos
 H.kota.tiers.forEach(([across, top], k) => box({ x: H.kota.x, z: H.kota.z, yaw: 0, length: across, width: across, height: top, ...(k > 0 ? { foot: H.kota.tiers[k - 1]?.[1] ?? 0 } : { color: WOOD }) }, 'kota'));
 for (const b of MIELAKKA.buildings) box({ x: b.x, z: b.z, yaw: b.yaw * RAD, length: b.length, width: b.width, height: b.height, color: b.color }, b.name);
@@ -354,7 +365,7 @@ const built = terrainOf(features);
  * point on the rounded path a little ahead, scrubbing to `cruise`. It passes when it reaches the
  * run's end without a crash (a pylon, a station) and without stopping on the way.
  */
-function ride(r: RunDef): { ok: boolean; how: string; top: number; time: number; along: number; length: number } {
+function ride(r: RunDef, rail = false): { ok: boolean; how: string; top: number; time: number; along: number; length: number; railed: number; onAt: number } {
   const pts = roundPath(path(r.points));
   const s = new Float64Array(pts.length);
   for (let i = 1; i < pts.length; i++) s[i] = (s[i - 1] ?? 0) + Math.hypot((pts[i]?.[0] ?? 0) - (pts[i - 1]?.[0] ?? 0), (pts[i]?.[1] ?? 0) - (pts[i - 1]?.[1] ?? 0));
@@ -365,6 +376,8 @@ function ride(r: RunDef): { ok: boolean; how: string; top: number; time: number;
   let ri = 0;
   let top = 0;
   let stopped = 0;
+  let railed = 0; // m ridden on a rail
+  let onAt = 0; // m/s when it was caught
   for (let i = 0; i < 120 * 300; i++) {
     let best = Infinity;
     for (let j = Math.max(0, ri - 5); j < Math.min(pts.length, ri + 40); j++) {
@@ -374,14 +387,15 @@ function ride(r: RunDef): { ok: boolean; how: string; top: number; time: number;
         ri = j;
       }
     }
-    const done = { top, time: i / 120, along: s[ri] ?? 0, length };
+    const done = { top, time: i / 120, along: s[ri] ?? 0, length, railed, onAt };
     if ((s[ri] ?? 0) > length - 3) return { ok: true, how: 'rode', ...done };
     if (best > 25 * 25) return { ok: false, how: 'LOST', ...done };
     const inp = neutralInput();
     const speed = Math.hypot(rider.velocity.x, rider.velocity.y, rider.velocity.z);
     top = Math.max(top, speed);
     if (rider.mode === 'grounded') {
-      const want = (s[ri] ?? 0) + Math.max(8, Math.hypot(rider.velocity.x, rider.velocity.z) * 0.7);
+      // Aimed nearer ahead for a rail, to be within its 0.35 m: at 8 m a path is held to about half a metre.
+      const want = (s[ri] ?? 0) + (rail ? Math.max(3, Math.hypot(rider.velocity.x, rider.velocity.z) * 0.35) : Math.max(8, Math.hypot(rider.velocity.x, rider.velocity.z) * 0.7));
       let j = ri;
       while (j + 1 < pts.length && (s[j] ?? 0) < want) j++;
       const vh = speed > 0.5 ? Math.atan2(rider.velocity.x, -rider.velocity.z) : Math.PI - rider.heading;
@@ -395,13 +409,21 @@ function ride(r: RunDef): { ok: boolean; how: string; top: number; time: number;
         else inp.lt = scrub;
       }
     }
+    if (rider.mode === 'railed') {
+      // The thumb on a rail (scripts/kouvola-check.ts): lean against the fall, split onto the board by the slide angle.
+      const u = 1.2 * rider.balance + 0.5 * rider.balanceVel;
+      inp.lx = Math.max(-1, Math.min(1, Math.cos(rider.slide) * u));
+      inp.ly = Math.max(-1, Math.min(1, -Math.sin(rider.slide) * u));
+      if (railed === 0) onAt = speed;
+      railed += speed * TICK_DT;
+    }
     tick(rider, inp, params, built, TICK_DT);
-    if (process.env.TRACE === r.name && i % 60 === 0) console.log(`  ${(i / 120).toFixed(1)} s ${rider.mode} ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)} ${speed.toFixed(1)} m/s, path ${(s[ri] ?? 0).toFixed(0)} m, off ${Math.sqrt(best).toFixed(1)} m`);
+    if (process.env.TRACE === r.name && i % (rail ? 12 : 60) === 0) console.log(`  ${(i / 120).toFixed(1)} s ${rider.mode} ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)} ${speed.toFixed(1)} m/s, path ${(s[ri] ?? 0).toFixed(0)} m, off ${Math.sqrt(best).toFixed(1)} m`);
     if (rider.mode === 'bailed') return { ok: false, how: `BAIL at ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)}`, ...done };
     stopped = speed < 0.3 ? stopped + 1 : 0;
     if (stopped > 360) return { ok: false, how: `STOPPED at ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)}`, ...done };
   }
-  return { ok: false, how: 'TIMEOUT', top, time: 300, along: s[ri] ?? 0, length };
+  return { ok: false, how: 'TIMEOUT', top, time: 300, along: s[ri] ?? 0, length, railed, onAt };
 }
 
 // `ONLY='street;Kilparinne' npm run mielakka`: ride those alone and write nothing — for working on one.
@@ -411,8 +433,17 @@ for (const u of unbuilt) console.log(u);
 defs.forEach((def, li) => {
   const line = lines[li];
   if (!line || (only && !only.includes(line.name))) return;
+  if (def === hankka) {
+    // Its own check: ridden on without a hop, which the park's bot (check.ts) always makes.
+    const got = ride({ name: def.name, way: 0, cruise: H.rail.speed[1], points: def.points }, true);
+    const share = got.railed / Math.hypot(railEnds[1][0] - railEnds[0][0], railEnds[1][1] - railEnds[0][1]);
+    const ok = got.ok && share > 0.6;
+    if (!ok) failures++;
+    console.log(`${def.name}\n  handrail: ${ok ? 'ok' : 'FAILED'}, ${got.how}, on the rail for ${got.railed.toFixed(1)} m (${(share * 100).toFixed(0)}% of it), onto it at ${(got.onAt * 3.6).toFixed(0)} km/h`);
+    return;
+  }
   // One line at a time: each holds its own speed between features (`cruise`).
-  const got = checkLines(layoutOf(features, [line]), built, params, { follow: true, brake: def.brake ?? true, cruise: def.cruise ?? MIELAKKA.cruise, enter: def.enter, drop: 0.05 })[0];
+  const got = checkLines(layoutOf(features, [line]), built, params, { follow: true, brake: def.brake ?? true, cruise: def.cruise ?? MIELAKKA.cruise, enter: def.enter, drop: 0.05, ...(process.env.TRACE === line.name ? { watch: (r, t) => void (t % 12 === 0 && console.log(`  ${(t / 120).toFixed(1)} s ${r.mode} ${r.position.x.toFixed(1)}, ${r.position.z.toFixed(1)} y ${r.position.y.toFixed(2)} (snow ${built.sample(r.position.x, r.position.z, contact).height.toFixed(2)}) ${Math.hypot(r.velocity.x, r.velocity.y, r.velocity.z).toFixed(1)} m/s`)) } : {}) })[0]; // TRACE='<line>': where the bot is, ten times a second
   console.log(line.name);
   if (!got) return;
   got.features.forEach((c, i) => {

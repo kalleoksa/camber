@@ -742,7 +742,7 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       fence.push(railPos.x, railPos.y - thick, railPos.z, railPos.x, ground + 0.05, railPos.z);
       uv.push(s / FENCE_MESH / 4, (railPos.y - thick) / FENCE_MESH / 4, s / FENCE_MESH / 4, (ground + 0.05) / FENCE_MESH / 4);
     }
-    if (look?.fence && at.length > 1) {
+    if ((look?.fence || look?.sheet !== undefined) && at.length > 1) {
       const index: number[] = [];
       for (let k = 1; k < at.length; k++) {
         const t0 = 2 * (k - 1);
@@ -753,7 +753,9 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geometry.setIndex(index);
       geometry.computeVertexNormals();
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: chainLink('#7f9a86'), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6 }));
+      const infill = look.sheet !== undefined ? new THREE.MeshStandardMaterial({ color: look.sheet, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.2 }) : new THREE.MeshStandardMaterial({ map: chainLink('#7f9a86'), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6 });
+      const mesh = new THREE.Mesh(geometry, infill);
+      mesh.castShadow = look.sheet !== undefined;
       group.add(mesh);
     }
   });
@@ -781,10 +783,12 @@ function prism(length: number, bottom: [number, number], top: [number, number], 
   return geometry;
 }
 
-/** Stairs buried in snow (features.ts PropConfig): each nosing a concrete edge a few cm proud of the snow. */
+/** Stairs buried in snow (features.ts PropConfig): each nosing a concrete edge a few cm proud of the snow, or each tread a timber plank. */
 function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
   const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.95 });
+  const PLANK = 0.7; // of a tread's depth a timber step's plank covers
+  let timber: THREE.MeshStandardMaterial | undefined;
   const contact = createContact();
   for (const prop of cfg.props ?? []) {
     const ax = Math.sin(prop.yaw);
@@ -793,8 +797,10 @@ function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       const s = ((k + 0.5) * prop.run) / prop.steps;
       const x = prop.x + ax * s;
       const z = prop.z + az * s;
-      const nosing = new THREE.Mesh(new THREE.BoxGeometry(prop.width, 0.06, 0.08), concrete);
-      nosing.position.set(x, terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height, z);
+      const plank = prop.wood !== undefined;
+      const nosing = new THREE.Mesh(plank ? new THREE.BoxGeometry(prop.width, 0.07, (PLANK * prop.run) / prop.steps) : new THREE.BoxGeometry(prop.width, 0.06, 0.08), plank ? (timber ??= new THREE.MeshStandardMaterial({ color: prop.wood, roughness: 0.9 })) : concrete);
+      nosing.position.set(x, (terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height) + (plank ? 0.02 : 0), z);
+      nosing.castShadow = plank;
       nosing.rotation.y = -prop.yaw;
       group.add(nosing);
     }

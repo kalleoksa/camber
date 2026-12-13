@@ -141,6 +141,10 @@ const SITES: Record<string, Site> = {
     // As the other sites. The survey is of the bare, graded hill in summer; 3 m takes off its
     // ditches and stones and keeps the runs' banks and rolls, which are 10 m and more across.
     snow: 3,
+    // The bank behind the restaurant, which the stairs to the kota climb (kodan hänkkä): 3.3 m in
+    // 8 m as surveyed, 22°. Softened 3 m it is 16° over twice that, and a stair rail down it is a
+    // different thing. Inside this outline the softening is 0.8 m.
+    sharp: { snow: 0.8, fade: 5, outline: [[-100, -62], [-76, -62], [-76, -102], [-100, -102]] },
     grounds: [
       // The zone's 600 × 700 m plus 60 m round it: the car park and the base, the front side, the
       // top, the north side and the flat at its foot. 70 m of relief.

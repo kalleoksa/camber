@@ -141,9 +141,10 @@ export type DriftConfig = { kind: 'drift'; x: number; z: number; yaw: number; he
 /**
  * Render-only dressing, never ridden: the sim ignores it (it isn't terrain). Stairs: the step
  * nosings of a flight buried in snow, `steps` of them over `run` m from (x, z) down the axis,
- * `width` m across, each a few cm proud of the snow — the snow is the ridden surface.
+ * `width` m across, each a few cm proud of the snow — the snow is the ridden surface. `wood`: a
+ * timber flight, each step a plank of that colour most of a tread deep, snow in the gaps between.
  */
-export type PropConfig = { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number };
+export type PropConfig = { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number; wood?: number };
 
 type Profile = (x: number, z: number) => number;
 
