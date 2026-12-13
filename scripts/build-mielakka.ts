@@ -39,8 +39,9 @@ import { loadGround } from './load-ground.ts';
 const RAD = Math.PI / 180;
 
 /** A feature on a line: between path points `at` and `at + 1`, `from` m past `at`, facing along that piece. */
-type Spot = { at: number; from: number; size: Size; kind?: Parameters<typeof redesign>[0]['kind']; speed?: [number, number]; inputs?: Record<string, number> };
-type LineDef = { name: string; cruise?: number; brake?: boolean; enter?: number; points: [number, number][]; spots: Spot[] };
+type Spot = { at: number; from: number; size: Size; kind?: Parameters<typeof redesign>[0]['kind']; speed?: [number, number]; inputs?: Record<string, number>; tube?: boolean };
+// `join`: after its own, the line rides on over another line's features, from that line's `from`th.
+type LineDef = { name: string; cruise?: number; brake?: boolean; enter?: number; points: [number, number][]; spots: Spot[]; join?: { line: string; from: number } };
 /**
  * A run as OpenStreetMap draws it: nothing built on it, ridden by the bot braked to `cruise`.
  * `enter`: m/s it starts with — the front side's runs begin on the level shelf the T-bars set a
@@ -53,7 +54,14 @@ type RunDef = { name: string; way: number; cruise: number; enter?: number; point
 const PLATFORM = { seat: 1, platform: 0.5, rise: 5, lead: 2, over: 2, seatWidth: 4, seatTaper: 1 };
 const RAMP = { seat: 2, ramp: 0.8, rampAngle: 22, gap: 1, seatWidth: 3, seatTaper: 1 };
 
+// The hill's rails, as filmed (docs/mielakka-reference.md §1): blood-orange steel with a black
+// mesh skirt down to the snow, on orange posts. Most are a flat bar; the flat-down is a fat tube.
+const STEEL = { size: 0.09, color: 0xe2471d, posts: 3, fence: true };
+const TUBE = { ...STEEL, size: 0.17 };
+
 const SKATE = 5; // m/s: a few pushes off the lift
+
+const BIG: Spot = { at: 0, from: 78, size: 'L', kind: 'booter', inputs: { height: 3, angle: 30, width: 8, top: 20 } };
 
 const MIELAKKA = {
   ground: { name: 'mielakka', checksum: '9823b937ece162ae' }, // parks/ground/mielakka.json; the import prints the checksum
@@ -72,6 +80,7 @@ const MIELAKKA = {
   // Kilparinne tips over at 15°, facing down it.
   starts: {
     north: { name: 'North side', at: [-8, -336] as [number, number], toward: [-8, -360] as [number, number] },
+    jump: { name: 'Big jump', at: [-30, -313] as [number, number], toward: [-31, -350] as [number, number] },
     front: { name: 'Front side', at: [-58, -279] as [number, number], toward: [-75, -276] as [number, number] },
   },
   cruise: 14, // m/s the bot holds between features and down the plain runs (50 km/h)
@@ -82,58 +91,66 @@ const MIELAKKA = {
     { name: 'Kilparinne', enter: SKATE, way: 343216644, cruise: 14, points: [[-45, -283], [-57, -282], [-75, -276], [-90, -261], [-97, -245], [-111, -240], [-133, -239], [-147, -232], [-158, -216], [-167, -195], [-184, -175], [-198, -160], [-204, -142], [-204, -131]] },
     { name: 'Vauhtirinne', enter: SKATE, way: 343216646, cruise: 14, points: [[-15, -260], [-13, -246], [-15, -227], [-21, -214], [-37, -203], [-60, -187], [-87, -170], [-114, -154]] },
   ] as RunDef[],
+  // The big jump's in-run, groomed: from the highest ground straight down the top's north-west
+  // shoulder to the bench. The shoulder falls away west at 20–25° as surveyed; the aerial shows a
+  // built snow ramp down it. Level across, the lumps averaged out along it.
+  inRun: { points: [[-30, -311], [-31, -350], [-32, -394]] as [number, number][], halfWidth: 6, skirt: 8, smooth: 12 },
   lines: [
     {
-      // The Street: OpenStreetMap draws it down the middle of the north side, between the
-      // Snowpark and the T-bar. Here one straight lane at x 12, jibs only, about 30 m apart —
-      // 2.5–3 s at the 40 km/h a rail is ridden at. Two of them use the ground: a flat-down rail
-      // off the bench's edge and another over the lower roll.
+      // The rails, down the middle (x −10): where the two clips put the two rails they show.
+      name: 'snowpark, rails',
+      cruise: 12,
+      brake: true,
+      points: [
+        [-8, -336],
+        [-10, -352],
+        [-10, -615],
+      ],
+      spots: [
+        { at: 1, from: 18, size: 'S', kind: 'rail', speed: [6, 11], inputs: { length: 16, height: 0.7, box: 0, flatDown: 0, shape: 8, kink: 0.3 } }, // the long down-flat-down: off the first pitch onto the bench
+        { at: 1, from: 52, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.5, box: 0, flatDown: 0, shape: 1, arch: 0.4 } }, // a rainbow over the bench's edge
+        { at: 1, from: 148, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 10, height: 0.6, box: 0, flatDown: 0, shape: 5 }, tube: true }, // the tube
+        { at: 1, from: 186, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 18, height: 0.6, box: 0, flatDown: 0, shape: 5 } }, // over the lower roll
+        { at: 1, from: 236, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
+      ],
+    },
+    {
+      // The big jump, at the west edge.
+      name: 'snowpark, big jump',
+      cruise: 20,
+      brake: false,
+      points: [
+        [-30, -313],
+        [-33, -446],
+        [-10, -486],
+        [-10, -615],
+      ],
+      spots: [
+        BIG,
+      ],
+      join: { line: 'snowpark, rails', from: 2 },
+    },
+    {
+      // The Street, on the lift's side (x 14).
       name: 'street',
       cruise: 12,
       brake: true,
       points: [
         [-8, -336],
-        [8, -352],
-        [12, -368],
-        [12, -558], // past the last flat-down's end
-        [2, -582], // over to x 2 for the last one: under x 12 the T-bar track's bank tilts the snow 5–10° from here down
-        [2, -615],
+        [10, -350],
+        [14, -364],
+        [14, -402], // the S starts here and sets a rider down 1.7 m to its right
+        [15.7, -418],
+        [15.7, -558],
+        [4, -582], // over to x 4 for the last one: under x 14 the T-bar track's bank tilts the snow 5–10° from here down
+        [4, -615],
       ],
       spots: [
-        { at: 2, from: 10, size: 'S', kind: 'rail', speed: [5, 11], inputs: { length: 8, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
-        { at: 2, from: 34, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 20, height: 0.7, box: 0, flatDown: 0, shape: 5 } }, // flat-down: off the bench's edge and down its roll
-        { at: 2, from: 82, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 14, height: 0.7, box: 1, flatDown: 0, shape: 3, kink: 0.3 } },
-        { at: 2, from: 112, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, shape: 1, arch: 0.3, ...PLATFORM } },
-        { at: 2, from: 140, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.7, box: 0, flatDown: 0 } },
-        { at: 2, from: 164, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 22, height: 0.7, box: 1, flatDown: 0, shape: 5 } }, // over the lower roll
-        { at: 4, from: 6, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
-      ],
-    },
-    {
-      // The Snowpark: OpenStreetMap draws it down the top's north crest, over the bench near its
-      // middle, then west of the Street for the rest. Here: straight down the crest at x −10 (the
-      // fastest way off the top: 15 m of fall at up to 18°), a medium kicker at the bench's far
-      // edge whose landing lies down the roll, then over to x −28, where the hill is an even 10°:
-      // a kicker, a second one where the lower roll steepens under it, and a quarterpipe on the
-      // flat at the foot. A jump every 5–6 s at 35–40 km/h.
-      // Tried and dropped: a takeoff with nothing built after it, landing on the bench's west
-      // end, where the roll is the earth's own 23–25° (the kit's `booter`). The way there crosses
-      // the top's west shoulder and reaches the lip at 20–27 km/h; the kit wants 29 at least.
-      name: 'snowpark',
-      cruise: 14,
-      brake: true,
-      points: [
-        [-8, -336],
-        [-10, -350],
-        [-10, -446], // straight on down the landing: a bend begun on it makes it sketchy
-        [-28, -476],
-        [-28, -615],
-      ],
-      spots: [
-        { at: 1, from: 52, size: 'M' }, // lip at z −411, the bench's edge
-        { at: 3, from: 16, size: 'M' },
-        { at: 3, from: 70, size: 'M' }, // over the lower roll
-        { at: 3, from: 122, size: 'M', kind: 'quarter', speed: [6, 11] },
+        { at: 2, from: 6, size: 'S', kind: 'rail', speed: [5, 11], inputs: { length: 10, height: 0.5, box: 0, flatDown: 0 } },
+        { at: 3, from: 0, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 16, height: 0.6, box: 0, flatDown: 0, shape: 7, bend: 12 } }, // an S over the bench's edge
+        { at: 4, from: 48, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 14, height: 0.6, box: 0, flatDown: 0, shape: 3, kink: 0.3 } }, // 48 m past the S: nearer, the bot was not back on its line (a bar catches 0.35 m either side)
+        { at: 4, from: 88, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.7, box: 0, flatDown: 0 } },
+        { at: 6, from: 6, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
       ],
     },
   ] as LineDef[],
@@ -150,6 +167,7 @@ const field: FieldConfig = {
   bankHeight: 0,
   noise: { seed: 0, amp: 0, wavelength: 80, octaves: 1 },
   patches: [],
+  trails: [MIELAKKA.inRun],
   dem: MIELAKKA.ground,
   around: MIELAKKA.around,
   lifts: MIELAKKA.lifts,
@@ -165,7 +183,7 @@ const baked = buildField(field);
 const ground = { length: MIELAKKA.length, width: MIELAKKA.width, pitch: field.pitch, field };
 /** Heading (rad, π = nose toward −Z) from one point toward another. */
 const facing = (from: [number, number], to: [number, number]): number => Math.PI - Math.atan2(to[0] - from[0], -(to[1] - from[1]));
-const starts: Start[] = [MIELAKKA.starts.north, MIELAKKA.starts.front].map((s) => ({ name: s.name, spawn: { x: s.at[0], z: s.at[1], heading: facing(s.at, s.toward) } }));
+const starts: Start[] = [MIELAKKA.starts.north, MIELAKKA.starts.jump, MIELAKKA.starts.front].map((s) => ({ name: s.name, spawn: { x: s.at[0], z: s.at[1], heading: facing(s.at, s.toward) } }));
 const spawn = starts[0]?.spawn ?? { x: 0, z: 0, heading: Math.PI };
 const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({
   version: 1,
@@ -205,6 +223,8 @@ function build(l: LineDef): number[] {
     if ((s.kind === 'rail' || s.kind === 'quarter') && s.speed && first) first.meta = { ...(first.meta ?? { type: s.kind }), speed: s.speed };
     // Park paint on every built takeoff's edges and lip: white on white, a kicker does not read.
     for (const part of parts) if (part.kind === 'shape' && part.cfg.kind === 'sideHit') part.cfg.paint = true;
+    // The hill's own steel on every rail (a box stays a box).
+    for (const part of parts) if (part.kind === 'rail' && part.cfg.width === undefined) part.cfg.look = s.tube ? TUBE : STEEL;
     // A takeoff the kit found a wide window for is held to the speeds asked.
     const found = first?.meta?.speed;
     if (s.kind === 'booter' && s.speed && first?.meta && found) first.meta.speed = [Math.max(found[0], s.speed[0]), Math.min(found[1], s.speed[1])];
@@ -216,7 +236,11 @@ function build(l: LineDef): number[] {
 }
 const path = (pts: [number, number][]): [number, number, number][] => pts.map(([x, z]) => [x, z, 0]);
 // The built lines first, then the plain runs.
-const lines: LineSpec[] = [...MIELAKKA.lines.map((l) => ({ name: l.name, features: build(l), speed: [], path: path(l.points) })), ...MIELAKKA.runs.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
+const lines: LineSpec[] = [...MIELAKKA.lines.map((l) => ({ name: l.name, features: build(l), speed: [] as number[], path: path(l.points) })), ...MIELAKKA.runs.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
+MIELAKKA.lines.forEach((l, li) => {
+  const other = l.join ? lines[MIELAKKA.lines.findIndex((o) => o.name === l.join?.line)] : undefined;
+  if (l.join && other) lines[li]?.features.push(...other.features.slice(l.join.from));
+});
 
 const layout = layoutOf(features, lines);
 const built = terrainOf(features);
