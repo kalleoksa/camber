@@ -111,3 +111,59 @@ with the bare-silhouette regression tests still passing unchanged.
 - Remove or bypass the bare silhouette view.
 - Edit an approved driver vector to fix a clothing problem.
 - Start any of this before milestone 4's gate passes.
+
+---
+
+## 8. Look reference — Lapland powder and tykky trees (2026-12-13)
+
+From a POV clip in Finnish Lapland fell forest, low winter sun. Stills in
+`docs/reference/lapland-powder/`. This is the look to aim at for powder and trees; the
+choices are the rider's, these are what the clip shows and what camber has against it.
+
+| Still | Shows |
+|---|---|
+| `01-tykky-trees-low-sun.jpg` | Trees buried in crown snow, sun just above the horizon, deep blue sky to white haze |
+| `02-blue-shadows-powder.jpg` | Long blue tree shadows across untracked powder, soft wind ripples |
+| `03-bent-arch-trees.jpg` | A spruce bent into an arch under its load; drooping, rounded heads |
+
+**What makes it read**
+- **Tykky (crown snow).** The trees are not spruce-shaped any more: rime and snow build into
+  blobs, rounded caps, drooping heads, arches where a top has bent over to the ground. Dark
+  needles show only in gaps and on the undersides. Heights, lean and bulk vary a lot from
+  tree to tree; spacing is open, no closed canopy.
+- **Low sun.** Just above the horizon, toward the camera, with flare. The whole slope is lit
+  across, so every bump and track throws a long shadow.
+- **Blue shadows.** The shadow side of the snow is the sky's blue, strong, not grey; sunlit
+  snow is warm white beside it.
+- **Sky.** Deep, nearly navy blue overhead to white haze at a flat, far horizon.
+- **Powder.** Untracked, soft-edged, faint wind ripples; spray off the board lit by the sun.
+
+**What camber has**
+- Trees: one three-tier cone spruce (`render/scenery.ts`), scaled per tree. `light.treeSnow`
+  recolours it bare → rimed; the shape never changes. The sim only knows a solid cone
+  (`tree.crown`), so the drawn shape is free to change without touching it.
+- Light (`render/light.ts`): sun elevation and azimuth, blue sky fill for the shadows, a
+  zenith-to-horizon dome, haze, `light.golden` for a pink low sun. Default sun is 24° up.
+
+**Try in the panel first (no code)**
+- `light.treeSnow` 1, `light.sunElevation` ~0.1 (≈6°), `light.sunAzimuth` ~0 (into the sun
+  riding down), `light.fill` lower for deeper blue shadows, `light.golden` 0 (the clip is
+  clean blue and white, not pink). Save it as a preset and compare.
+
+**The gap: tykky tree shapes.** Cones can't make crown snow. Render-only, seeded from each
+tree's position so a replay draws the same forest:
+- A few snow-load variants instead of one spruce: rounded blob caps over the tiers, a
+  drooping or hooked head, a bent-over arch, a tall thin "candle".
+- Per-tree lean and bulk, more height spread.
+- Snow as the silhouette, needles as the shadowed gaps: the inverse of the bare spruce.
+
+Constraints from §3 and §7 still hold: render side only, no PBR snow, graphical not
+physical, zero allocation per frame (variants built once at load).
+
+**Built (2026-12-13):** `light.tykky` (0 .. 1) is the share of trees drawn as crown snow, picked
+by a fixed hash of each tree, so the same trees every load. Four shapes (`TYKKY` in
+`render/scenery.ts`), each one lumpy tube swept up a spine: candle, hooded head, bent arch,
+fat tower. Each tree gets its own lean (±5°), bulk and yaw. Default 0, so no park changes until
+you set it. Known gap: the sim's cone narrows to nothing at the top while a tykky stays fat, so
+a jump just over one can clip its head; an arch reaches ~0.3 h sideways at ~0.7 h up. Both
+are in the drawing only.

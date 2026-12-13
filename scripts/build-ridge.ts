@@ -106,7 +106,7 @@ const f = field();
 const baked = buildField(f);
 const ground = { length: RIDGE.length, width: RIDGE.width, pitch: f.pitch, field: f };
 const spawn = { x: 0, z: RIDGE.start, heading: Math.PI };
-const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'ridge', ground, spawn, features, lines, links: [] });
+const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'ridge', about: { title: 'Ridge', line: 'A made-up mountain: a ridge to ride along, a gully, a big kicker and a bowl of quarter pipes', group: 'test' }, ground, spawn, features, lines, links: [] });
 const terrainOf = (features: FeatureSpec[]): Terrain => createSlope(toSlopeConfig(layoutOf(features, [])), baked);
 const bare = terrainOf([]);
 const contact = createContact();

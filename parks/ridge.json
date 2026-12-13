@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "ridge",
+ "about": {
+  "title": "Ridge",
+  "line": "A made-up mountain: a ridge to ride along, a gully, a big kicker and a bowl of quarter pipes",
+  "group": "test"
+ },
  "ground": {
   "length": 910,
   "width": 320,

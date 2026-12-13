@@ -88,7 +88,7 @@ const f = field();
 const baked = buildField(f);
 const ground = { length: LINES.length, width: LINES.width, pitch: f.pitch, field: f };
 const spawn = { x: A.points[0]?.[0] ?? 0, z: A.points[0]?.[1] ?? 0, heading: Math.PI };
-const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'lines', ground, spawn, features, lines, links: [] });
+const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'lines', about: { title: 'Lines', line: 'Two trails that traverse and cross on a plain 15° hill', group: 'test' }, ground, spawn, features, lines, links: [] });
 const terrainOf = (features: FeatureSpec[]): Terrain => createSlope(toSlopeConfig(layoutOf(features, [])), baked);
 const bare = terrainOf([]);
 

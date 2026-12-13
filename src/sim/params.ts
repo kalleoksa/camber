@@ -196,6 +196,11 @@ export const params = {
     // pop (only RT let go) spins that way at wind-up × held stick × this, of spinTakeoff —
     // where reversing the stick at the pop is the fast, counter-rotated spin. 0: held = straight.
     preRotateGain: 0.4,
+    // Leaving the snow on an edge, the board leaves tilted on it: rad of roll about the board's
+    // length per unit `edge`, toe edge down. The spin then turns about the tilted board, so a
+    // carved takeoff goes off-axis by itself and levelling (`levelRate`) rights it for the
+    // landing. 0.55 matches `rig.edgeRoll`, so the board leaves at the angle it was drawn. 0 = flat
+    edgeTakeoffRoll: 0.55,
   },
   land: {
     clean: 0.5, // rad ≈ 29° (was 0.44, raised by play)
@@ -347,7 +352,7 @@ export const params = {
   },
   // Built wallrides (docs/walls-plan.md, sim/states/walled.ts): faces ridden on the base.
   panel: {
-    gravityScale: 0.35, // fraction of gravity pulling down the face while ridden — the snow wall's number; tune toward 1 for momentum-only wallrides
+    gravityScale: 1.0, // fraction of gravity pulling down the face while ridden. 1: a wallride is carried on momentum, up and back down as a thrown ball goes (was 0.35, the snow wall's number: rides floated two to three times as long as a real one)
     friction: 1.5, // m/s² the face takes off (plywood under a waxed base), on top of air drag
     minSpeed: 6.0, // m/s along the face to get on it
     exitFraction: 0.6, // lets go below this × minSpeed
@@ -409,6 +414,7 @@ export const params = {
     tweakEnter: 0.55, // stick magnitude past which the tweak starts
     tweakRate: 4.5, // 1/s (was 10, slowed by play: tweaks read instant), board shoved out toward the stick's depth
     tweakRecover: 8.0, // 1/s (was 14), board springs back to spinFrame on release — sets how forgiving §6 is
+    untweakRate: 7.0, // 1/s, board brought back under while the hand still holds (stick eased in). 0 = tweakRecover
     tweakGain: 1.0, // extra board attitude at full push, × the grab's own, where no tweaked anchor exists
     /**
      * rad, cap on board pitch against the clean frame. A method wants 70–100°; at the old
@@ -428,6 +434,9 @@ export const params = {
     indyPitch: -0.16,
     indyRoll: 0,
     indyYaw: 0,
+    indyNosebone: 1, // 1: indy's full push is its own attitude below, the nosebone. 0: tweakGain × its base, as before
+    indyNosebonePitch: -0.78, // indy at full push: front leg boned, nose pushed down and away
+    indyNoseboneRoll: 0,
     mutePitch: 0.34,
     muteRoll: -0.61,
     muteYaw: 0.37,
@@ -437,18 +446,30 @@ export const params = {
     melonPitch: 0.31,
     melonRoll: 0.35,
     melonYaw: 0,
+    melonBone: 1, // 1: melon's full push is its own boned attitude below. 0: tweakGain × its base, as before
+    melonBonePitch: -0.63, // melon at full push: front leg boned, nose down — the other way from the method's nose up
+    melonBoneRoll: 0.95, // heel edge up in the hand, the base turned out
     methodPitch: 0.55,
     methodRoll: 0.72,
     methodYaw: -1.01, // rad the whole rider and board turn about up while the grab is held (every grab has one; pose mode's `turn` writes it). Judged at touchdown like a held shifty
-    stalefishPitch: -0.18,
+    methodBone: 1, // 1: method's full push is its own boned attitude below. 0: tweakGain × its base, as before
+    methodBonePitch: 0.87, // method at full push: back leg kicked out straight, nose up
+    methodBoneRoll: 1, // the base turned right out
+    stalefishPitch: 0.3, // a little nose up, like the mute's 0.34 (was −0.18)
     stalefishRoll: 1,
     stalefishYaw: 0.7,
+    stalefishBone: 1, // 1: stalefish's full push is its own attitude below, nose up. 0: tweakGain × its base, as before
+    stalefishBonePitch: 0.65, // stalefish at full push: nose up in front of the rider, hips back over the tail
+    stalefishBoneRoll: 1,
     nosegrabPitch: 0.36,
     nosegrabRoll: -0.28,
     nosegrabYaw: 0,
     tailgrabPitch: -0.55,
     tailgrabRoll: -0.2,
     tailgrabYaw: 0,
+    tailBone: 1, // 1: the tail grab's full push is its own boned attitude below. 0: tweakGain × its base, as before
+    tailBonePitch: -1.3, // tail grab at full push: tail pulled up to the hip, front leg boned, nose kicked down
+    tailBoneRoll: -0.4,
     // Stick model 2's own grabs. First guesses until posed in pose mode and written back.
     seatbeltPitch: -0.52,
     seatbeltRoll: -0.37,
@@ -545,7 +566,8 @@ export const params = {
     leanGain: 1.0, // × the balance angle drawn. 0: older look, the edge stick's roll only
     leanLead: 0.15, // rad the body tips with the edge stick itself, ahead of the balance
     edgeAgree: 0.3, // |edge| by which the board has taken up all of the body's lean, where the stick and the lean agree
-    legAngleMax: 0.45, // rad (26°) the board can be edged away from the body's lean — through an edge change the board leads; past this it brings the body with it
+    legAngleMax: 0.3, // rad (17°; was 0.45, which read as loose ankles: the board rolled 26° under an upright rider) the board can be edged away from the body's lean — through an edge change the board leads; past this it brings the body with it
+    leanAhead: 1.0, // 0..1 of the load the edge is asking for (the board's turn rate at this speed) the body leans for before it arrives — it crosses over with the edge change, not a quarter second after it. 0: the felt load only, the body late
     leanRate: 11.0, // rad/s natural rate of the lean spring — lower is a looser, later body (was 7: the edge change lagged)
     leanDamping: 0.75, // ζ of it — under 1 swings a little through the edge change
     leanMax: 1.05, // rad (60°), the most the rider and board tip
@@ -610,6 +632,14 @@ export const params = {
     popExtend: 0.12, // m the hips rise off the board at a full pop — the legs straightening. 0: off
     popArms: 0.35, // rad the arms come up and out with it — the spread off the lip (replaces lipSpreadTime's step)
     popArmsTime: 0.4, // s the arms swell up and settle back over
+    // The shoulder line tipped toward the side that is down. Winding up on an edge the chest
+    // leans over it and the arm on the high side lifts while the low one drops — a toe-edge
+    // backside, opened up, has the heel-side arm up. In the air the same from the spin axis's
+    // tilt, so a cork's lead arm stays up through the cork. 0 and 0 = off
+    shoulderTilt: 0.25, // rad of chest lean toward the low side at full tilt
+    leadArm: 1.4, // rad the high-side arm lifts at full tilt; the low one drops half that
+    leadArmRate: 6, // 1/s the tilt eases toward its target — the lip's tilt carries into the air
+    leadArmEdge: 0.35, // |edge| × wind-up on the snow for the full tilt — a set edge, wound most of the way
     popExtendTime: 0.2, // s after leaving the snow the extension lasts (was 0.15: over before the legs got there)
     popSnap: 3.0, // × hip spring stiffness while the legs drive long off the snow — the pop is explosive, the rest of the body isn't. 0 or 1: off
     popExtendSpeed: 3.0, // m/s rising off the surface left (the pop's own speed, not the kicker's) for the full extension — a big charge opens more
@@ -730,6 +760,7 @@ export const params = {
     golden: 0, // 0 day .. 1 golden hour: sun, sky, shadows and haze toward the low sun's pink and lavender. A park can set its own light (Layout.light)
     sunny: 0, // 0 .. 1 a clear afternoon: the sun yellow, the haze pale gold, shadows staying sky blue. Over `golden`
     treeSnow: 0, // 0 bare green .. 1 rimed white: snow on the trees' branches, the undersides and every other tip left dark
+    tykky: 0, // 0 .. 1 share of trees drawn buried in crown snow (Lapland tykky): candles, drooping heads, bent arches, lumpy towers. Drawn only; the sim's cone is the same
     fill: 1.6, // blue sky fill: how light the shadows are
     toneMap: 1, // 0 none (clips), 1 Neutral, 2 ACES, 3 AgX. Neutral is linear to ~0.8 and only rolls off the top, so snow keeps its texture and hue
     exposure: 0.9, // multiplier into the tone map; the sun and fill are set against it. At 1.3 sunlit snow sat in the roll-off, every face the same white

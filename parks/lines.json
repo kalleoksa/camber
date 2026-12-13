@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "lines",
+ "about": {
+  "title": "Lines",
+  "line": "Two trails that traverse and cross on a plain 15° hill",
+  "group": "test"
+ },
  "ground": {
   "length": 420,
   "width": 320,

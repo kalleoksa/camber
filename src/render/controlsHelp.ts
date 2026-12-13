@@ -47,7 +47,8 @@ const ONE_STICK: [string, string, string][] = [
   ['Reset', 'Triangle / Y', 'R'],
   MOVE_START,
   ['Instant replay', 'Tap B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
-  ['Pause', 'Options / Start', 'P'],
+  ['Park list', 'Options / Start — the game holds. Stick or D-pad picks a park and its start, Cross / A rides it, Circle / B goes back', 'Esc'],
+  ['Hold the frame', '—', 'P (. steps a tick)'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
   ['This sheet', 'Touchpad', 'H'],
 ];
@@ -111,7 +112,8 @@ const TWO_STICK: [string, string, string][] = [
   ['Reset', 'Triangle / Y', 'R'],
   MOVE_START,
   ['Instant replay', 'Tap B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
-  ['Pause', 'Options / Start', 'P'],
+  ['Park list', 'Options / Start — the game holds. Stick or D-pad picks a park and its start, Cross / A rides it, Circle / B goes back', 'Esc'],
+  ['Hold the frame', '—', 'P (. steps a tick)'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
   ['This sheet', 'Touchpad', 'H'],
 ];

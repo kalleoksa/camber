@@ -264,6 +264,7 @@ for (const [len] of patch.segs) total += len;
 const length = Math.ceil((plan.top + total + BOTTOM.after) / 10) * 10;
 const park = build(plan, length);
 park.name = 'talma-jumps';
+park.about = { title: 'Talma jumps', line: "The Talma park's jump strip rebuilt in earth: a big line and a small line side by side", group: 'park' };
 const speeds = arrivals(park);
 
 if (svg) {

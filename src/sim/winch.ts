@@ -7,8 +7,8 @@ import type { RiderState } from './state.ts';
  *
  * X: pressed while towed, lets go at once — the timing into a feature is yours. Tapped when not
  * towed, hooks on (a winch set, within `winch.maxRope`). Held `winch.plantHold`, slow, on the
- * snow: plants the winch where you stand. B held the same: the start is here — Y puts you back
- * here, on the rope if there's a winch.
+ * snow: plants the winch where you stand. B held the same, stopped for that long: the start is
+ * here — Y puts you back here, on the rope if there's a winch.
  *
  * The pull: on the snow only — off it in any way and the rope has gone. Toward the winch over the
  * ground, a velocity target with capped acceleration: it adds up to `winch.accel` a second
@@ -52,16 +52,20 @@ export function stepWinch(state: RiderState, input: InputSnapshot, params: Param
   }
 
   if (input.b) {
-    const was = state.startHeld;
-    state.startHeld += dt;
-    if (was < w.plantHold && state.startHeld >= w.plantHold && onSnow && slow) {
-      const s = state.spawn;
-      s.position.x = p.x;
-      s.position.y = p.y + 0.3; // dropped back onto the snow, as the editor's starts are
-      s.position.z = p.z;
-      s.heading = state.heading;
-      if (s.speed) s.speed = 0;
-    }
+    if (onSnow && slow) {
+      const was = state.startHeld;
+      state.startHeld += dt;
+      if (was < w.plantHold && state.startHeld >= w.plantHold) {
+        const s = state.spawn;
+        s.position.x = p.x;
+        s.position.y = p.y + 0.3; // dropped back onto the snow, as the editor's starts are
+        s.position.z = p.z;
+        s.heading = state.heading;
+        if (s.speed) s.speed = 0;
+      }
+      // The hold counts once you've stopped: on a hill B goes down while the board is still
+      // coming to rest, and a hold timed from the press would have run out before it did.
+    } else if (state.startHeld < w.plantHold) state.startHeld = 0;
   } else state.startHeld = 0;
 
   if (!state.towed) return;
