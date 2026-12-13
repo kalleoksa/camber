@@ -11,7 +11,7 @@ import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight, type Light } from './light.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTreeMesh, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
+import { createScenery, createTreeMesh, disposeTrees, snowTrees, type Scenery, type SceneryFile } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
@@ -785,26 +785,33 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let staged = false;
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
-  let trees: THREE.InstancedMesh | undefined;
+  let trees: THREE.Group | undefined;
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
+  let tykky = 0; // params.light.tykky as last drawn: a change rebuilds the trees
+  let standing: Terrain | undefined;
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
   const setStanding = (t: Terrain): void => {
-    if (trees) {
-      scene.remove(trees);
-      trees.geometry.dispose();
-      (trees.material as THREE.Material).dispose();
-      trees.dispose();
-    }
+    standing = t;
+    plantTrees(t);
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
-    if (trees) scene.add(trees);
     if (lifts) scene.add(lifts.near);
     placeFar();
     showStanding();
+  };
+  const plantTrees = (t: Terrain): void => {
+    if (trees) {
+      scene.remove(trees);
+      disposeTrees(trees);
+    }
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTreeMesh(t.obstacles, treeSnow, tykky) : undefined;
+    if (trees) {
+      trees.visible = !staged;
+      scene.add(trees);
+    }
   };
   const showStanding = (): void => {
     if (trees) trees.visible = !staged;
@@ -1357,6 +1364,10 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     updateLight(camera, params) {
       light.update(camera, params);
       treeSnow = params.light.treeSnow;
+      if (tykky !== params.light.tykky) {
+        tykky = params.light.tykky;
+        if (standing) plantTrees(standing);
+      }
       if (trees && trees.userData.snow !== treeSnow) snowTrees(trees, treeSnow);
       SURFACE.drift.value = params.surface.drift;
       SURFACE.driftSize.value = params.surface.driftSize;

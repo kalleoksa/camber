@@ -159,3 +159,11 @@ tree's position so a replay draws the same forest:
 
 Constraints from §3 and §7 still hold: render side only, no PBR snow, graphical not
 physical, zero allocation per frame (variants built once at load).
+
+**Built (2026-12-13):** `light.tykky` (0 .. 1) is the share of trees drawn as crown snow, picked
+by a fixed hash of each tree, so the same trees every load. Four shapes (`TYKKY` in
+`render/scenery.ts`), each one lumpy tube swept up a spine: candle, hooded head, bent arch,
+fat tower. Each tree gets its own lean (±5°), bulk and yaw. Default 0, so no park changes until
+you set it. Known gap: the sim's cone narrows to nothing at the top while a tykky stays fat, so
+a jump just over one can clip its head; an arch reaches ~0.3 h sideways at ~0.7 h up. Both
+are in the drawing only.
