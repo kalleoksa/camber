@@ -1,6 +1,10 @@
 /**
  * Shared by scripts/import-dem.ts (the ground) and scripts/import-scenery.ts (what's around it):
  * reading swisstopo's .xyz.zip tiles and the game's frame on the Swiss grid (LV95).
+ *
+ * A site outside Switzerland comes through the same door: its survey written as tiles of this shape
+ * on its own metric, north-up grid (scripts/hrdem-tiles.py, for Canada), where "LV95" below reads
+ * as that grid.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +19,25 @@ export const LAAX_FRAME = { top: [2735540, 1188563] as [number, number], bearing
  * cliff band; the fall line is the couloir's, on down to the glades.
  */
 export const HOCHWANG_FRAME = { top: [2767758, 1194385] as [number, number], bearing: 325 };
+
+/**
+ * Montana Bowl, Mount Mackenzie (Revelstoke, BC), on UTM zone 11N (NAD83(CSRS), EPSG:2955): the
+ * north face of the ridge that closes the bowl on its south side, just outside Revelstoke Mountain
+ * Resort's southern boundary. The origin is 200 m behind the crest's middle, so the crest (the
+ * drop-ins) and the back of the ridge are on the zone. The bearing is square to the ridge, which
+ * keeps the 1.3 km face in one rectangle; the face's own fall line swings from 329° at its west end
+ * to 343° at its east.
+ */
+export const MONTANA_FRAME = { top: [424152, 5644395] as [number, number], bearing: 345 };
+
+/**
+ * Marushka, in the north-east Tordrillo Mountains (Alaska), on UTM zone 5N (WGS 84, EPSG:32605): a
+ * 1,355 m top with a ridge running north from it and ribbed faces off both sides of that ridge
+ * (docs/plan.md §15). The origin is below the west face's foot and the bearing crosses the ridge,
+ * so the zone is the west and north-west faces climbing to the ridge and then the big north-east
+ * fan falling from it: the ridge lies about 940 m down the zone.
+ */
+export const MARUSHKA_FRAME = { top: [556080, 6855450] as [number, number], bearing: 60 };
 
 /** Every km tile from `e[0]`–`e[1]` × `n[0]`–`n[1]`, named like '2735-1188'. */
 export function tileRange(e: [number, number], n: [number, number]): string[] {

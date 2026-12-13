@@ -1,5 +1,5 @@
 import * as dm from '../sim/dmath.ts';
-import { shapeLip, type ShapeConfig, type ShelfConfig, type SideHitConfig, type WedgeConfig } from '../sim/features.ts';
+import { shapeLip, type RidgeHipConfig, type ShapeConfig, type ShelfConfig, type SideHitConfig, type WedgeConfig } from '../sim/features.ts';
 import type { Params } from '../sim/params.ts';
 import type { RailConfig } from '../sim/rails.ts';
 import { hipTakeoff } from '../sim/hip.ts';
@@ -310,7 +310,9 @@ export function designHip(place: Place, size: Size, d: Draw, cfg: GenConfig, par
   const C = cfg.hip;
   const P = C.sizes[size];
   const side: -1 | 0 | 1 = chance(d, 'single', C.single) ? (chance(d, 'left', 0.5) ? -1 : 1) : 0;
-  const lipAboveDeck = stepDown ?? P.lip;
+  // `lipOver` (an input, when given — a placed park's): m the lip stands above the table. 0 is
+  // a table level with the lip, the reference's big hip (docs/hip-reference.md).
+  const lipAboveDeck = d.inputs.lipOver ?? stepDown ?? P.lip;
   const [vMin = 8, vMax = 11] = P.speed;
   const vMid = (vMin + vMax) / 2;
   const [popMin, popMax] = popRange(params);
@@ -354,7 +356,9 @@ export function designHip(place: Place, size: Size, d: Draw, cfg: GenConfig, par
   const under = createContact();
   let best: { c: HipConfig; ok: boolean; score: number } | undefined;
   const [g0 = 15, g1 = 50, gStep = 5] = C.grades;
-  const [d0 = 1.5, d1 = 10, dStep = 1] = C.deck;
+  // `deck` (an input, when given): the table's height over the ground, held — the search for
+  // the lowest deck that lands clean builds a tower where the ground falls away ahead.
+  const [d0 = 1.5, d1 = 10, dStep = 1] = d.inputs.deck !== undefined ? [d.inputs.deck, d.inputs.deck, 1] : C.deck;
   for (let deck = d0; deck <= d1 + 1e-9; deck += dStep) {
     for (let a0 = g0; a0 <= g1 + 1e-9; a0 += gStep) {
       for (let a1 = a0; a1 <= Math.min(g1, a0 + C.spread) + 1e-9; a1 += gStep) {
@@ -467,7 +471,7 @@ export function designShape(kind: 'roller' | 'spine' | 'sideHit', place: Place, 
  * down with the slope). Heights are above the snow, as the sim's rails take them. Ridden
  * from either end: nothing here makes it one-way.
  */
-export function designRail(place: Place, d: Draw, cfg: GenConfig): FeatureSpec {
+export function designRail(place: Place, d: Draw, cfg: GenConfig, ground?: Terrain): FeatureSpec {
   const r = cfg.rail;
   const len = pick(d, 'length', r.length);
   const h = pick(d, 'height', r.height);
@@ -475,10 +479,60 @@ export function designRail(place: Place, d: Draw, cfg: GenConfig): FeatureSpec {
   const flatDown = chance(d, 'flatDown', 0.4) === 1;
   const dx = dm.sin(place.yaw);
   const dz = -dm.cos(place.yaw);
-  const at = (along: number, height: number): [number, number, number] => [place.x + dx * along, height, place.z + dz * along];
-  const points = flatDown ? [at(0, h), at(len * 0.45, h + r.kink), at(len, h)] : [at(0, h), at(len, h)];
+  const at = (along: number, height: number, side = 0): [number, number, number] => [place.x + dx * along - dz * side, height, place.z + dz * along + dx * side];
+  let points = flatDown ? [at(0, h), at(len * 0.45, h + r.kink), at(len, h)] : [at(0, h), at(len, h)];
+  // `shape` (an input, when given — a placed park's, never a seed's): the jibs a straight bar
+  // isn't. Every one starts at `h`, so it is ridden onto like the others; its numbers are
+  // inputs too. Curves are short straight pieces (rails.ts).
+  const shape = d.inputs.shape ?? 0;
+  const steps = 8;
+  let type = box ? 'box' : 'rail';
+  if (shape === 1) {
+    // Rainbow: an arch `arch` m higher in the middle.
+    const arch = d.inputs.arch ?? 0;
+    points = [];
+    for (let i = 0; i <= steps; i++) points.push(at((len * i) / steps, h + arch * dm.sin((Math.PI * i) / steps)));
+    type = 'rainbow';
+  } else if (shape === 2) {
+    // C: turns `bend`° in all (+ toward the rider's right), on a circular arc.
+    const bend = (d.inputs.bend ?? 0) * RAD;
+    points = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = (bend * i) / steps;
+      points.push(bend === 0 ? at((len * i) / steps, h) : at((len / bend) * dm.sin(a), h, (len / bend) * (1 - dm.cos(a))));
+    }
+    type = 'cRail';
+  } else if (shape === 3) {
+    // Double kink (flat-down-flat-down): two steps of `kink` m against the ground.
+    const k = d.inputs.kink ?? r.kink;
+    points = [at(0, h), at(len * 0.25, h + k), at(len * 0.5, h), at(len * 0.75, h + k), at(len, h)];
+    type = 'kinked';
+  } else if (shape === 5) {
+    // Over a knuckle: the same height above the snow all the way, in short pieces, so it lies
+    // along a deck and bends down the landing with the ground — a flat-down the hill shapes.
+    points = [];
+    for (let i = 0; i <= steps; i++) points.push(at((len * i) / steps, h));
+    type = 'flatDown';
+  } else if (shape === 6 && ground) {
+    // Into space: along a deck for `deck` m, then straight on at the deck's own grade while
+    // the ground falls away under it, so it ends in the air over the landing.
+    const c = createContact();
+    const deck = d.inputs.deck ?? len;
+    const y = (along: number): number => ground.sample(place.x + dx * along, place.z + dz * along, c).height;
+    const grade = (y(deck) - y(0)) / deck;
+    points = [at(0, h), at(deck, h)];
+    for (let i = 1; i <= steps; i++) {
+      const along = deck + ((len - deck) * i) / steps;
+      points.push(at(along, y(0) + h + grade * along - y(along)));
+    }
+    type = 'railToDrop';
+  } else if (shape === 4) {
+    // Up rail (a cannon): climbs `rise` m off the ground and ends in the air.
+    points = [at(0, h), at(len, h + (d.inputs.rise ?? 0))];
+    type = 'upRail';
+  }
   const rail: RailConfig = box ? { points, width: r.boxWidth } : { points };
-  return { kind: 'rail', cfg: rail, meta: { type: box ? 'box' : 'rail' } };
+  return { kind: 'rail', cfg: rail, meta: { type } };
 }
 
 // Obstacles from docs/obstacles-plan.md. Each returns its parts — one, or a takeoff and its
@@ -486,6 +540,102 @@ export function designRail(place: Place, d: Draw, cfg: GenConfig): FeatureSpec {
 // obstacle a shared `meta.group`.
 
 /** A park side hit: the small painted kicker that fills between bigger features. */
+/**
+ * A rail stood on something, so it is popped onto and not stepped onto (docs/laax-layout-plan.md
+ * §3a). For a placed park: every number is an input. `seat`:
+ *
+ * 1 — a platform. A low shelf `platform` m high, `rise` m of ramp up to it; the rail starts
+ *     `lead` m onto its top, `height` above it, and runs `over` m out past its face, level, so
+ *     it ends over a drop (a shaped rail stands wholly on it instead). `place` is where the
+ *     rail starts.
+ * 2 — a ramp. A small takeoff `ramp` m high at `rampAngle`°, then a gap: the rail starts `gap` m
+ *     past the ramp's back, where the air ridden off it unpopped at `speed` is, less `over`.
+ *     `place` is the ramp's foot. Nothing built if that air is too low or meets the rail too
+ *     steeply to catch.
+ *
+ * The rail comes first of the parts: it is the feature a line counts.
+ */
+export function designRailOn(place: Place, d: Draw, cfg: GenConfig, params: Params, ground: Terrain, speed: number): FeatureSpec[] {
+  const i = d.inputs;
+  const dx = dm.sin(place.yaw);
+  const dz = -dm.cos(place.yaw);
+  const at = (along: number, height: number): [number, number, number] => [place.x + dx * along, height, place.z + dz * along];
+  const len = i.length ?? 0;
+  const h = i.height ?? 0;
+  const box = (i.box ?? 0) > 0;
+  const width = (i.seatWidth ?? 0) || 4;
+  const taper = i.seatTaper ?? 1;
+  if (i.seat === 1) {
+    const rise = i.rise ?? 0;
+    const lead = i.lead ?? 0;
+    const over = Math.min(i.over ?? 0, len);
+    const top = i.platform ?? 0;
+    const shelf: ShelfConfig = { kind: 'shelf', x: place.x - dx * (rise + lead), z: place.z - dz * (rise + lead), yaw: place.yaw, height: top, rise, top: lead + len - over, face: cfg.drop.face * RAD, width, taper };
+    // Heights are above the snow under each point, the platform included: past its face the
+    // snow is `top` lower, so the rail's last point is that much higher to stay level.
+    if ((i.shape ?? 0) > 0) {
+      // A shaped rail (a rainbow, a kink) stands wholly on the platform, which runs a little
+      // past its end: off the rail, then off the platform.
+      shelf.top = lead + len + over;
+      return [designRail(place, d, cfg, ground), { kind: 'shape', cfg: shelf, meta: { type: 'platform' } }];
+    }
+    const points = [at(0, h), at(len - over, h), at(len, h + top)];
+    return [
+      { kind: 'rail', cfg: box ? { points, width: cfg.rail.boxWidth } : { points }, meta: { type: box ? 'box' : 'rail' } },
+      { kind: 'shape', cfg: shelf, meta: { type: 'platform' } },
+    ];
+  }
+  if (i.seat === 2) {
+    const G = cfg.gapToRail;
+    const hit: SideHitConfig = { kind: 'sideHit', x: 0, z: 0, yaw: 0, height: i.ramp ?? 0, angle: (i.rampAngle ?? G.angle) * RAD, back: G.back, width, taper, paint: true };
+    const runIn = shapeLip(hit);
+    const t = stack(groundFrame(ground, place), createSlope({ length: 600, width: 600, pitch: 0, shapes: [hit] }));
+    const air = rideArc(t, params, 0, runIn, speed, 0);
+    const start = G.back + (i.gap ?? 0);
+    let k = 0;
+    while (k < air.length && (air[k]?.[0] ?? 0) < start) k++;
+    const p = air[k];
+    if (!p) return [];
+    const height = p[1] - (i.over ?? G.rail.over);
+    if (height < (cfg.rail.height[0] ?? 0.4)) return [];
+    const end = i.end ?? height;
+    if (p[2] - dm.atan((height - end) / len) > params.rail.captureAngle * G.rail.steep) return [];
+    const points = [at(runIn + start, height), at(runIn + start + len, end)];
+    return [
+      { kind: 'rail', cfg: box ? { points, width: cfg.rail.boxWidth } : { points }, meta: { type: 'rampRail', lip: runIn } },
+      { kind: 'shape', cfg: { ...hit, ...place }, meta: { type: 'ramp', lip: runIn } },
+    ];
+  }
+  return [designRail(place, d, cfg, ground)];
+}
+
+/**
+ * A hip as a ridge (docs/hip-reference.md; `RidgeHipConfig`): a transition takeoff, a crest, a
+ * landing wall off one side. For a placed park: every number is an input — `height` m,
+ * `lipAngle`°, `wallAngle`°, `wallRadius` m, `crest` m, `hipAngle`°, `width` m, `left` for a
+ * landing to the left — as settled on the shape sheet, and the speeds are the ones asked for.
+ */
+export function designRidgeHip(place: Place, d: Draw, speed: readonly [number, number]): FeatureSpec[] {
+  const i = d.inputs;
+  // `double`: a landing off both sides, the table between them.
+  const side: 1 | -1 | 0 = (i.double ?? 0) > 0 ? 0 : (i.left ?? 0) > 0 ? -1 : 1;
+  const shape: RidgeHipConfig = {
+    kind: 'ridgeHip',
+    ...place,
+    height: i.height ?? 0,
+    lipAngle: (i.lipAngle ?? 0) * RAD,
+    width: i.width ?? 0,
+    crest: i.crest ?? 0,
+    side,
+    hipAngle: (i.hipAngle ?? 90) * RAD,
+    wallAngle: (i.wallAngle ?? 0) * RAD,
+    wallRadius: i.wallRadius ?? 0,
+    taper: i.taper ?? 1,
+    paint: true,
+  };
+  return [{ kind: 'shape', cfg: shape, meta: { type: side === 0 ? 'double hip' : side < 0 ? 'hip left' : 'hip right', speed: [speed[0], speed[1]], lip: shapeLip(shape) } }];
+}
+
 export function designMini(place: Place, d: Draw, cfg: GenConfig): FeatureSpec[] {
   const m = cfg.mini;
   const shape: SideHitConfig = { kind: 'sideHit', ...place, height: pick(d, 'height', m.height), angle: pick(d, 'angle', m.angle) * RAD, back: m.back, width: pick(d, 'width', m.width), taper: m.taper, paint: true };
@@ -533,7 +683,10 @@ export function designLog(place: Place, d: Draw, cfg: GenConfig): FeatureSpec[] 
  */
 export function designMiniPipe(place: Place, groundPitch: number, d: Draw, cfg: GenConfig): FeatureSpec[] {
   const P = cfg.miniPipe;
-  if (groundPitch < (P.grade[0] ?? 0) * RAD || groundPitch > (P.grade[1] ?? 90) * RAD) return [];
+  // `fixed` (an input): a pipe placed by hand on ground cut for it — Laax's two, in their own
+  // trenches — keeps the axis and the grade it is given.
+  const fixed = (d.inputs.fixed ?? 0) > 0;
+  if (!fixed && (groundPitch < (P.grade[0] ?? 0) * RAD || groundPitch > (P.grade[1] ?? 90) * RAD)) return [];
   const length = pick(d, 'length', P.length);
   const flat = pick(d, 'flat', P.flat);
   const height = pick(d, 'height', P.height);
@@ -768,7 +921,10 @@ export function designBooter(place: Place, ground: Terrain, d: Draw, cfg: GenCon
   const [popMin, popMax] = popRange(params);
   const c = createContact();
   const good: number[] = [];
-  for (let v = B.speed[0] ?? 10; v <= (B.speed[1] ?? 18) + 1e-9; v += 1) {
+  // `top` (an input, when given): search faster than the kit's own booters go — a takeoff
+  // sized to a real table (Laax's kicker line) is ridden at 15–19 m/s.
+  const top = Math.max(B.speed[1] ?? 18, d.inputs.top ?? 0);
+  for (let v = B.speed[0] ?? 10; v <= top + 1e-9; v += 1) {
     const lipZ = -runIn + 0.02;
     const l = launch(t, 0, lipZ, 0, -1, v, (popMin + popMax) / 2);
     const f = fly(t, params, 0, l.y, lipZ, l.vx, l.vy, l.vz, 6, false);

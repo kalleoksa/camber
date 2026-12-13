@@ -52,14 +52,24 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
 
   // Slide angle, turned by LB/RB — and on two sticks by the right stick sideways too, the
   // lower body turning the board under you, analog. Same way round as the air shifty the
-  // same push gives, so a shifty onto the rail and the stick on it agree.
+  // same push gives, so a shifty onto the rail and the stick on it agree (mirrored with it
+  // riding switch: `yawSense`).
   const turn = (input.rb ? 1 : 0) - (input.lb ? 1 : 0) - (params.input.scheme > 0 ? input.rx : 0);
-  state.slide = wrapAngle(state.slide + Math.max(-1, Math.min(1, turn)) * r.slideRate * dt);
+  const turned = Math.max(-1, Math.min(1, turn)) * state.yawSense * r.slideRate * dt;
+  state.slide = wrapAngle(state.slide + turned);
+  // Lock model, two sticks: that turn is the lower body's — the board under the rider, as far
+  // as a shifty goes (a shifty lowers the slide angle, so the signs differ).
+  if (r.lockModel >= 0.5 && params.input.scheme > 0) {
+    state.railTwist = Math.max(-params.air.shiftyMax, Math.min(params.air.shiftyMax, state.railTwist - turned));
+  }
 
   const rail = terrain.rails[state.railIndex];
   const box = rail !== undefined && rail.width > 0 ? r.boxStability : 1;
-  const trick = r.trickModel >= 0.5;
-  if (trick) stepTrick(state, input, params, box, dt);
+  // Lock model (docs/rail-lock-plan.md): the board has a place and a speed across the rail's
+  // top, and holds when it sits right. Its press is the trick model's, as the weight only.
+  const lock = r.lockModel >= 0.5;
+  const trick = lock || r.trickModel >= 0.5;
+  if (trick) stepTrick(state, input, params, box, lock, dt);
   else {
     // Balance: b'' = λ·b − c·b' + gain·lx. λ grows with a board across the rail and with a press.
     const lambda = r.instability * box * (1 + r.slideDrift * sinSlide + r.pressDrift * Math.abs(state.stance));
@@ -70,6 +80,13 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
   }
 
   state.railS += state.railDir * state.railSpeed * dt;
+  if (lock) {
+    // Sideways on top nothing holds the board: the rail only takes speed off it.
+    const bleed = r.crossFriction * dt;
+    const was = state.railXVel;
+    state.railXVel = was > bleed ? was - bleed : was < -bleed ? was + bleed : 0;
+    state.railX += state.railXVel * dt;
+  }
   state.scrub = 0;
   state.clearance = 0;
   damp(state.groundNormal, U, params.ground.normalSmoothing, dt);
@@ -86,12 +103,29 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
   state.heading = dm.atan2(F.x, F.z);
 
   // Trick model: the board sits with its contact point over the rail, not its middle.
+  // Lock model: it sits where it is across the rail, and the press is only the weight.
   const p = state.position;
-  const back = trick ? state.railContact * r.boardHalf : 0;
-  set(p, railPos.x - F.x * back + U.x * r.rideHeight, railPos.y - F.y * back + U.y * r.rideHeight, railPos.z - F.z * back + U.z * r.rideHeight);
-  set(v, T.x * state.railSpeed, T.y * state.railSpeed, T.z * state.railSpeed);
+  const back = trick && !lock ? state.railContact * r.boardHalf : 0;
+  const x = lock ? state.railX : 0;
+  const xv = lock ? state.railXVel : 0;
+  set(
+    p,
+    railPos.x - F.x * back + S.x * x + U.x * r.rideHeight,
+    railPos.y - F.y * back + S.y * x + U.y * r.rideHeight,
+    railPos.z - F.z * back + S.z * x + U.z * r.rideHeight,
+  );
+  set(v, T.x * state.railSpeed + S.x * xv, T.y * state.railSpeed + S.y * xv, T.z * state.railSpeed + S.z * xv);
   // The side you fall to: the rail's side in the old model, over an edge in the trick model.
   const fall = trick ? heel : S;
+
+  if (lock && !offEnd && Math.abs(x) > footprint(s, c, rail ? rail.width : 0, params)) {
+    // The rail is out from under the board: off the side and in the air, with the speed it
+    // had. Not a fall — the landing is judged like any other.
+    untwist(state, params);
+    leaveRail(state);
+    rideOff(state, input, params, 0);
+    return;
+  }
 
   if (trick && Math.abs(state.railContact) >= 1) {
     // Rail past a tip: the board slips off that end and you go down on the other side.
@@ -129,6 +163,7 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
     // the pop can release is scaled down — a smaller spin out, not none.
     const off = Math.min(1, Math.max(Math.abs(state.balance) / Math.max(r.balanceMax, 1e-3), trick ? Math.abs(state.railContact) : 0));
     state.windUp *= 1 - r.offBalanceSpin * off;
+    untwist(state, params);
     leaveRail(state);
     popTakeoff(state, input, params);
     return;
@@ -141,6 +176,7 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
       v.x += fall.x * side * r.stallPush;
       v.z += fall.z * side * r.stallPush;
     }
+    untwist(state, params);
     leaveRail(state);
     rideOff(state, input, params, 0);
   }
@@ -156,7 +192,7 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
  * A board across the rail is grabbed by it while the body keeps going, so a slide pitches
  * you toward travel and holding it takes a steady push back.
  */
-function stepTrick(state: RiderState, input: InputSnapshot, params: Params, box: number, dt: number): void {
+function stepTrick(state: RiderState, input: InputSnapshot, params: Params, box: number, lock: boolean, dt: number): void {
   const r = params.rail;
   const c = dm.cos(state.slide);
   const s = dm.sin(state.slide);
@@ -171,11 +207,35 @@ function stepTrick(state: RiderState, input: InputSnapshot, params: Params, box:
   const contact = state.railContact;
 
   const lambda = r.instability * box * (1 + r.slideDrift * Math.abs(s) + r.pressDrift * Math.abs(contact));
-  const acc =
+  let acc =
     lambda * state.balance -
     2 * r.balanceDamping * Math.sqrt(lambda) * state.balanceVel +
     r.correctionGain * wHeel +
     r.slidePull * s;
+  if (lock) {
+    // Lock model (plan §3.3). Three reads, each as a share of its tolerance:
+    // the board along the rail or square across it — how far the slide angle is from the
+    // nearest quarter turn, from sin 2θ and cos 2θ;
+    const off = 0.5 * dm.atan2(Math.abs(2 * s * c), Math.abs(c * c - s * s));
+    // the rail under the board where the weight is — across the rail, the point it crosses
+    // the board (−1 tail … +1 nose, from where the board sits) against the press;
+    const crossing = (-state.railX * s) / r.boardHalf;
+    const gap = contact - crossing;
+    // and the base flat: the lean small.
+    const worst = Math.max(off / r.lockAngle, (Math.abs(gap) * Math.abs(s)) / r.lockPlace, Math.abs(state.balance) / r.lockLean);
+    state.railLock = worst <= (state.railLock > 0 ? 1 : r.relock) ? 1 : 0;
+    if (state.railLock > 0) {
+      // Locked: the legs hold it. The lean comes back by itself, nothing pulls at it, and the
+      // stick only shifts the weight — pushed far enough, out of the lock again.
+      acc = -r.lockSettle * state.balance - 2 * r.lockDamping * Math.sqrt(r.lockSettle) * state.balanceVel + r.correctionGain * wHeel;
+    } else if (Math.abs(gap) * Math.abs(s) > r.lockPlace * r.relock) {
+      // A press held with the rail not under it: the legs walk the board along under the
+      // weight, as fast as the stick is pushed. Quiet sticks move nothing.
+      const step = r.shuffleRate * Math.abs(wAlong) * dt;
+      const move = gap > step ? step : gap < -step ? -step : gap;
+      state.railX -= move * r.boardHalf * s;
+    }
+  }
   state.balanceVel += acc * dt;
   state.balance += state.balanceVel * dt;
 
@@ -187,12 +247,46 @@ function stepTrick(state: RiderState, input: InputSnapshot, params: Params, box:
   state.railContact += state.railContactVel * dt;
 }
 
+/**
+ * Off the rail into the air (`rail.twistOut`): the part of the slide angle that was the board
+ * turned under the body is a shifty again. The rider's frame goes back to where the body
+ * faces and the board hangs off it by `railTwist`, so the air takes it from there — let go,
+ * the board swings back in line; held, it comes down across, a slash. The drawn board does
+ * not move. Needs the tick's rail frame (T, U, S).
+ */
+function untwist(state: RiderState, params: Params): void {
+  const twist = state.railTwist;
+  if (params.rail.lockModel < 0.5 || params.rail.twistOut <= 0 || twist === 0) return;
+  const body = state.slide + twist;
+  const c = dm.cos(body);
+  const s = dm.sin(body);
+  set(F, T.x * c + S.x * s, T.y * c + S.y * s, T.z * c + S.z * s);
+  cross(heel, U, F);
+  setFromBasis(state.spinFrame, heel, U, F);
+  state.heading = dm.atan2(F.x, F.z);
+  state.shifty = twist;
+}
+
 function leaveRail(state: RiderState): void {
   state.railIndex = -1;
   state.balance = 0;
   state.balanceVel = 0;
   state.railContact = 0;
   state.railContactVel = 0;
+  state.railX = 0;
+  state.railXVel = 0;
+  state.railLock = 0;
+  state.railTwist = 0;
+}
+
+/**
+ * How far either side of its centre the board covers a rail (lock model): its half length
+ * when across, its half width when along, plus half the rail's own width and `rail.reach`.
+ * `sinSlide` and `cosSlide` are of the slide angle.
+ */
+function footprint(sinSlide: number, cosSlide: number, width: number, params: Params): number {
+  const r = params.rail;
+  return Math.abs(sinSlide) * r.boardHalf + Math.abs(cosSlide) * r.boardHalfWidth + width * 0.5 + r.reach;
 }
 
 /**
@@ -203,6 +297,7 @@ function leaveRail(state: RiderState): void {
  */
 export function tryCapture(state: RiderState, params: Params, terrain: Terrain, fromSnow: boolean): boolean {
   const r = params.rail;
+  if (r.lockModel >= 0.5) return tryTouch(state, params, terrain, fromSnow);
   const p = state.position;
   const v = state.velocity;
   for (let i = 0; i < terrain.rails.length; i++) {
@@ -269,20 +364,106 @@ export function tryCapture(state: RiderState, params: Params, terrain: Terrain, 
       state.balanceVel = (r.entryVelGain * lateral) / along_;
     }
 
-    state.mode = 'railed';
-    state.railS = hit.s;
-    state.railDir = dir;
-    state.railSpeed = Math.abs(along);
-    state.impact = Math.abs(dot(v, U));
-    state.landing = 'none';
-    state.spinRate = 0;
-    state.airTime = 0;
-    state.popWindow = 0;
-    state.grip = 0;
-    state.grabHeld = false;
-    state.tweak = 0;
-    state.shifty = 0;
-    state.airPitch = 0;
+    onRail(state, hit.s, dir, Math.abs(along));
+    return true;
+  }
+  return false;
+}
+
+/** The rider is on rail `state.railIndex` from this tick: the frame (U) must be current. */
+function onRail(state: RiderState, s: number, dir: number, speed: number): void {
+  state.mode = 'railed';
+  state.railS = s;
+  state.railDir = dir;
+  state.railSpeed = speed;
+  state.impact = Math.abs(dot(state.velocity, U));
+  state.landing = 'none';
+  state.spinRate = 0;
+  state.airTime = 0;
+  state.popWindow = 0;
+  state.grip = 0;
+  state.grabHeld = false;
+  state.tweak = 0;
+  state.shifty = 0;
+  state.airPitch = 0;
+}
+
+/**
+ * Lock model's way onto a rail (docs/rail-lock-plan.md §3.1): the board lands on it or it
+ * doesn't. The rail's line has to pass under the board's own footprint, with the board at its
+ * top and coming down — nothing reaches for it, and no angle of travel is refused. The board
+ * stays where it came down across the rail and keeps its sideways speed, less what the legs
+ * take (`rail.touchSettle`); only the speed into the top is gone, as on snow. So a crooked
+ * approach touches, slides across and drops off the far side.
+ */
+function tryTouch(state: RiderState, params: Params, terrain: Terrain, fromSnow: boolean): boolean {
+  const r = params.rail;
+  const p = state.position;
+  const v = state.velocity;
+  const speed = Math.sqrt(dot(v, v));
+  for (let i = 0; i < terrain.rails.length; i++) {
+    const rail = terrain.rails[i];
+    if (!rail) continue;
+    const hit = nearestOnRail(rail, p.x, p.y - r.rideHeight, p.z);
+    if (hit.s <= 0 || hit.s >= rail.length) continue;
+    // Further than a board across it could cover: not this rail.
+    const far = r.boardHalf + rail.width * 0.5 + r.reach + r.touchBand + r.rideOn;
+    if (hit.dist2 > far * far) continue;
+    railAt(rail, hit.s, railPos, tan);
+    if (fromSnow && railPos.y - p.y > r.rideOn) continue;
+    const along = dot(v, tan);
+    // Too slow along it to slide: square across a rail there is nothing to ride.
+    if (Math.abs(along) < r.stallSpeed) continue;
+    const dir = along >= 0 ? 1 : -1;
+    state.railIndex = i;
+    frame(state, terrain, hit.s, dir);
+    state.railIndex = -1;
+
+    const dx = p.x - railPos.x;
+    const dy = p.y - railPos.y;
+    const dz = p.z - railPos.z;
+    // Board bottom against the rail's top: at it or just past it, and not further.
+    const h = dx * U.x + dy * U.y + dz * U.z - r.rideHeight;
+    if (h > 0 || -h > (fromSnow ? r.rideOn + r.rideHeight : r.touchBand)) continue;
+    // Coming down onto it from the air; from the snow, at least not leaving it behind.
+    const rise = dot(v, U);
+    if (rise > (fromSnow ? speed * r.captureRise : 0)) continue;
+
+    axisZ(F, state.spinFrame);
+    if (params.input.scheme > 0 && state.shifty !== 0) {
+      // The board as drawn, with the shifty (as in tryCapture).
+      axisX(heel, state.spinFrame);
+      const cs = dm.cos(state.shifty);
+      const sn = dm.sin(state.shifty);
+      set(F, F.x * cs + heel.x * sn, F.y * cs + heel.y * sn, F.z * cs + heel.z * sn);
+    }
+    const slide = dm.atan2(dot(F, S), dot(F, T));
+    const c = dm.cos(slide);
+    const sn = dm.sin(slide);
+    const x = dx * S.x + dy * S.y + dz * S.z;
+    if (Math.abs(x) > footprint(sn, c, rail.width, params)) continue;
+
+    state.railIndex = i;
+    state.slide = slide;
+    state.railX = x;
+    const side = dot(v, S);
+    state.railXVel = side * (1 - r.touchSettle);
+    // The lean, seeded as the trick model seeds it: by the miss across the board and the
+    // sideways speed over its edges. The press starts in the middle and follows the stick.
+    set(F, T.x * c + S.x * sn, T.y * c + S.y * sn, T.z * c + S.z * sn);
+    cross(heel, U, F);
+    const dHeel = dx * heel.x + dy * heel.y + dz * heel.z;
+    const vHeel = dot(v, heel) - along * sn * dir;
+    const along_ = along >= 0 ? along : -along;
+    let b = (r.entryOffsetGain * dHeel) / (r.captureRadius + rail.width * 0.5);
+    if (Math.abs(b) < r.minImbalance) b = (vHeel >= 0 ? 1 : -1) * r.minImbalance;
+    state.balance = b;
+    state.balanceVel = (r.entryVelGain * vHeel) / along_;
+    state.railContact = 0;
+    state.railContactVel = 0;
+    // What the shifty turned of it is the board under the body (`rail.twistOut`).
+    state.railTwist = params.input.scheme > 0 ? state.shifty : 0;
+    onRail(state, hit.s, dir, along_);
     return true;
   }
   return false;

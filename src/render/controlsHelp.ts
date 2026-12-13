@@ -7,6 +7,20 @@ import { params } from '../sim/params.ts';
  */
 export type ControlsHelp = { toggle(): void; isOpen(): boolean };
 
+/** The same on either mapping: the face is steered by the edge, which is the left stick on both. */
+const WALLRIDE: [string, string, string] = [
+  'Wallride',
+  'Come at a wall along it with speed and the board takes the face (square on, you bounce off). Left stick ← → steers the run on it, R2 / RT pops off. On a snow wall or quarter pipe, pop on the way up to drive up the face',
+  'A / D, Space',
+];
+
+/** Fly mode (render/fly.ts), the same on either mapping: it is not riding. */
+const MOVE_START: [string, string, string] = [
+  'Move the start',
+  'Click the right stick (R3) — the game holds and the camera flies over the park: left stick moves, right stick looks, R2 / L2 out / in (higher flies faster), L1 / R1 turn the arrow. Cross / A starts runs at the marker from then on; Circle / B leaves the start where it was',
+  'V — W A S D, arrows, Space / Shift, Q / E. Enter sets it, Esc leaves',
+];
+
 /** One-stick mapping (input.scheme 0): the left stick edges, presses and flips. */
 const ONE_STICK: [string, string, string][] = [
   ['Carve', 'Left stick ← →', 'A / D'],
@@ -17,6 +31,7 @@ const ONE_STICK: [string, string, string][] = [
   ['Wind up a spin', 'While crouching, left stick against the spin', 'A / D'],
   ['Send the spin', 'At the pop, left stick toward the spin (diagonal: cork). Let go to centre: a smaller spin', 'A / D'],
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],
+  ['Turn slowly (no spin)', 'In the air with no spin on, left stick ← → held — lines a straight air up with the landing', 'A / D'],
   ['Flip', 'At the pop, left stick ↑ / ↓', 'W / S'],
   ['Shifty', 'L1 / R1 alone, in the air', 'Q / E'],
   ['Grab', 'Hold L1 (front hand) or R1 (back hand) + right stick', 'Q / E + arrows'],
@@ -24,7 +39,14 @@ const ONE_STICK: [string, string, string][] = [
   ['Revert', 'Right after landing, flick the right stick the way you were spinning', '← / →'],
   ['Save a sketchy landing', 'Right after landing, push the right stick the way that lines the board up', '← / →'],
   ['Rail slide', 'L1 / R1 on a rail', 'Q / E'],
+  WALLRIDE,
+  ['Skate — push along on the flat', 'Cross / A, hold to keep pushing', 'C'],
+  ['Winch: let go / hook on', 'Square / X, tap', 'F'],
+  ['Plant the winch here', 'Hold Square / X, stopped', 'hold F'],
+  ['Set the start here', 'Hold Circle / B, stopped', 'hold B'],
   ['Reset', 'Triangle / Y', 'R'],
+  MOVE_START,
+  ['Instant replay', 'Tap B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
   ['This sheet', 'Touchpad', 'H'],
@@ -54,10 +76,10 @@ const rowsFor = (rows: [string, string, string][]): [string, string, string][] =
 /** Two sticks (input.scheme 1): left is the upper body, right the lower body. */
 const TWO_STICK: [string, string, string][] = [
   ['Carve', 'Left stick ← →', 'A / D'],
-  ['Tuck (carry speed) / stand tall (slow down)', 'Left stick ↑ / ↓', 'W / S'],
+  ['Tuck (carry speed)', 'Hold L2 / LT', 'Shift'],
   ['Skid — speed check', 'Right stick ← →', '← / →'],
-  ['Nose / tail press', 'Right stick ↑ ↓', '↑ / ↓'],
-  ['Butter', 'Press + left stick ← →', 'arrows ↑↓ + A/D'],
+  ['Nose / tail press', 'Left stick ↑ ↓', 'W / S'],
+  ['Butter', 'Press, then right stick ← → — it turns on the pressed end as long as you hold it: 180, 360, more', 'W/S + ← / →'],
   ['Lock a butter', 'Hold R2 / RT while pressed — the press holds, the left stick winds up', 'Space'],
   ['Crouch, then pop', 'Hold R2 / RT, release', 'Space'],
   ['Ollie / nollie', 'Right stick ↓ / ↑ at the pop (ollie is higher)', '↓ / ↑'],
@@ -69,7 +91,9 @@ const TWO_STICK: [string, string, string][] = [
   ['Barrel roll (heels / toes)', 'Crouch with the left stick centred, then flick it ← / → at the pop — over the heels or toes. Hold toward it to keep flipping; let go as it comes round and you spot the landing', 'A / D at the pop'],
   ['Cork', 'At the pop, flick the left stick diagonally — let go and it carries round, caught as it comes back', 'W/S + A/D'],
   ['Spin faster / slower', 'In the air, left stick toward / against the spin', 'A / D'],
+  ['Turn slowly (no spin)', 'In the air with no spin on, left stick ← → held — lines a straight air up with the landing', 'A / D'],
   ['Shifty', 'Right stick ← → in the air, no bumper', '← / →'],
+  ['Slash', 'Off a small air, keep holding the shifty through the landing — the board lands across as a skid. Ease the stick back and it comes in line', 'hold ← / →'],
   ['Nose / tail poke', 'Right stick ↑ ↓ in the air, no bumper — bring it back before you land', '↑ / ↓'],
   ['Grab', 'Hold L1 (front hand) or R1 (back hand) + right stick', 'Q / E + arrows'],
   ['Tweak', 'Push the right stick all the way', '+ Shift'],
@@ -79,7 +103,14 @@ const TWO_STICK: [string, string, string][] = [
   ['Rail: nose / tail press', 'Right stick ↑ ↓', '↑ / ↓'],
   ['Into a boardslide', 'Shifty (right stick ← →) as you land on the rail', '← / → in the air'],
   ['Rail slide', 'Right stick ← → or L1 / R1 on a rail — turns the board across', '← / → or Q / E'],
+  WALLRIDE,
+  ['Skate — push along on the flat', 'Cross / A, hold to keep pushing', 'C'],
+  ['Winch: let go / hook on', 'Square / X, tap', 'F'],
+  ['Plant the winch here', 'Hold Square / X, stopped', 'hold F'],
+  ['Set the start here', 'Hold Circle / B, stopped', 'hold B'],
   ['Reset', 'Triangle / Y', 'R'],
+  MOVE_START,
+  ['Instant replay', 'Tap B / Circle — the last 8 s again, then back to riding where you were (again to skip)', 'I'],
   ['Pause', 'Options / Start', 'P'],
   ['Mark a moment', 'Create / View (D-pad: good, bad, bug, looks off)', 'M'],
   ['This sheet', 'Touchpad', 'H'],

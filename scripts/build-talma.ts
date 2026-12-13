@@ -20,6 +20,11 @@ import { tick } from '../src/sim/rider.ts';
 import { createRiderState } from '../src/sim/state.ts';
 import { createContact, createSlope, type KickerConfig } from '../src/sim/terrain.ts';
 
+// Built and checked with the snow holding the board over any rollover (`air.holdG` 0), as the
+// check bot rides (src/park/check.ts): under the float this build comes out a different park.
+// Until it is sized again on purpose.
+params.air.holdG = 0;
+
 const RAD = Math.PI / 180;
 
 const TALMA = {

@@ -16,13 +16,17 @@
  *   its height. A park names them with their checksum, which this prints. A built park keeps its
  *   ground clear of them (`field.clear`); a backcountry zone has none (`clear` undefined), as the
  *   trees are what it is ridden through.
+ *
+ * A site off the Swiss grid (montana) takes tiles of the same shape made from its own survey, both
+ * kinds in one folder: scripts/hrdem-tiles.py.
  */
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { treesChecksum, type TreeFile } from '../src/sim/trees.ts';
-import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, tileFile } from './swisstopo.ts';
+import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, MONTANA_FRAME, tileFile } from './swisstopo.ts';
 
 type Scenery = {
   name: string;
+  source?: string; // where the tiles are from, when not swisstopo
   top: [number, number];
   bearing: number;
   levels: { extent: number; cell: number }[];
@@ -32,6 +36,8 @@ type Scenery = {
   treeMin: number;
   crown: number;
   peak: number;
+  glade?: number; // m: a tree stands only if no taller one is within this of it
+  valley?: { from: number; to: number; glade: number }; // glade widening from `glade` at z `from` to this at z `to` and below
 };
 const SITES: Record<string, Scenery> = {
   laax: {
@@ -63,6 +69,29 @@ const SITES: Record<string, Scenery> = {
     crown: 4,
     peak: 0.7,
   },
+  montana: {
+    name: 'montana',
+    // Tiles from scripts/hrdem-tiles.py. The surface is 1 m at source, so a crown is found to 1 m.
+    source: 'NRCan HRDEM mosaic (CanElevation), 1 m lidar terrain and surface models flown August 2021 (ground, trees, forest). Contains information licensed under the Open Government Licence – Canada; top UTM 11N',
+    ...MONTANA_FRAME,
+    levels: [
+      { extent: 4000, cell: 40 },
+      { extent: 1000, cell: 10 },
+    ],
+    bin: 10,
+    field: { width: 1400, length: 560 }, // no `clear`: the face is ridden through its trees
+    treeReach: 150,
+    treeMin: 3,
+    crown: 4,
+    peak: 0.7,
+    // The survey is older than the venue: the face was forest then, ~150 trees a hectare, too
+    // tight to ride a line through. Taken to have been gladed since (unverified); which trees went
+    // isn't in any open data, so the big ones stay and what stood close under them goes. A guess,
+    // to be set from footage.
+    glade: 12,
+    // The flats at the foot of the face thinned harder, so the valley reads open (by eye, not data).
+    valley: { from: -340, to: -420, glade: 24 },
+  },
 };
 
 const [dtmDir, dsmDir, site = 'laax'] = process.argv.slice(2);
@@ -74,7 +103,7 @@ const { toLv95, toGame } = frame(S);
 
 // The tiles: every 2 m ground tile in the folder.
 const tiles = [...new Set(readdirSync(dtmDir)
-  .map((f) => /_(\d{4}-\d{4})_2_/.exec(f)?.[1])
+  .map((f) => /_(\d+-\d+)_2_/.exec(f)?.[1])
   .filter((t): t is string => t !== undefined))];
 const es = tiles.map((t) => Number(t.split('-')[0]));
 const ns = tiles.map((t) => Number(t.split('-')[1]));
@@ -230,6 +259,25 @@ function grid(extent: number, cell: number) {
 }
 const backdrop = S.levels.map((l) => grid(l.extent, l.cell));
 
+// Glading: tallest first, a tree stays if none already standing is within `glade` of it.
+if (S.glade !== undefined) {
+  const order = Array.from({ length: trees.length / 3 }, (_, k) => k).sort((a, b) => (trees[3 * b + 2] ?? 0) - (trees[3 * a + 2] ?? 0) || a - b);
+  const kept: number[] = [];
+  const V = S.valley;
+  for (const k of order) {
+    const x = trees[3 * k] ?? 0;
+    const z = trees[3 * k + 1] ?? 0;
+    const f = V ? Math.min(1, Math.max(0, (V.from - z) / (V.from - V.to))) : 0;
+    const g = S.glade + f * ((V?.glade ?? S.glade) - S.glade);
+    let clear = true;
+    for (let m = 0; m < kept.length && clear; m += 3) clear = ((kept[m] ?? 0) - x) ** 2 + ((kept[m + 1] ?? 0) - z) ** 2 >= g ** 2;
+    if (clear) kept.push(x, z, trees[3 * k + 2] ?? 0);
+  }
+  console.log(`gladed to ${S.glade} m: ${kept.length / 3} of ${trees.length / 3} trees stand`);
+  trees.length = 0;
+  for (const v of kept) trees.push(v);
+}
+
 const count = trees.length / 3;
 const xz = Buffer.alloc(count * 4);
 const th = Buffer.alloc(count);
@@ -239,7 +287,7 @@ for (let k = 0; k < count; k++) {
   th.writeUInt8(Math.min(255, Math.round((trees[3 * k + 2] ?? 0) * 4)), k);
 }
 
-const source = `swisstopo swissALTI3D 2 m (ground) and swissSURFACE3D Raster 0.5 m (trees, forest); top LV95 ${S.top[0]} ${S.top[1]}, fall line ${S.bearing}°`;
+const source = `${S.source ?? 'swisstopo swissALTI3D 2 m (ground) and swissSURFACE3D Raster 0.5 m (trees, forest); top LV95'} ${S.top[0]} ${S.top[1]}, fall line ${S.bearing}°`;
 mkdirSync(new URL('../parks/scenery/', import.meta.url), { recursive: true });
 writeFileSync(new URL(`../parks/scenery/${S.name}.json`, import.meta.url), JSON.stringify({ name: S.name, source, backdrop }) + '\n');
 const body = { count, xz: xz.toString('base64'), xzStep: 0.5, height: th.toString('base64'), heightStep: 0.25 };

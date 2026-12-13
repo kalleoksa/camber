@@ -212,7 +212,10 @@ function ride(l: LineDef): { ok: boolean; how: string; top: number; along: numbe
       inp.lx = Math.max(-1, Math.min(1, err * 2.5));
       if (speed > l.cruise) {
         const scrub = Math.min(1, (speed - l.cruise) * 0.8);
-        if (params.input.scheme > 0) inp.rx = scrub;
+        // A skid turns the rider toward its side (ground.skidTurn): thrown side to side a few times
+        // a second, as check.ts does, the turns cancel and the brake is all that is left. Held to
+        // one side it pushed the bot 1.4 m off its line by the slot's neck, onto the rock.
+        if (params.input.scheme > 0) inp.rx = ((i >> 4) & 1) === 0 ? scrub : -scrub;
         else inp.lt = scrub;
       }
     }

@@ -33,8 +33,10 @@ export const BOARD = {
   edgeHeight: 0.002, // m of steel showing at the foot of the sidewall, and round the base
   bevel: 0.003, // m the topsheet's rim is chamfered down to the sidewall
 
-  stanceFront: 0.26, // rad of duck on the front binding, toe toward the nose
-  stanceBack: -0.26, // rad on the back, toe toward the tail
+  // The stance the poses were authored at (rad); the live one is params.rig.stanceFront/Back,
+  // and the knees aim off the difference (rig.ts). Also where the contact shadows are painted.
+  stanceFront: Math.PI / 12, // rad (15°) of duck on the front binding, toe toward the nose
+  stanceBack: -Math.PI / 12, // rad on the back, toe toward the tail
   // m heelward of the board centreline to the ankle. The boot sole runs 0.025 m toeward of
   // the ankle, so this centres the boot: toe and heel overhang the edges about equally.
   bootSetback: 0.025,

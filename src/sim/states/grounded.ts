@@ -2,7 +2,7 @@ import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
 import { axisY, setFromBasis } from '../quat.ts';
 import { dropGrab, type RiderState } from '../state.ts';
-import { rockAt } from '../rock.ts';
+import { rockUnder } from '../rock.ts';
 import { tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
 import { createContact, type Terrain } from '../terrain.ts';
@@ -61,7 +61,7 @@ export function stepGrounded(
   const powder = params.powder.mix * (1 - contact.groomed);
   // Rock under the board (rock.ts) — never on the piste. Past `rock.bail` the board is on rock and
   // that is a crash; short of it, thin snow over rock, and the base scrapes.
-  const rock = terrain.field && params.rock.mix > 0 ? rockAt(terrain.field, p.x, p.z, params) * params.rock.mix * (1 - contact.groomed) : 0;
+  const rock = terrain.field && params.rock.mix > 0 ? rockUnder(terrain.field, p.x, p.z, contact, params) * params.rock.mix * (1 - contact.groomed) : 0;
   if (rock >= params.rock.bail) {
     state.mode = 'bailed';
     state.landing = 'bail';
@@ -83,7 +83,7 @@ export function stepGrounded(
     state.heading = wrapAngle(state.heading + state.skid * dt);
     const slow = params.land.skidDecel * dt;
     state.skid = Math.abs(state.skid) <= slow ? 0 : state.skid - (state.skid > 0 ? slow : -slow);
-    if (state.skid === 0) aimAtTravel(state, params, n);
+    if (state.skid === 0) aimAtTravel(state, params, n, contact.hip);
   } else if (state.absorb > 0) {
     // Finish off a landing correction, if one is pending, before the carve reads heading.
     const delta = wrapAngle(state.headingTarget - state.heading);
@@ -137,6 +137,11 @@ export function stepGrounded(
     }
   }
 
+  // Floating over ground that fell away (`air.holdG`, the end of this step), the board's
+  // velocity has a part off the snow or back toward it. Everything from here to there works in
+  // the snow's plane, so that part is set aside now and given back then.
+  const off0 = !walled && params.air.holdG > 0 ? dot(v, n) : 0;
+  const floatV = state.clearance > 0 || off0 > 0 ? off0 : 0;
   // Tangential component of gravity on the contact plane: g*(down − n*(down·n)).
   const gravity = params.world.gravity * (walled ? params.wall.gravityScale : 1);
   v.x += gravity * (n.x * n.y) * dt;
@@ -169,7 +174,9 @@ export function stepGrounded(
     // butter halfway round with the board across.
     if (state.switchRide !== was && params.ground.switchCarry > 0) {
       state.edge = -state.edge;
-      state.stance = -state.stance;
+      // A butter pressed on the left stick stays on its end of the board (rider.ts).
+      const held = params.input.scheme > 0 && params.butter.turnStick > 0 && butterAmount(state.stance, Math.sqrt(vf * vf + vl * vl), params) > 0;
+      if (!held) state.stance = -state.stance;
     }
   }
 
@@ -195,6 +202,10 @@ export function stepGrounded(
   const skidding = state.skid !== 0 ? 1 : 0;
   grip *= 1 + (params.land.skidGrip - 1) * skidding;
   grip *= 1 + (params.powder.grip - 1) * powder;
+  // Floating over ground that fell away (`air.holdG`), the edge has less and less snow to
+  // hold: none of it a leg's reach up, where it becomes an air.
+  const weight = state.clearance > 0 ? Math.max(0, 1 - state.clearance / Math.max(params.air.detachClearance, 1e-3)) : 1;
+  grip *= weight;
   const vlAfter = vl * dm.exp(-Math.max(grip, 0) * dt);
   const scrubbed = Math.abs(vl) - Math.abs(vlAfter);
 
@@ -212,7 +223,7 @@ export function stepGrounded(
   let speed = Math.sqrt(vf * vf + vl * vl);
   if (speed > 0) {
     // Snow friction on the normal load, then air drag, brake and wall drag.
-    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * scrape * params.world.gravity * n.y;
+    const friction = g.friction * (1 + (params.powder.friction - 1) * powder) * scrape * params.world.gravity * n.y * weight;
     // Posture (two sticks): a tuck cuts the air drag, standing tall adds to it. 1 on one stick.
     const post = state.posture;
     const airDrag = post > 0 ? 1 + post * (g.tuckDrag - 1) : 1 - post * (g.tallDrag - 1);
@@ -252,7 +263,7 @@ export function stepGrounded(
   // The carve's own turn, before the butter's pivot: what a spin popped off this edge takes with it.
   let carved = yaw;
   // The butter pivot is not speed-scaled: on one end of the board you can turn on the spot.
-  yaw += state.edge * params.butter.yawRate * butter;
+  yaw += butterTurn(state, input, params) * params.butter.yawRate * butter;
   // Tail first, an edge bends the travel toward its side the other way round: the nose
   // swings the opposite way for the same edge.
   if (params.ground.switchEdges > 0 && state.switchRide) {
@@ -284,7 +295,7 @@ export function stepGrounded(
   if (state.absorb > 0) state.absorb = Math.max(0, state.absorb - dt);
 
   if (chargePop(state, input, params, dt)) {
-    const bias = popBias(state.stance, params);
+    const bias = popBias(popPress(state, input, params), params);
     const impulse = (params.pop.base + params.pop.charged * state.compress) * bias;
     state.charge = 0;
     // Popping on a wall's transition on the way in, heading up or along it, drives you up
@@ -309,7 +320,7 @@ export function stepGrounded(
       // Two sticks: popped out of a butter, the board is already turning — that pivot goes
       // into the spin. Heading and spin rate share a sign (see rideOff).
       if (params.input.scheme > 0 && butter > 0) {
-        let pivot = state.edge * params.butter.yawRate * butter;
+        let pivot = butterTurn(state, input, params) * params.butter.yawRate * butter;
         if (params.ground.switchEdges > 0 && state.switchRide) pivot = -pivot;
         addSpin(state, -pivot * params.butter.popCarry, params);
       }
@@ -319,6 +330,7 @@ export function stepGrounded(
   }
 
   addScaled(p, v, dt);
+  if (floatV !== 0) addScaled(p, n, floatV * dt);
   if (tryCapture(state, params, terrain, true)) return;
   if (terrain.panels.length > 0 && tryPanel(state, params, terrain)) return;
 
@@ -340,6 +352,8 @@ export function stepGrounded(
     // With `wall.vertExit` the way in is the face last climbed, and it counts on any exit
     // going up off the pipe — the common one is a few cm past the coping, already on the
     // deck's curve, which the older rule (steep face only) missed and sent onto the deck.
+    // What the board was already doing off the snow goes with it.
+    if (floatV !== 0) addScaled(v, contact.normal, floatV);
     const climbed = params.wall.vertExit > 0 && fromQuarter && (state.faceX !== 0 || state.faceZ !== 0);
     const vert = climbed || (fromQuarter && faceNormal.y < minNy);
     if (vert) {
@@ -364,6 +378,25 @@ export function stepGrounded(
     return;
   }
 
+  // The ground under the board now. Where it fell away, the board's travel (still along the
+  // old surface) leaves it at `away`; gravity brings it back at `pull` a tick, and the snow
+  // can do no more than that (`air.holdG`). Faster, and the board floats: it keeps the speed
+  // off the snow that gravity has not taken, at a height of `clearance` — riding on within a
+  // leg's reach, an air (above) past `detachClearance`. Not on a wall, which holds the board
+  // by its own rule.
+  const hold = walled ? 0 : params.air.holdG;
+  if (hold > 0) {
+    const off = floatV + dot(v, contact.normal) - hold * params.world.gravity * contact.normal.y * dt;
+    if (state.clearance > 0 || off > 0) {
+      if (state.clearance < 0) {
+        p.y = contact.height;
+        state.clearance = 0;
+      }
+      projectOntoPlane(v, contact.normal);
+      addScaled(v, contact.normal, off);
+      return;
+    }
+  }
   p.y = contact.height;
   state.clearance = 0;
   projectOntoPlane(v, contact.normal);
@@ -404,6 +437,25 @@ export function chargePop(state: RiderState, input: InputSnapshot, params: Param
   state.charge = 0;
   state.compress = dampScalar(state.compress, 0, params.pop.compressResponse, dt);
   return false;
+}
+
+/**
+ * What turns a butter, −1..1 toward the right: the edge, or with `butter.turnStick` the right
+ * stick's X, read like the edge through the switch latch so the turn carries on through it.
+ */
+function butterTurn(state: RiderState, input: InputSnapshot, params: Params): number {
+  if (params.input.scheme <= 0 || params.butter.turnStick <= 0) return state.edge;
+  return params.ground.switchEdges > 0 && state.switchRide ? -input.rx : input.rx;
+}
+
+/**
+ * The press a pop reads for ollie or nollie. With the press on the left stick
+ * (`butter.turnStick`) the right stick's Y still loads one too, whichever is pushed further.
+ */
+function popPress(state: RiderState, input: InputSnapshot, params: Params): number {
+  if (params.input.scheme <= 0 || params.butter.turnStick <= 0) return state.stance;
+  const ry = params.ground.switchEdges > 0 && state.switchRide ? -input.ry : input.ry;
+  return Math.abs(ry) > Math.abs(state.stance) ? ry : state.stance;
 }
 
 /**
@@ -737,7 +789,12 @@ export function rideOff(state: RiderState, input: InputSnapshot, params: Params,
 const travel = vec3();
 
 /** Heading target onto the direction of travel, regular or switch, whichever is nearer. */
-function aimAtTravel(state: RiderState, params: Params, n: Vec3): void {
+function aimAtTravel(state: RiderState, params: Params, n: Vec3, hip: number): void {
+  // On a hip the board keeps the angle it was landed at (`land.hipSnap`, as at touchdown).
+  if (hip > 0 && params.land.hipSnap <= 0) {
+    state.headingTarget = state.heading;
+    return;
+  }
   travel.x = state.velocity.x;
   travel.y = state.velocity.y;
   travel.z = state.velocity.z;
@@ -757,6 +814,8 @@ function aimAtTravel(state: RiderState, params: Params, n: Vec3): void {
  * `land.revertAngle` further; pushed the way that lines a sketchy-for-rotation landing up,
  * it is saved to clean and the speed it cost comes back. Stick right turns the board as a
  * toe edge does (heading down), mirrored riding switch like the edges.
+ * A slash (`land.slashAir`) holds the same stick through the landing: told apart because a
+ * flick only counts once the stick has been back near centre, which a held one never has.
  */
 function landingWindow(state: RiderState, input: InputSnapshot, params: Params, n: Vec3): void {
   const l = params.land;
@@ -774,6 +833,7 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
     if (off * turn > 0) {
       state.landing = 'clean';
       state.saveable = false;
+      state.slash = false; // the stick is the save now, not the skid the board landed in
       state.skid = 0;
       const keep = 1 - l.sketchySpeedLoss;
       if (keep > 1e-3) {
@@ -781,7 +841,7 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
         state.velocity.y /= keep;
         state.velocity.z /= keep;
       }
-      aimAtTravel(state, params, n);
+      aimAtTravel(state, params, n, 0); // the rider's own push: it lines up on a hip too
       state.stickArmed = false; // the same push isn't also a revert
       return;
     }
@@ -790,7 +850,7 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
     // Far enough, the flick's way round, to stop lined up on the other stance; revertAngle
     // when there's no line to aim at. Then the rate that skids exactly that far to a stop
     // at skidDecel: ω² = 2·a·θ.
-    aimAtTravel(state, params, n);
+    aimAtTravel(state, params, n, 0);
     let need = wrapAngle(state.headingTarget + Math.PI - state.heading);
     if (turn > 0 && need < 0) need += 2 * Math.PI;
     if (turn < 0 && need > 0) need -= 2 * Math.PI;
@@ -798,5 +858,6 @@ function landingWindow(state: RiderState, input: InputSnapshot, params: Params, 
     state.skid = (turn > 0 ? 1 : -1) * Math.sqrt(2 * l.skidDecel * angle);
     state.reverted = true;
     state.saveable = false;
+    state.slash = false;
   }
 }

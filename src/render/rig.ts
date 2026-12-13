@@ -281,6 +281,7 @@ export const BOARD_HALF = BOARD.length / 2;
 export const ANKLE_HEIGHT = 0.09;
 // Grab geometry stays at the board the anchors were authored on (1.55 m, 0.29 m at the
 // edges), so resizing the drawn board doesn't move a single hand.
+const DEG = Math.PI / 180;
 const GRAB_HALF = 0.775;
 const EDGE_X = 0.145; // m, the edge the hand wraps
 
@@ -1043,7 +1044,12 @@ export function createRig(): Rig {
       // because the rider faces −X, so Z is their left-right axis; negated so positive
       // `pelvisPitch` leans back toward the heel side.
       hipCentre.set(d.hipX, r.hipHeight + d.hipY, d.hipZ);
-      hipQuat.setFromAxisAngle(yAxis, d.hipYaw);
+      // The stance: bindings turned to it, the hips after the feet's mean angle (rig.stanceTurn).
+      const front = r.stanceFront * DEG;
+      const back = r.stanceBack * DEG;
+      bootF.rotation.y = front;
+      bootB.rotation.y = back;
+      hipQuat.setFromAxisAngle(yAxis, d.hipYaw + ((front + back) / 2) * r.stanceTurn);
       tmpQuat.setFromAxisAngle(zAxis, -d.pelvisPitch);
       hipQuat.multiply(tmpQuat);
       tmpQuat.setFromAxisAngle(xAxis, d.hipRoll);
@@ -1111,11 +1117,15 @@ export function createRig(): Rig {
       // The knees point the board's way, not the body's: feet are bolted to the board, so a
       // shifty turns the knees with it. Without this a 90° shifty pointed both knees along
       // the board, into each other, and the legs crossed.
-      pole.set(-Math.cos(d.kneeSplay), 0, Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
+      // Each knee aims off its own foot: `kneeSplay` was authored at BOARD's stance, so it is
+      // carried as an offset from there and every pose is unchanged at that stance.
+      const splayF = d.kneeSplay + front - BOARD.stanceFront;
+      const splayB = d.kneeSplay - back + BOARD.stanceBack;
+      pole.set(-Math.cos(splayF), 0, Math.sin(splayF)).applyAxisAngle(yAxis, d.shifty);
       solveTwoBone(kneeF, hipL, footF, r.thigh, r.shin, pole);
       placeBone(thighL, hipL, kneeF, r.thigh);
       placeBone(shinL, kneeF, footF, r.shin);
-      pole.set(-Math.cos(d.kneeSplay), 0, -Math.sin(d.kneeSplay)).applyAxisAngle(yAxis, d.shifty);
+      pole.set(-Math.cos(splayB), 0, -Math.sin(splayB)).applyAxisAngle(yAxis, d.shifty);
       solveTwoBone(kneeB, hipR, footB, r.thigh, r.shin, pole);
       placeBone(thighR, hipR, kneeB, r.thigh);
       placeBone(shinR, kneeB, footB, r.shin);

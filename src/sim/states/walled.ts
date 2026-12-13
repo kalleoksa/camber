@@ -4,7 +4,7 @@ import { axisZ, setFromBasis } from '../quat.ts';
 import { dropGrab, type RiderState } from '../state.ts';
 import type { Terrain } from '../terrain.ts';
 import { cross, damp, set, vec3 } from '../vec3.ts';
-import type { Panel } from '../walls.ts';
+import { panelTop, type Panel } from '../walls.ts';
 import * as dm from '../dmath.ts';
 import { chargePop, popBias, popTakeoff, rideOff } from './grounded.ts';
 
@@ -126,7 +126,7 @@ export function stepPanel(state: RiderState, input: InputSnapshot, params: Param
   // Ways off: the end, the top, the foot, or too slow to stay on — all into the air, a step off
   // the face so the next tick doesn't catch it again.
   const offEnd = along < 0 || along > pnl.length;
-  const overTop = up > pnl.height;
+  const overTop = up > panelTop(pnl, along);
   const offFoot = up < 0 && v.x * pnl.ex + v.y * pnl.ey + v.z * pnl.ez < 0;
   const tooSlow = speed < w.minSpeed * w.exitFraction;
   if (offEnd || overTop || offFoot || tooSlow) {
@@ -174,10 +174,10 @@ export function tryPanel(state: RiderState, params: Params, terrain: Terrain): b
     const ry = p.y - pnl.y0;
     const rz = p.z - pnl.z0;
     const d = rx * pnl.nx + ry * pnl.ny + rz * pnl.nz;
-    if (d > w.captureDist || d < -w.thickness) continue;
+    if (d > w.captureDist || d < (pnl.retaining ? 0 : -w.thickness)) continue;
     const along = rx * pnl.ax + ry * pnl.ay + rz * pnl.az;
     const up = rx * pnl.ex + ry * pnl.ey + rz * pnl.ez;
-    if (along < 0 || along > pnl.length || up < -w.captureDist || up > pnl.height) continue;
+    if (along < 0 || along > pnl.length || up < -w.captureDist || up > panelTop(pnl, along)) continue;
     const vn = v.x * pnl.nx + v.y * pnl.ny + v.z * pnl.nz;
     if (vn > 0 && d > 0) continue; // moving away from the face, on its ridden side
     // Travel in the face's plane, against its run.

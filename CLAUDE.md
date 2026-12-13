@@ -23,6 +23,8 @@ Everything else (visual fidelity, feature count, terrain size) is negotiable.
   `scripts/model-gear.py` (Blender) and loaded with Three's own `GLTFLoader`
   (`render/model.ts`). Rigid parts only — nothing skinned, no textures, no animation
   data; colours stay in code (`BOARD` in `render/board.ts`, `OUTFIT` in `render/outfit.ts`).
+  Second agreed exception: one rock photo, `src/render/textures/rock_face_04.jpg` ("Rock Face 04",
+  Dimitrios Savva, Poly Haven, CC0), loaded with Three's `TextureLoader` for the cliffs.
 
 **Do not add a dependency without asking first.** Especially: no physics engine
 (Rapier, Cannon, Ammo), no game framework, no ECS library, no state-management library,

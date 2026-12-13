@@ -12,7 +12,7 @@ import type { Light } from './light.ts';
  * kilometres; then the depth is cleared and the park is drawn over it as before. The park's own
  * camera keeps its short range and its depth precision, and the ridden ground always draws over the
  * mountains, which it is in front of anyway: the camera is over it. The trees go in the park's own
- * scene (createTreeMesh), as they stand on the ridden ground.
+ * scene (createTrees), as they stand on the ridden ground.
  */
 export type BackdropGrid = { cols: number; rows: number; x0: number; z0: number; cell: number; base: number; step: number; none: number; heights: string; forest: string };
 export type SceneryFile = {
@@ -105,15 +105,16 @@ function gridMesh(grid: Grid, hole: number, material: THREE.Material): THREE.Mes
  * of the height out: a little past the solid cone the sim stops you at (params.tree.crown).
  * Each vertex keeps how much snow it can hold (`hold`, 0..1): a tier's top more than its rim,
  * every other branch tip bare, the undersides and trunk none. Colour comes from `snowTrees`.
+ * `sides` and `rings` set the detail: the near tree's lumpy snow needs rings, a far one doesn't.
  */
-function spruce(): THREE.BufferGeometry {
+function spruce(sides: number, rings: number): THREE.BufferGeometry {
   const hold: number[] = [];
   const parts = [
     [0.16, 0.55, 0.3],
     [0.12, 0.45, 0.58],
     [0.075, 0.36, 0.82],
   ].map(([r = 0, h = 0, y = 0]) => {
-    const g = new THREE.ConeGeometry(r, h, 12, 5).translate(0, y, 0).toNonIndexed();
+    const g = new THREE.ConeGeometry(r, h, sides, rings).translate(0, y, 0).toNonIndexed();
     const pos = g.getAttribute('position');
     const nor = g.getAttribute('normal');
     for (let i = 0; i < pos.count; i++) {
@@ -124,7 +125,7 @@ function spruce(): THREE.BufferGeometry {
         hold.push(0); // the underside, out of the snow
         continue;
       }
-      const tip = u < 0.01 && Math.round(((Math.atan2(pz, px) / (Math.PI * 2)) * 12 + 12) % 12) % 2 === 1;
+      const tip = u < 0.01 && Math.round(((Math.atan2(pz, px) / (Math.PI * 2)) * sides + sides) % sides) % 2 === 1;
       // A fixed lumpiness from the vertex's place, so shared corners agree and the snow sits in clumps.
       const n = Math.sin(px * 127.1 + pz * 311.7 + pos.getY(i) * 74.7) * 43758.5453;
       const lump = n - Math.floor(n);
@@ -147,10 +148,9 @@ const BARK = new THREE.Color(0.16, 0.12, 0.09);
 const RIME = new THREE.Color(0.9, 0.92, 0.95);
 const shade = new THREE.Color();
 
-/** Lay `snow` (params.light.treeSnow, 0 bare .. 1 rimed) on the trees' branches. */
-export function snowTrees(trees: THREE.InstancedMesh, snow: number): void {
-  const hold = trees.geometry.userData.hold as Float32Array;
-  const col = trees.geometry.getAttribute('color') as THREE.BufferAttribute;
+function snowGeometry(g: THREE.BufferGeometry, snow: number): void {
+  const hold = g.userData.hold as Float32Array;
+  const col = g.getAttribute('color') as THREE.BufferAttribute;
   for (let i = 0; i < hold.length; i++) {
     const h = hold[i] ?? 0;
     if (h < 0) shade.copy(BARK);
@@ -158,36 +158,94 @@ export function snowTrees(trees: THREE.InstancedMesh, snow: number): void {
     col.setXYZ(i, shade.r, shade.g, shade.b);
   }
   col.needsUpdate = true;
-  trees.userData.snow = snow;
 }
 
+const TILE = 100; // m: trees go in square tiles, so the view and the shadow map skip the ones out of sight
+const FAR = 220; // m from the camera past which a tile draws the plain tree
+
+export type Trees = {
+  group: THREE.Group;
+  snow: number;
+  /** Lay `snow` (params.light.treeSnow, 0 bare .. 1 rimed) on the trees' branches. */
+  setSnow(snow: number): void;
+  /** Near or far detail per tile, from the camera. */
+  update(camera: THREE.Vector3): void;
+  dispose(): void;
+};
+
 /** The terrain's trees (sim/obstacles.ts, the first `trees` of them) as drawn: where the sim has them, on the same ground. */
-export function createTreeMesh(t: Obstacles, snow: number): THREE.InstancedMesh {
-  const trees = new THREE.InstancedMesh(spruce(), new THREE.MeshLambertMaterial({ vertexColors: true }), t.trees);
+export function createTrees(t: Obstacles, snow: number): Trees {
+  const near = spruce(12, 5); // ~380 triangles
+  const far = spruce(7, 1); // ~70
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const tiles = new Map<string, number[]>();
+  for (let k = 0; k < t.trees; k++) {
+    const key = `${Math.floor((t.x[k] ?? 0) / TILE)},${Math.floor((t.z[k] ?? 0) / TILE)}`;
+    const list = tiles.get(key) ?? [];
+    list.push(k);
+    tiles.set(key, list);
+  }
+  const group = new THREE.Group();
+  group.matrixAutoUpdate = false; // trees stand still: no matrices to walk each frame
+  group.matrixWorldAutoUpdate = false;
+  const pairs: { near: THREE.InstancedMesh; far: THREE.InstancedMesh; centre: THREE.Vector3 }[] = [];
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
   const tint = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
-  for (let k = 0; k < t.trees; k++) {
-    const h = t.h[k] ?? 0;
-    // A fixed spread per tree (not random: the same trees every load). Narrower, never wider,
-    // than the sim's cone allows for.
-    const r = Math.sin(k * 12.9898) * 43758.5453;
-    const f = r - Math.floor(r);
-    q.setFromAxisAngle(up, f * Math.PI * 2);
-    s.set(h * (0.85 + 0.15 * f), h, h * (0.85 + 0.15 * f));
-    p.set(t.x[k] ?? 0, (t.base[k] ?? 0) - SINK, t.z[k] ?? 0);
-    trees.setMatrixAt(k, m.compose(p, q, s));
-    trees.setColorAt(k, tint.setRGB(0.85 + 0.3 * f, 0.88 + 0.24 * f, 0.92 + 0.16 * f)); // × the vertex colour: one tree a shade off the next
+  for (const list of tiles.values()) {
+    const a = new THREE.InstancedMesh(near, material, list.length);
+    list.forEach((k, i) => {
+      const h = t.h[k] ?? 0;
+      // A fixed spread per tree (not random: the same trees every load). Narrower, never wider,
+      // than the sim's cone allows for.
+      const r = Math.sin(k * 12.9898) * 43758.5453;
+      const f = r - Math.floor(r);
+      q.setFromAxisAngle(up, f * Math.PI * 2);
+      s.set(h * (0.85 + 0.15 * f), h, h * (0.85 + 0.15 * f));
+      p.set(t.x[k] ?? 0, (t.base[k] ?? 0) - SINK, t.z[k] ?? 0);
+      a.setMatrixAt(i, m.compose(p, q, s));
+      a.setColorAt(i, tint.setRGB(0.85 + 0.3 * f, 0.88 + 0.24 * f, 0.92 + 0.16 * f)); // × the vertex colour: one tree a shade off the next
+    });
+    a.computeBoundingSphere();
+    // The far tile shares the near one's placement.
+    const b = new THREE.InstancedMesh(far, material, list.length);
+    b.instanceMatrix = a.instanceMatrix;
+    b.instanceColor = a.instanceColor;
+    b.boundingSphere = a.boundingSphere;
+    for (const mesh of [a, b]) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    b.visible = false;
+    pairs.push({ near: a, far: b, centre: a.boundingSphere?.center.clone() ?? new THREE.Vector3() });
   }
-  trees.instanceMatrix.needsUpdate = true;
-  if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
-  trees.frustumCulled = false;
-  trees.castShadow = true;
-  trees.receiveShadow = true;
-  snowTrees(trees, snow);
+  const trees: Trees = {
+    group,
+    snow,
+    setSnow(n) {
+      trees.snow = n;
+      snowGeometry(near, n);
+      snowGeometry(far, n);
+    },
+    update(camera) {
+      for (const pair of pairs) {
+        const isFar = Math.hypot(pair.centre.x - camera.x, pair.centre.z - camera.z) > FAR + TILE * 0.7;
+        pair.near.visible = !isFar;
+        pair.far.visible = isFar;
+      }
+    },
+    dispose() {
+      near.dispose();
+      far.dispose();
+      material.dispose();
+      for (const pair of pairs) pair.near.dispose();
+    },
+  };
+  trees.setSnow(snow);
   return trees;
 }
 

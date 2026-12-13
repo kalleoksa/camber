@@ -7,19 +7,29 @@ import { createRiderState } from '../sim/state.ts';
 import { createContact, type Terrain } from '../sim/terrain.ts';
 
 /**
+ * The kit's designs were sized by rides under the snow holding the board over any rollover
+ * (`air.holdG` 0), as the check bot's were (park/check.ts). Sized again under the float they
+ * come out different parks, so until that is done on purpose the designs ride the old rule.
+ */
+function asBuilt(given: Params): Params {
+  return { ...given, air: { ...given.air, holdG: 0 } };
+}
+
+/**
  * The real rider over a kicker facing straight down −Z at x = 0: started a few metres up its
  * run-in at a speed found (a few tries) so it reaches the lip at `target`, popped fully or not
  * at all, ridden until it lands. `past` is metres beyond the knuckle (negative: short of it).
  */
 export function rideKicker(
   t: Terrain,
-  params: Params,
+  given: Params,
   kz: number,
   lip: number,
   deckLength: number,
   target: number,
   charge: boolean,
 ): { lipSpeed: number; past: number; landing: string } {
+  const params = asBuilt(given);
   const c = createContact();
   const lipZ = kz - lip;
   const start = kz + 8;
@@ -59,7 +69,8 @@ export function rideKicker(
  * the air as [m past the lip, height above the terrain under it, rad below horizontal it's
  * travelling at] every tick from takeoff to touchdown, empty if it never left the snow.
  */
-export function rideArc(t: Terrain, params: Params, kz: number, lip: number, target: number, charge: number): [number, number, number][] {
+export function rideArc(t: Terrain, given: Params, kz: number, lip: number, target: number, charge: number): [number, number, number][] {
+  const params = asBuilt(given);
   const c = createContact();
   const lipZ = kz - lip;
   const start = lipZ + 6;
