@@ -47,15 +47,19 @@ const SPOT = {
   // The athletics field's office and storage building either side of the east mouth, on the
   // ground with the bank against it, its back wall on the footpath's edge; in front of each, the
   // field's stand, concrete rows facing east over the field, a wooden bench on each. The north
-  // one stands against the north wing wall, as at the spot (aerial: x ≈ 4–25).
-  // The south one's north end is `gap` m past the east mouth's stairs, their wooden handrail at
-  // the gap's edge (photos); its size and rows are the north one's, a guess. dz of the buildings' centre.
+  // one stands against the north wing wall, as at the spot. Its footprint is OpenStreetMap's
+  // (way "building=service", 2 levels: 19.9 × 5.6 m, x 3.0–22.9 in this frame, the 2018 city
+  // aerial agreeing); its height a guess for 2 storeys, its back half buried by the bank. The
+  // rows run `stand.past` m on past its far end, in front of the aisle down from the path (2018
+  // aerial). The south one's north end is `gap` m past the east mouth's stairs, their wooden
+  // handrail at the gap's edge (photos); it copies the north one (OpenStreetMap and the 2018
+  // aerial show nothing there). dz of the buildings' centre: the back wall on the path's edge.
   field: {
-    building: { dz: 5, width: 24, length: 6, height: 5.5, color: 0x8d8f8a },
+    building: { dz: 4.8, width: 19.9, length: 5.6, height: 6, color: 0x8d8f8a },
     gap: 2,
-    // 2008 aerial: ~8 rows over ~7.2 m. Riser and front wall: guesses (24°, the back row at
-    // 3.3 m). The ends are open: the rows step down to the ground.
-    stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, color: 0xa8a59d, top: 0xb7b4ac, bench: 0x8f6a45 },
+    // 2008 and 2018 aerials: ~8 rows over ~7.3 m. Riser and front wall: guesses (24°, the back
+    // row at 3.3 m). The ends are open: the rows step down to the ground.
+    stand: { rows: 8, tread: 0.9, riser: 0.4, front: 0.5, past: 4.4, color: 0xa8a59d, top: 0xb7b4ac, bench: 0x8f6a45 },
   },
   // Every roof's edge and every low wall's top is ridden: a coping on it, a box rail `width`
   // across, `proud` m over what it tops, stopping `inset` m short of a corner so each edge is its
@@ -238,14 +242,16 @@ function roofEdges(b: BlockConfig, group: number, ground: boolean): FeatureSpec[
  * (`foot`) and ridden on from behind (`retaining`), open at both ends. Every wall stands on the
  * ground (`ground`), not on the bank beside it.
  */
-function fieldStand(x: number, group: number): FeatureSpec[] {
+function fieldStand(x: number, group: number, away: 1 | -1): FeatureSpec[] {
   const bd = SPOT.field.building;
   const st = SPOT.field.stand;
   const depth = st.rows * st.tread;
   const rear = SPOT.z + bd.dz + bd.length / 2; // the office's front wall, the rows' back
   const front = rear + depth; // the front row's edge, toward the field
-  const lo = x - bd.width / 2;
-  const hi = x + bd.width / 2;
+  // The rows: the office's length and `past` more on its end away from the tunnel.
+  const rx = x + (away * st.past) / 2;
+  const lo = rx - (bd.width + st.past) / 2;
+  const hi = rx + (bd.width + st.past) / 2;
   const office: BlockConfig = { x, z: SPOT.z + bd.dz, yaw: 0, length: bd.length, width: bd.width, height: bd.height, ground: true, color: bd.color };
   const cp = SPOT.coping;
   const out: FeatureSpec[] = [{ kind: 'block', cfg: office, meta: { type: 'field office', group } }, ...roofEdges(office, group, true)];
@@ -253,7 +259,7 @@ function fieldStand(x: number, group: number): FeatureSpec[] {
   const rowTop = (k: number): number => st.front + k * st.riser;
   for (let k = 0; k < st.rows; k++) {
     const edge = front - k * st.tread;
-    const row: BlockConfig = { x, z: (edge + rear) / 2, yaw: 0, length: edge - rear, width: bd.width, height: rowTop(k), ...(k > 0 ? { foot: rowTop(k - 1) } : {}), ground: true, retaining: true, color: st.color, roof: st.top };
+    const row: BlockConfig = { x: rx, z: (edge + rear) / 2, yaw: 0, length: edge - rear, width: bd.width + st.past, height: rowTop(k), ...(k > 0 ? { foot: rowTop(k - 1) } : {}), ground: true, retaining: true, color: st.color, roof: st.top };
     out.push({ kind: 'block', cfg: row, meta: { type: 'stand row', group } });
   }
   // Ledges along the rows' edges: the front wall's, concrete, and a wooden bench on every row behind
@@ -305,7 +311,7 @@ function spot(): Layout {
   // the splay having turned them toward it.
   const stairs = SPOT.wall.thickness + SPOT.stairs.width + b.run * Math.tan(SPOT.splay);
   const south = -(half + stairs + SPOT.field.gap + SPOT.field.building.width / 2);
-  features.push(...fieldStand(north, 8), ...fieldStand(south, 9));
+  features.push(...fieldStand(north, 8, 1), ...fieldStand(south, 9, -1));
   SPOT.context.forEach((c, i) => {
     const block: BlockConfig = { x: c.x, z: SPOT.z + c.dz, yaw: 0, length: c.length, width: c.width, height: c.height, ground: true, color: c.color };
     features.push({ kind: 'block', cfg: block, meta: { type: c.name, group: 10 + i } }, ...roofEdges(block, 10 + i, true));
