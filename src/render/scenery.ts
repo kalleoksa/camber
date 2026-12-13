@@ -12,7 +12,7 @@ import type { Light } from './light.ts';
  * kilometres; then the depth is cleared and the park is drawn over it as before. The park's own
  * camera keeps its short range and its depth precision, and the ridden ground always draws over the
  * mountains, which it is in front of anyway: the camera is over it. The trees go in the park's own
- * scene (createTreeMesh), as they stand on the ridden ground.
+ * scene (createTrees), as they stand on the ridden ground.
  */
 export type BackdropGrid = { cols: number; rows: number; x0: number; z0: number; cell: number; base: number; step: number; none: number; heights: string; forest: string };
 export type SceneryFile = {
@@ -104,16 +104,17 @@ function gridMesh(grid: Grid, hole: number, material: THREE.Material): THREE.Mes
  * A spruce one metre tall: three tiers, narrow, the way they grow up here. The lowest reaches 0.16
  * of the height out: a little past the solid cone the sim stops you at (params.tree.crown).
  * Each vertex keeps how much snow it can hold (`hold`, 0..1): a tier's top more than its rim,
- * every other branch tip bare, the undersides and trunk none. Colour comes from `snowTrees`.
+ * every other branch tip bare, the undersides and trunk none. Colour comes from `snowGeometry`.
+ * `sides` and `rings` set the detail: the near tree's lumpy snow needs rings, a far one doesn't.
  */
-function spruce(): THREE.BufferGeometry {
+function spruce(sides: number, rings: number): THREE.BufferGeometry {
   const hold: number[] = [];
   const parts = [
     [0.16, 0.55, 0.3],
     [0.12, 0.45, 0.58],
     [0.075, 0.36, 0.82],
   ].map(([r = 0, h = 0, y = 0]) => {
-    const g = new THREE.ConeGeometry(r, h, 12, 5).translate(0, y, 0).toNonIndexed();
+    const g = new THREE.ConeGeometry(r, h, sides, rings).translate(0, y, 0).toNonIndexed();
     const pos = g.getAttribute('position');
     const nor = g.getAttribute('normal');
     for (let i = 0; i < pos.count; i++) {
@@ -124,7 +125,7 @@ function spruce(): THREE.BufferGeometry {
         hold.push(0); // the underside, out of the snow
         continue;
       }
-      const tip = u < 0.01 && Math.round(((Math.atan2(pz, px) / (Math.PI * 2)) * 12 + 12) % 12) % 2 === 1;
+      const tip = u < 0.01 && Math.round(((Math.atan2(pz, px) / (Math.PI * 2)) * sides + sides) % sides) % 2 === 1;
       // A fixed lumpiness from the vertex's place, so shared corners agree and the snow sits in clumps.
       const n = Math.sin(px * 127.1 + pz * 311.7 + pos.getY(i) * 74.7) * 43758.5453;
       const lump = n - Math.floor(n);
@@ -157,14 +158,12 @@ const TYKKY: number[][][] = [
   [[0, 0, 0.14], [0.4, 0.01, 0.11], [0.6, 0.04, 0.09], [0.72, 0.11, 0.075], [0.77, 0.19, 0.065], [0.72, 0.26, 0.055], [0.62, 0.3, 0.045], [0.52, 0.31, 0.035]],
   [[0, 0, 0.18], [0.35, 0, 0.17], [0.62, 0.01, 0.14], [0.84, 0, 0.1], [0.98, 0, 0.04]],
 ];
-const TUBE_RINGS = 22;
-const TUBE_SIDES = 10;
 
 function frac(v: number): number {
   return v - Math.floor(v);
 }
 
-function tykky(spine: number[][], shape: number): THREE.BufferGeometry {
+function tykky(spine: number[][], shape: number, rings: number, sides: number): THREE.BufferGeometry {
   // Arc length along the spine, to space the rings evenly.
   const len = [0];
   for (let i = 1; i < spine.length; i++) {
@@ -174,13 +173,13 @@ function tykky(spine: number[][], shape: number): THREE.BufferGeometry {
   }
   const total = len[len.length - 1] ?? 1;
   // Ring centres and radii, evenly along the spine.
-  const cx = new Float64Array(TUBE_RINGS);
-  const cy = new Float64Array(TUBE_RINGS);
-  const cr = new Float64Array(TUBE_RINGS);
+  const cx = new Float64Array(rings);
+  const cy = new Float64Array(rings);
+  const cr = new Float64Array(rings);
   const lumpy = shape === 3 ? 0.2 : 0.12;
   let seg = 1;
-  for (let ring = 0; ring < TUBE_RINGS; ring++) {
-    const d = (ring / (TUBE_RINGS - 1)) * total;
+  for (let ring = 0; ring < rings; ring++) {
+    const d = (ring / (rings - 1)) * total;
     while (seg < spine.length - 1 && (len[seg] ?? 0) < d) seg++;
     const [y0 = 0, x0 = 0, r0 = 0] = spine[seg - 1] ?? [];
     const [y1 = 0, x1 = 0, r1 = 0] = spine[seg] ?? [];
@@ -196,43 +195,43 @@ function tykky(spine: number[][], shape: number): THREE.BufferGeometry {
   const pos: number[] = [];
   let tx = 0;
   let ty = 1;
-  for (let ring = 0; ring < TUBE_RINGS; ring++) {
+  for (let ring = 0; ring < rings; ring++) {
     // Each ring square to the spine through its neighbours, so a bend turns smoothly.
     const a = Math.max(0, ring - 1);
-    const b = Math.min(TUBE_RINGS - 1, ring + 1);
+    const b = Math.min(rings - 1, ring + 1);
     const dx = (cx[b] ?? 0) - (cx[a] ?? 0);
     const dy = (cy[b] ?? 0) - (cy[a] ?? 0);
     const dl = Math.hypot(dx, dy) || 1;
     tx = dx / dl;
     ty = dy / dl;
     const r = cr[ring] ?? 0;
-    const d = ring * 0.05;
-    for (let side = 0; side < TUBE_SIDES; side++) {
-      const th = (side / TUBE_SIDES) * Math.PI * 2;
+    const d = (ring / (rings - 1)) * 1.05;
+    for (let side = 0; side < sides; side++) {
+      const th = (side / sides) * Math.PI * 2;
       const k = 1 + 0.5 * lumpy * Math.sin(th * 2 + d * 23 + shape * 1.7) + 0.3 * lumpy * Math.sin(th * 3 - d * 37);
       const n = Math.cos(th) * r * k;
       // Ring across the spine: in-plane normal (ty, −tx), out of plane z.
       pos.push((cx[ring] ?? 0) + ty * n, (cy[ring] ?? 0) - tx * n, Math.sin(th) * r * k);
     }
   }
-  const endX = cx[TUBE_RINGS - 1] ?? 0;
-  const endY = cy[TUBE_RINGS - 1] ?? 0;
-  const endR = cr[TUBE_RINGS - 1] ?? 0;
+  const endX = cx[rings - 1] ?? 0;
+  const endY = cy[rings - 1] ?? 0;
+  const endR = cr[rings - 1] ?? 0;
   const top = pos.length / 3;
   pos.push(endX + tx * endR * 0.7, endY + ty * endR * 0.7, 0);
   const bottom = top + 1;
   pos.push(0, 0, 0);
   const index: number[] = [];
-  for (let ring = 0; ring < TUBE_RINGS - 1; ring++) {
-    for (let side = 0; side < TUBE_SIDES; side++) {
-      const a = ring * TUBE_SIDES + side;
-      const b = ring * TUBE_SIDES + ((side + 1) % TUBE_SIDES);
-      index.push(a, a + TUBE_SIDES, b, b, a + TUBE_SIDES, b + TUBE_SIDES);
+  for (let ring = 0; ring < rings - 1; ring++) {
+    for (let side = 0; side < sides; side++) {
+      const a = ring * sides + side;
+      const b = ring * sides + ((side + 1) % sides);
+      index.push(a, a + sides, b, b, a + sides, b + sides);
     }
   }
-  const last = (TUBE_RINGS - 1) * TUBE_SIDES;
-  for (let side = 0; side < TUBE_SIDES; side++) {
-    const next = (side + 1) % TUBE_SIDES;
+  const last = (rings - 1) * sides;
+  for (let side = 0; side < sides; side++) {
+    const next = (side + 1) % sides;
     index.push(last + next, last + side, top, side, next, bottom);
   }
   const geo = new THREE.BufferGeometry();
@@ -251,15 +250,9 @@ function tykky(spine: number[][], shape: number): THREE.BufferGeometry {
   return geo;
 }
 
-/** Lay `snow` (params.light.treeSnow, 0 bare .. 1 rimed) on the trees' branches. Crown snow is snow whatever it is set to. */
-export function snowTrees(group: THREE.Group, snow: number): void {
-  for (const child of group.children) if (child instanceof THREE.InstancedMesh) snowMesh(child, child.userData.tykky ? 1 : snow);
-  group.userData.snow = snow;
-}
-
-function snowMesh(trees: THREE.InstancedMesh, snow: number): void {
-  const hold = trees.geometry.userData.hold as Float32Array;
-  const col = trees.geometry.getAttribute('color') as THREE.BufferAttribute;
+function snowGeometry(g: THREE.BufferGeometry, snow: number): void {
+  const hold = g.userData.hold as Float32Array;
+  const col = g.getAttribute('color') as THREE.BufferAttribute;
   for (let i = 0; i < hold.length; i++) {
     const h = hold[i] ?? 0;
     if (h < 0) shade.copy(BARK);
@@ -269,41 +262,45 @@ function snowMesh(trees: THREE.InstancedMesh, snow: number): void {
   col.needsUpdate = true;
 }
 
-export function disposeTrees(group: THREE.Group): void {
-  for (const child of group.children) {
-    if (!(child instanceof THREE.InstancedMesh)) continue;
-    child.geometry.dispose();
-    (child.material as THREE.Material).dispose();
-    child.dispose();
-  }
-}
+const TILE = 100; // m: trees go in square tiles, so the view and the shadow map skip the ones out of sight
+const FAR = 220; // m from the camera past which a tile draws the plain tree
 
-/**
- * The terrain's trees (sim/obstacles.ts, the first `trees` of them) as drawn: where the sim has
- * them, on the same ground. `tykky` of them (by a fixed hash of each, not random: the same trees
- * every load) are crown snow, in one of the TYKKY shapes, with their own lean and bulk.
- */
-export function createTreeMesh(t: Obstacles, snow: number, tykkyShare: number): THREE.Group {
-  const kind = new Int8Array(t.trees); // −1 spruce, else a TYKKY shape
-  const counts = new Array<number>(TYKKY.length + 1).fill(0);
+export type Trees = {
+  group: THREE.Group;
+  snow: number;
+  /** Lay `snow` (params.light.treeSnow, 0 bare .. 1 rimed) on the trees' branches. */
+  setSnow(snow: number): void;
+  /** Near or far detail per tile, from the camera. */
+  update(camera: THREE.Vector3): void;
+  dispose(): void;
+};
+
+/** The terrain's trees (sim/obstacles.ts, the first `trees` of them) as drawn: where the sim has them, on the same ground. */
+export function createTrees(t: Obstacles, snow: number, tykkyShare: number): Trees {
+  const near = spruce(12, 5); // ~380 triangles
+  const far = spruce(7, 1); // ~70
+  // Crown snow (TYKKY), near ~440 triangles and far ~100. Snow whatever treeSnow is set to.
+  const crownNear = TYKKY.map((spine, i) => tykky(spine, i, 22, 10));
+  const crownFar = TYKKY.map((spine, i) => tykky(spine, i, 8, 6));
+  for (const g of [...crownNear, ...crownFar]) snowGeometry(g, 1);
+  const nears = [near, ...crownNear];
+  const fars = [far, ...crownFar];
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // Per tile, the trees of each kind: 0 spruce, 1.. a TYKKY shape. `tykkyShare` of them are
+  // crown snow, picked by a fixed hash of each tree, so the same ones every load.
+  const tiles = new Map<string, number[][]>();
   for (let k = 0; k < t.trees; k++) {
+    const key = `${Math.floor((t.x[k] ?? 0) / TILE)},${Math.floor((t.z[k] ?? 0) / TILE)}`;
+    const lists = tiles.get(key) ?? nears.map((): number[] => []);
     const crowned = frac(Math.sin(k * 78.233) * 43758.5453) < tykkyShare;
-    const shape = crowned ? Math.floor(frac(Math.sin(k * 39.346) * 43758.5453) * TYKKY.length) : -1;
-    kind[k] = shape;
-    counts[shape + 1] = (counts[shape + 1] ?? 0) + 1;
+    const kind = crowned ? 1 + Math.floor(frac(Math.sin(k * 39.346) * 43758.5453) * TYKKY.length) : 0;
+    lists[kind]?.push(k);
+    tiles.set(key, lists);
   }
   const group = new THREE.Group();
-  const meshes = [spruce(), ...TYKKY.map((spine, i) => tykky(spine, i))].map((geo, i) => {
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, counts[i] ?? 0));
-    mesh.count = counts[i] ?? 0;
-    mesh.userData.tykky = i > 0;
-    mesh.frustumCulled = false;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
-  });
-  const next = new Array<number>(meshes.length).fill(0);
+  group.matrixAutoUpdate = false; // trees stand still: no matrices to walk each frame
+  group.matrixWorldAutoUpdate = false;
+  const pairs: { near: THREE.InstancedMesh; far: THREE.InstancedMesh; centre: THREE.Vector3 }[] = [];
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const lean = new THREE.Quaternion();
@@ -312,35 +309,64 @@ export function createTreeMesh(t: Obstacles, snow: number, tykkyShare: number): 
   const tint = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
   const side = new THREE.Vector3(1, 0, 0);
-  for (let k = 0; k < t.trees; k++) {
-    const h = t.h[k] ?? 0;
-    // A fixed spread per tree. Narrower, never wider, than the sim's cone allows for.
-    const f = frac(Math.sin(k * 12.9898) * 43758.5453);
-    const i = (kind[k] ?? -1) + 1;
-    const mesh = meshes[i];
-    if (!mesh) continue;
-    q.setFromAxisAngle(up, f * Math.PI * 2);
-    let bulk = 0.85 + 0.15 * f;
-    if (i > 0) {
-      // Crown snow: each its own lean (up to ~5°) and bulk.
-      const g = frac(Math.sin(k * 93.989) * 43758.5453);
-      q.multiply(lean.setFromAxisAngle(side, (g - 0.5) * 0.17));
-      bulk = 0.8 + 0.2 * g;
+  for (const [kind, list] of [...tiles.values()].flatMap((lists) => lists.map((list, kind) => [kind, list] as const))) {
+    if (list.length === 0) continue;
+    const a = new THREE.InstancedMesh(nears[kind] ?? near, material, list.length);
+    list.forEach((k, i) => {
+      const h = t.h[k] ?? 0;
+      // A fixed spread per tree (not random: the same trees every load). Narrower, never wider,
+      // than the sim's cone allows for.
+      const f = frac(Math.sin(k * 12.9898) * 43758.5453);
+      q.setFromAxisAngle(up, f * Math.PI * 2);
+      let bulk = 0.85 + 0.15 * f;
+      if (kind > 0) {
+        // Crown snow: each its own lean (up to ~5°) and bulk.
+        const g = frac(Math.sin(k * 93.989) * 43758.5453);
+        q.multiply(lean.setFromAxisAngle(side, (g - 0.5) * 0.17));
+        bulk = 0.8 + 0.2 * g;
+      }
+      s.set(h * bulk, h, h * bulk);
+      p.set(t.x[k] ?? 0, (t.base[k] ?? 0) - SINK, t.z[k] ?? 0);
+      a.setMatrixAt(i, m.compose(p, q, s));
+      a.setColorAt(i, tint.setRGB(0.85 + 0.3 * f, 0.88 + 0.24 * f, 0.92 + 0.16 * f)); // × the vertex colour: one tree a shade off the next
+    });
+    a.computeBoundingSphere();
+    // The far tile shares the near one's placement.
+    const b = new THREE.InstancedMesh(fars[kind] ?? far, material, list.length);
+    b.instanceMatrix = a.instanceMatrix;
+    b.instanceColor = a.instanceColor;
+    b.boundingSphere = a.boundingSphere;
+    for (const mesh of [a, b]) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
     }
-    s.set(h * bulk, h, h * bulk);
-    p.set(t.x[k] ?? 0, (t.base[k] ?? 0) - SINK, t.z[k] ?? 0);
-    const at = next[i] ?? 0;
-    next[i] = at + 1;
-    mesh.setMatrixAt(at, m.compose(p, q, s));
-    mesh.setColorAt(at, tint.setRGB(0.85 + 0.3 * f, 0.88 + 0.24 * f, 0.92 + 0.16 * f)); // × the vertex colour: one tree a shade off the next
+    b.visible = false;
+    pairs.push({ near: a, far: b, centre: a.boundingSphere?.center.clone() ?? new THREE.Vector3() });
   }
-  for (const mesh of meshes) {
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
-  group.userData.tykky = tykkyShare;
-  snowTrees(group, snow);
-  return group;
+  const trees: Trees = {
+    group,
+    snow,
+    setSnow(n) {
+      trees.snow = n;
+      snowGeometry(near, n);
+      snowGeometry(far, n);
+    },
+    update(camera) {
+      for (const pair of pairs) {
+        const isFar = Math.hypot(pair.centre.x - camera.x, pair.centre.z - camera.z) > FAR + TILE * 0.7;
+        pair.near.visible = !isFar;
+        pair.far.visible = isFar;
+      }
+    },
+    dispose() {
+      for (const g of [...nears, ...fars]) g.dispose();
+      material.dispose();
+      for (const pair of pairs) pair.near.dispose();
+    },
+  };
+  trees.setSnow(snow);
+  return trees;
 }
 
 export function createScenery(file: SceneryFile, light: Light): Scenery {

@@ -23,6 +23,8 @@ Everything else (visual fidelity, feature count, terrain size) is negotiable.
   `scripts/model-gear.py` (Blender) and loaded with Three's own `GLTFLoader`
   (`render/model.ts`). Rigid parts only — nothing skinned, no textures, no animation
   data; colours stay in code (`BOARD` in `render/board.ts`, `OUTFIT` in `render/outfit.ts`).
+  Second agreed exception: one rock photo, `src/render/textures/rock_face_04.jpg` ("Rock Face 04",
+  Dimitrios Savva, Poly Haven, CC0), loaded with Three's `TextureLoader` for the cliffs.
 
 **Do not add a dependency without asking first.** Especially: no physics engine
 (Rapier, Cannon, Ammo), no game framework, no ECS library, no state-management library,
@@ -153,7 +155,7 @@ gameplay wiring to the rig does not wait on them.
   Third agreed exception: the park editor (`src/editor/`, `docs/park-editor-plan.md`), opened
   with `?edit=1` and loaded by dynamic import. Edit mode only — nothing of it shows while
   riding. Tweakpane panels, one 2D canvas, a gizmo; no menus, no UI framework.
-  Fourth agreed exception: the park list (`render/parkList.ts`, `docs/plan.md` §16). Shown at
+  Fourth agreed exception: the park list (`render/parkList.ts`, `docs/plan.md` §17). Shown at
   boot without `?park=` and from pause. Parks and their starts only, picked with gamepad or
   keys; picking reloads the page with the park in the URL. No settings, profiles, unlocks or
   anything else behind it.

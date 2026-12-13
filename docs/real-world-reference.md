@@ -23,6 +23,10 @@ not real life and are not repeated here.
 - **Lifts:** swissTLM3D 2026-02, layer `TLM_UEBRIGE_BAHN`. Station and pylon positions are real. Their sizes are
   typical for the kind of lift, e.g. a chair has 11 m pylons, a 5 m gauge and an 18 × 8 × 8 m station
   (`scripts/import-lifts.ts`).
+- **The park itself:** the Pro Kicker Line, the Superpipe and the MiniPipe are built on the ground's own
+  earthworks, placed from OpenStreetMap's outlines (`parks/reference/laax.json`, `npm run osm`). The rest is
+  invented so far. Where each real feature sits in this frame, what the ground holds of it, and what is left
+  to build are in `docs/laax-park-plan.md`.
 
 ### Hochwang, Schanfigg (Graubünden) — the backcountry zone (`?park=hochwang`)
 
@@ -46,6 +50,96 @@ not real life and are not repeated here.
   | Basin under the couloir | 10–20° |
   | Glades | spruce and larch 5–20 m apart on ~10° |
   | Whole zone | 665 m drop, 16.5° mean grade |
+
+### Montana Bowl, Mount Mackenzie (Revelstoke, BC) — the contest face (`?park=montana`)
+
+- **What it is:** the north face of the ridge that closes Montana Bowl on its south side, just outside Revelstoke
+  Mountain Resort's south boundary. The Natural Selection Tour has run its Revelstoke stop on it since 2024 (west
+  side 2024, east side added 2025, both in 2026). The tour's name and its feature names are not in the game.
+- **How it was found:** the resort's 2024 backcountry-closure picture, matched to a render of the lidar by fitting the
+  camera (four fits agree to ~70 m). The closure covers E 423408–424216, N 5644344–5644816 (UTM 11N), 1863–2129 m.
+- **Where the venue sits on it** (from the 2026 broadcast's venue graphic, a drone shot of the face from the
+  north or north-west, and its course-preview flight): 400 m of the face among the trees, x −470 … −70 in the game's frame,
+  inside that closure. Along the crest from the east: a rock buttress (the headwall), the east start gate (x ≈ −108),
+  115 m west of it and 20 m lower the west start gate (x ≈ −222), under that a steep rocky rib that is closed
+  (x −300 … −235), then the west side. A cliff band crosses both sides two thirds of the way down; the finish is in
+  the meadow at the foot, under the rib. The east bowl (x 300 … 650) and the headwall are outside the venue.
+  - **What fixes it along the ridge**, to about ±30 m: the finish is the one flat, treeless meadow at the face's
+    foot (x −400 … −300, z ≈ −380; 4–14°, no canopy in the lidar), with a track leaving it to the west as in the
+    footage; the rib above it is the one place rock runs from the crest to the cliff band; and the cliff band lies
+    under both sides as it does in the footage. The other two readings tried (east gate at the gully, x ≈ 50, or
+    at x ≈ −250) put the finish in forest or the west side on a face half the height.
+- **Ground:** NRCan HRDEM mosaic, 1 m lidar flown August 2021, averaged to 2 m (§2).
+  - `montana` covers 1400 × 560 m plus a 60 m margin at 2 m; `montana-around` covers 2800 × 2400 m at 8 m.
+- **Frame:** the top is at UTM 11N E 424152, N 5644395, 200 m behind the crest's middle, bearing 345° — square to the
+  ridge. The face's own fall line swings from 329° (west) to 343° (east) (`MONTANA_FRAME`).
+- **Trees:** the survey is older than the venue, which I take to have been gladed since (unverified). The survey has 14,148 trees on and round the zone,
+  ~150 a hectare on the face (possibly an over-count: the tree finder is untested on ground this steep). 2,739 stand in the game: a tree stays only if no taller one is within 12 m (`glade`,
+  `scripts/import-scenery.ts`), widening to 24 m on the flats at the foot, below z −340 to −420 (`valley`; by eye). The 2026 footage shows the face about that open (scattered trees, open lanes), denser on the closed rib; which trees went is still a guess.
+- **Built on it:** the contest's log platforms, which the winter's snow settles on as pillows (a pallet on two
+  posts with a 2 m cap, platforms a few metres wide, cribbed shelves up to ~9 m; 1.5–3 m of drop each, in staggered
+  rows down both sides — sizes read off the preview flight, against the trees). No survey has them and the footage
+  doesn't place them one by one, so the 68 in the game are placed by rule on both sides of the rib and each is
+  checked by dropping the rider onto it (`pillows` in `scripts/build-montana.ts`). They are snow shapes only: the
+  timber under them isn't drawn.
+  - Four "nests", two each side of the rib, the first under the east gate: a small kicker, an 8 m gap and a deck
+    standing out of the slope (5 × 4.5 m, 1.9–2.3 m up at its near end, 3.9–4.4 m at the far one) to land on, press
+    across and drop off. The contest's are a pallet on two posts under a cap of snow, about 2 m across, below a
+    platform. The check rider lands on each at 8 and 9 m/s, and on three of them at 10 (`nests` in
+    `scripts/build-montana.ts`).
+- **Not in it:** the start gates' structures, the kickers, the banners, and the real platforms' own positions.
+- **Measured from the data** (`scripts/build-montana.ts`):
+
+  | Feature | Measured |
+  |---|---|
+  | West side (x −700 … −280) | 110–170 m of face at 35–46°; a cliff band 7–30 m high across it from x −470 east |
+  | The venue (x −470 … −70) | 215–230 m from the gates down to the meadow; the face mostly 38–50°; two narrow ways through the band that aren't a drop |
+  | Middle (x −280 … 300) | a headwall under the crest, up to 85 m of rock at 55–75°, broken once (gully at x ≈ 50, 45°) |
+  | East bowl (x 300 … 650), outside the venue | open bowl at 28–40°, its crest 100 m above the west side's, onto a bench |
+  | Ground steeper than 25° | 13.7% of it is past 45°; 4% is rock by the game's rule |
+
+### Marushka, north-east Tordrillo Mountains (Alaska) — the big-mountain face (`?park=marushka`)
+
+- **What it is:** a 1,355 m top at 61.8276° N, 151.9232° W with a ridge running north from it and ribbed faces
+  off both sides — spines, the wide rounded kind. Flown from the lodges either side of the range and ridden in
+  snowboard films; "Marushka" is the guides' name for it. No film, event or rider names are in the game.
+- **How it was found:** a guide's trip report (SnowBrains, April 2022) whose phone photos still carry GPS: two taken
+  on the mountain, a third at the lodge that checks them. `docs/plan.md` §15 has the search and the measurements.
+- **Ground:** the snow itself, not the rock under it — ArcticDEM's strip of 28 March 2017, a 2 m surface model made
+  from a pair of satellite photos taken that day (§2). `marushka` is 1820 × 2220 m at 2 m; `marushka-around`
+  3400 × 3900 m at 8 m.
+- **Frame:** the origin is at UTM 5N E 556080, N 6855450, below the west face's foot; bearing 60° (`MARUSHKA_FRAME`).
+  The zone crosses the mountain: the west and north-west faces climb to the ridge about 940 m down it, and the
+  north-east fan falls from there to the valley floor.
+- **Softened 3 m**, as the other grounds are, but here to take the survey's speckle off (smooth snow in shade gives
+  a photo pair little to match), not to lay snow on. No rock brought back on steep ground: that would be the speckle.
+- **The north-east fan departs from the survey on purpose:** softened 1 m, and its ribs made 1.5 times as tall
+  (`sharp` in `scripts/import-dem.ts`: what stands out of the ground's shape 20 m wide, times `relief`). Softening
+  less did almost nothing by itself — the 2 m survey is smooth — so the edges a satellite pair rounds off are put
+  back by hand. `relief: 1` is the fan as surveyed.
+- **Fins, drawn, and taller than life:** every rib on the fan that stands 1.5 m or more out of the face carries a
+  crest of snow along its own crest line (`sharp.fin`): 8 m high and 12 m through its foot, 53° sides, standing
+  6.5–7 m on the game's ground; its ends taper over 12 m. The survey, and a photo with a rider in it, put the
+  real ribs at 4–5 m from crest to trough (9–11 m the big ones) — the game's stand 13–15 m with their fins, by
+  choice. Not on ground over 42°.
+- **Its own rock line: 62–72°**, not the rule's 50–60°, **and no rock-sooner-on-ribs** (`rock` in
+  `scripts/build-marushka.ts`; `FieldConfig.rock`, with `scour: 0`). Coastal Alaskan snow holds on walls a
+  continental range sheds it from, and builds up on ribs where a dry range's are scoured: that is what a spine is.
+  Under the rule as it stands the fins' edges were rock, and slipping off a crest was a crash.
+- **Nothing on it:** no trees (it stands above them), no scenery file, nothing built. Lit as a late-March morning,
+  the sun in the east-south-east, so the fan's ribs throw shadows; the photos of the place are evening ones.
+- **Measured from the data** (`docs/plan.md` §15; lines in `scripts/build-marushka.ts`):
+
+  | | Measured |
+  |---|---|
+  | North-east fan | 680–700 m of fall in 1–1.2 km, 30–35° on average, 46–49° at the steepest |
+  | Its ribs, as surveyed | 4–5 m from crest to trough (9–11 m the big ones), one every 55–100 m; the same on 4 March 2017 |
+  | Its ribs, in the game | 6.5–8 m from crest to trough (12–17 m the big ones) before the fins, 13–15 m with them; 12 % of the fan over 50° (2 % as surveyed) |
+  | North-west side | 330 m of fall in 560 m onto a bench; a guide's account of a run there gives "1,000 ft at 40°" |
+  | Rock by the game's rule | a 63° step 100 m under where that party was set down; the bot's line starts 55 m along |
+
+- **The check rider** rides four lines top to bottom braked to 12–14 m/s: two down the fan's troughs, one down the
+  north-west side, and one down a fin's crest for its whole 490 m.
 
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)
 
@@ -83,6 +177,37 @@ year, so take the newest.
   stored ground is an approximation of the snow surface, not summer rock.
 - **Trees under 3 m** (`treeMin`) count as buried in snow and are left out.
 
+### Canada (NRCan HRDEM)
+
+Montana Bowl comes from Natural Resources Canada's HRDEM mosaic (CanElevation series): 1 m lidar terrain and
+surface models as cloud-optimised GeoTIFFs, catalogue at `datacube.services.geo.ca/stac/api` (collection
+`hrdem-mosaic-1m`). **Contains information licensed under the Open Government Licence – Canada.**
+
+- `scripts/hrdem-tiles.py` writes it as tiles shaped like swisstopo's, on UTM 11N (EPSG:2955), so the two import
+  scripts read them unchanged. It needs Python with rasterio; nothing in the game does.
+- The zone's tiles: `python3 scripts/hrdem-tiles.py <dir> 419 428 5639 5649 423 425 5644 5645`, then
+  `node scripts/import-dem.ts <dir> montana`, `node scripts/import-scenery.ts <dir> <dir> montana`, `npm run montana`.
+- The surface model is 1 m, not 0.5 m: it is resampled to 0.5 m where trees are found, so a crown is located to 1 m.
+
+### Alaska (ArcticDEM, and USGS 3DEP to look with)
+
+Marushka comes from ArcticDEM (Polar Geospatial Center): 2 m surface models of everything north of 60°, made from
+pairs of satellite photos, as single-day strips and as a mosaic of all dates. Catalogue at `stac.pgc.umn.edu/api/v1`
+(collections `arcticdem-strips-s2s041-2m`, `arcticdem-mosaics-v4.1-2m`). **DEMs provided by the Polar Geospatial
+Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685.**
+
+- A late-winter strip is the snow as it lay: what is ridden. The mosaic blends dates and is smoother; it only fills
+  the strip's holes (none on this zone).
+- `scripts/arcticdem-tiles.py` writes it as tiles shaped like swisstopo's, on UTM 5N (EPSG:32605). It needs Python
+  with rasterio; nothing in the game does.
+- The zone's tiles: `python3 scripts/arcticdem-tiles.py <dir> 554 559 6853 6858 2017-03-28`, then
+  `node scripts/import-dem.ts <dir> marushka`, `npm run marushka`.
+- Heights are above the ellipsoid and each strip has its own offset of a few metres; ground is stored relative to
+  its own top, so neither matters.
+- USGS 3DEP's elevation service (`elevation.nationalmap.gov/…/3DEPElevation/ImageServer/exportImage`, public
+  domain) has the bare ground at about 5 m. It was used to find the mountain and to check the strip against, not
+  imported: `docs/plan.md` §15 has how to read it without a library.
+
 ---
 
 ## 3. Physics
@@ -116,6 +241,9 @@ Rock shows by slope *and* shape. One rule serves the sim and the terrain mesh: w
 rock can't be ridden. The board on rock (`rock.bail`) is a crash; down on rock you slide off it
 and only get up on snow. Groomed piste never has rock.
 
+- **A ground can carry its own line** (`FieldConfig.rock`): those angles are a continental snowpack's. Marushka's is
+  62–72°, and with `scour: 0` its ribs are not read as scoured — coastal Alaskan snow sticks to far steeper walls
+  and builds on ribs, which is what a spine is (§1). Not cited: set so a rib's sides and a fin's edge stay snow.
 - **Open slopes** hold snow to about 45–55°. From 50 to 60° it sloughs frequently; above ~60° it sloughs
   continually and rock shows.
   - Avalanche Canada: loose avalanches at 50–60°, small slabs at 45–55°, constant small sloughs at 60–90°.
@@ -131,7 +259,7 @@ and only get up on snow. Groomed piste never has rock.
 - **In the game:** rock runs from `rock.from` 50° to `rock.to` 60°. The line moves up to `rock.hollowMax` 10° either way
   with hollowness read over `rock.hollowR` 12 m.
 - **Cliff shape:** snow fills only what it can hold, so on import the ground goes back to the survey's own 2 m
-  where the softened slope passes 50–60° (`rock` in `scripts/import-dem.ts`, Hochwang only). Cliffs keep their
+  where the softened slope passes 50–60° (`rock` in `scripts/import-dem.ts`, Hochwang and Montana Bowl). Cliffs keep their
   steps and buttresses; snow slopes stay smooth.
 - **Backdrop:** the far backdrop (`src/render/scenery.ts`) keeps 35–48°. Its 10–40 m grid flattens slopes, so the
   lower numbers make up for that.
