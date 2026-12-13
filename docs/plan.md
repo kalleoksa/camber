@@ -393,3 +393,15 @@ braking into kickers, scrubbing into rails at their design speed.
   m/s a 9° line delivers; small lips 0.9 / 1.2 / 1.6 m (doc 0.8 / 1.0 / 1.0) to clear the
   knuckle. Jump line ends at z −234; the lower hill is open.
 - Later: big air, halfpipe, cross-overs/side hits, atmosphere.
+
+## 15. An intro for every park (2026-12-13) — to do
+
+Every park gets an intro. Not started, nothing designed yet.
+
+Open before building:
+- What the intro is: a camera pass over the park's lines before the drop-in, a short text
+  (park name, what it is modelled on), or both.
+- CLAUDE.md allows no UI chrome beyond the trick name, the controls sheet and the editor.
+  A camera intro fits that; any on-screen text needs agreeing as a new exception first.
+- Data, not code (milestone 7): the intro belongs in each park's JSON, so a new park brings
+  its own. Parks today: flow, hochwang, laax, lines, ridge, talma-jumps, talma-reference.
