@@ -309,11 +309,14 @@ candidate — heights not measured yet.
     boxes and chamfered corners, white, three raised bands along the roof and four guyed masts on
     the outer two (photos; their place along it a guess). Its entrance building on the south side
     (OSM, 4 m), dark. The white membrane in the 2018 aerial (x 62–100) was temporary: not built.
-  - The sunken ramp to the hall's front door (the user's description; Yle photo, 2019): a 4 m
-    wide ramp down along the hall's south face from the plaza (z −146) to the car park (z −168.5),
-    the plaza's retaining wall on its west side falling with the plaza's face past the corner, a
-    dark handrail 0.9 m over it beside the wall, rideable. The door on the hall's south-west
-    chamfer, at ground level. Its width and length are guesses.
+  - The sunken ramp and the tunnel to the hall's front door (the user's account; the 2018 aerial,
+    Google's, Yle's photos): from the plaza's edge on the wide stairs' crest, by the hall's
+    south-west corner, 11 m down along the crest toward the car park, ~4.5 m wide, walled both
+    sides. The dark handrail runs down its deck side, square to the bank, from the tunnel deck's
+    corner to the bank's foot, and can be ridden. The tunnel deck: the plaza carried to the hall's
+    corner, its front facing the car park with the tunnel's dark mouth (to the front door). Door A
+    on the corner past it, at ground level. The wide stairs shortened to end at the ramp's head
+    (they really run on below it). Sizes: guesses.
   - The baseball field's stand (2018 aerial; photos: yellow seats, an orange railing on top),
     replacing the first build's school block, which stood where it is: two sections bending round
     the field (x 26–31 along z −135..−123, then x 3–25 along z −121..−101), 10.6 and 12 m deep,

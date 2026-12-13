@@ -165,13 +165,16 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     const log = ride(terrain, s, 3, () => {});
     expect(log.railMetres > 4.5, `onto ${what} at 6 m/s: ${log.railMetres.toFixed(1)} m on it (${log.modes.join('>')})`);
   }
-  // The handrail down the hall's front-door ramp, dropped onto from the plaza going down it.
+  // The handrail down the sunken ramp by the ice hall, dropped onto from the plaza going down it.
   {
-    const s = createRiderState({ position: { x: 78.85, y: 3.9, z: -150 }, heading: Math.PI });
-    s.velocity.z = -6;
-    s.velocity.y = -0.85;
+    const [ux, uz] = [0.358, -0.934]; // down the ramp
+    const [x, z] = [82.67 - 0.25 * 0.935 + 3 * ux, -174 - 0.25 * 0.356 + 3 * uz];
+    const s = createRiderState({ position: { x, y: 3.7, z }, heading: Math.atan2(ux, uz) });
+    s.velocity.x = 6 * ux;
+    s.velocity.z = 6 * uz;
+    s.velocity.y = -1.75;
     const log = ride(terrain, s, 3, () => {});
-    expect(log.railMetres > 8, `down the ramp's handrail at 6 m/s: ${log.railMetres.toFixed(1)} m on it (${log.modes.join('>')})`);
+    expect(log.railMetres > 5, `down the ramp's handrail at 6 m/s: ${log.railMetres.toFixed(1)} m on it (${log.modes.join('>')})`);
   }
 }
 
