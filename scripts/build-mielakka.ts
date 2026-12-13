@@ -1,8 +1,8 @@
 /**
  * Mielakka: `node scripts/build-mielakka.ts` writes parks/mielakka.json (?park=mielakka), Kouvola's
  * ski hill on its real ground — parks/ground/mielakka.json, the National Land Survey of Finland's
- * 2 m lidar model (scripts/nls-tiles.py, then scripts/import-dem.ts mielakka). Where every number
- * is from: docs/mielakka-reference.md.
+ * 2 m lidar model (scripts/nls-tiles.py, then scripts/import-dem.ts mielakka) — and its woods,
+ * parks/trees/mielakka.json. Where every number is from: docs/mielakka-reference.md.
  *
  * One zone holds the whole hill (scripts/swisstopo.ts, MIELAKKA_FRAME): x is metres east of the
  * top, and z runs north — the car park at z 0, the front side climbing from z −60 to the top at
@@ -10,14 +10,16 @@
  * zone's edges the rider rides on over parks/ground/mielakka-around.json. The three T-bars and the
  * children's carpet stand where OpenStreetMap draws them (parks/lifts/mielakka.json), solid.
  *
- * The ground is left as surveyed: nothing is graded or groomed. What is real and what is not:
- * - Real: the ground, the lifts' lines and pylons, and where each run goes (`runs`, OpenStreetMap's
- *   ways, ridden by the check bot with nothing on them).
- * - A guess: everything built. The north side has a Street line and a Snowpark; no photo or map
- *   of what stands on them was found, and the Street is rebuilt every winter anyway. Both are laid
- *   out here to rules (docs/park-flow-plan.md) on the ground's own shapes: a dead-level bench 25 m
- *   long across the whole north side at z −390 to −415 with a roll off its far edge, and a second
- *   roll at z −540 to −560.
+ * The ground is left as surveyed but for one groomed in-run. What is real and what is not:
+ * - Real: the ground, the lifts' lines and pylons, where each run goes (`runs`, OpenStreetMap's
+ *   ways, ridden by the check bot with nothing on them), the woods' edges, the buildings' places.
+ * - From the user's photos, clips and words (2005–2022): the north side is one big jump at its
+ *   west edge and then rails — blood-orange steel with a mesh skirt: a long down-flat-down onto
+ *   the bench, a flat-down tube lower down, a rainbow, an S. And kodan hänkkä, the stair rail
+ *   behind the restaurant. Where each stands is read off the pictures against the ground, good to
+ *   20–30 m on the slope; sizes are by eye against a rider.
+ * - A guess: the rails no picture shows (the Street's, and the lower ones), every tree inside
+ *   the woods' edges, and the buildings' heights.
  *
  * Every number is in MIELAKKA below.
  */
@@ -37,6 +39,7 @@ import { tick } from '../src/sim/rider.ts';
 import { createRiderState } from '../src/sim/state.ts';
 import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts';
 import { loadGround } from './load-ground.ts';
+import { plantTrees } from './osm-trees.ts';
 
 /** A feature on a line: between path points `at` and `at + 1`, `from` m past `at`, facing along that piece. */
 type Spot = { at: number; from: number; size: Size; kind?: Parameters<typeof redesign>[0]['kind']; speed?: [number, number]; inputs?: Record<string, number>; look?: RailConfig['look'] };
@@ -96,25 +99,40 @@ const MIELAKKA = {
     { name: 'Kilparinne', enter: SKATE, way: 343216644, cruise: 14, points: [[-45, -283], [-57, -282], [-75, -276], [-90, -261], [-97, -245], [-111, -240], [-133, -239], [-147, -232], [-158, -216], [-167, -195], [-184, -175], [-198, -160], [-204, -142], [-204, -131]] },
     { name: 'Vauhtirinne', enter: SKATE, way: 343216646, cruise: 14, points: [[-15, -260], [-13, -246], [-15, -227], [-21, -214], [-37, -203], [-60, -187], [-87, -170], [-114, -154]] },
   ] as RunDef[],
+  // The woods (scripts/osm-trees.ts): a spruce every 5.5 m inside OpenStreetMap's forest outlines,
+  // over the 2 m ground. The outlines' edges are the hill's real tree lines — the aerial shows
+  // the same ones, the island between the Street's foot and the T-bar included. The trees
+  // themselves are planted, not surveyed: 12–22 m, as the spruce round the north side look beside
+  // the T-bar's 7 m pylons. Kept `run` m off every run's drawn line, `lift` off a lift's, `line`
+  // off every line here and `building` off a building's corners.
+  trees: { planting: { seed: 1966, x: [-360, 360] as [number, number], z: [60, -760] as [number, number], spacing: 5.5, jitter: 2, height: [12, 22] as [number, number], clear: { run: 13, lift: 7 } }, line: 10, building: 4 },
   // The big jump's in-run, groomed: from the highest ground straight down the top's north-west
   // shoulder to the bench. The shoulder falls away west at 20–25° as surveyed; the aerial shows a
   // built snow ramp down it. Level across, the lumps averaged out along it.
   inRun: { points: [[-30, -311], [-31, -350], [-32, -394]] as [number, number][], halfWidth: 6, skirt: 8, smooth: 12 },
   // Kodan hänkkä, "the kota's handrail": the stair rail behind the main restaurant, a local spot
-  // (the user's night photo). A straight flight of about 22 steps up the 3.5 m bank behind the
-  // restaurant, one red handrail down its north side, the kota at its head.
+  // (the user's night photo, and two of it ridden in 2005–06). A straight flight of wooden steps
+  // down the 3.5 m bank behind the restaurant, the kota at its head, and one red handrail
+  // straight down its north side with a grey sheet under it.
   // OpenStreetMap has the flight (way 1182526150, 9.8 m, from −90, −81 up to −81, −85) and the
   // kota (way 155135194, a 5 m hut at −73.5, −90.5), and the survey has the bank. As drawn the
-  // kota stands square in the flight's line, 2 m to its north; in the photo it is to the right
+  // kota stands square in the flight's line, 2 m to its north; in the photos it is to the right
   // of the rail looking up, which is south. So the flight is set 5 m north of the drawn one,
   // along the bank, and the kota left where it is drawn: either is within how well a hand-traced
   // map places a hut.
   hankka: {
-    top: [-83.0, -89.6] as [number, number], // the flight's head
+    top: [-83.0, -89.6] as [number, number], // the drawn flight's head and foot, moved: they give the line
     bottom: [-92.0, -85.6] as [number, number],
-    width: 2, // m, the flight's
-    steps: 22, // counted from the photo, give or take two
-    rail: { side: 1, height: 0.5, speed: [5, 9] as [number, number] }, // m north of the flight's middle; m over the snow, which lies banked up to it in the photo
+    width: 2.4, // m, the flight's
+    // 22 steps, counted in the night photo (20 treads show beside the rail in the others), which
+    // at 0.16 m a riser is the survey's 3.5 m. 0.5 m a tread, as deep as the planks look: 11 m,
+    // a metre more than the map draws.
+    steps: 22,
+    run: 11,
+    // The rail: straight from head to foot, half a metre past the flight at each end, a metre
+    // over the snow at both — a handrail's height; the snow is banked part-way up it at the head
+    // in every photo. `side`: m north of the flight's middle. `sheet`: m, the grey sheet's height.
+    rail: { past: 0.5, height: 1, side: 1.2, sheet: 0.85, speed: [5, 9] as [number, number] },
     dropIn: 36, // m back up the flight's own line the run starts: on the knoll above the kota, 9 m over the rail's head
     out: 14, // m the line runs on past the rail's foot: the restaurant's wall is 20 m past it
     // The kota as three boxes, for want of a cone: a log wall, and a roof in two steps.
@@ -176,8 +194,8 @@ const MIELAKKA = {
         [14, -364],
         [14, -402], // the S starts here and sets a rider down 1.7 m to its right
         [15.7, -418],
-        [15.7, -558],
-        [4, -582], // over to x 4 for the last one: under x 14 the T-bar track's bank tilts the snow 5–10° from here down
+        [15.7, -522],
+        [4, -548], // over to x 4, left of the island of trees between the run's foot and the T-bar (x 13–28 from z −538 down)
         [4, -615],
       ],
       spots: [
@@ -185,11 +203,46 @@ const MIELAKKA = {
         { at: 3, from: 0, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 16, height: 0.6, box: 0, flatDown: 0, shape: 7, bend: 12 } }, // an S over the bench's edge
         { at: 4, from: 48, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 14, height: 0.6, box: 0, flatDown: 0, shape: 3, kink: 0.3 } }, // 48 m past the S: nearer, the bot was not back on its line (a bar catches 0.35 m either side)
         { at: 4, from: 88, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.7, box: 0, flatDown: 0 } },
-        { at: 6, from: 6, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
+        { at: 6, from: 40, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
       ],
     },
   ] as LineDef[],
 };
+
+/** Heading (rad, π = nose toward −Z) from one point toward another. */
+const facing = (from: [number, number], to: [number, number]): number => Math.PI - Math.atan2(to[0] - from[0], -(to[1] - from[1]));
+
+// Kodan hänkkä as a line: down the flight's own line from the knoll, the rail, and out.
+const H = MIELAKKA.hankka;
+const drawn = Math.hypot(H.bottom[0] - H.top[0], H.bottom[1] - H.top[1]);
+const hu: [number, number] = [(H.bottom[0] - H.top[0]) / drawn, (H.bottom[1] - H.top[1]) / drawn]; // down the flight
+const hn: [number, number] = [-hu[1], hu[0]]; // across it, toward the north (−Z)
+const flight = H.run;
+const head = (drawn - flight) / 2; // m down the drawn line the flight starts: centred on it
+/** A point `t` m down the flight from its head, `side` m north of its middle. */
+const onFlight = (t: number, side: number): [number, number] => [H.top[0] + hu[0] * (head + t) + hn[0] * side, H.top[1] + hu[1] * (head + t) + hn[1] * side];
+const onRail = (t: number): [number, number] => onFlight(t, H.rail.side);
+const railEnds: [[number, number], [number, number]] = [onRail(-H.rail.past), onRail(flight + H.rail.past)];
+const hankka: LineDef = {
+  name: 'kodan hänkkä',
+  cruise: H.rail.speed[1],
+  brake: true,
+  points: [onRail(-H.dropIn), railEnds[0], onRail(flight + H.out)],
+  spots: [], // its rail is not the kit's: built below
+};
+const defs: LineDef[] = [...MIELAKKA.lines, hankka];
+// The woods: OpenStreetMap's forest outlines planted (scripts/osm-trees.ts), off everything ridden
+// or standing. Written before the ground is loaded, which reads it back.
+const T = MIELAKKA.trees;
+const trees = plantTrees('mielakka', {
+  ...T.planting,
+  keepOff: [
+    ...defs.map((l) => ({ points: l.points, by: T.line })),
+    { points: MIELAKKA.inRun.points, by: T.line + MIELAKKA.inRun.halfWidth },
+    ...MIELAKKA.buildings.map((b) => ({ points: [[b.x, b.z], [b.x, b.z]] as [number, number][], by: Math.hypot(b.length, b.width) / 2 + T.building })),
+    { points: [[H.kota.x, H.kota.z], [H.kota.x, H.kota.z]], by: T.building + 3 },
+  ],
+});
 
 loadGround();
 const contact = createContact();
@@ -205,6 +258,7 @@ const field: FieldConfig = {
   trails: [MIELAKKA.inRun],
   dem: MIELAKKA.ground,
   around: MIELAKKA.around,
+  trees,
   lifts: MIELAKKA.lifts,
 };
 // The nominal grade, for anything that asks the ground for one: the north side's, top to foot.
@@ -216,8 +270,6 @@ field.pitch = Math.atan(drop / (MIELAKKA.top[1] - MIELAKKA.northFoot));
 const baked = buildField(field);
 
 const ground = { length: MIELAKKA.length, width: MIELAKKA.width, pitch: field.pitch, field };
-/** Heading (rad, π = nose toward −Z) from one point toward another. */
-const facing = (from: [number, number], to: [number, number]): number => Math.PI - Math.atan2(to[0] - from[0], -(to[1] - from[1]));
 const starts: Start[] = [MIELAKKA.starts.north, MIELAKKA.starts.jump, MIELAKKA.starts.front].map((s) => ({ name: s.name, spawn: { x: s.at[0], z: s.at[1], heading: facing(s.at, s.toward) } }));
 const spawn = starts[0]?.spawn ?? { x: 0, z: 0, heading: Math.PI };
 const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({
@@ -271,31 +323,25 @@ function build(l: LineDef): number[] {
 }
 const path = (pts: [number, number][]): [number, number, number][] => pts.map(([x, z]) => [x, z, 0]);
 
-// Kodan hänkkä as a line: down the flight's own line from the knoll, the rail, and out.
-const H = MIELAKKA.hankka;
-const flight = Math.hypot(H.bottom[0] - H.top[0], H.bottom[1] - H.top[1]);
-const hu: [number, number] = [(H.bottom[0] - H.top[0]) / flight, (H.bottom[1] - H.top[1]) / flight]; // down the flight
-const hn: [number, number] = [-hu[1], hu[0]]; // across it, toward the north (−Z)
-const onRail = (t: number): [number, number] => [H.top[0] + hu[0] * t + hn[0] * H.rail.side, H.top[1] + hu[1] * t + hn[1] * H.rail.side];
-const hankka: LineDef = {
-  name: 'kodan hänkkä',
-  cruise: H.rail.speed[1],
-  brake: true,
-  points: [onRail(-H.dropIn), onRail(0), onRail(flight + H.out)],
-  // The kit's rail that keeps one height over the snow all the way (shape 5): the bank's own fall is the rail's.
-  spots: [{ at: 1, from: 0, size: 'S', kind: 'rail', speed: H.rail.speed, inputs: { length: Math.round(flight * 10) / 10, height: H.rail.height, box: 0, flatDown: 0, shape: 5 }, look: HANDRAIL }],
-};
-const defs: LineDef[] = [...MIELAKKA.lines, hankka];
 starts.push({ name: 'Kodan hänkkä', spawn: { x: onRail(-H.dropIn)[0], z: onRail(-H.dropIn)[1], heading: facing(onRail(-H.dropIn), onRail(0)) } });
 // The built lines first, then the plain runs.
-const lines: LineSpec[] = [...defs.map((l) => ({ name: l.name, features: build(l), speed: [] as number[], path: path(l.points) })), ...MIELAKKA.runs.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
+/** The handrail: two points, so straight whatever the snow under it does; and the sheet under it, a face each side. */
+function buildHankka(): number[] {
+  const at = features.length;
+  const [[x0, z0], [x1, z1]] = railEnds;
+  features.push({ kind: 'rail', cfg: { points: [[x0, H.rail.height, z0], [x1, H.rail.height, z1]], look: HANDRAIL }, meta: { type: 'handrail', speed: H.rail.speed, group: at } });
+  const sheet = { x: x0, z: z0, yaw: Math.atan2(hu[0], -hu[1]), length: Math.hypot(x1 - x0, z1 - z0), height: H.rail.sheet, lean: 0, foot: 0.05, retaining: true, color: 0xb4b8bd };
+  for (const side of [1, -1] as const) features.push({ kind: 'panel', cfg: { ...sheet, side }, meta: { type: 'handrail sheet', group: at } });
+  return [at];
+}
+const lines: LineSpec[] = [...defs.map((l) => ({ name: l.name, features: l === hankka ? buildHankka() : build(l), speed: [] as number[], path: path(l.points) })), ...MIELAKKA.runs.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
 defs.forEach((l, li) => {
   const other = l.join ? lines[defs.findIndex((o) => o.name === l.join?.line)] : undefined;
   if (l.join && other) lines[li]?.features.push(...other.features.slice(l.join.from));
 });
 
 // What stands there and is not on a line: the flight's steps under the snow, the kota, the buildings.
-features.push({ kind: 'prop', cfg: { kind: 'stairs', x: H.top[0], z: H.top[1], yaw: Math.atan2(hu[0], -hu[1]), width: H.width, run: flight, steps: H.steps }, meta: { type: 'stairs' } });
+features.push({ kind: 'prop', cfg: { kind: 'stairs', x: onFlight(0, 0)[0], z: onFlight(0, 0)[1], yaw: Math.atan2(hu[0], -hu[1]), width: H.width, run: flight, steps: H.steps }, meta: { type: 'stairs' } });
 const box = (b: BlockConfig, type: string): void => void features.push({ kind: 'block', cfg: { ...b, ground: true, roof: SNOW }, meta: { type } }); // every roof under snow, as in the photos
 H.kota.tiers.forEach(([across, top], k) => box({ x: H.kota.x, z: H.kota.z, yaw: 0, length: across, width: across, height: top, ...(k > 0 ? { foot: H.kota.tiers[k - 1]?.[1] ?? 0 } : { color: WOOD }) }, 'kota'));
 for (const b of MIELAKKA.buildings) box({ x: b.x, z: b.z, yaw: b.yaw * RAD, length: b.length, width: b.width, height: b.height, color: b.color }, b.name);

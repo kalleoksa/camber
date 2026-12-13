@@ -14,8 +14,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { frame, LAAX_FRAME, MIELAKKA_FRAME } from './swisstopo.ts';
 
-/** A way read: its name here, and for a lift which kind it is (scripts/import-osm-lifts.ts). */
-type WayDef = string | { name: string; lift: string };
+/**
+ * A way read: its name here; for a lift, which kind it is (scripts/import-osm-lifts.ts); for
+ * woodland, `area` — 'forest' an outline trees stand inside, 'clearing' a hole in one
+ * (scripts/osm-trees.ts).
+ */
+type WayDef = string | { name: string; lift?: string; area?: 'forest' | 'clearing' };
+const FOREST: WayDef = { name: 'forest', area: 'forest' };
+const CLEARING: WayDef = { name: 'clearing', area: 'clearing' };
 type Site = { frame: { top: [number, number]; bearing: number }; grid: string; project: (lat: number, lon: number) => [number, number]; ways: Record<number, WayDef> };
 
 /** The ways read, by OpenStreetMap id. */
@@ -57,6 +63,14 @@ const SITES: Record<string, Site> = {
       343216651: { name: 'Lastenmaa', lift: 'carpet' },
       155135122: 'Suksivuokraamo (rental)',
       155135115: 'Lift station building',
+      155135092: 'Restaurant',
+      155135194: 'Kota',
+      1182526150: 'Steps to the kota',
+      // Every landuse=forest and natural=wood outline that reaches the 2 m ground, and the holes
+      // of the one that is a multipolygon (relation 7297349, outer way 40350850).
+      ...Object.fromEntries([40350832, 40350843, 40350850, 144883110, 144979643, 144979658, 147397090, 155135079, 155135100, 155135248, 155135258, 155135266, 155136387, 155145352, 155145353, 155146289, 164480395, 164480396, 184128319, 184128320, 223378713, 1274272664, 1274272665, 1275043516].map((id) => [id, FOREST])),
+      232527929: CLEARING,
+      232528090: CLEARING,
     },
   },
 };
@@ -143,7 +157,7 @@ const features = (await fetchWays())
     });
     const closed = points.length > 2 && points[0]?.[0] === points[points.length - 1]?.[0] && points[0]?.[1] === points[points.length - 1]?.[1];
     const def = WAYS[w.id];
-    return typeof def === 'object' ? { name: def.name, way: w.id, lift: def.lift, closed, points } : { name: def, way: w.id, closed, points };
+    return typeof def === 'object' ? { name: def.name, way: w.id, ...(def.lift ? { lift: def.lift } : {}), ...(def.area ? { area: def.area } : {}), closed, points } : { name: def, way: w.id, closed, points };
   });
 
 for (const f of features) {
