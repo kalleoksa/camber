@@ -352,7 +352,7 @@ export const params = {
   },
   // Built wallrides (docs/walls-plan.md, sim/states/walled.ts): faces ridden on the base.
   panel: {
-    gravityScale: 0.35, // fraction of gravity pulling down the face while ridden — the snow wall's number; tune toward 1 for momentum-only wallrides
+    gravityScale: 1.0, // fraction of gravity pulling down the face while ridden. 1: a wallride is carried on momentum, up and back down as a thrown ball goes (was 0.35, the snow wall's number: rides floated two to three times as long as a real one)
     friction: 1.5, // m/s² the face takes off (plywood under a waxed base), on top of air drag
     minSpeed: 6.0, // m/s along the face to get on it
     exitFraction: 0.6, // lets go below this × minSpeed

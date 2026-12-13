@@ -83,7 +83,7 @@ the panel here. Harder than that: a bail.
 
 **On the panel** — position held on the face (like a rail holds you on its line):
 - board up = panel normal; heading along the panel, the way you were travelling;
-- gravity × `panel.gravityScale` (today's `wall.gravityScale`, 0.35 — keep) pulling down the face;
+- gravity × `panel.gravityScale` pulling down the face (1.0 since 2026-12-14, from a concrete-wall reference: up about 4 m and back down in under 2 s; it started at `wall.gravityScale`'s 0.35);
 - speed bleeds at `panel.friction[material]` (wood slides, concrete grabs) plus air drag;
 - left stick: lean on and off the face — a balance like the rail's, softer (`panel.instability`),
   so a long wallride is a hold, not free;
