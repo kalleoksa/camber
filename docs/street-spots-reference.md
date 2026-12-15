@@ -479,13 +479,31 @@ pictures, are still to come from him. Nothing is built, and nothing below guesse
     steps the map draws (9 m each, at E 478798, N 6753400 and E 478834, N 6753463) and two
     short retaining walls by the pesäpallo stand. North of the fields: the ice hall
     (Uimahallintie 12), the swimming hall, a tennis hall.
-  - *Not known*: which of these is the spot — the grandstand's stairs and handrails, the open
-    stand, the bank — and every height. No picture of it ridden was found.
-  - *No survey yet*: the field is off sheet L4443D, 3.2 km west and 3.3 km north of its
-    corner. Its sheet is **L4444A**
-    (E 476–482 km, N 6750–6756 km), from the same place and under the same licence as L4443D
-    (`docs/mielakka-reference.md` §1); `scripts/nls-tiles.py` cuts it the same way. The map
-    extract used here is cached in `~/sites/camber-data/kuusankoski/osm/field.json`.
+  - *Surveyed* (NLS 2 m model, sheet L4444A, on a 2 m grid that rounds edges off):
+    - The track is level at **72.0 m**; the pesäpallo field at 71.6 m.
+    - **The bank between the two fields**: a crest at 75.1–75.5 m along the whole north-east
+      straight, 160 m of it, so **3.0–3.7 m over the track**, its face 30–37° (terracing reads
+      as a slope at this grid). Its far face drops 3.5–3.9 m to the pesäpallo field at 31–36°
+      along the north-west half; further south-east the crest widens into level ground.
+    - **Both drawn flights of steps go down that far face**: the one at E 478798, N 6753400
+      from 75.0 to 71.6 m, the one at E 478834, N 6753463 from 75.1 to 71.5 m — **3.4–3.6 m in
+      9.1 m of plan, about 21°**, some twenty steps each. Whether they have handrails is not
+      on the map.
+    - The two retaining walls stand where the same bank drops 3 m beside the pesäpallo
+      field's roofed stand.
+    - **The grandstand side**: the ground climbs from the track's 72.0 m to 76.8–76.9 m in
+      12–16 m, 24° at its steepest, and is level behind. Under a roof the model is filled in
+      from the ground round it, so this is the stand's footing, not its seating.
+    - **A wooded knob at the grandstand's west end**: top 89.8 m at E 478698, N 6753228,
+      **17.8 m over the track**. Its north face falls 13 m in 24 m of plan; its west and
+      south-west sides run out 60 m at 17°.
+  - *Not known*: which of these is the spot — the two stair flights, the grandstand's own
+    stairs and handrails, the terracing, the knob — and what any rail is made of. No picture of
+    it ridden was found.
+  - The sheet is in `~/sites/camber-data/kuusankoski/src/` (retrieved 12/2026 from the mirror
+    Mielakka's came from, `nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L44/L4444A.tif`),
+    km tiles 478–479 × 6752–6753 cut from it with `scripts/nls-tiles.py` in `tiles/` beside
+    it, and the map extract in `osm/field.json`.
 
 Sources for the two: City of Kouvola, Urheilupuisto page
 (kouvola.fi/asuminen-ja-ymparisto/puistot-ja-viheralueet/puistot/urheilupuisto/); City of
@@ -493,7 +511,8 @@ Kouvola map service (`kouvola.asiointi.fi/TeklaOGCWeb/WMS.ashx`, layers `Orto_ko
 `Ilmakuva 2018 Kouvola`, `Opaskartta`), looked at, not copied; © OpenStreetMap contributors,
 ODbL (ways 135511605 the ice hall, 147397082 the pool, 607893879 the skatepark; 343018304
 Kuusankoski's park, 162559205 the track, 162559363 the grandstand roof, 162559439 the
-pesäpallo field); National Land Survey of Finland, Elevation model 2 m, sheet L4443D, CC BY 4.0.
+pesäpallo field, 162559456 and 162559409 the steps); National Land Survey of Finland,
+Elevation model 2 m, sheets L4443D and L4444A, CC BY 4.0.
 
 ### Others worth a look
 - **Minnesota State Capitol, St. Paul** — Heavy Metal's home: rails, stairs and ledges on the
