@@ -27,13 +27,17 @@
  *   itself, where it stands. Heights are guesses, and all are drawn as the game's one conifer —
  *   most of the single ones are broadleaved on the map.
  * - From the pictures: the shrubs along the car park's kerb and beside the kinky stairs.
+ * - Also the map's: the fences (a top rail over solid mesh, open at the gates it marks), the
+ *   floodlight masts and the flagpoles (parks/lifts/kuusankoski.json, each a pole on its own), and the stands' outlines — bench rows
+ *   on the bank between the fields and under the grandstand's roof, stepped rows for the two
+ *   bleachers by the pesäpallo field. Every height and row count among them is a guess.
  * - Left out: the kiosk that stands 3.5 m from the south flight's head today, square in the
  *   rail's line (a run-in cannot pass it: whether it was there is a question for the user); the
  *   bench stand along the track, and the rails "between the fields" the user has not yet placed.
  *
  * Every number is in SPOT below.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { TICK_DT } from '../src/core/loop.ts';
 import { neutralInput } from '../src/input/snapshot.ts';
 import { toSlopeConfig, type FeatureSpec, type Layout, type Start } from '../src/park/layout.ts';
@@ -83,6 +87,9 @@ const DARK = { size: 0.045, color: 0x34383d, posts: 1.6 };
 const SPOT = {
   ground: { name: 'kuusankoski', checksum: '606e8a3bfd88b906' }, // parks/ground/kuusankoski.json; the import prints the checksum
   around: { name: 'kuusankoski-around', checksum: 'fde00d4f11db2870' },
+  // parks/lifts/kuusankoski.json: no lifts — the floodlight masts and flagpoles the map marks, each
+  // a pole on its own, solid (scripts/import-osm-lifts.ts kuusankoski prints the checksum).
+  poles: { name: 'kuusankoski', checksum: '1d17b65458316ceb' },
   length: 560, // m, south to north: the track's south end to the car park behind the halls
   width: 280,
   cell: 0.5, // m between heightfield nodes: a landing is 2.5 m
@@ -132,7 +139,7 @@ const SPOT = {
       ride: 0,
       height: 0.9,
       look: WHITE,
-      tow: { back: 18, past: 22, speed: 5.5, ridden: 5 },
+      tow: { back: 16, past: 22, speed: 5.5, ridden: 5 }, // 16 m: the row of flagpoles stands 20 m back
     },
     {
       // The east flight, going down west-south-west: the white rail down its north side 8.3 m
@@ -161,10 +168,50 @@ const SPOT = {
     { name: 'ice hall', way: 162559228, x: 8.7, z: -354.8, yaw: 30, length: 37.3, width: 71.9, height: 10, color: 0xb7b5ae },
     { name: 'tennis hall', way: 162559371, x: -114.2, z: -226.4, yaw: 29, length: 37.7, width: 42.4, height: 9, color: 0xd6d8da },
     { name: 'store', way: 162559210, x: -43.3, z: -380.1, yaw: 121, length: 15.5, width: 7.6, height: 3.5, color: 0x8a8c8e },
-    { name: 'grandstand', way: 162559363, x: -8.1, z: -75.8, yaw: 120, length: 93.1, width: 15.7, height: 8, color: 0x8e9094 }, // a covered stand, drawn as a box
     { name: 'pesäpallo stand', way: 162559381, x: -20.4, z: -216.9, yaw: 119.5, length: 46.2, width: 9.2, height: 4, color: 0x4a4d52 },
   ],
   roof: 0xf1f4f8, // snow on every roof
+  // The covered grandstand along the track's south-west straight, on the rectangle round its
+  // roof's outline (way 162559363, tagged 8 m): a back wall, a roof over it (drawn, not solid),
+  // and bench rows on the surveyed slope under it, which climbs 4.8 m from the track. No end
+  // walls: a wall down a slope stands skewed. Wall height, the roof's pitch and the rows are guesses.
+  grandstand: { x: -8.1, z: -75.8, yaw: 120, length: 93.1, width: 15.7, wall: 5.5, thick: 0.5, color: 0x8e9094, roof: { base: 7.4, rise: 1.2, overhang: 0.6 }, rows: 9, first: 1.2, between: 1.5 },
+  // A bench: a plank a row, a box rail `width` across, `height` m over the ground under it,
+  // a vertex every `span` m so it follows the bank.
+  bench: { height: 0.45, width: 0.3, span: 8, color: 0x8f6a45 },
+  // The stand between the fields (way 784811515): its front edge from `west` to `east`, 84 m
+  // along the bank's track side; `parts` of it, m along the front, each `rows` deep at
+  // `between` m a row from `first` m behind the front (the outline is 2.5 m deep west of the
+  // aisle and 5.3 m east of it). `railing`: the post-and-rail line the aerial shows along its
+  // front, `ahead` m before it: `height` a guess.
+  stand: {
+    west: [-9.4, -197.5] as [number, number],
+    east: [63.2, -156] as [number, number],
+    first: 0.5,
+    between: 1.3,
+    parts: [
+      { from: 0, to: 28.5, rows: 2 },
+      { from: 32, to: 83.8, rows: 4 },
+    ],
+    railing: { ahead: 0.8, height: 1, look: { size: 0.05, color: 0x8f9499, posts: 2 } },
+  },
+  // Free-standing bleachers on the pesäpallo field's apron (ways 784811517 and 784811518), each
+  // on its outline's rectangle: `front` the middle of the long side toward the field, `back` the
+  // middle of the other. Stepped rows, a bench on each. Tread and riser are guesses.
+  bleachers: {
+    tread: 0.85,
+    riser: 0.35,
+    color: 0xa8a59d,
+    at: [
+      { front: [30.4, -229.5], back: [33, -225.1], long: 12.3 },
+      { front: [40.5, -246.7], back: [47.05, -246.55], long: 11.9 },
+    ] as { front: [number, number]; back: [number, number]; long: number }[],
+  },
+  // The fences the map draws: a top rail at `height` (a guess) with mesh under it, solid from
+  // both sides (two hidden faces, `under` m short of the rail so a board on the rail is not in
+  // the fence). Laid in pieces of `piece` m so it follows the ground. Open `gate` m either side
+  // of a gate the map marks, within `clear` m of a flight's line, and inside a building.
+  fence: { height: 1.5, under: 0.2, piece: 6, gate: 1.8, clear: 3, look: { size: 0.05, color: 0x8f9499, posts: 3, fence: true } },
   // What grows there. The edges and the single trees' places are the map's; heights are by eye
   // from the street-level picture (tall pines behind the halls) and nothing else.
   trees: {
@@ -281,6 +328,7 @@ const field: FieldConfig = {
   dem: SPOT.ground,
   around: SPOT.around,
   trees: { name: treesFile.name, checksum: treesFile.checksum },
+  lifts: SPOT.poles,
 };
 const plain = createSlope({ length: SPOT.length, width: SPOT.width, pitch: 0, field }, buildField(field));
 
@@ -354,6 +402,142 @@ SPOT.flights.forEach((f, fi) => {
 });
 
 for (const b of SPOT.buildings) features.push({ kind: 'block', cfg: { x: b.x, z: b.z, yaw: b.yaw * RAD, length: b.length, width: b.width, height: b.height, ground: true, color: b.color, roof: SPOT.roof }, meta: { type: b.name } });
+
+/** A bench from `a` to `b`: a box rail over the ground, a vertex every `span` m. */
+function bench(a: [number, number], b: [number, number], group: number, type = 'bench'): void {
+  const B = SPOT.bench;
+  const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / B.span));
+  const points = Array.from({ length: n + 1 }, (_, i): [number, number, number] => [a[0] + ((b[0] - a[0]) * i) / n, B.height, a[1] + ((b[1] - a[1]) * i) / n]);
+  features.push({ kind: 'rail', cfg: { points, width: B.width, ground: true, look: { color: B.color, coping: true } }, meta: { type, group } });
+}
+
+// The grandstand: walls, roof, rows.
+{
+  const G = SPOT.grandstand;
+  const group = 20;
+  const yaw = G.yaw * RAD;
+  const a: [number, number] = [Math.sin(yaw), -Math.cos(yaw)]; // along it
+  const c: [number, number] = [Math.cos(yaw), Math.sin(yaw)]; // across it, toward its back (the track is the other way)
+  const at = (along: number, across: number): [number, number] => [G.x + a[0] * along + c[0] * across, G.z + a[1] * along + c[1] * across];
+  const wall = (x: number, z: number, length: number, width: number): void => void features.push({ kind: 'block', cfg: { x, z, yaw, length, width, height: G.wall, ground: true, color: G.color, roof: SPOT.roof }, meta: { type: 'grandstand wall', group } });
+  wall(...at(0, G.width / 2 - G.thick / 2), G.length, G.thick);
+  // The roof's axis points at its low end: the back.
+  features.push({ kind: 'prop', cfg: { kind: 'shedRoof', x: G.x, z: G.z, yaw: Math.atan2(c[0], -c[1]), length: G.width, width: G.length, ...G.roof }, meta: { type: 'grandstand roof', group } });
+  for (let k = 0; k < G.rows; k++) {
+    const across = -G.width / 2 + G.first + k * G.between;
+    bench(at(-G.length / 2 + 1.5, across), at(G.length / 2 - 1.5, across), group);
+  }
+}
+
+// The stand between the fields: bench rows up the bank from its front edge, and the railing before it.
+{
+  const S = SPOT.stand;
+  const group = 21;
+  const len = Math.hypot(S.east[0] - S.west[0], S.east[1] - S.west[1]);
+  const u: [number, number] = [(S.east[0] - S.west[0]) / len, (S.east[1] - S.west[1]) / len];
+  const up: [number, number] = [u[1], -u[0]]; // up the bank, away from the track
+  const at = (along: number, back: number): [number, number] => [S.west[0] + u[0] * along + up[0] * back, S.west[1] + u[1] * along + up[1] * back];
+  for (const part of S.parts) {
+    for (let k = 0; k < part.rows; k++) bench(at(part.from, S.first + k * S.between), at(part.to, S.first + k * S.between), group);
+    const n = Math.max(1, Math.round((part.to - part.from) / SPOT.bench.span));
+    const points = Array.from({ length: n + 1 }, (_, i): [number, number, number] => {
+      const [x, z] = at(part.from + ((part.to - part.from) * i) / n, -S.railing.ahead);
+      return [x, S.railing.height, z];
+    });
+    features.push({ kind: 'rail', cfg: { points, ground: true, look: S.railing.look }, meta: { type: 'stand railing', group } });
+  }
+}
+
+// The bleachers: rows stepping up from the front, each a block from its edge to the back,
+// only its riser a face (`foot`), ridden on from behind (`retaining`); a bench on every row.
+SPOT.bleachers.at.forEach((b, bi) => {
+  const B = SPOT.bleachers;
+  const group = 22 + bi;
+  const depth = Math.hypot(b.back[0] - b.front[0], b.back[1] - b.front[1]);
+  const d: [number, number] = [(b.back[0] - b.front[0]) / depth, (b.back[1] - b.front[1]) / depth]; // front to back
+  const yaw = Math.atan2(d[0], -d[1]);
+  const rows = Math.max(1, Math.round(depth / B.tread));
+  for (let k = 0; k < rows; k++) {
+    const from = (k * depth) / rows;
+    const mid = (from + depth) / 2;
+    features.push({
+      kind: 'block',
+      cfg: { x: b.front[0] + d[0] * mid, z: b.front[1] + d[1] * mid, yaw, length: depth - from, width: b.long, height: (k + 1) * B.riser, ...(k > 0 ? { foot: k * B.riser } : {}), ground: true, retaining: true, color: B.color, roof: SPOT.roof },
+      meta: { type: 'bleacher row', group },
+    });
+    const [ex, ez] = [b.front[0] + d[0] * (from + 0.2), b.front[1] + d[1] * (from + 0.2)];
+    const h = b.long / 2 - 0.3;
+    const y = (k + 1) * B.riser + 0.03;
+    // Across the rows is (cos yaw, sin yaw).
+    features.push({ kind: 'rail', cfg: { points: [[ex - Math.cos(yaw) * h, y, ez - Math.sin(yaw) * h], [ex + Math.cos(yaw) * h, y, ez + Math.sin(yaw) * h]], width: SPOT.bench.width, ground: true, look: { color: SPOT.bench.color, coping: true } }, meta: { type: 'bench', group } });
+  }
+});
+
+// What the map marks one by one, and its fences (parks/reference/kuusankoski.json).
+type MapRef = { features: { name: string; way: number; closed: boolean; points: [number, number][] }[]; masts?: [number, number][]; flagpoles?: [number, number][]; gates?: [number, number][] };
+const map = JSON.parse(readFileSync(new URL('../parks/reference/kuusankoski.json', import.meta.url), 'utf8')) as MapRef;
+const inZone = (x: number, z: number, margin: number): boolean => Math.abs(x) < SPOT.width / 2 - margin && z < -margin && z > -SPOT.length + margin;
+const inBuilding = (x: number, z: number, margin: number): boolean =>
+  SPOT.buildings.some((b) => {
+    const [bx, bz] = [x - b.x, z - b.z];
+    const yaw = b.yaw * RAD;
+    return Math.abs(bx * Math.sin(yaw) - bz * Math.cos(yaw)) < b.length / 2 + margin && Math.abs(bx * Math.cos(yaw) + bz * Math.sin(yaw)) < b.width / 2 + margin;
+  });
+{
+  const X = SPOT.fence;
+  // Each flight's line, from its start to its winch: a fence stops short of it.
+  const lines = ridden.map((r) => [r.at(-r.f.tow.back - 2), r.at(r.length + r.f.tow.past + 2)] as const);
+  const offLine = (x: number, z: number): number =>
+    Math.min(
+      ...lines.map(([a, b]) => {
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)));
+        return Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]));
+      }),
+    );
+  let pieces = 0;
+  let metres = 0;
+  map.features
+    .filter((f) => f.name === 'Fence')
+    .forEach((f, fi) => {
+      const group = 30 + fi;
+      // The way in pieces; a run of kept pieces is one rail.
+      let run: [number, number][] = [];
+      const close = (): void => {
+        if (run.length > 1) features.push({ kind: 'rail', cfg: { points: run.map(([x, z]): [number, number, number] => [x, X.height, z]), ground: true, look: X.look }, meta: { type: 'fence', group } });
+        run = [];
+      };
+      for (let i = 0; i + 1 < f.points.length; i++) {
+        const [a, b] = [f.points[i] ?? [0, 0], f.points[i + 1] ?? [0, 0]];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const n = Math.max(1, Math.ceil(len / X.piece));
+        for (let k = 0; k < n; k++) {
+          const p: [number, number] = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+          const q: [number, number] = [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n];
+          const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+          const open = !inZone(mx, mz, 3) || inBuilding(mx, mz, 0.3) || offLine(mx, mz) < X.clear || (map.gates ?? []).some(([gx, gz]) => Math.hypot(gx - mx, gz - mz) < X.gate);
+          if (open) {
+            close();
+            continue;
+          }
+          if (run.length === 0) run.push(p);
+          run.push(q);
+          const yaw = Math.atan2(q[0] - p[0], -(q[1] - p[1]));
+          const face = { x: p[0], z: p[1], yaw, length: len / n, height: X.height - X.under, lean: 0, foot: 0, retaining: true, hidden: true };
+          features.push({ kind: 'panel', cfg: { ...face, side: 1 }, meta: { type: 'fence', group } }, { kind: 'panel', cfg: { ...face, side: -1 }, meta: { type: 'fence', group } });
+          pieces++;
+          metres += len / n;
+        }
+        // A corner ends a rail: each straight is its own.
+        if (run.length > 1) {
+          const last = run[run.length - 1];
+          close();
+          if (last) run = [last];
+        }
+      }
+      close();
+    });
+  console.log(`fences: ${metres.toFixed(0)} m in ${pieces} pieces`);
+}
 
 const first = starts[0];
 if (!first) throw new Error('no starts');

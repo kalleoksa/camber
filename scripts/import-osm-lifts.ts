@@ -50,10 +50,23 @@ const POLES: Record<string, Row[]> = {
   ],
 };
 
+/**
+ * What stands alone on a post where the map marks it as a node (parks/reference/<site>.json's
+ * `masts` and `flagpoles`, scripts/import-osm.ts): each a "lift" of one point, so nothing is
+ * strung from it. Heights are guesses — a field's floodlight mast, a flagpole. A mast is a pole
+ * with a lit head (`lamp`); a flagpole has no head, so it is drawn as its own "station", a slim box.
+ */
+const SINGLE: Record<string, Record<string, LiftKind>> = {
+  kuusankoski: {
+    masts: { pylonHeight: 26, pylonRadius: 0.3, gauge: 1.6, station: [0.6, 0.6, 26], lamp: 2.6 },
+    flagpoles: { pylonHeight: 9, pylonRadius: 0.07, gauge: 0, station: [0.14, 0.14, 9] },
+  },
+};
+
 const NAME = process.argv[2];
 if (!NAME) throw new Error('usage: node scripts/import-osm-lifts.ts <site>');
 type Feature = { name: string; way: number; lift?: string; points: [number, number][] };
-const ref = JSON.parse(readFileSync(new URL(`../parks/reference/${NAME}.json`, import.meta.url), 'utf8')) as { frame: string; features: Feature[] };
+const ref = JSON.parse(readFileSync(new URL(`../parks/reference/${NAME}.json`, import.meta.url), 'utf8')) as { frame: string; features: Feature[] } & Record<string, [number, number][] | undefined>;
 const dem = JSON.parse(readFileSync(new URL(`../parks/ground/${NAME}.json`, import.meta.url), 'utf8')) as DemFile;
 addDem(dem);
 const ground = demField(dem);
@@ -98,8 +111,17 @@ for (const row of poles) {
 }
 if (poles.length) console.log(`lights: ${count} poles in ${poles.length} rows`);
 
-const body = { kinds: poles.length ? { ...KINDS, lights: LIGHTS } : KINDS, lifts };
-const file: LiftFile = { name: NAME, source: `© OpenStreetMap contributors, ODbL (ways ${ref.features.filter((f) => f.lift).map((f) => f.way).join(', ')}), on parks/ground/${NAME}.json${poles.length ? '; light poles set by eye, not mapped' : ''}; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: liftsChecksum(body) };
+// The single ones: those the 2 m ground reaches.
+const single = SINGLE[NAME] ?? {};
+for (const kind of Object.keys(single)) {
+  const at = (ref[kind] ?? []).filter(([x, z]) => x > dem.x0 + 2 && x < dem.x0 + (dem.cols - 1) * dem.cell - 2 && z < dem.z0 - 2 && z > dem.z0 - (dem.rows - 1) * dem.cell + 2);
+  at.forEach(([x, z], i) => lifts.push({ name: `${kind} ${i + 1}`, kind, points: [[x, z, Math.round(sampleField(ground, x, z, fs).h * 100) / 100]] }));
+  console.log(`${kind}: ${at.length}`);
+}
+
+const body = { kinds: { ...KINDS, ...(poles.length ? { lights: LIGHTS } : {}), ...single }, lifts };
+const ways = ref.features.filter((f) => f.lift).map((f) => f.way);
+const file: LiftFile = { name: NAME, source: `© OpenStreetMap contributors, ODbL (${ways.length ? `ways ${ways.join(', ')}` : 'nodes'}), on parks/ground/${NAME}.json${poles.length ? '; light poles set by eye, not mapped' : ''}${Object.keys(single).length ? '; masts and flagpoles where the map marks them, heights guessed' : ''}; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: liftsChecksum(body) };
 mkdirSync(new URL('../parks/lifts/', import.meta.url), { recursive: true });
 writeFileSync(new URL(`../parks/lifts/${NAME}.json`, import.meta.url), JSON.stringify(file) + '\n');
 console.log(`${NAME}: ${lifts.length} lifts, checksum ${file.checksum}`);

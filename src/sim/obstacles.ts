@@ -83,11 +83,12 @@ export function placeObstacles(
           items.push({ shape: POST, x: p.x, z: p.z, h: kind.pylonHeight, a: kind.pylonRadius, b: 0, ux: 1, uz: 0 });
           return;
         }
-        // A station lies along its line, toward the next point in.
+        // A station lies along its line, toward the next point in. One point alone (a mast, a
+        // flagpole: no line) lies along +X: a box needs an axis, and (0, 0) is none.
         const q = points[i === 0 ? 1 : i - 1] ?? p;
-        const len = Math.sqrt((q.x - p.x) ** 2 + (q.z - p.z) ** 2) || 1;
+        const len = Math.sqrt((q.x - p.x) ** 2 + (q.z - p.z) ** 2);
         const [sl, sw, sh] = kind.station;
-        items.push({ shape: BOX, x: p.x, z: p.z, h: sh, a: sl / 2, b: sw / 2, ux: (q.x - p.x) / len, uz: (q.z - p.z) / len });
+        items.push({ shape: BOX, x: p.x, z: p.z, h: sh, a: sl / 2, b: sw / 2, ux: len > 0 ? (q.x - p.x) / len : 1, uz: len > 0 ? (q.z - p.z) / len : 0 });
       });
     }
   }

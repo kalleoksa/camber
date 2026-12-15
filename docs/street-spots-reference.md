@@ -552,7 +552,7 @@ said of them guesses at a line.
       down; towed at 20 km/h from 18 m back.
     - The ground under each flight is shaped to it — level at head and foot, one grade a
       flight — and the steps drawn on it; the halls, the grandstand and the pesäpallo stand
-      are plain boxes on OpenStreetMap's outlines.
+      were plain boxes on OpenStreetMap's outlines at first (the halls still are).
     - *Guesses in it*: every rail 0.9 m over its steps and a 5 cm tube; the kinky rail's
       split into two equal flights and a landing; step counts (12 + 12, 18, 19); a 0.35 m
       snow kicker before each ridden rail; every building's height and colour.
@@ -569,11 +569,25 @@ said of them guesses at a line.
         east side of the kinky stairs, set from the aerial and Kalle's street-level picture.
       Every height is a guess. All are drawn as the game's one conifer, though 90 of the 103
       single trees are broadleaved on the map and the shrubs are leafless bushes in the picture.
-    - *On the map and not yet used* (`parks/reference/kuusankoski.json`,
-      `node scripts/import-osm.ts kuusankoski`): five bleacher outlines (the grandstand's,
-      the stand between the fields, three round the pesäpallo field), seven fences, eight
-      floodlight masts and seven flagpoles, the low plantings on the banks (tagged 0.3 m:
-      under the snow), the pitches and the tennis courts.
+    - *What stands there, from the map* (added the same day; `parks/reference/kuusankoski.json`,
+      `node scripts/import-osm.ts kuusankoski`), all solid but the grandstand's roof:
+      - **Fences**: 1,170 m of the seven the map draws, a top rail over mesh, open at each of
+        the gates the map marks — one of them is where the east stairs' run-in crosses the
+        fence, 8 m before the rail — and where a flight's line passes. 1.5 m tall: a guess.
+      - **Floodlight masts** (8) and **flagpoles** (7, the row behind the stand between the
+        fields), where the map marks them (`parks/lifts/kuusankoski.json`,
+        `node scripts/import-osm-lifts.ts kuusankoski`). 26 m and 9 m: guesses.
+      - **The stand between the fields** (way 784811515): bench rows on the bank's track
+        side, two west of the aisle and four east of it over 84 m, and the post-and-rail line
+        the aerial shows along its front. Row spacing and the railing's 1 m are guesses.
+      - **Two bleachers** on the pesäpallo field's apron (ways 784811517, 784811518): six and
+        eight stepped rows, a bench on each. Tread and riser are guesses.
+      - **The grandstand** (way 162559363): a back wall, a roof over it and nine bench rows on
+        the slope under it, in place of the box it was first. Its roof is drawn, not solid,
+        and it has no end walls.
+      - *Still not used*: the bleachers under the pesäpallo stand's roof (that stand is still
+        a box), the low plantings on the banks (tagged 0.3 m: under the snow), the pitches and
+        the tennis courts.
     - *The check* (the build's own, under the rail model the player rides): a bot towed down
       each rail's line pops, turns the board across and comes down on the rail in a
       boardslide, over ten places to let the pop go. The kinky rail is caught at all ten and

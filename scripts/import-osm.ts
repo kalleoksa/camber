@@ -7,7 +7,8 @@
  * as a table. Mielakka's are its runs, its lifts and its buildings (docs/mielakka-reference.md);
  * scripts/import-osm-lifts.ts makes parks/lifts/mielakka.json from the lifts among them.
  * Kuusankoski's are its woods and scrub, its fields and stands, and every tree the map marks by
- * itself (`trees`: the nodes tagged natural=tree inside a box, not ways).
+ * itself, with its floodlight masts, flagpoles and fence gates (`trees`, `masts`, `flagpoles`,
+ * `gates`: nodes inside a box, not ways).
  * Run it again to see whether the map has moved.
  *
  * © OpenStreetMap contributors, ODbL. Fetched from an Overpass API mirror, or from
@@ -25,7 +26,7 @@ type WayDef = string | { name: string; lift?: string; area?: 'forest' | 'scrub' 
 const FOREST: WayDef = { name: 'forest', area: 'forest' };
 const SCRUB: WayDef = { name: 'scrub', area: 'scrub' };
 const CLEARING: WayDef = { name: 'clearing', area: 'clearing' };
-// `trees`: a box (south, west, north, east, °) whose single mapped trees are read too.
+// `trees`: a box (south, west, north, east, °) whose single mapped trees, masts, flagpoles and gates are read too.
 type Site = { frame: { top: [number, number]; bearing: number }; grid: string; project: (lat: number, lon: number) => [number, number]; ways: Record<number, WayDef>; trees?: [number, number, number, number] };
 
 /** The ways read, by OpenStreetMap id. */
@@ -183,41 +184,53 @@ for (const f of features) {
   console.log(`${String(f.name).padEnd(32)} x ${Math.min(...xs).toFixed(0)}..${Math.max(...xs).toFixed(0)}  z ${Math.max(...zs).toFixed(0)}..${Math.min(...zs).toFixed(0)}  (${f.points.length} points${f.closed ? ', closed' : ''})`);
 }
 
-/** Every node tagged natural=tree inside a box: from an Overpass mirror, or OpenStreetMap's own map call. */
-async function fetchTrees([s, w, n, e]: [number, number, number, number]): Promise<{ lat: number; lon: number }[]> {
-  type Node = { type: string; lat: number; lon: number; tags?: Record<string, string> };
-  const query = `[out:json][timeout:50];node[natural=tree](${s},${w},${n},${e});out;`;
+/**
+ * The single things the map marks as nodes inside a box: trees, floodlight masts, flagpoles and
+ * the gates in fences. From an Overpass mirror, or OpenStreetMap's own map call.
+ */
+const NODES: Record<string, [string, string]> = { trees: ['natural', 'tree'], masts: ['man_made', 'mast'], flagpoles: ['man_made', 'flagpole'], gates: ['barrier', 'gate'] };
+type Node = { type: string; lat: number; lon: number; tags?: Record<string, string> };
+async function fetchNodes([s, w, n, e]: [number, number, number, number]): Promise<Node[]> {
+  const wanted = (el: Node): boolean => el.type === 'node' && Object.values(NODES).some(([k, v]) => el.tags?.[k] === v);
+  const query = `[out:json][timeout:50];(${Object.values(NODES).map(([k, v]) => `node[${k}=${v}](${s},${w},${n},${e});`).join('')});out;`;
   for (const url of MIRRORS) {
     try {
       const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }), headers: { 'User-Agent': 'osm-outline-import/1.0' } });
       if (!res.ok) continue;
       const json = (await res.json()) as { elements?: Node[] };
-      if (json.elements) return json.elements;
+      if (json.elements) return json.elements.filter(wanted);
     } catch {
       // try the next mirror
     }
   }
   const res = await fetch(`https://api.openstreetmap.org/api/0.6/map.json?bbox=${w},${s},${e},${n}`, { headers: { 'User-Agent': 'osm-outline-import/1.0' } });
-  if (!res.ok) throw new Error(`trees: no Overpass mirror answered, and OpenStreetMap's map call says ${res.status}`);
-  return (((await res.json()) as { elements?: Node[] }).elements ?? []).filter((el) => el.type === 'node' && el.tags?.natural === 'tree');
+  if (!res.ok) throw new Error(`nodes: no Overpass mirror answered, and OpenStreetMap's map call says ${res.status}`);
+  return (((await res.json()) as { elements?: Node[] }).elements ?? []).filter(wanted);
 }
-// Sorted, so the file is the same whichever source answered.
-const trees = SITE.trees
-  ? (await fetchTrees(SITE.trees))
-      .map((t): [number, number] => {
-        const [x, z] = toGame(...SITE.project(t.lat, t.lon));
-        return [round(x), round(z)];
-      })
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  : undefined;
-if (trees) console.log(`${trees.length} single trees`);
+// Each kind's places, sorted, so the file is the same whichever source answered. `trees` is read by scripts/osm-trees.ts.
+const nodes = SITE.trees ? await fetchNodes(SITE.trees) : undefined;
+const placed = nodes
+  ? Object.fromEntries(
+      Object.entries(NODES).map(([name, [k, v]]) => [
+        name,
+        nodes
+          .filter((el) => el.tags?.[k] === v)
+          .map((t): [number, number] => {
+            const [x, z] = toGame(...SITE.project(t.lat, t.lon));
+            return [round(x), round(z)];
+          })
+          .sort((p, q) => p[0] - q[0] || p[1] - q[1]),
+      ]),
+    )
+  : {};
+if (nodes) console.log(Object.entries(placed).map(([name, list]) => `${list.length} ${name}`).join(', '));
 
 const out = {
   name: NAME,
   source: '© OpenStreetMap contributors, ODbL; ways by id, via the Overpass API',
   frame: `x right of the centre line looking down the fall line, z down from the top (−); top ${SITE.grid} ${SITE.frame.top.join(' ')}, fall line ${SITE.frame.bearing}°`,
   features,
-  ...(trees ? { trees } : {}),
+  ...placed,
 };
 mkdirSync(new URL('../parks/reference/', import.meta.url), { recursive: true });
 writeFileSync(new URL(`../parks/reference/${NAME}.json`, import.meta.url), JSON.stringify(out, null, 1) + '\n');
