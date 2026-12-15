@@ -51,6 +51,16 @@ export const MARUSHKA_FRAME = { top: [556080, 6855450] as [number, number], bear
  */
 export const MIELAKKA_FRAME = { top: [485797, 6747341] as [number, number], bearing: 0 };
 
+/**
+ * Kuusankoski's Urheilupuisto (the sports park, 9 km north-west of Mielakka), on ETRS-TM35FIN: a
+ * street spot on its real ground (docs/street-spots-reference.md, "Kuusankoski — urheilukenttä").
+ * North is −Z, so a game x is metres east of E 478760 and a game z is metres south of N 6753200,
+ * less: z −200 is N 6753400. The origin is south of the athletics track; the zone runs north over
+ * the track, the bank between the fields and the pesäpallo field to the swimming hall, the
+ * urheilutalo and their car park.
+ */
+export const KUUSANKOSKI_FRAME = { top: [478760, 6753200] as [number, number], bearing: 0 };
+
 /** Every km tile from `e[0]`–`e[1]` × `n[0]`–`n[1]`, named like '2735-1188'. */
 export function tileRange(e: [number, number], n: [number, number]): string[] {
   const out: string[] = [];

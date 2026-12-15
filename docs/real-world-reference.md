@@ -207,6 +207,10 @@ of Finland Elevation model 2 m, 12/2026.**
   are the importer's own. It needs Python with rasterio; nothing in the game does.
 - The zone's tiles: `python3 scripts/nls-tiles.py L4443D.tif <dir> 484 486 6746 6748`, then
   `node scripts/import-dem.ts <dir> mielakka`, `npm run mielakka`.
+- Kuusankoski's sports park (`?park=kuusankoski`, a street spot: `docs/street-spots-reference.md`) is cut the
+  same way from the sheet to the north-west: `python3 scripts/nls-tiles.py L4444A.tif <dir> 478 479 6752 6753`,
+  then `node scripts/import-dem.ts <dir> kuusankoski`, `npm run kuusankoski`. Softened 1 m, not 3: its banks are
+  3–4 m high and 8 m across.
 - There is no surface model beside it, so no surveyed trees: `scripts/osm-trees.ts` plants OpenStreetMap's forest
   outlines instead. The lifts, the runs and the buildings are OpenStreetMap's too (`scripts/import-osm.ts mielakka`,
   `scripts/import-osm-lifts.ts mielakka`). All of it: `docs/mielakka-reference.md`.

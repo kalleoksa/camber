@@ -440,7 +440,8 @@ dividers and every height.
 ### To add, from Kalle's own list (15 Dec 2026)
 
 Local spots to build at some point. Each is found on the map; what is ridden at each, and
-pictures, are still to come from him. Nothing is built, and nothing below guesses at a line.
+pictures, come from him. Kuusankoski is built (below); the other two are not, and nothing
+said of them guesses at a line.
 
 - **Kouvola — Pohjola-talo.** Researched: spot 7 above. Not built.
 
@@ -538,6 +539,31 @@ pictures, are still to come from him. Nothing is built, and nothing below guesse
   - *Not known*: every rail's height over its steps and its section (round or square), the
     kinky rail's kinks, and which of the rails between the fields is ridden. No picture of
     any of it ridden was found.
+  - **Built, 15 Dec 2026: `?park=kuusankoski`** (`npm run kuusankoski`,
+    `scripts/build-kuusankoski.ts`; the ground `scripts/import-dem.ts <tiles> kuusankoski`,
+    frame `KUUSANKOSKI_FRAME`: x metres east of E 478760, −z metres north of N 6753200). One
+    park on the surveyed ground, softened 1 m, 280 × 560 m: the track, the bank, the pesäpallo
+    field, the halls and their car park. Three starts, each on a winch:
+    - 0, the kinky rail: both handrails, dark tube, down-flat-down as 4.8 + 2.5 + 4.8 m,
+      3.3 m of drop, the flights at 19°; towed at 23 km/h from 26 m back across the car park.
+    - 1 and 2, the white rails: 1 m level and then 7.1 m (south, 24°) and 7.3 m (east, 26°)
+      down; towed at 20 km/h from 18 m back.
+    - The ground under each flight is shaped to it — level at head and foot, one grade a
+      flight — and the steps drawn on it; the halls, the grandstand and the pesäpallo stand
+      are plain boxes on OpenStreetMap's outlines.
+    - *Guesses in it*: every rail 0.9 m over its steps and a 5 cm tube; the kinky rail's
+      split into two equal flights and a landing; step counts (12 + 12, 18, 19); a 0.35 m
+      snow kicker before each ridden rail; every building's height and colour.
+    - *Left out*: the kiosk that stands today 3.5 m from the south flight's head, square in
+      the rail's line (OpenStreetMap way 162559166) — with it no run-in reaches that rail, so
+      whether it was there when this was ridden is a question for Kalle; the bench stand
+      along the track and the rails between the fields; trees; night.
+    - *The check* (the build's own, under the rail model the player rides): a bot towed down
+      each rail's line pops, turns the board across and comes down on the rail in a
+      boardslide, over ten places to let the pop go. The kinky rail is caught at all ten and
+      slid for 6.5–10 of its 12.1 m (the bot leaves it at a kink and comes down past it);
+      each white rail is caught at all ten and slid for 5 m or more at five of them, its
+      whole length when the pop goes 3 m before the rail. The best run at each lands clean.
   - The sheet is in `~/sites/camber-data/kuusankoski/src/` (retrieved 12/2026 from the mirror
     Mielakka's came from, `nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L44/L4444A.tif`),
     km tiles 478–479 × 6752–6753 cut from it with `scripts/nls-tiles.py` in `tiles/` beside

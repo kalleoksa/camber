@@ -9,7 +9,7 @@
  * and each tile's year differs — take the newest).
  *
  * A site off the Swiss grid takes tiles of the same shape made from its own survey:
- * scripts/hrdem-tiles.py (montana), scripts/arcticdem-tiles.py (marushka), scripts/nls-tiles.py (mielakka).
+ * scripts/hrdem-tiles.py (montana), scripts/arcticdem-tiles.py (marushka), scripts/nls-tiles.py (mielakka, kuusankoski).
  *
  * The ground is cut out as a rectangle down the fall line, turned so that line points −Z, softened
  * for snow, and stored relative to its top. A park's FieldConfig names it (`dem`), and the bake
@@ -17,7 +17,7 @@
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { demChecksum, type DemFile } from '../src/sim/dem.ts';
-import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, MARUSHKA_FRAME, MIELAKKA_FRAME, MONTANA_FRAME, tileFile, tileRange } from './swisstopo.ts';
+import { eachPoint, frame, HOCHWANG_FRAME, KUUSANKOSKI_FRAME, LAAX_FRAME, MARUSHKA_FRAME, MIELAKKA_FRAME, MONTANA_FRAME, tileFile, tileRange } from './swisstopo.ts';
 
 // Each ground a rectangle in the game's frame: x across, z down (z0 its top, z1 its bottom).
 type Ground = { name: string; x: [number, number]; z: [number, number]; cell: number; step: number };
@@ -151,6 +151,22 @@ const SITES: Record<string, Site> = {
       { name: 'mielakka', x: [-360, 360], z: [60, -760], cell: 2, step: 0.01 },
       // The woods, the streets and the rail yard round the hill at 4 m.
       { name: 'mielakka-around', x: [-700, 700], z: [460, -1160], cell: 4, step: 0.02 },
+    ],
+  },
+  kuusankoski: {
+    source: 'National Land Survey of Finland, Elevation model 2 m (lidar, N2000), map sheet L4444A, retrieved 12/2026 from CSC\'s mirror (nic.funet.fi, dem2m/2008_latest), CC BY 4.0: Urheilupuisto, Kuusankoski (Kouvola)',
+    grid: 'ETRS-TM35FIN',
+    tiles: tileRange([478, 479], [6752, 6753]),
+    ...KUUSANKOSKI_FRAME,
+    // A street spot: graded fields, a car park, and banks 3–4 m high and 8 m across between
+    // them, which 3 m of softening would halve. 1 m takes off the survey's grain and no more.
+    snow: 1,
+    grounds: [
+      // The zone's 280 × 560 m plus 60 m round it: the athletics track, the bank and the
+      // pesäpallo field north of it, the halls and their car park. 30 m of relief.
+      { name: 'kuusankoski', x: [-200, 200], z: [60, -620], cell: 2, step: 0.01 },
+      // The woods and streets round the park at 4 m, as far as the two tiles cut reach north.
+      { name: 'kuusankoski-around', x: [-480, 480], z: [380, -780], cell: 4, step: 0.02 },
     ],
   },
 };

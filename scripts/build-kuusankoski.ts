@@ -1,0 +1,364 @@
+/**
+ * Kuusankoski's sports park as a street spot: `node scripts/build-kuusankoski.ts` writes
+ * parks/kuusankoski.json (?park=kuusankoski) on its real ground — parks/ground/kuusankoski.json,
+ * the National Land Survey of Finland's 2 m lidar model (scripts/nls-tiles.py, then
+ * scripts/import-dem.ts kuusankoski). Where every number is from:
+ * docs/street-spots-reference.md, "Kuusankoski — urheilukenttä".
+ *
+ * Frame (scripts/swisstopo.ts, KUUSANKOSKI_FRAME): x is metres east of E 478760, −z metres north
+ * of N 6753200. The athletics track is at z −54…−189, the bank between the fields north of it,
+ * the pesäpallo field past that, and the swimming hall, the urheilutalo and their car park at
+ * z −400…−480.
+ *
+ * Three stair rails, each a start of its own on a winch (the user's account, the city's aerial,
+ * the survey):
+ * - the kinky rail, down the stairs from the car park into the lane between the swimming hall
+ *   and the urheilutalo;
+ * - the two white rails, "about 1 m flat and then down", one down each flight of steps from the
+ *   bank to the pesäpallo field.
+ * What is real and what is not:
+ * - Real: the ground, where each flight is and how long, which side its rail is on, each
+ *   bank's height, the buildings' outlines.
+ * - Guesses, marked where they are set: every rail's height over its steps and its section,
+ *   how the kinky rail's 12.1 m divide into flights and landing, step counts, the buildings'
+ *   heights and colours, the snow kickers (a crew shovels one; none is in any picture).
+ * - Left out: the kiosk that stands 3.5 m from the south flight's head today, square in the
+ *   rail's line (a run-in cannot pass it: whether it was there is a question for the user); the
+ *   bench stand along the track, and the rails "between the fields" the user has not yet placed.
+ *
+ * Every number is in SPOT below.
+ */
+import { writeFileSync } from 'node:fs';
+import { TICK_DT } from '../src/core/loop.ts';
+import { neutralInput } from '../src/input/snapshot.ts';
+import { toSlopeConfig, type FeatureSpec, type Layout, type Start } from '../src/park/layout.ts';
+import { buildField, type FieldConfig } from '../src/sim/heightfield.ts';
+import { params } from '../src/sim/params.ts';
+import type { RailConfig } from '../src/sim/rails.ts';
+import { tick } from '../src/sim/rider.ts';
+import { createRiderState } from '../src/sim/state.ts';
+import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts';
+import { loadGround } from './load-ground.ts';
+
+const RAD = Math.PI / 180;
+/** ETRS-TM35FIN to the game's frame. */
+const g = (e: number, n: number): [number, number] => [e - 478760, -(n - 6753200)];
+
+/**
+ * A flight of stairs with handrails. `head`: the middle of the stairs where its first part
+ * starts; `foot`: a point down its line (only the direction is taken). `parts`: going down, each
+ * `run` m in plan taking `fall` of the bank's height (shares, summing to 1; 0 is level: a landing)
+ * in `steps` steps. `rails`: m right of the stairs' middle, looking down, each one stands;
+ * `ride`: which of them the start, the kicker and the check line up with.
+ */
+type Flight = {
+  name: string;
+  head: [number, number];
+  foot: [number, number];
+  width: number;
+  parts: { run: number; fall: number; steps: number }[];
+  rails: number[];
+  ride: number;
+  height: number; // m the rail stands over the steps
+  look: NonNullable<RailConfig['look']>;
+  // The run: `back` m before the rail's head the tow starts, the winch `past` m beyond its foot,
+  // pulling to `speed` m/s. `ridden`: m of the rail the check's rider must slide.
+  tow: { back: number; past: number; speed: number; ridden: number };
+};
+
+// The white rails: one bar, white, by the user's account about a metre level and then down.
+// Section and height are guesses: a 5 cm tube at a handrail's 0.9 m.
+const WHITE = { size: 0.05, color: 0xf1f1ec, posts: 1.6 };
+// The kinky rail's, from the street-level picture: dark steel tube on thin posts, waist-high.
+const DARK = { size: 0.045, color: 0x34383d, posts: 1.6 };
+
+const SPOT = {
+  ground: { name: 'kuusankoski', checksum: '606e8a3bfd88b906' }, // parks/ground/kuusankoski.json; the import prints the checksum
+  around: { name: 'kuusankoski-around', checksum: 'fde00d4f11db2870' },
+  length: 560, // m, south to north: the track's south end to the car park behind the halls
+  width: 280,
+  cell: 0.5, // m between heightfield nodes: a landing is 2.5 m
+  // The ground under a flight is shaped to it (as kodan hänkkä's is, scripts/build-mielakka.ts):
+  // level for `level` m before its head and past its foot, each part one grade between, level
+  // across. `beside`: m either side of the stairs shaped with them; `ease`: m the shaping fades
+  // over; `piece`: m each piece of the profile is.
+  shape: { level: 2, beside: 0.8, ease: 2, piece: 0.5 },
+  // A snow kicker before the ridden rail's head, as a crew shovels one: low, the pop does the
+  // rest. It ends `short` m before the rail.
+  kicker: { height: 0.35, length: 3, width: 2.2, taper: 0.8, short: 0.3 },
+  flights: [
+    {
+      // From the car park's kerb down into the lane: 12.1 m in plan and 1.65 m wide on the
+      // aerial, 3.4 m of drop on the survey. Two handrails a stair's width apart (the user's
+      // street-level picture). From above the steps stop for 2–3 m about half-way: taken as
+      // down-flat-down, two equal flights of 12 steps (0.14 m risers, 0.40 m treads) — a guess.
+      name: 'Kinky rail',
+      head: g(478706.5, 6753652.5),
+      foot: g(478700.4, 6753642.0),
+      width: 1.65,
+      parts: [
+        { run: 4.8, fall: 0.5, steps: 12 },
+        { run: 2.5, fall: 0, steps: 0 },
+        { run: 4.8, fall: 0.5, steps: 12 },
+      ],
+      rails: [0.78, -0.78],
+      ride: 0,
+      height: 0.9,
+      look: DARK,
+      tow: { back: 26, past: 22, speed: 6.5, ridden: 6 },
+    },
+    {
+      // The south flight, going down north: 7.1 m of treads 1.7 m wide under a concrete landing
+      // (aerial), the white rail down its east side 8.1 m long — the landing's metre level, then
+      // the flight. 18 steps counted from above.
+      name: 'White rail, south stairs',
+      head: g(478798.05, 6753396.5),
+      foot: g(478797.6, 6753404.6),
+      width: 1.7,
+      parts: [
+        { run: 1, fall: 0, steps: 0 },
+        { run: 7.1, fall: 1, steps: 18 },
+      ],
+      rails: [0.85],
+      ride: 0,
+      height: 0.9,
+      look: WHITE,
+      tow: { back: 18, past: 22, speed: 5.5, ridden: 5 },
+    },
+    {
+      // The east flight, going down west-south-west: the white rail down its north side 8.3 m
+      // long, the stairs about 2 m wide beside it. Step count a guess at the same riser.
+      name: 'White rail, east stairs',
+      head: g(478837.2, 6753463.9),
+      foot: g(478829.6, 6753460.5),
+      width: 1.9,
+      parts: [
+        { run: 1, fall: 0, steps: 0 },
+        { run: 7.3, fall: 1, steps: 19 },
+      ],
+      rails: [0.95],
+      ride: 0,
+      height: 0.9,
+      look: WHITE,
+      tow: { back: 18, past: 22, speed: 5.5, ridden: 5 },
+    },
+  ] as Flight[],
+  // The buildings, each a plain box on the smallest rectangle round OpenStreetMap's outline.
+  // Heights: OpenStreetMap's for the grandstand's roof; the rest guesses for two storeys and a
+  // hall. Colours by eye from the aerial and the street-level picture. `yaw` in °.
+  buildings: [
+    { name: 'swimming hall', way: 162559219, x: -84.0, z: -441.8, yaw: 30, length: 35.3, width: 36.8, height: 8, color: 0x9a4b3b }, // red brick
+    { name: 'urheilutalo', way: 162559162, x: -38.9, z: -415.7, yaw: 30, length: 34.6, width: 44.9, height: 8, color: 0x7b7d80 },
+    { name: 'ice hall', way: 162559228, x: 8.7, z: -354.8, yaw: 30, length: 37.3, width: 71.9, height: 10, color: 0xb7b5ae },
+    { name: 'tennis hall', way: 162559371, x: -114.2, z: -226.4, yaw: 29, length: 37.7, width: 42.4, height: 9, color: 0xd6d8da },
+    { name: 'store', way: 162559210, x: -43.3, z: -380.1, yaw: 121, length: 15.5, width: 7.6, height: 3.5, color: 0x8a8c8e },
+    { name: 'grandstand', way: 162559363, x: -8.1, z: -75.8, yaw: 120, length: 93.1, width: 15.7, height: 8, color: 0x8e9094 }, // a covered stand, drawn as a box
+    { name: 'pesäpallo stand', way: 162559381, x: -20.4, z: -216.9, yaw: 119.5, length: 46.2, width: 9.2, height: 4, color: 0x4a4d52 },
+  ],
+  roof: 0xf1f4f8, // snow on every roof
+};
+
+/** Heading (rad, π = nose toward −Z) from one point toward another. */
+const facing = (from: [number, number], to: [number, number]): number => Math.PI - Math.atan2(to[0] - from[0], -(to[1] - from[1]));
+
+/** A flight's own frame: `t` m down its line from the head, `side` m to the right looking down. */
+function frameOf(f: Flight): { at: (t: number, side: number) => [number, number]; yaw: number; length: number; d: [number, number] } {
+  const len = Math.hypot(f.foot[0] - f.head[0], f.foot[1] - f.head[1]);
+  const d: [number, number] = [(f.foot[0] - f.head[0]) / len, (f.foot[1] - f.head[1]) / len];
+  const n: [number, number] = [-d[1], d[0]]; // right of the way down
+  return {
+    at: (t, side) => [f.head[0] + d[0] * t + n[0] * side, f.head[1] + d[1] * t + n[1] * side],
+    yaw: Math.atan2(d[0], -d[1]), // off −Z toward +X
+    length: f.parts.reduce((s, p) => s + p.run, 0),
+    d,
+  };
+}
+
+loadGround();
+const contact = createContact();
+const field: FieldConfig = {
+  pitch: 0, // a street spot: nothing here has a fall line
+  width: SPOT.width,
+  length: SPOT.length,
+  cell: SPOT.cell,
+  bankWidth: 1,
+  bankHeight: 0,
+  noise: { seed: 0, amp: 0, wavelength: 80, octaves: 1 },
+  patches: [],
+  trails: [],
+  dem: SPOT.ground,
+  around: SPOT.around,
+};
+const plain = createSlope({ length: SPOT.length, width: SPOT.width, pitch: 0, field }, buildField(field));
+
+// Each flight's incline. A patch adds (the nominal grade − its own) along its axis to whatever
+// ground is there; so each piece's own is the wanted grade there less what the ground has.
+for (const f of SPOT.flights) {
+  const F = frameOf(f);
+  const S = SPOT.shape;
+  const y = (t: number): number => plain.sample(...F.at(t, 0), contact).height;
+  const drop = y(-S.level) - y(F.length + S.level);
+  /** The wanted fall per metre at `t`. */
+  const want = (t: number): number => {
+    let from = 0;
+    for (const p of f.parts) {
+      if (t >= from && t < from + p.run) return (p.fall * drop) / p.run;
+      from += p.run;
+    }
+    return 0;
+  };
+  const segs: [number, number][] = [];
+  for (let t = -S.level; t < F.length + S.level - 1e-6; t += S.piece) segs.push([S.piece, Math.atan(want(t + S.piece / 2) - (y(t) - y(t + S.piece)) / S.piece)]);
+  const [px, pz] = F.at(-S.level, 0);
+  const half = Math.max(f.width / 2, ...f.rails.map((r) => Math.abs(r))) + S.beside;
+  field.patches.push({ x: px, z: pz, yaw: F.yaw, halfWidth: half, edge: S.ease, blend: 1, segs });
+  field.trails?.push({ points: [F.at(-S.level, 0), F.at(F.length / 2, 0), F.at(F.length + S.level, 0)], halfWidth: half, skirt: S.ease, smooth: 0.5 });
+  const steep = Math.max(...f.parts.map((p) => (p.fall * drop) / p.run));
+  console.log(`${f.name}: ${drop.toFixed(2)} m of drop over ${F.length.toFixed(1)} m (survey: ${y(-S.level).toFixed(1)} to ${y(F.length + S.level).toFixed(1)} m), its flights at ${(Math.atan(steep) / RAD).toFixed(0)}°`);
+  if (process.env.PROFILE) console.log(`  the ground down its line, every metre from 6 m before: ${Array.from({ length: Math.round(F.length) + 13 }, (_, i) => y(i - 6).toFixed(1)).join(' ')}`);
+}
+const baked = buildField(field);
+
+const ground = { length: SPOT.length, width: SPOT.width, pitch: 0, field };
+const features: FeatureSpec[] = [];
+const starts: Start[] = [];
+/** What the check needs of a flight's ridden rail: its points along the line, and its run. */
+type Ridden = { f: Flight; at: (t: number) => [number, number]; length: number; start: Start };
+const ridden: Ridden[] = [];
+
+SPOT.flights.forEach((f, fi) => {
+  const F = frameOf(f);
+  const group = fi + 1;
+  // The rails: a vertex at every change of grade, each `height` over the shaped ground there
+  // (`ground`: whatever snow is piled at the head), so parallel to the steps all the way.
+  for (const side of f.rails) {
+    const points: [number, number, number][] = [];
+    let t = 0;
+    for (const p of [{ run: 0 }, ...f.parts]) {
+      t += p.run;
+      const [x, z] = F.at(t, side);
+      points.push([x, f.height, z]);
+    }
+    features.push({ kind: 'rail', cfg: { points, ground: true, look: f.look }, meta: { type: 'handrail', group } });
+  }
+  // The steps under the snow: one prop a flight.
+  let t = 0;
+  for (const p of f.parts) {
+    const [x, z] = F.at(t, 0);
+    if (p.steps > 0) features.push({ kind: 'prop', cfg: { kind: 'stairs', x, z, yaw: F.yaw, width: f.width, run: p.run, steps: p.steps }, meta: { type: 'stairs', group } });
+    t += p.run;
+  }
+  const side = f.rails[f.ride] ?? 0;
+  const onRail = (s: number): [number, number] => F.at(s, side);
+  const { short, ...kicker } = SPOT.kicker;
+  const [kx, kz] = onRail(-short);
+  features.push({ kind: 'shape', cfg: { kind: 'drift', x: kx, z: kz, yaw: F.yaw + Math.PI, ...kicker, form: 'ramp' }, meta: { type: 'snow kicker', group } });
+  const from = onRail(-f.tow.back);
+  const [wx, wz] = onRail(F.length + f.tow.past);
+  const start: Start = { name: f.name, spawn: { x: from[0], z: from[1], heading: facing(from, onRail(0)) }, winch: { x: wx, z: wz, speed: f.tow.speed } };
+  starts.push(start);
+  ridden.push({ f, at: onRail, length: F.length, start });
+});
+
+for (const b of SPOT.buildings) features.push({ kind: 'block', cfg: { x: b.x, z: b.z, yaw: b.yaw * RAD, length: b.length, width: b.width, height: b.height, ground: true, color: b.color, roof: SPOT.roof }, meta: { type: b.name } });
+
+const first = starts[0];
+if (!first) throw new Error('no starts');
+const layout: Layout = {
+  version: 1,
+  name: 'kuusankoski',
+  about: { title: 'Kuusankoski', line: "Kuusankoski's sports park on its real ground: the kinky rail between the halls, the white flat-down rails to the pesäpallo field", group: 'street' },
+  ground,
+  spawn: first.spawn,
+  ...(first.winch ? { winch: first.winch } : {}),
+  starts,
+  features,
+  lines: [],
+  links: [],
+};
+const built: Terrain = createSlope(toSlopeConfig(layout), baked);
+
+/**
+ * One run as a rider makes it: towed down the rail's line, a pop off the kicker (which lets go of
+ * the rope), the board turned across in the air to come down on the rail in a boardslide, a thumb
+ * for the balance, off the end. As kodan hänkkä's check (scripts/build-mielakka.ts): the rail is
+ * caught only by a board coming down onto it (`rail.lockModel`).
+ */
+function run(r: Ridden, letGo: number): { railed: number; onAt: number; how: string; landing: string; top: number } {
+  const { f, at, length, start } = r;
+  const [hx, hz] = at(0);
+  const [fx, fz] = at(length);
+  const tx = (fx - hx) / length;
+  const tz = (fz - hz) / length;
+  const w = start.winch;
+  if (!w) throw new Error(`${f.name}: no winch`);
+  const { x, z, heading } = start.spawn;
+  const rider = createRiderState({ position: { x, y: built.sample(x, z, contact).height + 0.05, z }, heading, winch: { x: w.x, y: built.sample(w.x, w.z, contact).height + 1, z: w.z, speed: w.speed ?? params.winch.speed } });
+  const rise = f.height - SPOT.kicker.height;
+  let railed = 0;
+  let onAt = 0;
+  let top = 0;
+  let landing = 'none';
+  let after = 0;
+  for (let i = 0; i < 30 / TICK_DT; i++) {
+    const inp = neutralInput();
+    const speed = Math.hypot(rider.velocity.x, rider.velocity.y, rider.velocity.z);
+    top = Math.max(top, speed);
+    const along = (rider.position.x - hx) * tx + (rider.position.z - hz) * tz; // m past the rail's head
+    const right = (rider.position.x - hx) * -tz + (rider.position.z - hz) * tx; // m right of its line
+    if (rider.mode === 'grounded' && railed === 0) {
+      // The line itself is held: along it, turned toward it by how far off it the rider is.
+      const vh = speed > 0.5 ? Math.atan2(rider.velocity.x, -rider.velocity.z) : Math.PI - rider.heading;
+      const aim = Math.atan2(tx, -tz) - Math.atan2(1.5 * right, Math.max(3, speed));
+      inp.lx = Math.max(-1, Math.min(1, Math.atan2(Math.sin(aim - vh), Math.cos(aim - vh)) * 2.5));
+      // The pop: charged for a peak a hand over the rail, let go `letGo` m before its head.
+      if (speed > 1) {
+        const up = Math.sqrt(2 * params.world.gravity * (rise + 0.25));
+        const charge = Math.max(0.1, Math.min(1, (up - params.pop.base) / params.pop.charged)) * params.pop.chargeTime;
+        if (along < -letGo && along > -letGo - charge * speed) inp.rt = 1;
+      }
+    }
+    if (rider.mode === 'airborne' && railed === 0) inp.rx = 1;
+    if (rider.mode === 'railed') {
+      const u = 1.2 * rider.balance + 0.5 * rider.balanceVel;
+      inp.lx = Math.max(-1, Math.min(1, Math.cos(rider.slide) * u));
+      inp.ly = Math.max(-1, Math.min(1, -Math.sin(rider.slide) * u));
+      if (railed === 0) onAt = speed;
+      railed += speed * TICK_DT;
+    }
+    const was = rider.mode;
+    tick(rider, inp, params, built, TICK_DT);
+    if (was === 'airborne' && rider.mode === 'grounded' && railed > 0 && landing === 'none') landing = rider.landing;
+    if (process.env.TRACE === `${f.name}@${letGo}` && along > -5 && i % 4 === 0) {
+      // Against the rail: m along it from its head, m to its side, m over the snow.
+      console.log(`  ${(i / 120).toFixed(2)} s ${rider.mode.padEnd(8)} along ${along.toFixed(2)} side ${right.toFixed(2)} over ${(rider.position.y - built.sample(rider.position.x, rider.position.z, contact).height).toFixed(2)} vy ${rider.velocity.y.toFixed(1)} v ${speed.toFixed(1)}`);
+    }
+    const done = { railed, onAt, landing, top };
+    if (rider.mode === 'bailed') return { ...done, how: `BAIL ${along.toFixed(1)} m past the rail's head` };
+    if (railed > 0 && rider.mode === 'grounded' && ++after > 180) return { ...done, how: 'rode' };
+    if (railed === 0 && along > length + 4) return { ...done, how: 'MISSED the rail' };
+    if (i > 600 && speed < 0.2) return { ...done, how: `STOPPED ${along.toFixed(1)} m past the rail's head` };
+  }
+  return { railed, onAt, landing, top, how: 'TIMEOUT' };
+}
+
+// The bot is not a rider: each rail is tried over a spread of places to let the pop go (m before
+// the rail's head), and passes when one of them slides `ridden` m of it and rides away. How many
+// of them do is how forgiving the rail is.
+const LET_GO = [0.4, 0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8, 3.1];
+let failures = 0;
+for (const r of ridden) {
+  const tries = LET_GO.map((letGo) => ({ letGo, ...run(r, letGo) }));
+  const good = tries.filter((t) => t.how === 'rode' && t.railed >= r.f.tow.ridden);
+  const best = [...(good.length ? good : tries)].sort((a, b) => b.railed - a.railed)[0];
+  if (!good.length) failures++;
+  console.log(`${r.f.name}: ${good.length ? 'ok' : 'FAILED'}, ${good.length} of ${tries.length} timings (${tries.map((t) => `${t.letGo}: ${t.how === 'rode' ? t.railed.toFixed(1) : t.how.split(' ')[0]}`).join(', ')})`);
+  if (best) console.log(`  best, the pop let go ${best.letGo} m before the rail: ${best.how}, on the rail for ${best.railed.toFixed(1)} of ${r.length.toFixed(1)} m, onto it at ${(best.onAt * 3.6).toFixed(0)} km/h (tow ${((r.start.winch?.speed ?? 0) * 3.6).toFixed(0)} km/h), landed ${best.landing}`);
+}
+console.log(`${features.length} parts, ${starts.length} starts`);
+console.log(failures ? `${failures} failed` : 'all passed');
+if (failures) process.exitCode = 1;
+
+// `DRY=1`: ride and write nothing — for working on it while the page is open.
+if (process.env.DRY) console.log('DRY: nothing is written');
+else writeFileSync(new URL('../parks/kuusankoski.json', import.meta.url), JSON.stringify(layout, null, 1) + '\n');
