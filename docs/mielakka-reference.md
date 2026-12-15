@@ -29,7 +29,8 @@ south is up on it).
 | Visit Kouvola (search snippets only; the page is gone) | read, not copied | The north slope has the Snow Park, a Street "with rails and obstacles, rebuilt every year", and a BigAir | That these exist |
 
 Two more came on 15 Dec 2026 (§8): the yard by day from the hill, and the hill by night from the
-car park. None of the pictures is in the repository: their licences are not known, and it is public. Copies
+car park; those two were pasted into the conversation and no copy is kept. None of the pictures is
+in the repository: their licences are not known, and it is public. Copies
 are kept outside it (`~/sites/camber-data/mielakka/reference/`), with frame sheets cut from the
 two clips.
 
