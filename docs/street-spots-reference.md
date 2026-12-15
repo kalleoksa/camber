@@ -359,6 +359,84 @@ snowboard movie"; snowboarding banned with fines since 2021 per petitioners
   options rather than one rail. Layout and sizes need reference footage.
 - **Why:** the one spot that already sits on a slope, so it could chain without drop-ins.
 
+### 7. Pohjola-talo — Kouvola (a roof-deck garage, a raised walkway, stair sets) · *researched, not built*
+
+Kalle (15 Dec 2026): "It has massive parking slot and also multiple street rails" — and, shown
+the aerial, that the parking he means is the multi-storey garage south-west of the tower. No
+picture or account of the rails yet; nothing about riding here was found online. Everything
+below is from maps, the elevation survey and one aerial, so it says where things are and how big
+in plan — not how tall a rail is or which ones are ridden.
+
+**What it is.** A 12-storey office tower on a two-storey podium with a raised walkway round it,
+by the architects Castrén–Jauhiainen–Nuuttila, finished in 1977; Kauppamiehenkatu 4, the town's
+landmark from the train ([Visit Kouvola](https://www.visitkouvola.fi/en/service/pohjolatalo/)).
+The tower's middle is at 60.86747 N, 26.69693 E = ETRS-TM35FIN E 483537, N 6748054. The whole
+block is turned about 40° off north.
+
+**A plan to mark:** `docs/reference/pohjolatalo/plan.html`
+(`http://127.0.0.1:5183/docs/reference/pohjolatalo/plan.html` with the dev server up) — the
+city's 2018 aerial, loaded from its map server and not kept in the repository, with the letters
+used below on it.
+
+**Its parts** (OpenStreetMap, © OpenStreetMap contributors, ODbL; x east and n north of the
+tower's middle, m):
+
+| | What | Where | Size, from the map | Seen on the aerial |
+|---|---|---|---|---|
+| **G** | **P-Pohjolatalo, the garage — the parking Kalle means** | x −89..−3, n −71..14 | 86 × 85 m, 3 levels, 8 m tall, 300 cars, the city's | An open roof deck in three long bays about 17 m wide, dark lines between them (walls, kerbs or half-level steps: not readable from above), marked parking, hardly a car |
+| R1, R2 | Its two car ramps, down and up | through the deck's middle | 49 m and 56 m long, 3 m wide, covered below | A ramp well in the deck's south half: lanes side by side going down, walls between |
+| B3 | A footbridge from the garage's roof to the podium | x −20..−9, n −19..−8 | 16 m, concrete | |
+| T | The tower | 0, 0 | 50 m tall; a slab about 55 × 22 m (the map draws 20 × 20) | |
+| | The podium and its raised walkway | x −43..57, n −41..56 | 100 × 97 m, 7 m tall; a walkway 2 m wide and 300 m round at first-floor level | Courtyards between four blocks, footbridges crossing in a + |
+| B1, B2 | Footbridges on that walkway | north-east of the tower | 27 m and 23 m | |
+| S1 | Stairs | (23, 14) → (14, 5) | 13.1 m: the longest | In the tower's shadow |
+| S2 | Stairs | (48, −22) → (54, −15) | 9.3 m | At the podium's south-east corner |
+| S3 | Stairs | (39, 40) → (33, 46) | 8.2 m | Between the walkway and the court |
+| S4, S5 | Stairs | (67, 77), (59, 41) | 4.8 m, 4.5 m | By the court's east side |
+| S6 | Stairs | (64, −135) | 4.7 m, 5 steps | By the flats to the south |
+| P | A parking court north-east of the tower | x −19..62, n 46..123 | 75 × 85 m, paved in a grid, parking under it too | Empty and open, light poles, trees down two sides |
+| W | A retaining wall along the court | (62, 77) → (10, 126) | 72 m, 2 m tall | |
+
+No stair on the map says how many steps it has (but S6) or whether it has a handrail.
+
+**Levels** (National Land Survey 2 m model; bare ground, so roofs are not in it): the streets
+round the block are 73–74 m above sea level on the south and east and climb to 78–79 m on the
+north-west, 5 m in 250 m. The garage's lowest floor is at 72.2 m, a metre or two under the
+street beside it. The court P is at 74.5 m with the street above it at 78.5 m on its north-west
+side: it is sunk 4 m into the slope there. Nothing here is a hill: every line needs a winch or
+a built drop-in.
+
+**How to build it in camber** — a street spot like the tunnel stairs (spot 0), bigger:
+
+1. **Ground.** Its own site in `scripts/import-dem.ts` on the tiles already cut for Mielakka
+   (the same map sheet), the frame turned 40° so every wall is square to an axis, and kept as
+   surveyed (`sharp`): the 4 m and 2 m level changes are the spot. Or flat ground and every
+   level built, as the tunnel stairs are; that loses the real street levels.
+2. **The garage** as a block 86 × 85 × 8 m whose roof is ridden (`BlockConfig`), its three bays
+   and whatever divides them on top, the ramp well as ramps down between walls (panels). The
+   roof is the run-up: 85 m of flat for a winch.
+3. **The podium, tower and walkway** as blocks; the footbridges as decks with air under them
+   (the kit's nests are drawn that way) or as plain blocks.
+4. **Each stair set** as the hänkkä is at Mielakka: an incline, steps drawn on it
+   (`PropConfig` stairs), a rail with its own look (`RailConfig.look`), the snow at its head.
+   Double sets and kinks are rails of more points.
+5. **Starts**: a winch start for each rail and one on the roof deck (`Layout.starts`, as the
+   tunnel stairs' tow), since the winch is movable.
+6. **The town round it**: `scripts/import-osm-backdrop.ts` already draws these very buildings
+   behind Mielakka; it would take this spot as a second site. Night and light poles as there.
+7. **A check** that rides each rail (`scripts/kouvola-check.ts` is the model).
+
+**Missing from the kit:** a roof with levels in it (a block's roof is one flat), a car ramp cut
+down through a roof, and parapets as rails along a roof's edge are all new arrangements of
+blocks, panels and rails, not new kinds of thing. A hard surface that punishes a fall more than
+snow does is still undecided (see "What camber needs").
+
+**Needed from Kalle before any of the rails are built:** which stairs and edges are ridden (by
+letter, or marked on the plan), a picture of each — the hänkkä took four tries from one night
+photo and went right with one picture of it ridden — and whether the garage's roof was ridden
+bay to bay, down the ramps, or off its edges. Street-level photos would also settle the bays'
+dividers and every height.
+
 ### To add, from Kalle's own list (15 Dec 2026)
 
 Local spots to build at some point. Named only: what is ridden at each, and pictures, are still
@@ -366,9 +444,7 @@ to come from him — nothing below says more than the name does.
 
 - **Kuusankoski — urheilukenttä** (the sports field).
 - **Kouvola — Kenkäkukkula.**
-- **Kouvola — Pohjola-talo.** OpenStreetMap has a 12-storey building of that name in the town
-  centre (and its parking garage beside it), 2.3 km west of Mielakka's top: it is in the town
-  drawn behind `?park=mielakka` (`docs/mielakka-reference.md` §8).
+- **Kouvola — Pohjola-talo.** Researched: spot 7 above. Not built.
 
 ### Others worth a look
 - **Minnesota State Capitol, St. Paul** — Heavy Metal's home: rails, stairs and ledges on the
