@@ -144,7 +144,20 @@ export type DriftConfig = { kind: 'drift'; x: number; z: number; yaw: number; he
  * `width` m across, each a few cm proud of the snow — the snow is the ridden surface. `wood`: a
  * timber flight, each step a plank of that colour most of a tread deep, snow in the gaps between.
  */
-export type PropConfig = { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number; wood?: number };
+export type PropConfig =
+  | { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number; wood?: number }
+  /**
+   * A kota: a six-sided log hut under a cone of a roof with snow on it and a smoke cap at its top,
+   * its porch toward `yaw`. `radius` m to its corners, `wall` and `roof` m tall, `color` its logs.
+   * For something solid, a block stands inside it.
+   */
+  | { kind: 'kota'; x: number; z: number; yaw: number; radius: number; wall: number; roof: number; color: number }
+  /**
+   * A single-pitch roof over a building's box (a block), snow on it: `length` m along `yaw` and
+   * `width` across, both past the walls by `overhang`; `base` m over the ground at its low end,
+   * the far end of its axis, and `rise` m higher at the near end.
+   */
+  | { kind: 'shedRoof'; x: number; z: number; yaw: number; length: number; width: number; overhang: number; base: number; rise: number };
 
 type Profile = (x: number, z: number) => number;
 

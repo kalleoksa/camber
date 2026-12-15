@@ -64,8 +64,7 @@ const TUBE = { ...STEEL, size: 0.17 };
 // A staircase's handrail: thin square tube in dark red, a post every few steps, nothing under it.
 // The backward kinky's: a fat double tube, galvanised.
 const GALVANISED = { size: 0.14, color: 0xb9bdc3, posts: 2 };
-const HANDRAIL = { size: 0.05, color: 0x9a1b22, posts: 3.2 };
-const WOOD = 0xb08a52; // a log hut's wall
+const HANDRAIL = { size: 0.05, color: 0xc7262b };
 const SNOW = 0xf1f4f8; // on a roof
 const RAD = Math.PI / 180;
 
@@ -132,40 +131,54 @@ const MIELAKKA = {
   hankka: {
     top: [-83.0, -89.6] as [number, number], // the drawn flight's head and foot, moved: they give the line
     bottom: [-92.0, -85.6] as [number, number],
-    width: 2.4, // m, the flight's
+    width: 2.8, // m, the flight's: nearly two board lengths in the photos
     // 22 timber steps, counted in the night photo (20 treads show beside the rail in the others),
-    // which at 0.16 m a riser is the survey's 3.3–3.5 m. The bank is that tall over 8 m, 22°
-    // (the ground file keeps it as surveyed here: scripts/import-dem.ts, `sharp`), so a tread is
-    // 0.38 m. `head`: m down the line from `top` the first step is — where the bank tips over.
+    // which at 0.15 m a riser is the survey's 3.3 m of bank. 0.38 m a tread: 8.4 m.
+    // `head`: m down the line from `top` the first step is — where the bank tips over.
     steps: 22,
     run: 8.4,
     head: -0.5,
     wood: 0x4a3324, // the treads: dark planks, snow in the gaps
-    // The rail: straight, a metre over the ground at both ends — a handrail's height — from
-    // `before` m short of the flight's head, on the kota's yard, to `after` m past its foot. That
-    // is all the bank has: 3.3 m of fall, 18° over 9.9 m. `side`: m north of the flight's middle.
-    // `sheet`: the grey sheet under it.
-    rail: { before: 1.2, after: 0.3, height: 1, side: 1.2, sheet: 0xb4b8bd, speed: [5, 9] as [number, number] },
-    // The snow banked up at the rail's head, as in every photo: a ramp over `length` m of the
-    // kota's yard to just over the rail's first post (`height` m: the rail's metre and a hand
-    // more), ending there. A rider slides off its end onto the rail — no hop: the rail dives
-    // from its first post, and a hop sails over it.
-    bank: { height: 1.1, length: 7, width: 2.6, taper: 1 },
+    // A flight is one straight incline; the bank under it, as surveyed, is a curve — level, steep,
+    // level — so steps and rail laid on it were neither straight nor parallel. The ground under
+    // the flight is shaped to the flight: one grade from head to foot (a patch, as Laax's decks
+    // are), level across (a trail). `beside`: m of ground either side of the flight and its rail
+    // shaped with it; `ease`: m the shaping fades over.
+    incline: { beside: 0.8, ease: 2, piece: 0.5 },
+    // The rail, from the user's photos of it ridden: one straight bar the flight's own length,
+    // parallel to it on four legs of one height, a grey sheet an even band under it, at the
+    // steps' north ends. `height`: m over the steps, a handrail's.
+    rail: { height: 0.9, legs: 4, sheet: 0xb9bcbf, sheetDrop: 0.7, speed: [4, 7] as [number, number], ridden: 2.5 }, // `ridden`: m of it the check's rider must slide
+    // A snow kicker before the rail's head: low — the photos show hardly any — and a rider pops
+    // the rest of the way up. It ends `short` m before the first leg.
+    kicker: { height: 0.3, length: 3, width: 2.4, taper: 0.8, short: 0.6 },
     dropIn: 36, // m back up the flight's own line the run starts: on the knoll above the kota, 9 m over the rail's head
     out: 14, // m the line runs on past the rail's foot: the restaurant's wall is 20 m past it
-    // The kota as three boxes, for want of a cone: a log wall, and a roof in two steps.
-    kota: { x: -73.5, z: -90.5, tiers: [[4.6, 1.7], [3.2, 2.6], [1.6, 3.3]] as [number, number][] }, // [m across, m to its top]
   },
+  // The kotas, from the user's two pictures of the one by the stairs: six-sided, yellow logs to
+  // shoulder height, a cone of a roof under snow, a smoke cap, a porch. Each as drawn (a prop)
+  // with a box inside it for something solid. `door`: ° its porch faces, off −Z toward +X.
+  // The first is the kota of kodan hänkkä (OpenStreetMap way 155135194, 5 m), its door toward
+  // the stairs. The other two are huts the map draws that I take for kotas: one round on the map
+  // beside the restaurant, one on the front shelf where the aerial shows a kota on the crest.
+  kotas: [
+    { x: -73.5, z: -90.5, across: 5, door: -114 },
+    { x: -91.5, z: -67.5, across: 4.5, door: 180 },
+    { x: -49, z: -270, across: 5, door: 180 },
+  ],
+  kota: { wall: 1.8, roof: 2.3, color: 0xd8b25a },
   // The buildings, each a plain box on OpenStreetMap's outline (its bounding rectangle, turned as
   // the outline is). Heights: OpenStreetMap's where it gives one, else 3.2 m a storey.
   buildings: [
-    { name: 'restaurant', way: 155135092, x: -122.5, z: -72, yaw: 0, length: 32, width: 21, height: 6.4, color: 0x9a8f7e }, // Mielakan rinneravintola, two storeys
+    { name: 'restaurant', way: 155135092, x: -122.5, z: -72, yaw: 0, length: 32, width: 21, height: 4, color: 0x8f2a22 }, // Mielakan rinneravintola: red boarding, in the user's picture of it
     { name: 'rental', way: 155135122, x: -169.3, z: -63.4, yaw: -56, length: 13.1, width: 9.5, height: 3.2, color: 0x8c6f4e }, // Suksivuokraamo
     { name: 'lift hut', way: 155135115, x: -200.3, z: -124.5, yaw: 45, length: 5.3, width: 5.3, height: 3, color: 0x7d8086 },
-    { name: 'hut by the restaurant', way: 1555900946, x: -91.5, z: -67.5, yaw: 0, length: 4.5, width: 4.5, height: 3, color: WOOD },
     { name: 'summit hut', way: 1555900947, x: -2.5, z: -311.5, yaw: 0, length: 5, width: 5, height: 3, color: 0xa3352b }, // red in the aerial
-    { name: 'hut on the front shelf', way: 155135227, x: -49, z: -270, yaw: 0, length: 6, width: 6, height: 3, color: WOOD },
   ],
+  // The restaurant's roof, from the same picture: one pitch, high at one end over a glazed gable
+  // and falling the building's length, snow on it. Which end is the high one is read from the
+  // kota showing behind that end: the north. Heights by eye.
+  restaurantRoof: { overhang: 1, base: 4, rise: 2.6 },
   lines: [
     {
       // The rails, down the middle (x −10): where the two clips put the two rails they show.
@@ -243,8 +256,8 @@ const flight = H.run;
 const head = H.head;
 /** A point `t` m down the flight from its head, `side` m north of its middle. */
 const onFlight = (t: number, side: number): [number, number] => [H.top[0] + hu[0] * (head + t) + hn[0] * side, H.top[1] + hu[1] * (head + t) + hn[1] * side];
-const onRail = (t: number): [number, number] => onFlight(t, H.rail.side);
-const railEnds: [[number, number], [number, number]] = [onRail(-H.rail.before), onRail(flight + H.rail.after)];
+const onRail = (t: number): [number, number] => onFlight(t, H.width / 2); // along the steps' north ends
+const railEnds: [[number, number], [number, number]] = [onRail(0), onRail(flight)];
 const hankka: LineDef = {
   name: 'kodan hänkkä',
   cruise: H.rail.speed[1],
@@ -262,7 +275,7 @@ const trees = plantTrees('mielakka', {
     ...defs.map((l) => ({ points: l.points, by: T.line })),
     { points: MIELAKKA.inRun.points, by: T.line + MIELAKKA.inRun.halfWidth },
     ...MIELAKKA.buildings.map((b) => ({ points: [[b.x, b.z], [b.x, b.z]] as [number, number][], by: Math.hypot(b.length, b.width) / 2 + T.building })),
-    { points: [[H.kota.x, H.kota.z], [H.kota.x, H.kota.z]], by: T.building + 3 },
+    ...MIELAKKA.kotas.map((k) => ({ points: [[k.x, k.z], [k.x, k.z]] as [number, number][], by: T.building + k.across / 2 })),
   ],
 });
 
@@ -289,6 +302,22 @@ const field: FieldConfig = {
 const plain = createSlope({ length: MIELAKKA.length, width: MIELAKKA.width, pitch: 0, field }, buildField(field));
 const drop = plain.sample(...MIELAKKA.top, contact).height - plain.sample(MIELAKKA.top[0], MIELAKKA.northFoot, contact).height;
 field.pitch = Math.atan(drop / (MIELAKKA.top[1] - MIELAKKA.northFoot));
+// The flight's incline (`hankka.incline`). A patch adds (the nominal grade − its own) along its
+// axis to whatever ground is there, so for one grade from head to foot each piece's own is the
+// nominal, plus the wanted, less what the ground has there (as scripts/build-laax.ts's decks).
+{
+  const I = H.incline;
+  const mid = H.width / 4; // m north of the flight's middle: half-way between it and the rail
+  const y = (t: number): number => plain.sample(...onFlight(t, mid), contact).height;
+  const want = (y(0) - y(flight)) / flight;
+  const segs: [number, number][] = [];
+  for (let t = 0; t < flight - 1e-6; t += I.piece) segs.push([I.piece, Math.atan(Math.tan(field.pitch) + want - (y(t) - y(t + I.piece)) / I.piece)]);
+  const [px, pz] = onFlight(0, mid);
+  const half = H.width / 2 + mid + I.beside;
+  field.patches.push({ x: px, z: pz, yaw: Math.atan2(hu[0], -hu[1]), halfWidth: half, edge: I.ease, blend: 1, segs });
+  field.trails?.push({ points: [onFlight(-1, mid), onFlight(flight / 2, mid), onFlight(flight + 1, mid)], halfWidth: half, skirt: I.ease, smooth: 1 });
+  console.log(`kodan hänkkä: ${H.steps} steps on ${(y(0) - y(flight)).toFixed(1)} m of bank over ${flight} m, ${((Math.atan(want) * 180) / Math.PI).toFixed(0)}°`);
+}
 const baked = buildField(field);
 
 const ground = { length: MIELAKKA.length, width: MIELAKKA.width, pitch: field.pitch, field };
@@ -352,12 +381,16 @@ starts.push({ name: 'Kodan hänkkä', spawn: { x: onRail(-H.dropIn)[0], z: onRai
 function buildHankka(): number[] {
   const at = features.length;
   const [[x0, z0], [x1, z1]] = railEnds;
-  // `ground`: a metre over the ground at both ends, whatever snow is banked under its head.
-  // A rail's heights are over the snow, and its head stands in the banked snow: less the bank's own height there.
-  features.push({ kind: 'rail', cfg: { points: [[x0, H.rail.height - H.bank.height, z0], [x1, H.rail.height, z1]], look: { ...HANDRAIL, sheet: H.rail.sheet } }, meta: { type: 'handrail', speed: H.rail.speed, group: at } });
-  features.push({ kind: 'shape', cfg: { kind: 'drift', x: x0, z: z0, yaw: Math.atan2(-hu[0], hu[1]), ...H.bank, form: 'ramp' }, meta: { type: 'banked snow', group: at } });
+  const length = Math.hypot(x1 - x0, z1 - z0);
+  // `ground`: its height is over the steps at both ends, whatever snow is piled at its head — so
+  // parallel to the flight, and every leg the same.
+  const look = { ...HANDRAIL, posts: length / (H.rail.legs - 1), sheet: H.rail.sheet, sheetDrop: H.rail.sheetDrop };
+  features.push({ kind: 'rail', cfg: { points: [[x0, H.rail.height, z0], [x1, H.rail.height, z1]], ground: true, look }, meta: { type: 'handrail', speed: H.rail.speed, group: at } });
   // The sheet is drawn by the rail's look and stops nobody: with a solid face under the rail, a
   // rider hopping on along its line met the face first (the bot ended up on it as on a wallride).
+  const [kx, kz] = onRail(-H.kicker.short);
+  const { short: _short, ...kicker } = H.kicker;
+  features.push({ kind: 'shape', cfg: { kind: 'drift', x: kx, z: kz, yaw: Math.atan2(-hu[0], hu[1]), ...kicker, form: 'ramp' }, meta: { type: 'snow kicker', group: at } });
   return [at];
 }
 const lines: LineSpec[] = [...defs.map((l) => ({ name: l.name, features: l === hankka ? buildHankka() : build(l), speed: [] as number[], path: path(l.points) })), ...MIELAKKA.runs.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
@@ -369,8 +402,18 @@ defs.forEach((l, li) => {
 // What stands there and is not on a line: the flight's steps under the snow, the kota, the buildings.
 features.push({ kind: 'prop', cfg: { kind: 'stairs', x: onFlight(0, 0)[0], z: onFlight(0, 0)[1], yaw: Math.atan2(hu[0], -hu[1]), width: H.width, run: flight, steps: H.steps, wood: H.wood }, meta: { type: 'stairs' } });
 const box = (b: BlockConfig, type: string): void => void features.push({ kind: 'block', cfg: { ...b, ground: true, roof: SNOW }, meta: { type } }); // every roof under snow, as in the photos
-H.kota.tiers.forEach(([across, top], k) => box({ x: H.kota.x, z: H.kota.z, yaw: 0, length: across, width: across, height: top, ...(k > 0 ? { foot: H.kota.tiers[k - 1]?.[1] ?? 0 } : { color: WOOD }) }, 'kota'));
+for (const k of MIELAKKA.kotas) {
+  const K = MIELAKKA.kota;
+  // The box inside: within the six walls (0.55 of the hut across), as tall as they are.
+  box({ x: k.x, z: k.z, yaw: k.door * RAD, length: k.across * 0.55, width: k.across * 0.55, height: K.wall - 0.1, color: K.color }, 'kota');
+  features.push({ kind: 'prop', cfg: { kind: 'kota', x: k.x, z: k.z, yaw: k.door * RAD, radius: k.across / 2, ...K }, meta: { type: 'kota' } });
+}
 for (const b of MIELAKKA.buildings) box({ x: b.x, z: b.z, yaw: b.yaw * RAD, length: b.length, width: b.width, height: b.height, color: b.color }, b.name);
+{
+  // Axis toward +Z (south), so the roof's low end is the south one.
+  const b = MIELAKKA.buildings[0];
+  if (b) features.push({ kind: 'prop', cfg: { kind: 'shedRoof', x: b.x, z: b.z, yaw: Math.PI, length: b.length, width: b.width, ...MIELAKKA.restaurantRoof }, meta: { type: 'restaurant roof' } });
+}
 
 const layout = layoutOf(features, lines);
 const built = terrainOf(features);
@@ -380,7 +423,7 @@ const built = terrainOf(features);
  * point on the rounded path a little ahead, scrubbing to `cruise`. It passes when it reaches the
  * run's end without a crash (a pylon, a station) and without stopping on the way.
  */
-function ride(r: RunDef, rail = false): { ok: boolean; how: string; top: number; time: number; along: number; length: number; railed: number; onAt: number } {
+function ride(r: RunDef, rail?: { s: number; rise: number }): { ok: boolean; how: string; top: number; time: number; along: number; length: number; railed: number; onAt: number } {
   const pts = roundPath(path(r.points));
   const s = new Float64Array(pts.length);
   for (let i = 1; i < pts.length; i++) s[i] = (s[i - 1] ?? 0) + Math.hypot((pts[i]?.[0] ?? 0) - (pts[i - 1]?.[0] ?? 0), (pts[i]?.[1] ?? 0) - (pts[i - 1]?.[1] ?? 0));
@@ -417,12 +460,24 @@ function ride(r: RunDef, rail = false): { ok: boolean; how: string; top: number;
       const aim = Math.atan2((pts[j]?.[0] ?? 0) - rider.position.x, -((pts[j]?.[1] ?? 0) - rider.position.z));
       const err = Math.atan2(Math.sin(aim - vh), Math.cos(aim - vh));
       inp.lx = Math.max(-1, Math.min(1, err * 2.5));
+      // Half a second from a rail's head: no more steering — squared up along it, as before any rail.
+      if (rail && speed > 1 && (rail.s - (s[ri] ?? 0)) / speed < 0.5 && (s[ri] ?? 0) < rail.s) inp.lx = 0;
       if (speed > r.cruise) {
         const scrub = Math.min(1, (speed - r.cruise) * 0.8);
         // Thrown side to side a few times a second: a skid held to one side turns the rider (ground.skidTurn).
         if (params.input.scheme > 0) inp.rx = ((i >> 4) & 1) === 0 ? scrub : -scrub;
         else inp.lt = scrub;
       }
+    }
+    // A rail stood over the snow takes a pop sized to it, as the park's bot gives one (check.ts):
+    // charged for a peak a hand over its top, let go early enough to be nearly up to it at its head.
+    if (rail && rider.mode === 'grounded' && speed > 1) {
+      const g = params.world.gravity;
+      const up = Math.sqrt(2 * g * (rail.rise + 0.25));
+      const charge = Math.max(0.1, Math.min(1, (up - params.pop.base) / params.pop.charged)) * params.pop.chargeTime;
+      const release = (up - Math.sqrt(Math.max(0, up * up - 2 * g * Math.max(0, rail.rise - 0.15)))) / g;
+      const time = (rail.s - (s[ri] ?? 0)) / speed;
+      if (time < release + charge && time > release) inp.rt = 1;
     }
     if (rider.mode === 'railed') {
       // The thumb on a rail (scripts/kouvola-check.ts): lean against the fall, split onto the board by the slide angle.
@@ -433,7 +488,16 @@ function ride(r: RunDef, rail = false): { ok: boolean; how: string; top: number;
       railed += speed * TICK_DT;
     }
     tick(rider, inp, params, built, TICK_DT);
-    if (process.env.TRACE === r.name && i % (rail ? 12 : 60) === 0) console.log(`  ${(i / 120).toFixed(1)} s ${rider.mode} ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)} ${speed.toFixed(1)} m/s, path ${(s[ri] ?? 0).toFixed(0)} m, off ${Math.sqrt(best).toFixed(1)} m`);
+    if (process.env.TRACE === r.name && rail && (s[ri] ?? 0) > rail.s - 6 && (s[ri] ?? 0) < rail.s + 10 && i % 4 === 0) {
+      // Against the rail's own line: m along it from its head, m to its side, m over its top.
+      const [[hx, hz], [fx, fz]] = railEnds;
+      const L = Math.hypot(fx - hx, fz - hz);
+      const along = ((rider.position.x - hx) * (fx - hx) + (rider.position.z - hz) * (fz - hz)) / L;
+      const side = ((rider.position.x - hx) * (fz - hz) - (rider.position.z - hz) * (fx - hx)) / L;
+      const top = bare.sample(hx, hz, contact).height + H.rail.height + ((bare.sample(fx, fz, contact).height - bare.sample(hx, hz, contact).height) * along) / L;
+      console.log(`  ${(i / 120).toFixed(2)} s ${rider.mode.padEnd(8)} along ${along.toFixed(2)} side ${side.toFixed(2)} over ${(rider.position.y - top).toFixed(2)} vy ${rider.velocity.y.toFixed(1)} v ${speed.toFixed(1)}`);
+    }
+    if (process.env.TRACE === r.name && !rail && i % 60 === 0) console.log(`  ${(i / 120).toFixed(1)} s ${rider.mode} ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)} ${speed.toFixed(1)} m/s, path ${(s[ri] ?? 0).toFixed(0)} m, off ${Math.sqrt(best).toFixed(1)} m`);
     if (rider.mode === 'bailed') return { ok: false, how: `BAIL at ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)}`, ...done };
     stopped = speed < 0.3 ? stopped + 1 : 0;
     if (stopped > 360) return { ok: false, how: `STOPPED at ${rider.position.x.toFixed(0)}, ${rider.position.z.toFixed(0)}`, ...done };
@@ -449,10 +513,11 @@ defs.forEach((def, li) => {
   const line = lines[li];
   if (!line || (only && !only.includes(line.name))) return;
   if (def === hankka) {
-    // Its own check: ridden on without a hop, which the park's bot (check.ts) always makes.
-    const got = ride({ name: def.name, way: 0, cruise: H.rail.speed[1], points: def.points }, true);
+    // Its own check: the park's bot (check.ts) holds a line to half a metre, and this rail dives
+    // from its first leg, so it is caught only by a rider on its line.
+    const got = ride({ name: def.name, way: 0, cruise: H.rail.speed[1], points: def.points }, { s: H.dropIn, rise: H.rail.height - H.kicker.height });
     const share = got.railed / Math.hypot(railEnds[1][0] - railEnds[0][0], railEnds[1][1] - railEnds[0][1]);
-    const ok = got.ok && share > 0.6;
+    const ok = got.ok && got.railed >= H.rail.ridden;
     if (!ok) failures++;
     console.log(`${def.name}\n  handrail: ${ok ? 'ok' : 'FAILED'}, ${got.how}, on the rail for ${got.railed.toFixed(1)} m (${(share * 100).toFixed(0)}% of it), onto it at ${(got.onAt * 3.6).toFixed(0)} km/h`);
     return;

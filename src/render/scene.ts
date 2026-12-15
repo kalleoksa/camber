@@ -740,8 +740,10 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       mesh.position.set(railPos.x, ground + h / 2, railPos.z);
       mesh.castShadow = true;
       group.add(mesh);
-      fence.push(railPos.x, railPos.y - thick, railPos.z, railPos.x, ground + 0.05, railPos.z);
-      uv.push(s / FENCE_MESH / 4, (railPos.y - thick) / FENCE_MESH / 4, s / FENCE_MESH / 4, (ground + 0.05) / FENCE_MESH / 4);
+      // The infill's foot: on the snow, or an even way under the rail (a handrail's sheet).
+      const foot = look?.sheetDrop !== undefined ? railPos.y - thick - look.sheetDrop : ground + 0.05;
+      fence.push(railPos.x, railPos.y - thick, railPos.z, railPos.x, foot, railPos.z);
+      uv.push(s / FENCE_MESH / 4, (railPos.y - thick) / FENCE_MESH / 4, s / FENCE_MESH / 4, foot / FENCE_MESH / 4);
     }
     if ((look?.fence || look?.sheet !== undefined) && at.length > 1) {
       const index: number[] = [];
@@ -789,18 +791,56 @@ function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
   const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.95 });
   const PLANK = 0.7; // of a tread's depth a timber step's plank covers
+  const PLANK_THICK = 0.07; // m
   let timber: THREE.MeshStandardMaterial | undefined;
   const contact = createContact();
+  const roofSnow = new THREE.MeshStandardMaterial({ color: 0xf1f4f8, roughness: 0.95 });
   for (const prop of cfg.props ?? []) {
     const ax = Math.sin(prop.yaw);
     const az = -Math.cos(prop.yaw);
+    if (prop.kind === 'kota') {
+      const y = terrain.sample(prop.x, prop.z, contact).height - 0.1;
+      const logs = new THREE.MeshStandardMaterial({ color: prop.color, roughness: 0.85 });
+      const part = (geometry: THREE.BufferGeometry, material: THREE.Material, up: number, out = 0): void => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(prop.x + ax * out, y + up, prop.z + az * out);
+        mesh.rotation.y = -prop.yaw;
+        mesh.castShadow = true;
+        group.add(mesh);
+      };
+      // The walls a metre into the ground as well: on a slope the downhill side would hang.
+      part(new THREE.CylinderGeometry(prop.radius, prop.radius, prop.wall + 1, 6), logs, (prop.wall - 1) / 2);
+      // The roof past the walls, as eaves; its cap where the smoke leaves; the porch at the door.
+      part(new THREE.ConeGeometry(prop.radius * 1.28, prop.roof, 6), roofSnow, prop.wall - 0.1 + prop.roof / 2);
+      part(new THREE.CylinderGeometry(prop.radius * 0.16, prop.radius * 0.2, 0.45, 6), logs, prop.wall + prop.roof * 0.86);
+      part(new THREE.ConeGeometry(prop.radius * 0.3, 0.4, 6), roofSnow, prop.wall + prop.roof * 0.86 + 0.42);
+      part(new THREE.BoxGeometry(1.5, prop.wall * 0.95, 1.1), logs, (prop.wall * 0.95) / 2, prop.radius * 0.9);
+      part(new THREE.BoxGeometry(1.9, 0.2, 1.5), roofSnow, prop.wall * 0.95 + 0.1, prop.radius * 0.9);
+      continue;
+    }
+    if (prop.kind === 'shedRoof') {
+      const y = terrain.sample(prop.x, prop.z, contact).height;
+      const long = prop.length + 2 * prop.overhang;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(prop.width + 2 * prop.overhang, 0.35, Math.hypot(long, prop.rise)), roofSnow);
+      // Turned to its axis, then tipped about the line across it: low at the axis's far end.
+      slab.rotation.order = 'YXZ';
+      slab.rotation.y = -prop.yaw;
+      slab.rotation.x = -Math.atan2(prop.rise, long);
+      slab.position.set(prop.x, y + prop.base + prop.rise / 2 + 0.17, prop.z);
+      slab.castShadow = true;
+      group.add(slab);
+      continue;
+    }
     for (let k = 0; k < prop.steps; k++) {
       const s = ((k + 0.5) * prop.run) / prop.steps;
       const x = prop.x + ax * s;
       const z = prop.z + az * s;
       const plank = prop.wood !== undefined;
-      const nosing = new THREE.Mesh(plank ? new THREE.BoxGeometry(prop.width, 0.07, (PLANK * prop.run) / prop.steps) : new THREE.BoxGeometry(prop.width, 0.06, 0.08), plank ? (timber ??= new THREE.MeshStandardMaterial({ color: prop.wood, roughness: 0.9 })) : concrete);
-      nosing.position.set(x, (terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height) + (plank ? 0.02 : 0), z);
+      const deep = (PLANK * prop.run) / prop.steps;
+      const nosing = new THREE.Mesh(plank ? new THREE.BoxGeometry(prop.width, PLANK_THICK, deep) : new THREE.BoxGeometry(prop.width, 0.06, 0.08), plank ? (timber ??= new THREE.MeshStandardMaterial({ color: prop.wood, roughness: 0.9 })) : concrete);
+      const snowAt = (d: number): number => terrain.snow?.(x + ax * d, z + az * d, contact).height ?? terrain.sample(x + ax * d, z + az * d, contact).height;
+      // A plank is a step: level, its top flush with the snow at its uphill edge, so its nose stands proud of the fall.
+      nosing.position.set(x, plank ? Math.max(snowAt(-deep / 2), snowAt(deep / 2)) + 0.02 - PLANK_THICK / 2 : snowAt(0), z);
       nosing.castShadow = plank;
       nosing.rotation.y = -prop.yaw;
       group.add(nosing);
