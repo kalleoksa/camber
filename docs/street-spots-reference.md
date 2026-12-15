@@ -439,12 +439,61 @@ dividers and every height.
 
 ### To add, from Kalle's own list (15 Dec 2026)
 
-Local spots to build at some point. Named only: what is ridden at each, and pictures, are still
-to come from him — nothing below says more than the name does.
+Local spots to build at some point. Each is found on the map; what is ridden at each, and
+pictures, are still to come from him. Nothing is built, and nothing below guesses at a line.
 
-- **Kuusankoski — urheilukenttä** (the sports field).
-- **Kouvola — Kenkäkukkula.**
 - **Kouvola — Pohjola-talo.** Researched: spot 7 above. Not built.
+
+- **Kouvola — Kenkäkukkula.** "Kenkäkukkula is actually other side of ice hockey arena in
+  Kouvola" (Kalle). It is the grass mound in Urheilupuisto straight north of the ice hall
+  (Kouvolan jäähalli, Topinkuja 1), between the round pool and the skatepark, 230 m north of
+  the tunnel stairs (spot 0). The city's page on the park calls it a popular sledding hill and
+  says the park's idea is a hill shaped like a leg kicking a ball; landscape architect Jussi
+  Jännes drew the hill and the round pool.
+  - *Surveyed* (NLS 2 m model, sheet L4443D, the one Mielakka is cut from): a level crest at
+    73.8–73.9 m on ground at 69.1–69.3 m, so **4.7 m high**. The crest is an L, 8–16 m wide:
+    one arm 40 m long running east from E 484316, N 6748716 to a knee at E 484356, the other
+    50 m north-east from there to E 484392, N 6748760. The pool (40 m across, centre E 484293,
+    N 6748750) is the ball, just off the west end.
+  - Its sides fall the 4.7 m in 16–24 m: 17–19° on most faces, **up to 26°** on the south and
+    south-west ones, on a 2 m grid that rounds a bank off. The ground inside the bend, north
+    of the crest, is level grass at 69.2 m: the faces into it are the sledding slopes, 16 m
+    long.
+  - *From the city's newest aerial*: a paved path runs up the west arm's crest to a paved
+    terrace on the knee (about 25 × 25 m); tennis courts and the skatepark (the map dates it
+    18.7.2018) stand at the foot of the south side.
+  - *Not known*: what was ridden and from where (a drop-in off the terrace, a kicker built on a
+    face, rails brought in), and whether anything on it — a handrail, a wall, a bench — is part
+    of it. No picture of it ridden was found.
+  - It needs no new survey: a ground can be cut from the tiles already in
+    `~/sites/camber-data/mielakka/tiles/`, in the same file as the tunnel stairs if wanted.
+
+- **Kuusankoski — urheilukenttä** (the athletic field). In Kuusankoski's Urheilupuisto, 9.2 km
+  north-west of Mielakka's top; the city's guide map prints "Urheilukenttä" on the oval. Centre
+  of the track ETRS-TM35FIN E 478780, N 6753322 (about 60.915° N, 26.609° E).
+  - *From OpenStreetMap and the city's aerial*: a 400 m running track round a grass pitch, long
+    axis on bearing 117°; a **covered grandstand** along the whole south-west straight (roof
+    about 90 m long, tagged 8 m high) with forest behind it; what looks like **open terracing**
+    along the north-east straight, between the track and the pesäpallo field; that field
+    (sand, 209 × 125 m) with its own roofed stand and what look like curved terraces; two flights of
+    steps the map draws (9 m each, at E 478798, N 6753400 and E 478834, N 6753463) and two
+    short retaining walls by the pesäpallo stand. North of the fields: the ice hall
+    (Uimahallintie 12), the swimming hall, a tennis hall.
+  - *Not known*: which of these is the spot — the grandstand's stairs and handrails, the open
+    stand, the bank — and every height. No picture of it ridden was found.
+  - *No survey yet*: the field is off sheet L4443D, 3.2 km west and 3.3 km north of its
+    corner. Its sheet is **L4444A**
+    (E 476–482 km, N 6750–6756 km), from the same place and under the same licence as L4443D
+    (`docs/mielakka-reference.md` §1); `scripts/nls-tiles.py` cuts it the same way. The map
+    extract used here is cached in `~/sites/camber-data/kuusankoski/osm/field.json`.
+
+Sources for the two: City of Kouvola, Urheilupuisto page
+(kouvola.fi/asuminen-ja-ymparisto/puistot-ja-viheralueet/puistot/urheilupuisto/); City of
+Kouvola map service (`kouvola.asiointi.fi/TeklaOGCWeb/WMS.ashx`, layers `Orto_kokoelma`,
+`Ilmakuva 2018 Kouvola`, `Opaskartta`), looked at, not copied; © OpenStreetMap contributors,
+ODbL (ways 135511605 the ice hall, 147397082 the pool, 607893879 the skatepark; 343018304
+Kuusankoski's park, 162559205 the track, 162559363 the grandstand roof, 162559439 the
+pesäpallo field); National Land Survey of Finland, Elevation model 2 m, sheet L4443D, CC BY 4.0.
 
 ### Others worth a look
 - **Minnesota State Capitol, St. Paul** — Heavy Metal's home: rails, stairs and ledges on the
