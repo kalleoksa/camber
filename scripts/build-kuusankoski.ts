@@ -22,6 +22,11 @@
  * - Guesses, marked where they are set: every rail's height over its steps and its section,
  *   how the kinky rail's 12.1 m divide into flights and landing, step counts, the buildings'
  *   heights and colours, the snow kickers (a crew shovels one; none is in any picture).
+ * - From OpenStreetMap (parks/reference/kuusankoski.json, scripts/import-osm.ts): the woods'
+ *   and the scrub's edges, planted (scripts/osm-trees.ts), and every tree the map marks by
+ *   itself, where it stands. Heights are guesses, and all are drawn as the game's one conifer —
+ *   most of the single ones are broadleaved on the map.
+ * - From the pictures: the shrubs along the car park's kerb and beside the kinky stairs.
  * - Left out: the kiosk that stands 3.5 m from the south flight's head today, square in the
  *   rail's line (a run-in cannot pass it: whether it was there is a question for the user); the
  *   bench stand along the track, and the rails "between the fields" the user has not yet placed.
@@ -36,9 +41,12 @@ import { buildField, type FieldConfig } from '../src/sim/heightfield.ts';
 import { params } from '../src/sim/params.ts';
 import type { RailConfig } from '../src/sim/rails.ts';
 import { tick } from '../src/sim/rider.ts';
+import { createRng, next, nextSigned } from '../src/sim/rng.ts';
 import { createRiderState } from '../src/sim/state.ts';
+import { addTrees } from '../src/sim/trees.ts';
 import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts';
 import { loadGround } from './load-ground.ts';
+import { singleTrees, standTrees, treeFile, writeTrees, type Tree } from './osm-trees.ts';
 
 const RAD = Math.PI / 180;
 /** ETRS-TM35FIN to the game's frame. */
@@ -156,6 +164,33 @@ const SPOT = {
     { name: 'pesäpallo stand', way: 162559381, x: -20.4, z: -216.9, yaw: 119.5, length: 46.2, width: 9.2, height: 4, color: 0x4a4d52 },
   ],
   roof: 0xf1f4f8, // snow on every roof
+  // What grows there. The edges and the single trees' places are the map's; heights are by eye
+  // from the street-level picture (tall pines behind the halls) and nothing else.
+  trees: {
+    x: [-200, 200] as [number, number], // the 2 m ground
+    z: [60, -620] as [number, number],
+    woods: { seed: 1921, spacing: 6, jitter: 2.4, height: [14, 24] as [number, number] },
+    scrub: { seed: 1922, spacing: 3.2, jitter: 1.3, height: [1.5, 4.5] as [number, number] },
+    single: { seed: 1923, height: [7, 13] as [number, number] },
+    // Shrubs, from the aerial and the street-level picture: leafless bushes waist- to
+    // chest-high along the kerb between the car park and the halls and down both sides of the
+    // kinky stairs. Bands in the kinky stairs' own frame: m down its line from the head, m
+    // right of its middle.
+    shrubs: {
+      seed: 1924,
+      spacing: 1.4,
+      jitter: 0.5,
+      height: [0.75, 1.5] as [number, number],
+      bands: [
+        { t: [0.4, 6], side: [-26, -2.4] }, // the kerb, in front of the urheilutalo
+        { t: [0.4, 6], side: [2.4, 13] }, // and of the swimming hall
+        { t: [6, 11.5], side: [-7, -2.4] }, // down the stairs' east side
+      ] as { t: [number, number]; side: [number, number] }[],
+    },
+    // m everything is kept off a fence the map draws, a flight's line from its start to its
+    // winch, and a building's walls.
+    clear: { fence: 2, line: 6, building: 3 },
+  },
 };
 
 /** Heading (rad, π = nose toward −Z) from one point toward another. */
@@ -174,7 +209,63 @@ function frameOf(f: Flight): { at: (t: number, side: number) => [number, number]
   };
 }
 
+// What grows there, off everything ridden or standing. Kept in hand, and written with the park.
+const T = SPOT.trees;
+const keepOff: { points: [number, number][]; by: number }[] = [
+  ...SPOT.flights.map((f) => {
+    const F = frameOf(f);
+    const side = f.rails[f.ride] ?? 0;
+    return { points: [F.at(-f.tow.back - 4, side), F.at(F.length + f.tow.past + 4, side)], by: T.clear.line };
+  }),
+  // A building as the line down its long middle, kept off by half its short side: its rectangle, near enough.
+  ...SPOT.buildings.map((b) => {
+    const long = Math.max(b.length, b.width);
+    const short = Math.min(b.length, b.width);
+    const yaw = b.yaw * RAD + (b.width > b.length ? Math.PI / 2 : 0);
+    const h = (long - short) / 2;
+    return { points: [[b.x - Math.sin(yaw) * h, b.z + Math.cos(yaw) * h], [b.x + Math.sin(yaw) * h, b.z - Math.cos(yaw) * h]] as [number, number][], by: short / 2 + T.clear.building };
+  }),
+];
+const planting = { x: T.x, z: T.z, clear: { run: T.clear.fence, lift: 0 }, keepOff };
+const shrubs: Tree[] = [];
+{
+  const kinky = SPOT.flights[0];
+  if (kinky) {
+    const F = frameOf(kinky);
+    const S = T.shrubs;
+    const rng = createRng(S.seed);
+    for (const band of S.bands) {
+      for (let t = band.t[0] + S.spacing / 2; t < band.t[1]; t += S.spacing) {
+        for (let side = band.side[0] + S.spacing / 2; side < band.side[1]; side += S.spacing) {
+          const [x, z] = F.at(t + nextSigned(rng) * S.jitter, side + nextSigned(rng) * S.jitter);
+          const h = S.height[0] + next(rng) * (S.height[1] - S.height[0]);
+          // Off the buildings only: the bands are already clear of the stairs and the run-in.
+          const walled = SPOT.buildings.some((b) => {
+            const [bx, bz] = [x - b.x, z - b.z];
+            const yaw = b.yaw * RAD;
+            return Math.abs(bx * Math.sin(yaw) - bz * Math.cos(yaw)) < b.length / 2 + 0.6 && Math.abs(bx * Math.cos(yaw) + bz * Math.sin(yaw)) < b.width / 2 + 0.6;
+          });
+          if (!walled) shrubs.push([x, z, h]);
+        }
+      }
+    }
+  }
+}
+const grown = {
+  woods: standTrees('kuusankoski', { ...planting, ...T.woods }),
+  scrub: standTrees('kuusankoski', { ...planting, ...T.scrub, area: 'scrub' }),
+  single: singleTrees('kuusankoski', { ...planting, ...T.single }),
+  shrubs,
+};
+const treesFile = treeFile(
+  'kuusankoski',
+  [...grown.woods, ...grown.scrub, ...grown.single, ...grown.shrubs],
+  `wood and scrub outlines planted by scripts/osm-trees.ts (${grown.woods.length} and ${grown.scrub.length} trees: the edges are the map's, the trees are not real ones), ${grown.single.length} trees the map marks one by one, where it marks them, and ${grown.shrubs.length} shrubs set by scripts/build-kuusankoski.ts from pictures; heights are guesses`,
+);
+console.log(`trees: ${grown.woods.length} in the woods, ${grown.scrub.length} in the scrub, ${grown.single.length} the map marks singly, ${grown.shrubs.length} shrubs`);
+
 loadGround();
+addTrees(treesFile);
 const contact = createContact();
 const field: FieldConfig = {
   pitch: 0, // a street spot: nothing here has a fall line
@@ -188,6 +279,7 @@ const field: FieldConfig = {
   trails: [],
   dem: SPOT.ground,
   around: SPOT.around,
+  trees: { name: treesFile.name, checksum: treesFile.checksum },
 };
 const plain = createSlope({ length: SPOT.length, width: SPOT.width, pitch: 0, field }, buildField(field));
 
@@ -361,4 +453,8 @@ if (failures) process.exitCode = 1;
 
 // `DRY=1`: ride and write nothing — for working on it while the page is open.
 if (process.env.DRY) console.log('DRY: nothing is written');
-else writeFileSync(new URL('../parks/kuusankoski.json', import.meta.url), JSON.stringify(layout, null, 1) + '\n');
+else {
+  // The trees and the park that names them, together: a page loaded between the two would find one without the other.
+  writeTrees(treesFile);
+  writeFileSync(new URL('../parks/kuusankoski.json', import.meta.url), JSON.stringify(layout, null, 1) + '\n');
+}

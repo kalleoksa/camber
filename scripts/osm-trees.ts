@@ -10,6 +10,10 @@
  * from the seeded PRNG, so the same call plants the same forest. None within `clear` m of a run
  * or a lift the map draws, or of what the caller lists (its own lines, its buildings).
  *
+ * A site may plant more than one kind of growth (`area`: the map's woods, or its scrub) and stand
+ * the trees the map marks one by one (`singleTrees`): `standTrees` gives each as a list, and
+ * `treeFile` makes one file of them.
+ *
  * © OpenStreetMap contributors, ODbL.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,9 +30,14 @@ export type Planting = {
   clear: { run: number; lift: number }; // m off a run's line, a lift's line
   keepOff: { points: [number, number][]; by: number }[]; // the caller's own: m off each line
   also?: [number, number, number][]; // trees stood by hand, where a picture shows them and the map's outline doesn't reach: x, z, m tall
+  area?: 'forest' | 'scrub'; // which of the map's outlines are planted: its woods (the default) or its scrub
 };
+/** A tree: x, z, m tall. */
+export type Tree = [number, number, number];
+type Ref = { frame: string; features: Feature[]; trees?: [number, number][] };
+const refOf = (site: string): Ref => JSON.parse(readFileSync(new URL(`../parks/reference/${site}.json`, import.meta.url), 'utf8')) as Ref;
 
-type Feature = { name: string; lift?: string; area?: 'forest' | 'clearing'; closed: boolean; points: [number, number][] };
+type Feature = { name: string; lift?: string; area?: 'forest' | 'scrub' | 'clearing'; closed: boolean; points: [number, number][] };
 
 function inside(p: [number, number][], x: number, z: number): boolean {
   let c = false;
@@ -51,17 +60,17 @@ function off(p: [number, number][], x: number, z: number): number {
   return near;
 }
 
-export function plantTrees(site: string, P: Planting): TreeFile {
-  const ref = JSON.parse(readFileSync(new URL(`../parks/reference/${site}.json`, import.meta.url), 'utf8')) as { frame: string; features: Feature[] };
-  const forests = ref.features.filter((f) => f.area === 'forest');
+/** The map's lines trees are kept off: a lift, or a run (every open way that is not an area's). */
+const mapLines = (ref: Ref, clear: Planting['clear']): Planting['keepOff'] => ref.features.filter((f) => !f.closed && !f.area).map((f) => ({ points: f.points, by: f.lift ? clear.lift : clear.run }));
+
+/** The trees of one planting: one a square inside the map's outlines of `P.area`, and `P.also`. */
+export function standTrees(site: string, P: Planting): Tree[] {
+  const ref = refOf(site);
+  const forests = ref.features.filter((f) => f.area === (P.area ?? 'forest'));
   const clearings = ref.features.filter((f) => f.area === 'clearing');
-  // The map's own lines: a lift, or a run (every open way that is neither a lift nor steps).
-  const lines = ref.features.filter((f) => !f.closed && !f.area).map((f) => ({ points: f.points, by: f.lift ? P.clear.lift : P.clear.run }));
-  const keepOff = [...lines, ...P.keepOff];
+  const keepOff = [...mapLines(ref, P.clear), ...P.keepOff];
   const rng = createRng(P.seed);
-  const xs: number[] = [];
-  const zs: number[] = [];
-  const hs: number[] = [];
+  const out: Tree[] = [];
   for (let z = P.z[0] - P.spacing / 2; z > P.z[1]; z -= P.spacing) {
     for (let x = P.x[0] + P.spacing / 2; x < P.x[1]; x += P.spacing) {
       // Three numbers a square whether or not a tree stands in it, so moving a line moves no other tree.
@@ -70,16 +79,34 @@ export function plantTrees(site: string, P: Planting): TreeFile {
       const h = P.height[0] + next(rng) * (P.height[1] - P.height[0]);
       if (!forests.some((f) => inside(f.points, tx, tz)) || clearings.some((f) => inside(f.points, tx, tz))) continue;
       if (keepOff.some((k) => off(k.points, tx, tz) < k.by)) continue;
-      xs.push(tx);
-      zs.push(tz);
-      hs.push(h);
+      out.push([tx, tz, h]);
     }
   }
-  for (const [x, z, h] of P.also ?? []) {
-    xs.push(x);
-    zs.push(z);
-    hs.push(h);
+  out.push(...(P.also ?? []));
+  return out;
+}
+
+/**
+ * The trees the map marks one by one (parks/reference/<site>.json `trees`), where they stand:
+ * those inside `x` and `z` and off `keepOff`. The map gives none a height: `height` m, seeded.
+ */
+export function singleTrees(site: string, P: Pick<Planting, 'seed' | 'x' | 'z' | 'height' | 'keepOff'>): Tree[] {
+  const rng = createRng(P.seed);
+  const out: Tree[] = [];
+  for (const [x, z] of refOf(site).trees ?? []) {
+    const h = P.height[0] + next(rng) * (P.height[1] - P.height[0]); // a number a tree, kept or not
+    if (x < P.x[0] || x > P.x[1] || z > P.z[0] || z < P.z[1]) continue;
+    if (P.keepOff.some((k) => off(k.points, x, z) < k.by)) continue;
+    out.push([x, z, h]);
   }
+  return out;
+}
+
+/** `trees` as a file, `what` saying where they are from. */
+export function treeFile(site: string, trees: Tree[], what: string): TreeFile {
+  const xs = trees.map((t) => t[0]);
+  const zs = trees.map((t) => t[1]);
+  const hs = trees.map((t) => t[2]);
   const count = xs.length;
   const xz = Buffer.alloc(count * 4);
   const th = Buffer.alloc(count);
@@ -89,7 +116,12 @@ export function plantTrees(site: string, P: Planting): TreeFile {
     th.writeUInt8(Math.round((hs[k] ?? 0) / 0.25), k);
   }
   const body = { count, xz: xz.toString('base64'), xzStep: 0.5, height: th.toString('base64'), heightStep: 0.25 };
-  return { name: site, source: `© OpenStreetMap contributors, ODbL: forest outlines (${forests.length} ways), planted by scripts/osm-trees.ts, seed ${P.seed} — the edges are the map's, the trees are not real ones; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: treesChecksum(body) };
+  return { name: site, source: `© OpenStreetMap contributors, ODbL: ${what}; ${refOf(site).frame.split('; ')[1] ?? ''}`, ...body, checksum: treesChecksum(body) };
+}
+
+export function plantTrees(site: string, P: Planting): TreeFile {
+  const forests = refOf(site).features.filter((f) => f.area === (P.area ?? 'forest'));
+  return treeFile(site, standTrees(site, P), `forest outlines (${forests.length} ways), planted by scripts/osm-trees.ts, seed ${P.seed} — the edges are the map's, the trees are not real ones`);
 }
 
 export function writeTrees(file: TreeFile): void {

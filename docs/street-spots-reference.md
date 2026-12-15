@@ -557,7 +557,21 @@ said of them guesses at a line.
     - *Left out*: the kiosk that stands today 3.5 m from the south flight's head, square in
       the rail's line (OpenStreetMap way 162559166) — with it no run-in reaches that rail, so
       whether it was there when this was ridden is a question for Kalle; the bench stand
-      along the track and the rails between the fields; trees; night.
+      along the track and the rails between the fields; night.
+    - *What grows there* (added the same day, on Kalle's "trees, bushes…"), all solid:
+      - the map's woods and scrub, planted inside their outlines (`scripts/osm-trees.ts`):
+        1,443 trees of 14–24 m in eleven wood outlines, 754 of 1.5–4.5 m in four scrub ones.
+        The edges are OpenStreetMap's; the trees in them are not real ones;
+      - the 103 trees the map marks one by one in the zone, each where it is marked, 7–13 m;
+      - 112 shrubs of 0.75–1.5 m along the car park's kerb before the two halls and down the
+        east side of the kinky stairs, set from the aerial and Kalle's street-level picture.
+      Every height is a guess. All are drawn as the game's one conifer, though 90 of the 103
+      single trees are broadleaved on the map and the shrubs are leafless bushes in the picture.
+    - *On the map and not yet used* (`parks/reference/kuusankoski.json`,
+      `node scripts/import-osm.ts kuusankoski`): five bleacher outlines (the grandstand's,
+      the stand between the fields, three round the pesäpallo field), seven fences, eight
+      floodlight masts and seven flagpoles, the low plantings on the banks (tagged 0.3 m:
+      under the snow), the pitches and the tennis courts.
     - *The check* (the build's own, under the rail model the player rides): a bot towed down
       each rail's line pops, turns the board across and comes down on the rail in a
       boardslide, over ten places to let the pop go. The kinky rail is caught at all ten and

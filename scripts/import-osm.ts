@@ -1,28 +1,32 @@
 /**
  * A real place's outlines, from OpenStreetMap, in the game's frame:
- * `node scripts/import-osm.ts [laax | mielakka]` writes parks/reference/<site>.json.
+ * `node scripts/import-osm.ts [laax | mielakka | kuusankoski]` writes parks/reference/<site>.json.
  *
  * Reference only — nothing in the game loads it. scripts/build-laax.ts places the two pipes
  * from Laax's outlines (their top ends and axes), and docs/laax-park-plan.md §3 is that file
  * as a table. Mielakka's are its runs, its lifts and its buildings (docs/mielakka-reference.md);
  * scripts/import-osm-lifts.ts makes parks/lifts/mielakka.json from the lifts among them.
+ * Kuusankoski's are its woods and scrub, its fields and stands, and every tree the map marks by
+ * itself (`trees`: the nodes tagged natural=tree inside a box, not ways).
  * Run it again to see whether the map has moved.
  *
  * © OpenStreetMap contributors, ODbL. Fetched from an Overpass API mirror, or from
  * OpenStreetMap's own API when none answers.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { frame, LAAX_FRAME, MIELAKKA_FRAME, tm35fin } from './swisstopo.ts';
+import { frame, KUUSANKOSKI_FRAME, LAAX_FRAME, MIELAKKA_FRAME, tm35fin } from './swisstopo.ts';
 
 /**
  * A way read: its name here; for a lift, which kind it is (scripts/import-osm-lifts.ts); for
- * woodland, `area` — 'forest' an outline trees stand inside, 'clearing' a hole in one
- * (scripts/osm-trees.ts).
+ * woodland, `area` — 'forest' an outline trees stand inside, 'scrub' one of low growth,
+ * 'clearing' a hole in either (scripts/osm-trees.ts).
  */
-type WayDef = string | { name: string; lift?: string; area?: 'forest' | 'clearing' };
+type WayDef = string | { name: string; lift?: string; area?: 'forest' | 'scrub' | 'clearing' };
 const FOREST: WayDef = { name: 'forest', area: 'forest' };
+const SCRUB: WayDef = { name: 'scrub', area: 'scrub' };
 const CLEARING: WayDef = { name: 'clearing', area: 'clearing' };
-type Site = { frame: { top: [number, number]; bearing: number }; grid: string; project: (lat: number, lon: number) => [number, number]; ways: Record<number, WayDef> };
+// `trees`: a box (south, west, north, east, °) whose single mapped trees are read too.
+type Site = { frame: { top: [number, number]; bearing: number }; grid: string; project: (lat: number, lon: number) => [number, number]; ways: Record<number, WayDef>; trees?: [number, number, number, number] };
 
 /** The ways read, by OpenStreetMap id. */
 const SITES: Record<string, Site> = {
@@ -71,6 +75,43 @@ const SITES: Record<string, Site> = {
       ...Object.fromEntries([40350832, 40350843, 40350850, 144883110, 144979643, 144979658, 147397090, 155135079, 155135100, 155135248, 155135258, 155135266, 155136387, 155145352, 155145353, 155146289, 164480395, 164480396, 184128319, 184128320, 223378713, 1274272664, 1274272665, 1275043516].map((id) => [id, FOREST])),
       232527929: CLEARING,
       232528090: CLEARING,
+    },
+  },
+  kuusankoski: {
+    frame: KUUSANKOSKI_FRAME,
+    grid: 'ETRS-TM35FIN',
+    project: tm35fin,
+    trees: [60.9115, 26.6, 60.919, 26.6185],
+    ways: {
+      343018304: 'Urheilupuisto, area',
+      162559205: 'Running track',
+      162559361: 'Football pitch',
+      162559439: 'Pesäpallo field',
+      162559354: 'Tennis court, west',
+      162559484: 'Tennis court, east',
+      784811516: 'Bleachers, grandstand',
+      784811515: 'Bleachers, between the fields',
+      784811517: 'Bleachers, pesäpallo, 1',
+      784811518: 'Bleachers, pesäpallo, 2',
+      784811519: 'Bleachers, pesäpallo, home',
+      162559363: 'Grandstand roof',
+      162559381: 'Pesäpallo stand roof',
+      162559166: 'Kiosk',
+      162559219: 'Swimming hall',
+      162559162: 'Urheilutalo',
+      162559228: 'Ice hall',
+      162559371: 'Tennis hall',
+      162559210: 'Store',
+      162559373: 'School',
+      162559456: 'Steps, south',
+      162559409: 'Steps, east',
+      162559279: 'Retaining wall, 1',
+      162559384: 'Retaining wall, 2',
+      // Fences: open ways, which scripts/osm-trees.ts keeps trees off as it does a run's line.
+      ...Object.fromEntries([162559273, 162559326, 162559330, 162559392, 162559438, 162559528, 343018287].map((id): [number, WayDef] => [id, 'Fence'])),
+      // Every natural=wood and landuse=forest outline that reaches the 2 m ground, and the scrub.
+      ...Object.fromEntries([162559179, 162559252, 162559336, 162559362, 162559462, 162559466, 162559583, 195733606, 195736601, 195738343, 197502133].map((id): [number, WayDef] => [id, FOREST])),
+      ...Object.fromEntries([162559245, 195736654, 789880821, 1215769308].map((id): [number, WayDef] => [id, SCRUB])),
     },
   },
 };
@@ -142,11 +183,41 @@ for (const f of features) {
   console.log(`${String(f.name).padEnd(32)} x ${Math.min(...xs).toFixed(0)}..${Math.max(...xs).toFixed(0)}  z ${Math.max(...zs).toFixed(0)}..${Math.min(...zs).toFixed(0)}  (${f.points.length} points${f.closed ? ', closed' : ''})`);
 }
 
+/** Every node tagged natural=tree inside a box: from an Overpass mirror, or OpenStreetMap's own map call. */
+async function fetchTrees([s, w, n, e]: [number, number, number, number]): Promise<{ lat: number; lon: number }[]> {
+  type Node = { type: string; lat: number; lon: number; tags?: Record<string, string> };
+  const query = `[out:json][timeout:50];node[natural=tree](${s},${w},${n},${e});out;`;
+  for (const url of MIRRORS) {
+    try {
+      const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }), headers: { 'User-Agent': 'osm-outline-import/1.0' } });
+      if (!res.ok) continue;
+      const json = (await res.json()) as { elements?: Node[] };
+      if (json.elements) return json.elements;
+    } catch {
+      // try the next mirror
+    }
+  }
+  const res = await fetch(`https://api.openstreetmap.org/api/0.6/map.json?bbox=${w},${s},${e},${n}`, { headers: { 'User-Agent': 'osm-outline-import/1.0' } });
+  if (!res.ok) throw new Error(`trees: no Overpass mirror answered, and OpenStreetMap's map call says ${res.status}`);
+  return (((await res.json()) as { elements?: Node[] }).elements ?? []).filter((el) => el.type === 'node' && el.tags?.natural === 'tree');
+}
+// Sorted, so the file is the same whichever source answered.
+const trees = SITE.trees
+  ? (await fetchTrees(SITE.trees))
+      .map((t): [number, number] => {
+        const [x, z] = toGame(...SITE.project(t.lat, t.lon));
+        return [round(x), round(z)];
+      })
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  : undefined;
+if (trees) console.log(`${trees.length} single trees`);
+
 const out = {
   name: NAME,
   source: '© OpenStreetMap contributors, ODbL; ways by id, via the Overpass API',
   frame: `x right of the centre line looking down the fall line, z down from the top (−); top ${SITE.grid} ${SITE.frame.top.join(' ')}, fall line ${SITE.frame.bearing}°`,
   features,
+  ...(trees ? { trees } : {}),
 };
 mkdirSync(new URL('../parks/reference/', import.meta.url), { recursive: true });
 writeFileSync(new URL(`../parks/reference/${NAME}.json`, import.meta.url), JSON.stringify(out, null, 1) + '\n');

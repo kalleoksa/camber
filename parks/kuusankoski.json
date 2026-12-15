@@ -453,6 +453,10 @@
    "around": {
     "name": "kuusankoski-around",
     "checksum": "fde00d4f11db2870"
+   },
+   "trees": {
+    "name": "kuusankoski",
+    "checksum": "0bf9d1c1b8d5961c"
    }
   }
  },
