@@ -497,9 +497,26 @@ pictures, are still to come from him. Nothing is built, and nothing below guesse
     - **A wooded knob at the grandstand's west end**: top 89.8 m at E 478698, N 6753228,
       **17.8 m over the track**. Its north face falls 13 m in 24 m of plan; its west and
       south-west sides run out 60 m at 17°.
-  - *Not known*: which of these is the spot — the two stair flights, the grandstand's own
-    stairs and handrails, the terracing, the knob — and what any rail is made of. No picture of
-    it ridden was found.
+  - **What is ridden** (Kalle, 15 Dec 2026): "There's white flat rails down from bank to
+    baseball field. Also between athletic field and baseball field there's some rails."
+  - *The white rails, on the city's newest aerial* (looked at 3 cm to the pixel): they are the
+    handrails of the two stair flights down the bank's far face, each one straight bar, white.
+    - **South flight** (top E 478798, N 6753397, going down north): 17–18 treads over 7.1 m,
+      1.7 m wide, a concrete landing at the top; the white rail down its **east** side, 8.1 m
+      long in plan. No second rail shows on the west side.
+    - **East flight** (top E 478837, N 6753465, going down west-south-west): 8.3 m long,
+      about 2 m wide; the white rail down its **north** side, 8.3 m long in plan.
+    - Each drops the bank's 3.4–3.6 m, so the rails stand at **23–26°**. Both run out onto
+      the sand behind the pesäpallo field's home base, level at 71.6 m; a low dark kerb or
+      board edges that sand along the bank's foot either side of each flight. The run-in is
+      the level ground on the bank's top (75 m), 15–25 m of it between the stand and the
+      flights, with a small kiosk and a row of flagpoles on it.
+  - *The rails between the fields*: the open stand on the track's north-east straight is three
+    or four rows of bench terraces about 110 m long with aisle steps through it, and the aerial
+    shows a post-and-rail line along its front. Which rails Kalle means there is not settled.
+  - *Not known*: the rails' height over the steps and their section ("flat" may be a flat bar
+    or only a straight one), whether they end level at the top or bottom, and which of the
+    rails between the fields is ridden. No picture of any of it ridden was found.
   - The sheet is in `~/sites/camber-data/kuusankoski/src/` (retrieved 12/2026 from the mirror
     Mielakka's came from, `nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L44/L4444A.tif`),
     km tiles 478–479 × 6752–6753 cut from it with `scripts/nls-tiles.py` in `tiles/` beside
