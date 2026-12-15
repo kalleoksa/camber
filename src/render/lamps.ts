@@ -79,6 +79,7 @@ export function pooled<T extends THREE.Material>(material: T): T {
 /**
  * Lamps as seen from far off: a soft point of light at each of `at` (x, y, z, …), `size` m
  * across, always facing the eye and never hazed — the stars a lit slope's lamps make in a photo.
+ * They fade with `light.night`: none by day.
  */
 export function glow(at: readonly number[], color: number, size: number): THREE.Points {
   const canvas = document.createElement('canvas');
@@ -98,5 +99,9 @@ export function glow(at: readonly number[], color: number, size: number): THREE.
   const material = new THREE.PointsMaterial({ color, size, map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false, toneMapped: false });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
+  // Lit only as far as it is night: by day a lamp is its pole and its head.
+  points.onBeforeRender = () => {
+    material.opacity = POOLS.poolNight.value;
+  };
   return points;
 }

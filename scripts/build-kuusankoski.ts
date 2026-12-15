@@ -26,7 +26,9 @@
  *   and the scrub's edges, planted (scripts/osm-trees.ts), and every tree the map marks by
  *   itself, where it stands. Heights are guesses, and all are drawn as the game's one conifer —
  *   most of the single ones are broadleaved on the map.
- * - From the pictures: the shrubs along the car park's kerb and beside the kinky stairs.
+ * - From the pictures: the shrubs along the car park's kerb and beside the kinky stairs, and
+ *   by the stairs' head a bench, a grit bin and two lamp posts (the city's aerial places all but
+ *   one lamp).
  * - Also the map's: the fences (a top rail over solid mesh, open at the gates it marks), the
  *   floodlight masts and the flagpoles (parks/lifts/kuusankoski.json, each a pole on its own), and the stands' outlines — bench rows
  *   on the bank between the fields and under the grandstand's roof, stepped rows for the two
@@ -89,7 +91,7 @@ const SPOT = {
   around: { name: 'kuusankoski-around', checksum: 'fde00d4f11db2870' },
   // parks/lifts/kuusankoski.json: no lifts — the floodlight masts and flagpoles the map marks, each
   // a pole on its own, solid (scripts/import-osm-lifts.ts kuusankoski prints the checksum).
-  poles: { name: 'kuusankoski', checksum: '1d17b65458316ceb' },
+  poles: { name: 'kuusankoski', checksum: '03f0858339ce5872' },
   length: 560, // m, south to north: the track's south end to the car park behind the halls
   width: 280,
   cell: 0.5, // m between heightfield nodes: a landing is 2.5 m
@@ -212,6 +214,18 @@ const SPOT = {
   // the fence). Laid in pieces of `piece` m so it follows the ground. Open `gate` m either side
   // of a gate the map marks, within `clear` m of a flight's line, and inside a building.
   fence: { height: 1.5, under: 0.2, piece: 6, gate: 1.8, clear: 3, look: { size: 0.05, color: 0x8f9499, posts: 3, fence: true } },
+  // Street furniture on the pavement west of the kinky stairs' head, each where the city's
+  // aerial has it and as the user's 2019 street-level picture shows it, set along the kerb
+  // (`yaw`, °): a slatted bench with a back, 1.9 m long on the aerial, its back to the shrubs,
+  // and a green grit bin, about 1 m long. Everything but those two lengths is a guess. The lamp
+  // posts beside them are in parks/lifts/kuusankoski.json. `clear`: m the shrubs keep off each.
+  street: {
+    yaw: 120,
+    clear: 1.2,
+    bench: { x: -63.2, z: -458.6, length: 1.9, seat: 0.45, depth: 0.45, back: 0.85, board: 0.3, color: 0x8f6a45 },
+    bin: { x: -58.7, z: -454.9, length: 1, width: 0.7, height: 0.8, color: 0x3f6e52 },
+    lamps: [[-58.9, -456.2], [-52.4, -451.9]] as [number, number][], // as scripts/import-osm-lifts.ts places them
+  },
   // What grows there. The edges and the single trees' places are the map's; heights are by eye
   // from the street-level picture (tall pines behind the halls) and nothing else.
   trees: {
@@ -287,13 +301,15 @@ const shrubs: Tree[] = [];
         for (let side = band.side[0] + S.spacing / 2; side < band.side[1]; side += S.spacing) {
           const [x, z] = F.at(t + nextSigned(rng) * S.jitter, side + nextSigned(rng) * S.jitter);
           const h = S.height[0] + next(rng) * (S.height[1] - S.height[0]);
-          // Off the buildings only: the bands are already clear of the stairs and the run-in.
+          // Off the buildings and the street furniture: the bands are already clear of the stairs and the run-in.
           const walled = SPOT.buildings.some((b) => {
             const [bx, bz] = [x - b.x, z - b.z];
             const yaw = b.yaw * RAD;
             return Math.abs(bx * Math.sin(yaw) - bz * Math.cos(yaw)) < b.length / 2 + 0.6 && Math.abs(bx * Math.cos(yaw) + bz * Math.sin(yaw)) < b.width / 2 + 0.6;
           });
-          if (!walled) shrubs.push([x, z, h]);
+          const U = SPOT.street;
+          const stood = [[U.bench.x, U.bench.z], [U.bin.x, U.bin.z], ...U.lamps].some(([fx = 0, fz = 0]) => Math.hypot(x - fx, z - fz) < U.clear);
+          if (!walled && !stood) shrubs.push([x, z, h]);
         }
       }
     }
@@ -472,6 +488,21 @@ SPOT.bleachers.at.forEach((b, bi) => {
     features.push({ kind: 'rail', cfg: { points: [[ex - Math.cos(yaw) * h, y, ez - Math.sin(yaw) * h], [ex + Math.cos(yaw) * h, y, ez + Math.sin(yaw) * h]], width: SPOT.bench.width, ground: true, look: { color: SPOT.bench.color, coping: true } }, meta: { type: 'bench', group } });
   }
 });
+
+// The bench and the grit bin on the pavement by the kinky stairs.
+{
+  const U = SPOT.street;
+  const group = 26;
+  const yaw = U.yaw * RAD;
+  const u: [number, number] = [Math.sin(yaw), -Math.cos(yaw)]; // along the kerb
+  const away: [number, number] = [-u[1], u[0]]; // from the car park toward the shrubs
+  const B = U.bench;
+  const line = (off: number, y: number): [number, number, number][] => [-1, 1].map((e): [number, number, number] => [B.x + (u[0] * e * B.length) / 2 + away[0] * off, y, B.z + (u[1] * e * B.length) / 2 + away[1] * off]);
+  features.push({ kind: 'rail', cfg: { points: line(0, B.seat), width: B.depth, ground: true, look: { color: B.color, coping: true } }, meta: { type: 'street bench', group } });
+  // Its back: a rail along the seat's far edge with a board under it.
+  features.push({ kind: 'rail', cfg: { points: line(B.depth / 2, B.back), ground: true, look: { size: 0.04, color: B.color, posts: B.length, sheet: B.color, sheetDrop: B.board } }, meta: { type: 'street bench back', group } });
+  features.push({ kind: 'block', cfg: { x: U.bin.x, z: U.bin.z, yaw, length: U.bin.length, width: U.bin.width, height: U.bin.height, ground: true, color: U.bin.color, roof: SPOT.roof }, meta: { type: 'grit bin', group } });
+}
 
 // What the map marks one by one, and its fences (parks/reference/kuusankoski.json).
 type MapRef = { features: { name: string; way: number; closed: boolean; points: [number, number][] }[]; masts?: [number, number][]; flagpoles?: [number, number][]; gates?: [number, number][] };

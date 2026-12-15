@@ -573,7 +573,7 @@ said of them guesses at a line.
         1,443 trees of 14–24 m in eleven wood outlines, 754 of 1.5–4.5 m in four scrub ones.
         The edges are OpenStreetMap's; the trees in them are not real ones;
       - the 103 trees the map marks one by one in the zone, each where it is marked, 7–13 m;
-      - 112 shrubs of 0.75–1.5 m along the car park's kerb before the two halls and down the
+      - 110 shrubs of 0.75–1.5 m along the car park's kerb before the two halls and down the
         east side of the kinky stairs, set from the aerial and Kalle's street-level picture.
       Every height is a guess. All are drawn as the game's one conifer, though 90 of the 103
       single trees are broadleaved on the map and the shrubs are leafless bushes in the picture.
@@ -593,6 +593,18 @@ said of them guesses at a line.
       - **The grandstand** (way 162559363): a back wall, a roof over it and nine bench rows on
         the slope under it, in place of the box it was first. Its roof is drawn, not solid,
         and it has no end walls.
+    - *By the kinky stairs' head* (added the same day on Kalle's "Yes, add them", from his
+      pictures and the city's aerial), all solid:
+      - a **bench** with a back, 1.9 m long, on the pavement 10 m west of the head with its
+        back to the shrubs (aerial: E 478696.8, N 6753658.6), and a green **grit bin** 5 m
+        west of the head (E 478701.3, N 6753654.9). Seat, back and bin heights are guesses;
+      - two **lamp posts** (`parks/lifts/kuusankoski.json`, `PLACED` in
+        `scripts/import-osm-lifts.ts`): one beside the bin, where the aerial has its shadow's
+        foot (E 478701.1, N 6753656.25) and the 2019 picture shows it; one 0.45 m east of the
+        east rail at the head, from the newer picture only — it is not on the aerial, so it
+        is placed by eye and may be a later lamp. 3.8 m tall: a guess.
+      - A lamp's glow now fades with `light.night` (`src/render/lamps.ts`): none by day.
+      - Not built: the short handrail on the steps by the urheilutalo's end wall.
       - *Still not used*: the bleachers under the pesäpallo stand's roof (that stand is still
         a box), the low plantings on the banks (tagged 0.3 m: under the snow), the pitches and
         the tennis courts.

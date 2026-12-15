@@ -456,11 +456,11 @@
    },
    "trees": {
     "name": "kuusankoski",
-    "checksum": "0bf9d1c1b8d5961c"
+    "checksum": "567ce7033bf98126"
    },
    "lifts": {
     "name": "kuusankoski",
-    "checksum": "1d17b65458316ceb"
+    "checksum": "03f0858339ce5872"
    }
   }
  },
@@ -2643,6 +2643,80 @@
    "meta": {
     "type": "bench",
     "group": 23
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      -64.02272413359522,
+      0.45,
+      -459.07500000000005
+     ],
+     [
+      -62.37727586640479,
+      0.45,
+      -458.125
+     ]
+    ],
+    "width": 0.45,
+    "ground": true,
+    "look": {
+     "color": 9398853,
+     "coping": true
+    }
+   },
+   "meta": {
+    "type": "street bench",
+    "group": 26
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      -64.13522413359522,
+      0.85,
+      -458.88014428414857
+     ],
+     [
+      -62.489775866404784,
+      0.85,
+      -457.9301442841485
+     ]
+    ],
+    "ground": true,
+    "look": {
+     "size": 0.04,
+     "color": 9398853,
+     "posts": 1.9,
+     "sheet": 9398853,
+     "sheetDrop": 0.3
+    }
+   },
+   "meta": {
+    "type": "street bench back",
+    "group": 26
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -58.7,
+    "z": -454.9,
+    "yaw": 2.0943951023931953,
+    "length": 1,
+    "width": 0.7,
+    "height": 0.8,
+    "ground": true,
+    "color": 4157010,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "grit bin",
+    "group": 26
    }
   },
   {

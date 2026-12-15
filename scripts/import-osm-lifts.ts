@@ -60,6 +60,23 @@ const SINGLE: Record<string, Record<string, LiftKind>> = {
   kuusankoski: {
     masts: { pylonHeight: 26, pylonRadius: 0.3, gauge: 1.6, station: [0.6, 0.6, 26], lamp: 2.6 },
     flagpoles: { pylonHeight: 9, pylonRadius: 0.07, gauge: 0, station: [0.14, 0.14, 9] },
+    // A street lamp: a slim post with one lantern. A pole's arm is drawn `gauge` + 1 m long, so
+    // −0.45 makes the head a 0.55 m lantern and no arm. 3.8 m by eye from the user's pictures.
+    lamps: { pylonHeight: 3.8, pylonRadius: 0.06, gauge: -0.45, station: [0.12, 0.12, 3.8], lamp: 0.5 },
+  },
+};
+/**
+ * Single ones the map does not mark, by site and kind (game x, z), set from pictures.
+ * Kuusankoski's street lamps by the kinky stairs: one beside the grit bin west of the stairs'
+ * head, where the city's aerial has it (its shadow's foot at E 478701.1, N 6753656.25), and one
+ * just east of the head, from the user's street-level picture — not on the aerial, placed by eye.
+ */
+const PLACED: Record<string, Record<string, [number, number][]>> = {
+  kuusankoski: {
+    lamps: [
+      [-58.9, -456.2],
+      [-52.4, -451.9],
+    ],
   },
 };
 
@@ -114,14 +131,14 @@ if (poles.length) console.log(`lights: ${count} poles in ${poles.length} rows`);
 // The single ones: those the 2 m ground reaches.
 const single = SINGLE[NAME] ?? {};
 for (const kind of Object.keys(single)) {
-  const at = (ref[kind] ?? []).filter(([x, z]) => x > dem.x0 + 2 && x < dem.x0 + (dem.cols - 1) * dem.cell - 2 && z < dem.z0 - 2 && z > dem.z0 - (dem.rows - 1) * dem.cell + 2);
+  const at = [...(ref[kind] ?? []), ...(PLACED[NAME]?.[kind] ?? [])].filter(([x, z]) => x > dem.x0 + 2 && x < dem.x0 + (dem.cols - 1) * dem.cell - 2 && z < dem.z0 - 2 && z > dem.z0 - (dem.rows - 1) * dem.cell + 2);
   at.forEach(([x, z], i) => lifts.push({ name: `${kind} ${i + 1}`, kind, points: [[x, z, Math.round(sampleField(ground, x, z, fs).h * 100) / 100]] }));
   console.log(`${kind}: ${at.length}`);
 }
 
 const body = { kinds: { ...KINDS, ...(poles.length ? { lights: LIGHTS } : {}), ...single }, lifts };
 const ways = ref.features.filter((f) => f.lift).map((f) => f.way);
-const file: LiftFile = { name: NAME, source: `© OpenStreetMap contributors, ODbL (${ways.length ? `ways ${ways.join(', ')}` : 'nodes'}), on parks/ground/${NAME}.json${poles.length ? '; light poles set by eye, not mapped' : ''}${Object.keys(single).length ? '; masts and flagpoles where the map marks them, heights guessed' : ''}; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: liftsChecksum(body) };
+const file: LiftFile = { name: NAME, source: `© OpenStreetMap contributors, ODbL (${ways.length ? `ways ${ways.join(', ')}` : 'nodes'}), on parks/ground/${NAME}.json${poles.length ? '; light poles set by eye, not mapped' : ''}${Object.keys(single).length ? '; masts and flagpoles where the map marks them, heights guessed' : ''}${PLACED[NAME] ? '; street lamps set from pictures, not mapped' : ''}; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: liftsChecksum(body) };
 mkdirSync(new URL('../parks/lifts/', import.meta.url), { recursive: true });
 writeFileSync(new URL(`../parks/lifts/${NAME}.json`, import.meta.url), JSON.stringify(file) + '\n');
 console.log(`${NAME}: ${lifts.length} lifts, checksum ${file.checksum}`);
