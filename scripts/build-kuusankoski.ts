@@ -104,10 +104,10 @@ const SPOT = {
   flights: [
     {
       // From the car park's kerb down into the lane: 12.1 m in plan and 1.65 m wide on the
-      // aerial, 3.4 m of drop on the survey. One kinked handrail (the user: "there's only one
-      // in real life"), on the urheilutalo's side: the aerial shows its line east of the stairs'
-      // middle. From above the steps stop for 2–3 m about half-way: taken as down-flat-down,
-      // two equal flights of 12 steps (0.14 m risers, 0.40 m treads) — a guess.
+      // aerial, 3.4 m of drop on the survey. Two handrails, one on each edge of the stairs (the
+      // user's street-level pictures from the foot and from the head; "There is 2 rails").
+      // From above the steps stop for 2–3 m about half-way: taken as down-flat-down, two equal
+      // flights of 12 steps (0.14 m risers, 0.40 m treads) — a guess.
       name: 'Kinky rail',
       head: g(478706.5, 6753652.5),
       foot: g(478700.4, 6753642.0),
@@ -117,7 +117,7 @@ const SPOT = {
         { run: 2.5, fall: 0, steps: 0 },
         { run: 4.8, fall: 0.5, steps: 12 },
       ],
-      rails: [-0.78],
+      rails: [0.78, -0.78],
       ride: 0,
       height: 0.9,
       look: DARK,
@@ -161,10 +161,10 @@ const SPOT = {
   ] as Flight[],
   // The buildings, each a plain box on the smallest rectangle round OpenStreetMap's outline.
   // Heights: OpenStreetMap's for the grandstand's roof; the rest guesses for two storeys and a
-  // hall. Colours by eye from the aerial and the street-level picture. `yaw` in °.
+  // hall. Colours by eye from the aerial and the street-level pictures. `yaw` in °.
   buildings: [
     { name: 'swimming hall', way: 162559219, x: -84.0, z: -441.8, yaw: 30, length: 35.3, width: 36.8, height: 8, color: 0x9a4b3b }, // red brick
-    { name: 'urheilutalo', way: 162559162, x: -38.9, z: -415.7, yaw: 30, length: 34.6, width: 44.9, height: 8, color: 0x7b7d80 },
+    { name: 'urheilutalo', way: 162559162, x: -38.9, z: -415.7, yaw: 30, length: 34.6, width: 44.9, height: 8, color: 0x8f4636 }, // red brick under a grey band (the user's street-level pictures)
     { name: 'ice hall', way: 162559228, x: 8.7, z: -354.8, yaw: 30, length: 37.3, width: 71.9, height: 10, color: 0xb7b5ae },
     { name: 'tennis hall', way: 162559371, x: -114.2, z: -226.4, yaw: 29, length: 37.7, width: 42.4, height: 9, color: 0xd6d8da },
     { name: 'store', way: 162559210, x: -43.3, z: -380.1, yaw: 121, length: 15.5, width: 7.6, height: 3.5, color: 0x8a8c8e },

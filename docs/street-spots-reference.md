@@ -527,6 +527,14 @@ said of them guesses at a line.
       the swimming hall's brick entrance annex, with **two handrails** going down from it, a
       stair's width apart: dark steel tube, about waist-high on thin posts, each starting
       right at the top step. The flights below the head are hidden by the drop.
+    - Two more of Kalle's street-level pictures the same day (looked at, not kept), after
+      "Remove other kinky. There's only one in real life" and then "I was actually wrong.
+      There is 2 rails": one from the street straight down the stairs, with a rail on each
+      edge of the flight, a lamp post beside the head on the urheilutalo's side and shrubs
+      either side of it; one from the car park (2019) with both halls' fronts — the
+      urheilutalo red-brown brick under a grey band with a glass front to the car park, the
+      swimming hall dark glass under a grey band — and a shrub bed along the pavement between
+      them, a bench and a grit bin before the swimming hall.
     - From above the steps seem to stop for 2–3 m about half-way, which would make the rails
       down-flat-down; how many kinks they have and how long each part is cannot be read from
       either picture.
@@ -544,9 +552,9 @@ said of them guesses at a line.
     frame `KUUSANKOSKI_FRAME`: x metres east of E 478760, −z metres north of N 6753200). One
     park on the surveyed ground, softened 1 m, 280 × 560 m: the track, the bank, the pesäpallo
     field, the halls and their car park. Three starts, each on a winch:
-    - 0, the kinky rail: one handrail (Kalle: "There's only one in real life"; a second
-      was built first from my reading of the street-level picture and taken out), on the
-      urheilutalo's side as the aerial has it, dark tube, down-flat-down as 4.8 + 2.5 + 4.8 m,
+    - 0, the kinky rail: both handrails, one on each edge of the stairs (Kalle, with a
+      street-level picture from the head of the stairs: "I was actually wrong. There is 2
+      rails"), dark tube, down-flat-down as 4.8 + 2.5 + 4.8 m,
       3.3 m of drop, the flights at 19°; towed at 23 km/h from 26 m back across the car park.
     - 1 and 2, the white rails: 1 m level and then 7.1 m (south, 24°) and 7.3 m (east, 26°)
       down; towed at 20 km/h from 18 m back.
