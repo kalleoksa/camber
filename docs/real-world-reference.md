@@ -155,7 +155,9 @@ not real life and are not repeated here.
   edge, then blood-orange rails; and kodan hänkkä, the stair rail behind the restaurant. Where a picture shows
   nothing it is a guess, and says so.
 - **Trees, lights, night:** trees are planted inside OpenStreetMap's forest outlines, not surveyed; the park is
-  set at night (`light.night`), with light poles placed by eye. All of it, with every number's source:
+  set at night (`light.night`), lit in pools round light poles placed by eye.
+- **Backdrop:** Kouvola's rail yard and the town, drawn only (`parks/scenery/mielakka.json`): tracks, buildings
+  and floodlight masts from OpenStreetMap; the trains are made up. All of it, with every number's source:
   `docs/mielakka-reference.md`.
 
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)

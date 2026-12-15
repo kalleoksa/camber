@@ -28,7 +28,8 @@ south is up on it).
 | Finnish Wikipedia, "Mielakan hiihtokeskus" | read, not copied | 71 m high, longest run about 350 m, seven lit slopes, five lifts; no operator, closed for now | The same |
 | Visit Kouvola (search snippets only; the page is gone) | read, not copied | The north slope has the Snow Park, a Street "with rails and obstacles, rebuilt every year", and a BigAir | That these exist |
 
-None of the pictures is in the repository: their licences are not known, and it is public. Copies
+Two more came on 15 Dec 2026 (§8): the yard by day from the hill, and the hill by night from the
+car park. None of the pictures is in the repository: their licences are not known, and it is public. Copies
 are kept outside it (`~/sites/camber-data/mielakka/reference/`), with frame sheets cut from the
 two clips.
 
@@ -262,17 +263,24 @@ reader and a new download) or a canopy-height raster if one covers Kouvola (not 
 `scripts/import-scenery.ts` finds them as it does elsewhere.
 
 **Night.** The hill is ridden at night under its lights, and the park is set so
-(`light.night: 1`). Night is the game's fourth setting of its one light, beside day, golden and
-sunny (`src/render/light.ts`): the sky dark with a town's glow in it, as in the night photo; the
-shadows near black; and the one light standing for the floodlights — white, high, from the lift
-side. It lights the woods as much as the runs: there are no pools of light and no dark between
-them. Day is `light.night` 0 in the panel.
+(`light.night: 1`; day is 0 in the panel). After the user's picture of it from the car park: a
+black sky, the snow bright in pools round the poles and dark between, every lamp a star.
+
+- Night is the game's fourth setting of its one light, beside day, golden and sunny
+  (`src/render/light.ts`). That one light stands for the floodlights and still lights the rider,
+  the rails and the huts everywhere, so they are always seen.
+- The pools are `src/render/lamps.ts`: the snow, the trees and the backdrop keep their colour
+  only where a lamp reaches — full to a third of `light.lampReach` (45 m), gone at its end — and
+  `light.lampDark` (0.07) of it elsewhere. White round the slope's poles, sodium orange round the
+  rail yard's masts. The 80 lamps nearest the riding light the ground; the rest only glow.
+- No lamp casts a shadow, and a tree in a pool is lit on every side.
 
 **Light poles** are in the lift file as a kind of their own (`LiftKind.lamp`): 9 m posts with a
-lit head, a wire from one to the next, solid. Poles show in every picture of the north side;
-where each stands is not known and OpenStreetMap has none. The 20 here are set by eye: a row
-beside the T-bar, one down the west edge, one beside the front T-bars, three at the base. Their
-heads are lit by day too.
+lit head, a wire from one to the next, solid. Poles show in every picture of the hill; where
+each stands is not known and OpenStreetMap has none. The 48 here are set by eye
+(`scripts/import-osm-lifts.ts`): rows beside the north T-bar and down the north side's west
+edge, three down the big jump's in-run, two on top, one every 50 m beside each of the four runs,
+a row beside the front T-bars, five at the base. Their heads are lit by day too.
 
 ## 6. Open questions
 
@@ -305,16 +313,22 @@ Nothing here says how it rides. To try:
 - **The north side's speed.** The bot holds 40 km/h down the rails by braking. Unbraked, a
   straight line is at 44 km/h on the bench, 65 at z −520 and 76 at the foot. The snow's own
   levers, for every park at once, are `ground.friction` and `ground.drag`.
-- **Night.** Whether the snow reads under it: `light.sunIntensity`, `light.fill`,
-  `light.exposure`, and `light.night` itself for day.
+- **Night.** Whether the snow reads between the pools, and whether the pools are the right
+  size: `light.lampReach`, `light.lampDark`; then `light.sunIntensity`, `light.fill`,
+  `light.exposure`; `light.night` 0 for day.
+- **The frame rate at night**: the pools cost a loop over 80 lamps for every bit of snow and
+  tree drawn. Not measured.
+- **The yard**: whether it reads from the north side by day and by night, and whether riding
+  through what is drawn there bothers.
 - **Kilparinne** from `?start=2`: 22° for 50 m, the steepest ground on the hill, between trees.
 
-## 8. The view: Kouvola and the rail yard (researched, not built)
+## 8. The view: Kouvola and the rail yard
 
 The hill stands over Kouvola's rail yard, and the yard is what a rider on the north side looks
-at all the way down. None of this is in the game yet. Positions are OpenStreetMap's (fetched
-15 Dec 2026, © OpenStreetMap contributors, ODbL) in the game's frame: x east of the top, z north
-(negative). The north side's foot is at z −625.
+at all the way down. It is in the game as a backdrop: drawn, never solid (the user's choice,
+15 Dec 2026). Positions are OpenStreetMap's (fetched 15 Dec 2026, © OpenStreetMap contributors,
+ODbL) in the game's frame: x east of the top, z north (negative). The north side's foot is at
+z −625.
 
 **What is there, nearest first**
 
@@ -350,18 +364,34 @@ freight traffic (the Finnish Transport Agency's yard study); called the largest 
 marshalling yard in Finland in the trade press. Its hump is listed among the most valuable
 railway heritage in the town.
 
-**What the game could draw it with**
+**Two more pictures from the user** (not in the repository): the yard by day from the hill,
+looking toward the town centre — row on row of green and white trains, a brown shed before them,
+the town's pale blocks and one tall one behind, a red and white mast, hills on the horizon; and
+the hill by night from the car park, which is what §5's night is set to.
 
-- Already there: light poles as a lift-file kind (`LiftKind.lamp`, §5). The yard's 51 near masts
-  are the same thing at 20–30 m, and the catenary is poles with a wire between them. Boxes
-  (`block`) for the sheds, the substation's building and the tower.
-- Missing: tracks on the ground (dark lines on snow), standing wagons and locomotives, the
-  substation's gantries, the far skyline (flats, forest band), and a lamp colour per kind — the
-  yard's lamps are sodium orange, the slope's white.
-- The other real-ground parks keep what is far in a render-only file (`parks/scenery/`,
-  `src/render/scenery.ts`): drawn, never solid. The yard starts 80 m past the foot, though, and
-  a rider can reach it.
-- Sound is its own piece: the hump's clatter and squeal, a passing train.
+**What is drawn** (`scripts/import-osm-backdrop.ts` → `parks/scenery/mielakka.json`,
+`src/render/scenery.ts`):
+
+| What | How much | From |
+|---|---|---|
+| The land | The whole 6 × 6 km map sheet at 20 m, forest where the map draws forest | The survey; OpenStreetMap |
+| Tracks | 721, 105 km, each a dark line on the snow | OpenStreetMap |
+| Buildings | 4,515 boxes on their outlines, snow on every roof | OpenStreetMap: heights where it gives them, else 3.2 m a storey or a guess by kind; wall colours where it gives them, else picked from a few. The sheds along the yard's far side are painted red, as the clips show them |
+| Floodlight masts | 114, with a sodium lamp and its glow | OpenStreetMap, heights too |
+| Trains | 1,186 wagons in rakes, each rake one colour, on about half the yard's and sidings' tracks | **Made up** by the seeded PRNG: what stands where on any day is nobody's data. Colours after the user's picture |
+| Catenary poles | One every 60 m beside the main line | **Made up** the same way |
+
+What stands on the ridden ground round the park (to 540 m past the foot: the substation's
+building, the main line, the hump, the near sheds and trains) is drawn in the park's own pass,
+on that ground, and a rider can ride through it. The rest is in the far pass.
+
+**Not drawn:** the substation's gantries, the catenary's wires and portals over the yard, the
+signal box as anything but a box, lit windows at night, anything moving. No sound: the hump's
+clatter and squeal and a passing train are their own piece of work.
+
+To make it again: `node scripts/import-osm-backdrop.ts <tiles dir> <map cache dir>`, with all
+36 tiles of the sheet (`scripts/nls-tiles.py L4443D.tif <dir> 482 487 6744 6749`). The map is
+read from OpenStreetMap's API in seven boxes and kept in the second directory.
 
 ## Sources
 
