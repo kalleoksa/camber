@@ -359,6 +359,17 @@ snowboard movie"; snowboarding banned with fines since 2021 per petitioners
   options rather than one rail. Layout and sizes need reference footage.
 - **Why:** the one spot that already sits on a slope, so it could chain without drop-ins.
 
+### To add, from Kalle's own list (15 Dec 2026)
+
+Local spots to build at some point. Named only: what is ridden at each, and pictures, are still
+to come from him — nothing below says more than the name does.
+
+- **Kuusankoski — urheilukenttä** (the sports field).
+- **Kouvola — Kenkäkukkula.**
+- **Kouvola — Pohjola-talo.** OpenStreetMap has a 12-storey building of that name in the town
+  centre (and its parking garage beside it), 2.3 km west of Mielakka's top: it is in the town
+  drawn behind `?park=mielakka` (`docs/mielakka-reference.md` §8).
+
 ### Others worth a look
 - **Minnesota State Capitol, St. Paul** — Heavy Metal's home: rails, stairs and ledges on the
   Capitol steps, snow trucked in from Buck Hill
