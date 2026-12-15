@@ -232,6 +232,34 @@ down-flat-down (8), flat-up-flat (9).
   it for something solid. The sheet under the rail is drawn and stops nobody (a solid face
   there caught the bot as a wallride).
 
+### The old kicker
+
+A gap jump that stood at the foot of the front side, beside the T-bars' base. Start 4.
+
+- **From the user** (15 Dec 2026): a present-day picture of the place — a concrete wall with a
+  door in it at the foot of a gap in the trees, a blue container before it now — and their
+  account: the wall "used to be platform for kicker", the in-run "was through trees (there
+  should be a gateway between trees)", and the "landing was artificial so there's actually quite
+  big" gap. Three pictures of it ridden, two on film (`IMG_4127.BMP`, `kalle3.BMP`, not in the
+  repository): side-on, a snow takeoff a man's height on top of the wall, a gap of two or three
+  board lengths, and a landing mound of pushed snow as tall as the wall; from the takeoff, the
+  mound with the base field, the car park and a lift pole behind it.
+- **In the survey**: a level shelf 8 m across at x −150, z −146 with a 2 m step down its west
+  side, at the south-west tip of the island of trees between the T-bars and Vauhtirinne. That is
+  the wall. The fall line through it bears west-south-west: through the island's length above,
+  and out across the base toward the lift below.
+- **Built**: off Vauhtirinne half-way down it, a bend onto that line, 45 m through the trees,
+  and the kit's large kicker with its lip at the wall's edge: 3.5 m over the gap at 30°, a
+  12 m gap, a landing mound 3.5 m high falling at 22°. The wall is a concrete-grey box under
+  the lip. The kit sized the gap and the landing; the photos set only the lip's height and that
+  the gap is big.
+- **The gateway**: the woods are kept 5.5 m off the line, not the usual 10, and 16 trees are
+  stood by hand either side of it from the run to the wall, as the pictures show tall pines and
+  birch close on both sides. OpenStreetMap's outline of the island stops short of the wall.
+- **The bot**: reaches the lip at 48 km/h (design 43–54) and lands it sketchy, not clean. The
+  mound is short and the base beyond it is level.
+- **Not built**: the door, the container, the wooden pole and the handrail by the takeoff.
+
 ### What stands on the hill
 
 - **Lifts** (`parks/lifts/mielakka.json`): each T-bar's two stations and its pylons where
@@ -244,7 +272,7 @@ down-flat-down (8), flat-up-flat (9).
   outlines, snow on their roofs. Two more outlines are drawn as kotas: one round on the map
   beside the restaurant, and one on the front shelf, where the aerial shows a kota on the crest
   — that these two are kotas is my reading.
-- **Trees** (`parks/trees/mielakka.json`, 9,546): §5.
+- **Trees** (`parks/trees/mielakka.json`, 9,556): §5.
 - **Light poles**: 20, in four rows. §5.
 - **Runs** (`runs`): Pohjoisrinne, Turistirinne, Kilparinne and Vauhtirinne as OpenStreetMap's
   ways, nothing built on them. The bot rides each from top to end at 50 km/h, among the trees.
@@ -261,6 +289,7 @@ Siirtymäreitti as a line.
 | 1 | Big jump | x −30, z −313, facing north | The top of the jump's in-run, on the highest ground |
 | 2 | Front side | x −58, z −279, facing west-south-west | The runs' own tops are on a level shelf 40 m across; a rider set down there does not move. This is its west edge, where Kilparinne tips over at 15° |
 | 3 | Kodan hänkkä | x −50, z −105, facing down the rail | The knoll above the kota |
+| 4 | Old kicker | x −37, z −203, facing down Vauhtirinne | Half-way down the run its in-run leaves |
 
 The bot rides the front runs from OpenStreetMap's own tops with 5 m/s to start (`SKATE`): a few
 pushes off the lift.
@@ -339,6 +368,9 @@ Nothing here says how it rides. To try:
   tree drawn. Not measured.
 - **The yard**: whether it reads from the north side by day and by night, and whether riding
   through what is drawn there bothers.
+- **The old kicker** (`?start=4`): whether the speed off Vauhtirinne is the kicker's, whether
+  the gap and the mound feel like the one in the pictures, and the landing — the bot's is
+  sketchy. Its size is `OLD_SIZE` in `scripts/build-mielakka.ts` (`'L'`; `'M'` is a 2.5 m lip).
 - **Kilparinne** from `?start=2`: 22° for 50 m, the steepest ground on the hill, between trees.
 
 ## 8. The view: Kouvola and the rail yard

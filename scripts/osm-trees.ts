@@ -25,6 +25,7 @@ export type Planting = {
   height: [number, number]; // m
   clear: { run: number; lift: number }; // m off a run's line, a lift's line
   keepOff: { points: [number, number][]; by: number }[]; // the caller's own: m off each line
+  also?: [number, number, number][]; // trees stood by hand, where a picture shows them and the map's outline doesn't reach: x, z, m tall
 };
 
 type Feature = { name: string; lift?: string; area?: 'forest' | 'clearing'; closed: boolean; points: [number, number][] };
@@ -73,6 +74,11 @@ export function plantTrees(site: string, P: Planting): TreeFile {
       zs.push(tz);
       hs.push(h);
     }
+  }
+  for (const [x, z, h] of P.also ?? []) {
+    xs.push(x);
+    zs.push(z);
+    hs.push(h);
   }
   const count = xs.length;
   const xz = Buffer.alloc(count * 4);

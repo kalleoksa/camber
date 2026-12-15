@@ -45,7 +45,8 @@ import { plantTrees, writeTrees } from './osm-trees.ts';
 /** A feature on a line: between path points `at` and `at + 1`, `from` m past `at`, facing along that piece. */
 type Spot = { at: number; from: number; size: Size; kind?: Parameters<typeof redesign>[0]['kind']; speed?: [number, number]; inputs?: Record<string, number>; look?: RailConfig['look'] };
 // `join`: after its own, the line rides on over another line's features, from that line's `from`th.
-type LineDef = { name: string; cruise?: number; brake?: boolean; enter?: number; points: [number, number][]; spots: Spot[]; join?: { line: string; from: number } };
+// `clear`: m the woods are kept off this line, when not the usual (`trees.line`): a way through them.
+type LineDef = { name: string; cruise?: number; brake?: boolean; enter?: number; points: [number, number][]; spots: Spot[]; join?: { line: string; from: number }; clear?: number };
 /**
  * A run as OpenStreetMap draws it: nothing built on it, ridden by the bot braked to `cruise`.
  * `enter`: m/s it starts with — the front side's runs begin on the level shelf the T-bars set a
@@ -70,6 +71,28 @@ const SNOW = 0xf1f4f8; // on a roof
 const RAD = Math.PI / 180;
 
 const SKATE = 5; // m/s: a few pushes off the lift
+
+// The old kicker's line and wall (see `lines`). `lip`: m along the line from `bend` the wall's
+// edge is, where the takeoff's lip stands; `runIn`: m of transition before a lip of this size
+// (the kit's kicker: its lip height over 1 − cos 30°, times sin 30°). `wall`: the concrete, as a
+// box under the lip — m along the line, across it, tall — for what shows of it below the snow.
+const OLD_SIZE: Size = 'L';
+const OLD = {
+  size: OLD_SIZE,
+  bend: [-116, -171] as [number, number],
+  out: [-195, -113] as [number, number],
+  lip: 49.7,
+  runIn: (GEN.kicker.sizes[OLD_SIZE].lip / (1 - Math.cos(GEN.kicker.lipAngle * RAD))) * Math.sin(GEN.kicker.lipAngle * RAD),
+  wall: { length: 2.8, width: 7, height: 2.2, color: 0x9a9a95 },
+  // The gateway: trees stood by hand either side of the in-run, from where it leaves the run to
+  // the wall — the photos show tall pines and birch close on both sides right down to the
+  // container, and the map's outline of this island ends short of that. Each: m along the line
+  // from `bend`, m to its right, m tall.
+  gate: [
+    [12, 7, 19], [12, -7.5, 17], [20, 6.5, 21], [20, -7, 18], [28, 7, 18], [28, -6.5, 20], [36, 6.5, 22], [36, -7, 19],
+    [44, 7, 20], [44, -6.5, 21], [51, 8, 18], [51, -8, 22], [24, 12, 17], [40, -12, 18], [32, 13, 20], [47, 13, 19],
+  ] as [number, number, number][],
+};
 
 const BIG: Spot = { at: 0, from: 78, size: 'L', kind: 'booter', inputs: { height: 3, angle: 30, width: 8, top: 20 } };
 
@@ -243,6 +266,33 @@ const MIELAKKA = {
         { at: 6, from: 40, size: 'S', kind: 'rail', speed: [6, 12], inputs: { length: 12, height: 0.4, box: 1, flatDown: 0, ...PLATFORM } },
       ],
     },
+    {
+      // The old kicker, from the user's account and four photos of it (two of them ridden, on
+      // film): a gap jump at the foot of the front side, beside the T-bars' base. Its takeoff
+      // stood on a concrete wall with a door in it — still there, a container before it now — its
+      // in-run came down through the trees ("a gateway between trees"), and its landing was a
+      // mound of pushed snow across "quite a big gap".
+      // The wall is in the survey: a level shelf 8 m across at x −150, z −146 with a 2 m step
+      // down its west side, at the south-west tip of the island of trees between the T-bars and
+      // Vauhtirinne. The fall line through it bears west-south-west, which is the one line that
+      // comes through the island's length and lands toward the lift's base — as the photos have
+      // it, the base field and a lift pole behind the landing.
+      // Here: off Vauhtirinne, through a gateway 11 m wide, a kit kicker whose lip stands at the
+      // wall's edge 3.5 m over the gap (in the side-on photo: the wall and a man's height of
+      // snow on it), and the landing the kit solves for it. `OLD` has the wall.
+      name: 'old kicker',
+      cruise: 16,
+      brake: true,
+      clear: 5.5,
+      points: [
+        [-37, -203], // on Vauhtirinne, half-way down it
+        [-60, -187],
+        [-87, -172],
+        OLD.bend, // off the run and onto the kicker's line
+        OLD.out, // through the gateway, over the wall, and out across the base
+      ],
+      spots: [{ at: 3, from: OLD.lip - OLD.runIn, size: OLD.size }],
+    },
   ] as LineDef[],
 };
 
@@ -273,8 +323,14 @@ const defs: LineDef[] = [...MIELAKKA.lines, hankka];
 const T = MIELAKKA.trees;
 const treeFile = plantTrees('mielakka', {
   ...T.planting,
+  also: OLD.gate.map(([along, right, tall]): [number, number, number] => {
+    const d = Math.hypot(OLD.out[0] - OLD.bend[0], OLD.out[1] - OLD.bend[1]);
+    const ux = (OLD.out[0] - OLD.bend[0]) / d;
+    const uz = (OLD.out[1] - OLD.bend[1]) / d;
+    return [OLD.bend[0] + ux * along - uz * right, OLD.bend[1] + uz * along + ux * right, tall];
+  }),
   keepOff: [
-    ...defs.map((l) => ({ points: l.points, by: T.line })),
+    ...defs.map((l) => ({ points: l.points, by: l.clear ?? T.line })),
     { points: MIELAKKA.inRun.points, by: T.line + MIELAKKA.inRun.halfWidth },
     ...MIELAKKA.buildings.map((b) => ({ points: [[b.x, b.z], [b.x, b.z]] as [number, number][], by: Math.hypot(b.length, b.width) / 2 + T.building })),
     ...MIELAKKA.kotas.map((k) => ({ points: [[k.x, k.z], [k.x, k.z]] as [number, number][], by: T.building + k.across / 2 })),
@@ -380,6 +436,11 @@ function build(l: LineDef): number[] {
 const path = (pts: [number, number][]): [number, number, number][] => pts.map(([x, z]) => [x, z, 0]);
 
 starts.push({ name: 'Kodan hänkkä', spawn: { x: onRail(-H.dropIn)[0], z: onRail(-H.dropIn)[1], heading: facing(onRail(-H.dropIn), onRail(0)) } });
+{
+  const old = MIELAKKA.lines.find((l) => l.name === 'old kicker')?.points ?? [];
+  const [a, b] = [old[0] ?? [0, 0], old[1] ?? [0, -1]];
+  starts.push({ name: 'Old kicker', spawn: { x: a[0], z: a[1], heading: facing(a, b) } });
+}
 // The built lines first, then the plain runs.
 /** The handrail: two points, so straight whatever the snow under it does; and the sheet under it, a face each side. */
 function buildHankka(): number[] {
@@ -406,6 +467,14 @@ defs.forEach((l, li) => {
 // What stands there and is not on a line: the flight's steps under the snow, the kota, the buildings.
 features.push({ kind: 'prop', cfg: { kind: 'stairs', x: onFlight(0, 0)[0], z: onFlight(0, 0)[1], yaw: Math.atan2(hu[0], -hu[1]), width: H.width, run: flight, steps: H.steps, wood: H.wood }, meta: { type: 'stairs' } });
 const box = (b: BlockConfig, type: string): void => void features.push({ kind: 'block', cfg: { ...b, ground: true, roof: SNOW }, meta: { type } }); // every roof under snow, as in the photos
+{
+  // The old kicker's wall: under the lip, its face a little past the lip's back.
+  const d = Math.hypot(OLD.out[0] - OLD.bend[0], OLD.out[1] - OLD.bend[1]);
+  const ux = (OLD.out[0] - OLD.bend[0]) / d;
+  const uz = (OLD.out[1] - OLD.bend[1]) / d;
+  const at = OLD.lip + 0.1;
+  box({ x: OLD.bend[0] + ux * at, z: OLD.bend[1] + uz * at, yaw: Math.atan2(ux, -uz), ...OLD.wall }, 'old kicker wall');
+}
 for (const k of MIELAKKA.kotas) {
   const K = MIELAKKA.kota;
   // The box inside: within the six walls (0.55 of the hut across), as tall as they are.

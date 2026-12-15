@@ -153,7 +153,7 @@
    },
    "trees": {
     "name": "mielakka",
-    "checksum": "733a143d30370754"
+    "checksum": "5cd78617c725a2b2"
    },
    "lifts": {
     "name": "mielakka",
@@ -197,6 +197,14 @@
     "x": -50.245878475360605,
     "z": -105.72405401095085,
     "heading": 5.130613309963919
+   }
+  },
+  {
+   "name": "Old kicker",
+   "spawn": {
+    "x": -37,
+    "z": -203,
+    "heading": 5.32019097649865
    }
   }
  ],
@@ -881,6 +889,85 @@
    }
   },
   {
+   "kind": "kicker",
+   "cfg": {
+    "x": -145.53303343762514,
+    "z": -149.31751975465497,
+    "width": 5,
+    "lipHeight": 3.5,
+    "lipAngle": 0.5235987755982988,
+    "deckLength": 11.885978191992512,
+    "knuckleHeight": 3.5,
+    "sideTaper": 1,
+    "deckWidth": 11,
+    "deckTaper": 4,
+    "landingAngle": 0.3784970026939465,
+    "knuckleRadius": 10,
+    "runoutRadius": 20,
+    "yaw": -2.2040937080942267
+   },
+   "meta": {
+    "type": "stepDown",
+    "size": "L",
+    "speed": [
+     12,
+     15
+    ],
+    "lip": 13.062177826491075,
+    "checks": [
+     {
+      "speed": 12,
+      "pop": 1.566,
+      "grade": "clean",
+      "impact": 3.2494877724647147,
+      "past": 4.168524263848996
+     },
+     {
+      "speed": 13.5,
+      "pop": 3.5235,
+      "grade": "clean",
+      "impact": 11.977701689074173,
+      "past": 13.667780120981279
+     },
+     {
+      "speed": 15,
+      "pop": 3.5235,
+      "grade": "sketchy",
+      "impact": 13.246305709832203,
+      "past": 17.605338764936
+     },
+     {
+      "speed": 15,
+      "pop": 5.481,
+      "grade": "sketchy",
+      "impact": 14.63373884131324,
+      "past": 20.91921032351206
+     },
+     {
+      "speed": 12,
+      "pop": 5.481,
+      "grade": "clean",
+      "impact": 11.78331592879583,
+      "past": 12.212341913699023
+     }
+    ],
+    "design": {
+     "kind": "kicker",
+     "place": {
+      "x": -145.53303343762514,
+      "z": -149.31751975465497,
+      "yaw": -2.2040937080942267
+     },
+     "size": "L",
+     "speed": [
+      12,
+      15
+     ],
+     "inputs": {}
+    }
+   }
+  },
+  {
    "kind": "rail",
    "cfg": {
     "points": [
@@ -910,7 +997,7 @@
      3.5,
      6
     ],
-    "group": 11
+    "group": 12
    }
   },
   {
@@ -928,7 +1015,7 @@
    },
    "meta": {
     "type": "snow kicker",
-    "group": 11
+    "group": 12
    }
   },
   {
@@ -945,6 +1032,23 @@
    },
    "meta": {
     "type": "stairs"
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -156.14280811311863,
+    "z": -141.52806492960912,
+    "yaw": -2.2040937080942267,
+    "length": 2.8,
+    "width": 7,
+    "height": 2.2,
+    "color": 10132117,
+    "ground": true,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "old kicker wall"
    }
   },
   {
@@ -1260,9 +1364,45 @@
    ]
   },
   {
-   "name": "kodan hänkkä",
+   "name": "old kicker",
    "features": [
     11
+   ],
+   "speed": [
+    13.22
+   ],
+   "path": [
+    [
+     -37,
+     -203,
+     0
+    ],
+    [
+     -60,
+     -187,
+     0
+    ],
+    [
+     -87,
+     -172,
+     0
+    ],
+    [
+     -116,
+     -171,
+     0
+    ],
+    [
+     -195,
+     -113,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "kodan hänkkä",
+   "features": [
+    12
    ],
    "speed": [],
    "path": [
