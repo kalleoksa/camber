@@ -507,7 +507,7 @@ pictures, are still to come from him. Nothing is built, and nothing below guesse
     - **East flight** (top E 478837, N 6753465, going down west-south-west): 8.3 m long,
       about 2 m wide; the white rail down its **north** side, 8.3 m long in plan.
     - Each drops the bank's 3.4–3.6 m, so the rails stand at **23–26°**. Both run out onto
-      the sand behind the pesäpallo field's home base, level at 71.6 m; a low dark kerb or
+      the curved sand apron at the pesäpallo field's south-east end, level at 71.6 m; a low dark kerb or
       board edges that sand along the bank's foot either side of each flight. The run-in is
       the level ground on the bank's top (75 m), 15–25 m of it between the stand and the
       flights, with a small kiosk and a row of flagpoles on it.
