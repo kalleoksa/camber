@@ -64,7 +64,7 @@ import { loadGenerated } from './gen/load.ts';
 import { computeSpeedMap, type SpeedMap } from './gen/speedmap.ts';
 import type { Rect } from './render/terrainMesh.ts';
 import { toSlopeConfig, withStart, type Layout } from './park/layout.ts';
-import { localCopy, parkKey } from './editor/store.ts';
+import { hashOf, localCopy, parkKey } from './editor/store.ts';
 import type { Editor } from './editor/editor.ts';
 import { HOME, PARKS, sceneryFor } from './park/parks.ts';
 import { length } from './sim/vec3.ts';
@@ -87,33 +87,21 @@ const parkName = query.get('park') ?? (query.has('seed') ? 'gen' : 'ridge');
 const startIndex = Math.max(0, Math.round(Number(query.get('start') ?? 0)) || 0);
 const seed = Math.max(1, Math.round(Number(query.get('seed') ?? 1)) || 1);
 // The park as shipped, and what is ridden: the park editor's local copy of it when this browser
-// has one (src/editor/store.ts), until "reset to the shipped park" drops it.
+// has one (src/editor/store.ts), until "reset to the shipped park" drops it — but only a copy
+// made from the park as it is shipped now. Once the shipped park has changed (a rebuild, a pull),
+// a copy is the old park with someone's edits on it: riding it hides everything new, with nothing
+// on screen to say so, and it may name ground files that are gone. It stays in the browser,
+// unused, until the editor's next save replaces it or its reset drops it.
 const shipped: Layout = parkName === 'gen' ? await generating(seed) : parkName === 'file' ? (loadedLayout() ?? HOME) : (PARKS[parkName] ?? HOME);
-const edited = localCopy(parkKey(shipped));
-let layout: Layout = withStart(edited ? onShippedGround(edited.layout, shipped) : structuredClone(shipped), startIndex);
+const copy = localCopy(parkKey(shipped));
+const edited = copy && copy.base === hashOf(shipped) ? copy : undefined;
+if (copy && !edited) console.info(`${parkKey(shipped)}: this browser's edited copy was made from an older version of the park and is not ridden`);
+let layout: Layout = withStart(edited ? edited.layout : structuredClone(shipped), startIndex);
 let slopeConfig: SlopeConfig = toSlopeConfig(layout);
 // ?spin=0 starts on the older spin model (air.spinModel in the panel switches live).
 if (query.get('spin') === '0') params.air.spinModel = 0;
 // The park's own light — its time of day — over the defaults; the panel's light folder moves it live.
 Object.assign(params.light, layout.light ?? shipped.light);
-
-/**
- * A local copy on the shipped park's ground. The copy names the files its ground is made of —
- * the survey, the land round it, the trees, the lifts — each by checksum, as they were when it
- * was made. A park rebuilt since has new ones and the old are gone, so the copy would not load
- * at all, nor the editor that could reset it. What was edited is the features, which stay.
- */
-function onShippedGround(copy: Layout, from: Layout): Layout {
-  const mine = copy.ground.field;
-  const theirs = from.ground.field;
-  if (!mine || !theirs) return copy;
-  for (const file of ['dem', 'around', 'trees', 'lifts'] as const) {
-    const ref = theirs[file];
-    if (ref) mine[file] = { ...ref };
-    else delete mine[file];
-  }
-  return copy;
-}
 
 /** A layout JSON loaded from the park folder, kept in this browser until another replaces it. */
 function loadedLayout(): Layout | undefined {
