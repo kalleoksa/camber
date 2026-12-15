@@ -521,9 +521,14 @@ pictures, are still to come from him. Nothing is built, and nothing below guesse
       two buildings: top E 478706, N 6753652 at 74.2 m, bottom E 478700, N 6753642 at 70.8 m,
       going down on bearing 210°. **12.1 m long in plan, 1.65 m wide, 3.4 m of drop**: 16°
       end to end, so steeper than that on its flights, with level between them.
-    - A single handrail runs down it, toward the urheilutalo's side of the middle. From above
-      the steps seem to stop for 2–3 m about half-way, which would make it down-flat-down;
-      how many kinks it has and how long each part is cannot be read from the aerial.
+    - Kalle's street-level picture from the car park (Google Street View, May 2025; looked
+      at, not kept in the repository) shows the stairs' head at the pavement's edge beside
+      the swimming hall's brick entrance annex, with **two handrails** going down from it, a
+      stair's width apart: dark steel tube, about waist-high on thin posts, each starting
+      right at the top step. The flights below the head are hidden by the drop.
+    - From above the steps seem to stop for 2–3 m about half-way, which would make the rails
+      down-flat-down; how many kinks they have and how long each part is cannot be read from
+      either picture.
     - Run-in: the car park (level at 74.1–74.3 m), straight on to the stairs' head across a
       kerb. Run-out: the paved lane between the walls, level at 70.7–70.9 m, about 10 m wide
       and 40 m long before it opens south-west; planted banks either side of the stairs.
