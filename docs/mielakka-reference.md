@@ -309,6 +309,60 @@ Nothing here says how it rides. To try:
   `light.exposure`, and `light.night` itself for day.
 - **Kilparinne** from `?start=2`: 22° for 50 m, the steepest ground on the hill, between trees.
 
+## 8. The view: Kouvola and the rail yard (researched, not built)
+
+The hill stands over Kouvola's rail yard, and the yard is what a rider on the north side looks
+at all the way down. None of this is in the game yet. Positions are OpenStreetMap's (fetched
+15 Dec 2026, © OpenStreetMap contributors, ODbL) in the game's frame: x east of the top, z north
+(negative). The north side's foot is at z −625.
+
+**What is there, nearest first**
+
+| What | Where | Size, from the map | How it looks, from the clips and the aerial |
+|---|---|---|---|
+| A row of bare birches and a fence | z −630 to −660 | | The line between the slope's flat and the railway |
+| The railway's feeder substation | x −98, z −650 | A 43 × 34 m compound; its building 26 × 12 m | A long dark-red brick shed, a field of grey lattice gantries behind it, a power line leaving north across the tracks. In the aerial's foreground |
+| The two main-line tracks (401, 402) | z −704 and −709 at x 0 | 150 km/h, electrified | Passenger and through trains, 80 m from the foot |
+| **The hump** of the sorting yard (Kouvola lajittelu) | x −89, z −742; its rail brakes at x −250, z −720 | | Wagons are pushed over it and roll west into the sorting tracks. A noise survey names its sounds as the yard's loudest: wagons clattering up it, and the brakes' squeal |
+| The yard's tracks | 12 across at x 0 (z −704 to −772); 16 at x −300; 52 at x −600; 56 at x −900 (z −487 to −843) | The whole yard is 3.7 km long. 1,524 mm gauge; most of it under contact wire | Under snow a white plain ruled with dark lines, catenary poles and portals across it, rows of standing wagons |
+| Floodlight masts | 110 on the map, 51 of them within 700 m east or west of the top | Lattice, 20 m (39 of the 51), 25 m (8), 30 m (2) | Tall thin lattice towers with a head frame, standing over everything. At night they are why the sky is orange |
+| A signal box | x −267, z −758 | | |
+| The freight yard (Kouvola tavara) | 660 m east, z −870 | 16–18 tracks | |
+| Sheds along the yard's far side | z −790 to −1000, x −500 to +300 | Polar 2000 (39 × 26 m), a sawmill (Kouvolan saha, 65 × 39 m), a 156 × 77 m hall, others 40–95 m long, 6–10 m tall | Long, low and red with white roofs: two of them are the brightest things in the view. Stacks of timber beside them |
+| Kouvolan lakritsi, the liquorice factory | x −115, z −1004 | 60 × 34 m, three storeys, a chimney | Behind the red sheds |
+| A 40 m tower | x 543, z −1852 | 22 × 22 m, the city's | A pale beige slab with a stepped crown, alone above the trees to the north-north-east: in both clips. Probably a water tower (Tornionmäki's is of that age and place); not confirmed |
+| Blocks of flats on a wooded rise | north-north-west, about 2 km | | White and beige, five to seven storeys, in a row on the skyline, two thin stacks or masts beside them |
+| Forest | the whole horizon | | A dark even band of spruce and pine under a wide sky |
+
+**Further off, not in the north side's view but part of the place**
+
+- The passenger station (Kouvolan matkakeskus) is 1.8 km west at z −596, eight platforms.
+- Three roundhouses with two turntables 2.0–2.3 km west (Veturitalli), a wagon works
+  (Vaunukorjaamo) 1.2 km west, a 50 m chimney 1.6 km west.
+- The town centre is beyond the station: a 12-storey block (Pohjolatalo), the church.
+- East: logistics halls 1.1–1.9 km out (VR Transpoint, DSV), and a 40 m grain silo at x 853,
+  z −1122.
+- South of the hill (behind a rider on the north side, ahead of one on the front side): the car
+  park, houses, forest and fields to the horizon; the aerial shows a mill's plume far off.
+
+**What the yard is.** A nationally significant central marshalling yard for passenger and
+freight traffic (the Finnish Transport Agency's yard study); called the largest freight
+marshalling yard in Finland in the trade press. Its hump is listed among the most valuable
+railway heritage in the town.
+
+**What the game could draw it with**
+
+- Already there: light poles as a lift-file kind (`LiftKind.lamp`, §5). The yard's 51 near masts
+  are the same thing at 20–30 m, and the catenary is poles with a wire between them. Boxes
+  (`block`) for the sheds, the substation's building and the tower.
+- Missing: tracks on the ground (dark lines on snow), standing wagons and locomotives, the
+  substation's gantries, the far skyline (flats, forest band), and a lamp colour per kind — the
+  yard's lamps are sodium orange, the slope's white.
+- The other real-ground parks keep what is far in a render-only file (`parks/scenery/`,
+  `src/render/scenery.ts`): drawn, never solid. The yard starts 80 m past the foot, though, and
+  a rider can reach it.
+- Sound is its own piece: the hump's clatter and squeal, a passing train.
+
 ## Sources
 
 - National Land Survey of Finland, Elevation model 2 m (Korkeusmalli 2 m), sheet L4443D, 12/2026,
@@ -318,4 +372,8 @@ Nothing here says how it rides. To try:
   `mielakka`), written to `parks/reference/mielakka.json`.
 - The user's photos, clips and words, 13–14 Dec 2026; kouvolasnowboarders on Instagram (posts of
   21–22 Dec 2017, 8–9 Jan 2018 and 4–6 Mar 2018), looked at as the user's screenshots.
+- The rail yard: Finnish Transport Agency, *Ratapihaselvitykset: Kouvola, Kuusankoski ja niiden välinen
+  linjaosuus* and *Ratapihojen kulttuuriperintö: Kouvola ja Kuusankoski lähialueineen* (doria.fi); the City
+  of Kouvola's noise survey, appendix 10 (rail yard measurements); railfreight.com on Kouvola RRT. Read as
+  search summaries, not in full.
 - ski.fi, "Mielakka"; Finnish Wikipedia, "Mielakan hiihtokeskus"; Visit Kouvola (search snippets).
