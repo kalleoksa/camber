@@ -63,19 +63,26 @@ const SINGLE: Record<string, Record<string, LiftKind>> = {
     // A street lamp: a slim post with one lantern. A pole's arm is drawn `gauge` + 1 m long, so
     // −0.45 makes the head a 0.55 m lantern and no arm. 3.8 m by eye from the user's pictures.
     lamps: { pylonHeight: 3.8, pylonRadius: 0.06, gauge: -0.45, station: [0.12, 0.12, 3.8], lamp: 0.5 },
+    // The newer kind, a flat disc on a taller post: 7 m from the user's picture down the kinky
+    // stairs (its head 1.9 m over a camera 2.5 m up, its foot 3.4 m below the car park) and
+    // from the length of one's shadow on the aerial.
+    'path lamps': { pylonHeight: 7, pylonRadius: 0.08, gauge: -0.3, station: [0.16, 0.16, 7], lamp: 0.7 },
   },
 };
 /**
- * Single ones the map does not mark, by site and kind (game x, z), set from pictures.
- * Kuusankoski's street lamps by the kinky stairs: one beside the grit bin west of the stairs'
- * head, where the city's aerial has it (its shadow's foot at E 478701.1, N 6753656.25), and one
- * just east of the head, from the user's street-level picture — not on the aerial, placed by eye.
+ * Single ones the map does not mark, by site and kind (game x, z), each where the city's
+ * aerial has it. Kuusankoski's lamps by the kinky stairs: an older one beside the grit bin west
+ * of the stairs' head (its shadow's foot at E 478701.1, N 6753656.25), and two of the newer
+ * kind — at the stairs' foot on the urheilutalo's side (E 478702.95, N 6753641.5: the one the
+ * user's picture down the stairs shows beside the rail) and in the bed before the urheilutalo
+ * (E 478717.95, N 6753645.0).
  */
 const PLACED: Record<string, Record<string, [number, number][]>> = {
   kuusankoski: {
-    lamps: [
-      [-58.9, -456.2],
-      [-52.4, -451.9],
+    lamps: [[-58.9, -456.2]],
+    'path lamps': [
+      [-57.05, -441.5],
+      [-42.05, -445],
     ],
   },
 };
@@ -138,7 +145,7 @@ for (const kind of Object.keys(single)) {
 
 const body = { kinds: { ...KINDS, ...(poles.length ? { lights: LIGHTS } : {}), ...single }, lifts };
 const ways = ref.features.filter((f) => f.lift).map((f) => f.way);
-const file: LiftFile = { name: NAME, source: `© OpenStreetMap contributors, ODbL (${ways.length ? `ways ${ways.join(', ')}` : 'nodes'}), on parks/ground/${NAME}.json${poles.length ? '; light poles set by eye, not mapped' : ''}${Object.keys(single).length ? '; masts and flagpoles where the map marks them, heights guessed' : ''}${PLACED[NAME] ? '; street lamps set from pictures, not mapped' : ''}; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: liftsChecksum(body) };
+const file: LiftFile = { name: NAME, source: `© OpenStreetMap contributors, ODbL (${ways.length ? `ways ${ways.join(', ')}` : 'nodes'}), on parks/ground/${NAME}.json${poles.length ? '; light poles set by eye, not mapped' : ''}${Object.keys(single).length ? '; masts and flagpoles where the map marks them, heights guessed' : ''}${PLACED[NAME] ? '; street lamps where the City of Kouvola aerial has them, not mapped' : ''}; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: liftsChecksum(body) };
 mkdirSync(new URL('../parks/lifts/', import.meta.url), { recursive: true });
 writeFileSync(new URL(`../parks/lifts/${NAME}.json`, import.meta.url), JSON.stringify(file) + '\n');
 console.log(`${NAME}: ${lifts.length} lifts, checksum ${file.checksum}`);

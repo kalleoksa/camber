@@ -27,8 +27,8 @@
  *   itself, where it stands. Heights are guesses, and all are drawn as the game's one conifer —
  *   most of the single ones are broadleaved on the map.
  * - From the pictures: the shrubs along the car park's kerb and beside the kinky stairs, and
- *   by the stairs' head a bench, a grit bin and two lamp posts (the city's aerial places all but
- *   one lamp).
+ *   by the kinky stairs a bench, a grit bin, three lamp posts and the railing by the
+ *   urheilutalo's end wall, each where the city's aerial has it.
  * - Also the map's: the fences (a top rail over solid mesh, open at the gates it marks), the
  *   floodlight masts and the flagpoles (parks/lifts/kuusankoski.json, each a pole on its own), and the stands' outlines — bench rows
  *   on the bank between the fields and under the grandstand's roof, stepped rows for the two
@@ -91,7 +91,7 @@ const SPOT = {
   around: { name: 'kuusankoski-around', checksum: 'fde00d4f11db2870' },
   // parks/lifts/kuusankoski.json: no lifts — the floodlight masts and flagpoles the map marks, each
   // a pole on its own, solid (scripts/import-osm-lifts.ts kuusankoski prints the checksum).
-  poles: { name: 'kuusankoski', checksum: '03f0858339ce5872' },
+  poles: { name: 'kuusankoski', checksum: '158b5d401f4374ff' },
   length: 560, // m, south to north: the track's south end to the car park behind the halls
   width: 280,
   cell: 0.5, // m between heightfield nodes: a landing is 2.5 m
@@ -224,8 +224,15 @@ const SPOT = {
     clear: 1.2,
     bench: { x: -63.2, z: -458.6, length: 1.9, seat: 0.45, depth: 0.45, back: 0.85, board: 0.3, color: 0x8f6a45 },
     bin: { x: -58.7, z: -454.9, length: 1, width: 0.7, height: 0.8, color: 0x3f6e52 },
-    lamps: [[-58.9, -456.2], [-52.4, -451.9]] as [number, number][], // as scripts/import-osm-lifts.ts places them
+    lamps: [[-58.9, -456.2], [-57.05, -441.5], [-42.05, -445]] as [number, number][], // as scripts/import-osm-lifts.ts places them
   },
+  // By the urheilutalo's end wall, 9–15 m down the lane from its car-park corner: a railed edge.
+  // The city's aerial draws it as a line 3 m out from the wall, 6.5 m long, with a 2 m return
+  // toward the wall at its far end; the user's two street-level pictures show mesh railing over
+  // concrete there, beside the wall's door. Built as the railing alone, solid like a fence
+  // (`under`, `piece` as the fences'). What it stands round — steps down to a basement door,
+  // by the look of it — is not known and not built. `height` is a guess.
+  well: { points: [[-56.8, -435.6], [-59.85, -429.85], [-57.9, -429]] as [number, number][], height: 1, under: 0.2, piece: 3.3, look: { size: 0.045, color: 0x8f9499, posts: 1.6, fence: true } },
   // What grows there. The edges and the single trees' places are the map's; heights are by eye
   // from the street-level picture (tall pines behind the halls) and nothing else.
   trees: {
@@ -502,6 +509,23 @@ SPOT.bleachers.at.forEach((b, bi) => {
   // Its back: a rail along the seat's far edge with a board under it.
   features.push({ kind: 'rail', cfg: { points: line(B.depth / 2, B.back), ground: true, look: { size: 0.04, color: B.color, posts: B.length, sheet: B.color, sheetDrop: B.board } }, meta: { type: 'street bench back', group } });
   features.push({ kind: 'block', cfg: { x: U.bin.x, z: U.bin.z, yaw, length: U.bin.length, width: U.bin.width, height: U.bin.height, ground: true, color: U.bin.color, roof: SPOT.roof }, meta: { type: 'grit bin', group } });
+}
+
+// The railing by the urheilutalo's end wall: each straight a rail over two hidden faces.
+{
+  const W = SPOT.well;
+  const group = 27;
+  for (let i = 0; i + 1 < W.points.length; i++) {
+    const [a, b] = [W.points[i] ?? [0, 0], W.points[i + 1] ?? [0, 0]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.ceil(len / W.piece));
+    const at = (k: number): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+    features.push({ kind: 'rail', cfg: { points: Array.from({ length: n + 1 }, (_, k): [number, number, number] => [at(k)[0], W.height, at(k)[1]]), ground: true, look: W.look }, meta: { type: 'railing', group } });
+    for (let k = 0; k < n; k++) {
+      const face = { x: at(k)[0], z: at(k)[1], yaw: Math.atan2(b[0] - a[0], -(b[1] - a[1])), length: len / n, height: W.height - W.under, lean: 0, foot: 0, retaining: true, hidden: true };
+      features.push({ kind: 'panel', cfg: { ...face, side: 1 }, meta: { type: 'railing', group } }, { kind: 'panel', cfg: { ...face, side: -1 }, meta: { type: 'railing', group } });
+    }
+  }
 }
 
 // What the map marks one by one, and its fences (parks/reference/kuusankoski.json).

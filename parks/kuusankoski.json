@@ -456,11 +456,11 @@
    },
    "trees": {
     "name": "kuusankoski",
-    "checksum": "567ce7033bf98126"
+    "checksum": "ca6b7a927bf1636f"
    },
    "lifts": {
     "name": "kuusankoski",
-    "checksum": "03f0858339ce5872"
+    "checksum": "158b5d401f4374ff"
    }
   }
  },
@@ -2717,6 +2717,181 @@
    "meta": {
     "type": "grit bin",
     "group": 26
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      -56.8,
+      1,
+      -435.6
+     ],
+     [
+      -58.325,
+      1,
+      -432.725
+     ],
+     [
+      -59.85,
+      1,
+      -429.85
+     ]
+    ],
+    "ground": true,
+    "look": {
+     "size": 0.045,
+     "color": 9409689,
+     "posts": 1.6,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -56.8,
+    "z": -435.6,
+    "yaw": -2.6538946999036455,
+    "length": 3.2544200712262095,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -56.8,
+    "z": -435.6,
+    "yaw": -2.6538946999036455,
+    "length": 3.2544200712262095,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.325,
+    "z": -432.725,
+    "yaw": -2.6538946999036455,
+    "length": 3.2544200712262095,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.325,
+    "z": -432.725,
+    "yaw": -2.6538946999036455,
+    "length": 3.2544200712262095,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
+   }
+  },
+  {
+   "kind": "rail",
+   "cfg": {
+    "points": [
+     [
+      -59.85,
+      1,
+      -429.85
+     ],
+     [
+      -57.9,
+      1,
+      -429
+     ]
+    ],
+    "ground": true,
+    "look": {
+     "size": 0.045,
+     "color": 9409689,
+     "posts": 1.6,
+     "fence": true
+    }
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.85,
+    "z": -429.85,
+    "yaw": 1.9818608741847703,
+    "length": 2.1272047386182766,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.85,
+    "z": -429.85,
+    "yaw": 1.9818608741847703,
+    "length": 2.1272047386182766,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "railing",
+    "group": 27
    }
   },
   {

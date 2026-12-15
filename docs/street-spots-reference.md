@@ -598,13 +598,25 @@ said of them guesses at a line.
       - a **bench** with a back, 1.9 m long, on the pavement 10 m west of the head with its
         back to the shrubs (aerial: E 478696.8, N 6753658.6), and a green **grit bin** 5 m
         west of the head (E 478701.3, N 6753654.9). Seat, back and bin heights are guesses;
-      - two **lamp posts** (`parks/lifts/kuusankoski.json`, `PLACED` in
-        `scripts/import-osm-lifts.ts`): one beside the bin, where the aerial has its shadow's
-        foot (E 478701.1, N 6753656.25) and the 2019 picture shows it; one 0.45 m east of the
-        east rail at the head, from the newer picture only — it is not on the aerial, so it
-        is placed by eye and may be a later lamp. 3.8 m tall: a guess.
+      - three **lamp posts** (`parks/lifts/kuusankoski.json`, `PLACED` in
+        `scripts/import-osm-lifts.ts`), each where the aerial has it: an older one beside the
+        bin (its shadow's foot at E 478701.1, N 6753656.25; the 2019 picture shows it), 3.8 m,
+        and two of a newer kind with a flat disc head, 7 m — at the stairs' foot on the
+        urheilutalo's side, 2.4 m east of the stairs' middle (E 478702.95, N 6753641.5: the
+        lamp the picture down the stairs shows beside the rail; I first put it at the head,
+        by eye, and that was wrong), and in the bed before the urheilutalo (E 478717.95,
+        N 6753645.0). Heights from the picture and a shadow's length: guesses.
       - A lamp's glow now fades with `light.night` (`src/render/lamps.ts`): none by day.
-      - Not built: the short handrail on the steps by the urheilutalo's end wall.
+      - **The railing by the urheilutalo's end wall** (Kalle: "Add the short handrail by the
+        urheilutalo too", after I described one from the 2019 picture). Worked out from where
+        that picture was taken — about 18 m north of the stairs' head — the handrail I had
+        described is the kinky stairs' own rails. What the two pictures do show by the end
+        wall is mesh railing over concrete beside the wall's door, and the aerial draws it: a
+        line 3 m out from the wall, 6.5 m long, 9–15 m down the lane from the building's
+        car-park corner (E 478703.2, N 6753635.6 to E 478700.15, N 6753629.85), with a 2 m
+        return toward the wall at its far end. Built as that railing alone, 1 m tall (a
+        guess), solid. What it stands round — steps to a basement door, by the look of it —
+        is not known and not built.
       - *Still not used*: the bleachers under the pesäpallo stand's roof (that stand is still
         a box), the low plantings on the banks (tagged 0.3 m: under the snow), the pitches and
         the tennis courts.
