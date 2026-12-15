@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { glow } from './lamps.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlacedLift } from '../sim/obstacles.ts';
 
@@ -57,6 +58,7 @@ export function createLiftMeshes(lifts: readonly PlacedLift[]): LiftMeshes {
   const arms = bucket();
   const stations = bucket();
   const lamps = bucket();
+  const stars: { near: number[]; far: number[] } = { near: [], far: [] }; // each lamp's glow, x, y, z
   const carriers = new Map<string, Bucket>();
   const cables: { near: number[]; far: number[] } = { near: [], far: [] };
   const m = new THREE.Matrix4();
@@ -88,7 +90,10 @@ export function createLiftMeshes(lifts: readonly PlacedLift[]): LiftMeshes {
       } else {
         put(pylons, p.ridden, new THREE.Vector3(p.x, p.y, p.z), y, new THREE.Vector3(k.pylonRadius, k.pylonHeight, k.pylonRadius));
         put(arms, p.ridden, new THREE.Vector3(p.x, p.y + k.pylonHeight, p.z), y, new THREE.Vector3(k.gauge + 1, 0.35, 0.35));
-        if (k.lamp) put(lamps, p.ridden, new THREE.Vector3(p.x, p.y + k.pylonHeight - 0.3, p.z), y, new THREE.Vector3(k.lamp, 0.3, 0.5));
+        if (k.lamp) {
+          put(lamps, p.ridden, new THREE.Vector3(p.x, p.y + k.pylonHeight - 0.3, p.z), y, new THREE.Vector3(k.lamp, 0.3, 0.5));
+          (p.ridden ? stars.near : stars.far).push(p.x, p.y + k.pylonHeight - 0.3, p.z);
+        }
       }
     });
     // Cables and what hangs on them, span by span, either side.
@@ -154,6 +159,15 @@ export function createLiftMeshes(lifts: readonly PlacedLift[]): LiftMeshes {
   instanced(new THREE.BoxGeometry(1, 1, 1), STEEL, arms);
   instanced(new THREE.BoxGeometry(1, 1, 1), HOUSE, stations);
   instanced(new THREE.BoxGeometry(1, 1, 1), LAMP, lamps);
+  for (const [list, group] of [
+    [stars.near, near],
+    [stars.far, far],
+  ] as const) {
+    if (list.length === 0) continue;
+    const points = glow(list, 0xfff4d8, 6);
+    group.add(points);
+    disposables.push(points.geometry, points.material as THREE.Material);
+  }
   for (const [kind, c] of carriers) instanced(carrierGeometry(kind), SEAT, c);
   for (const [list, group] of [
     [cables.near, near],

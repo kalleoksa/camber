@@ -28,16 +28,25 @@ const KINDS: Record<string, LiftKind> = {
 const LIGHTS: LiftKind = { pylonHeight: 9, pylonRadius: 0.14, gauge: 0.6, station: [0.3, 0.3, 9], lamp: 1.2 };
 /**
  * Rows of light poles, by site: not on OpenStreetMap (its lighting masts here are the rail
- * yard's). Mielakka's runs are lit, and poles show in every picture of the north side — a row
- * beside the T-bar, more down the west edge, two by the big jump, one behind the kota. Where
- * each one stands is not known: these are set by eye, off every line ridden.
+ * yard's). Mielakka's runs are lit, and poles show in every picture of it — a row beside the
+ * north T-bar, more down the north side's west edge, two by the big jump, one behind the kota,
+ * and by night the whole front side under them. Where each one stands is not known: these are
+ * set by eye. A row is its poles' places, or `along` a run the map draws: one every `every` m,
+ * `side` m to the right of the way down it (so off the run by that much).
  */
-const POLES: Record<string, { name: string; points: [number, number][] }[]> = {
+type Row = { name: string; points: [number, number][] } | { name: string; along: string; every: number; side: number };
+const POLES: Record<string, Row[]> = {
   mielakka: [
     { name: 'north side, lift side', points: [[23, -345], [23, -392], [23, -438], [23, -484], [22, -530], [21, -575], [20, -618]] },
-    { name: 'north side, west edge', points: [[-21, -386], [-47, -455], [-50, -510], [-50, -565], [-46, -612]] },
+    { name: 'north side, west edge', points: [[-47, -455], [-50, -510], [-50, -565], [-46, -612]] },
+    { name: 'the big jump', points: [[-20, -326], [-20, -358], [-21, -386]] }, // down its in-run's east side
+    { name: 'the top', points: [[10, -324], [44, -316]] },
     { name: 'front side, by the T-bars', points: [[-23, -276], [-61, -243], [-99, -210], [-137, -177], [-175, -144]] },
-    { name: 'the base', points: [[-78, -98.5], [-106, -96], [-140, -98]] },
+    { name: 'Kilparinne', along: 'Kilparinne', every: 48, side: 13 },
+    { name: 'Turistirinne', along: 'Turistirinne', every: 52, side: -13 },
+    { name: 'Vauhtirinne', along: 'Vauhtirinne', every: 50, side: -12 },
+    { name: 'Pohjoisrinne', along: 'Pohjoisrinne', every: 60, side: -12 },
+    { name: 'the base', points: [[-78, -98.5], [-106, -96], [-140, -98], [-150, -38], [-98, -22]] },
   ],
 };
 
@@ -60,8 +69,34 @@ for (const f of ref.features) {
 }
 
 const poles = POLES[NAME] ?? [];
-for (const row of poles) lifts.push({ name: `lights, ${row.name}`, kind: 'lights', points: row.points.map(([x, z]): [number, number, number] => [x, z, Math.round(sampleField(ground, x, z, fs).h * 100) / 100]) });
-if (poles.length) console.log(`lights: ${poles.reduce((n, r) => n + r.points.length, 0)} poles in ${poles.length} rows`);
+/** A row's poles: its own, or set out along the run it follows. */
+function placesOf(row: Row): [number, number][] {
+  if ('points' in row) return row.points;
+  const run = ref.features.find((f) => f.name === row.along)?.points ?? [];
+  const out: [number, number][] = [];
+  let next = row.every / 2;
+  let gone = 0;
+  for (let i = 0; i + 1 < run.length; i++) {
+    const [ax = 0, az = 0] = run[i] ?? [];
+    const [bx = 0, bz = 0] = run[i + 1] ?? [];
+    const d = Math.hypot(bx - ax, bz - az) || 1;
+    for (; next <= gone + d; next += row.every) {
+      const f = (next - gone) / d;
+      // Right of the way down is (−dz, dx) for a heading (dx, dz): +X is right of −Z.
+      out.push([Math.round((ax + (bx - ax) * f + (-(bz - az) / d) * row.side) * 10) / 10, Math.round((az + (bz - az) * f + ((bx - ax) / d) * row.side) * 10) / 10]);
+    }
+    gone += d;
+  }
+  return out;
+}
+let count = 0;
+for (const row of poles) {
+  const places = placesOf(row);
+  if (places.length < 2) throw new Error(`lights, ${row.name}: a row needs two poles`);
+  count += places.length;
+  lifts.push({ name: `lights, ${row.name}`, kind: 'lights', points: places.map(([x, z]): [number, number, number] => [x, z, Math.round(sampleField(ground, x, z, fs).h * 100) / 100]) });
+}
+if (poles.length) console.log(`lights: ${count} poles in ${poles.length} rows`);
 
 const body = { kinds: poles.length ? { ...KINDS, lights: LIGHTS } : KINDS, lifts };
 const file: LiftFile = { name: NAME, source: `© OpenStreetMap contributors, ODbL (ways ${ref.features.filter((f) => f.lift).map((f) => f.way).join(', ')}), on parks/ground/${NAME}.json${poles.length ? '; light poles set by eye, not mapped' : ''}; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: liftsChecksum(body) };

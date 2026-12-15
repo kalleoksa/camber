@@ -27,13 +27,13 @@ const SUNNY_BOUNCE = 0xeae6dc;
 const SUNNY_ZENITH = 0x3f78d4;
 const SUNNY_HORIZON = 0xf2ddb0;
 // A lit slope at night (`light.night` 1): the "sun" is the floodlights, white and a little cold;
-// the sky an overcast lit from under by a town's sodium lamps, darkest overhead; what the
-// floodlights don't reach gets only that glow.
+// the sky black, a shade warmer at the horizon where a town is. Where the floodlights fall is
+// render/lamps.ts: pools round each pole, dark between.
 const NIGHT_SUN = 0xf2f5ff;
-const NIGHT_FILL = 0x3a3046;
-const NIGHT_BOUNCE = 0x3c3a48;
-const NIGHT_ZENITH = 0x1d1210;
-const NIGHT_HORIZON = 0x5b3323;
+const NIGHT_FILL = 0x262b3c;
+const NIGHT_BOUNCE = 0x1f2028;
+const NIGHT_ZENITH = 0x020308;
+const NIGHT_HORIZON = 0x0f0c0d;
 const TONE_MAPS = [THREE.NoToneMapping, THREE.NeutralToneMapping, THREE.ACESFilmicToneMapping, THREE.AgXToneMapping] as const;
 
 export type Light = {

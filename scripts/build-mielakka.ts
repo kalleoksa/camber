@@ -76,7 +76,7 @@ const BIG: Spot = { at: 0, from: 78, size: 'L', kind: 'booter', inputs: { height
 const MIELAKKA = {
   ground: { name: 'mielakka', checksum: '202bdbfe1c5b7847' }, // parks/ground/mielakka.json; the import prints the checksum
   around: { name: 'mielakka-around', checksum: '6824b951bc7ff0ea' }, // the woods, the streets and the rail yard round the hill, at 4 m
-  lifts: { name: 'mielakka', checksum: '5e13bb41bd8282a0' }, // parks/lifts/mielakka.json: the lifts and the light poles, all solid; scripts/import-osm-lifts.ts
+  lifts: { name: 'mielakka', checksum: '7dc3893d77fe859c' }, // parks/lifts/mielakka.json: the lifts and the light poles, all solid; scripts/import-osm-lifts.ts
   length: 700, // m, south to north: the car park, over the top, to the flat under the north side
   width: 600, // m, 300 either side of the top
   cell: 1, // m between heightfield nodes
@@ -101,11 +101,13 @@ const MIELAKKA = {
     { name: 'Kilparinne', enter: SKATE, way: 343216644, cruise: 14, points: [[-45, -283], [-57, -282], [-75, -276], [-90, -261], [-97, -245], [-111, -240], [-133, -239], [-147, -232], [-158, -216], [-167, -195], [-184, -175], [-198, -160], [-204, -142], [-204, -131]] },
     { name: 'Vauhtirinne', enter: SKATE, way: 343216646, cruise: 14, points: [[-15, -260], [-13, -246], [-15, -227], [-21, -214], [-37, -203], [-60, -187], [-87, -170], [-114, -154]] },
   ] as RunDef[],
-  // Night, as the hill is ridden: every run is lit, and the user's own word for it. The game's
-  // one light stands for the floodlights — white, high, from the lift side's poles (east of the
-  // north side) — under a dark sky with Kouvola's glow in it, as in the night photo. The trees
-  // carry snow, as in every winter picture. Day is `night: 0` in the panel.
-  light: { night: 1, sunElevation: 1.0, sunAzimuth: 1.9, sunIntensity: 3.4, fill: 0.9, exposure: 0.85, treeSnow: 0.7, golden: 0, sunny: 0, fogNear: 140, fogFar: 900 },
+  // Night, as the hill is ridden: every run is lit, and the user's own word for it. After
+  // their picture of it from the car park: a black sky, the snow bright in pools round the
+  // poles and dark between, each lamp a star. The game's one light stands for the floodlights
+  // — white, high, from the lift side (east of the north side). The dark takes the land past the
+  // yard within a few kilometres (`haze`), and leaves its lamps. The trees carry snow, as in
+  // every winter picture. Day is `night: 0` in the panel.
+  light: { night: 1, sunElevation: 1.0, sunAzimuth: 1.9, sunIntensity: 3.6, fill: 0.7, exposure: 0.9, treeSnow: 0.7, golden: 0, sunny: 0, hazeNear: 300, hazeFar: 7000, lampReach: 45, lampDark: 0.07 },
   // The woods (scripts/osm-trees.ts): a spruce every 5.5 m inside OpenStreetMap's forest outlines,
   // over the 2 m ground. The outlines' edges are the hill's real tree lines — the aerial shows
   // the same ones, the island between the Street's foot and the T-bar included. The trees

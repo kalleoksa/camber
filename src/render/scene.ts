@@ -12,6 +12,7 @@ import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { pooled, setLamps, setNight, type Lamp } from './lamps.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createScenery, createTrees, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
@@ -966,7 +967,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
   // texture smears to flat white a few metres out and the ground stops showing speed.
-  const snow = groundMaterial(renderer.capabilities.getMaxAnisotropy());
+  const snow = pooled(groundMaterial(renderer.capabilities.getMaxAnisotropy()));
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
   let rails = railMeshes(cfg, terrain);
@@ -995,11 +996,24 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
+  // Night's lamps (render/lamps.ts): the park's own light poles, then a rail yard's floodlights
+  // on the ground round it, nearest first. `poles`: x, z of each of the park's.
+  let poles: number[] = [];
+  let yardLamps: Lamp[] = [];
+  let reach = -1;
+  const lightLamps = (r: number): void => {
+    reach = r;
+    const own: Lamp[] = [];
+    for (let i = 0; i + 1 < poles.length; i += 2) own.push({ x: poles[i] ?? 0, z: poles[i + 1] ?? 0, reach: r, warm: 0 });
+    setLamps([...own, ...yardLamps]);
+  };
   const setStanding = (t: Terrain): void => {
     standing = t;
     plantTrees(t);
     lifts?.dispose();
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
+    poles = (t.lifts ?? []).filter((l) => l.kind.lamp).flatMap((l) => l.points.flatMap((p) => [p.x, p.z]));
+    lightLamps(reach);
     if (lifts) scene.add(lifts.near);
     placeFar();
     showStanding();
@@ -1646,12 +1660,27 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     setScenery(file) {
       scenery?.dispose();
       scenery = file ? createScenery(file, light) : undefined;
+      if (scenery) scene.add(scenery.near); // what was built on the ridden ground round the park
+      // Its floodlights on that ground light it at night: each over four and a half times its height, in sodium.
+      const b = file?.built;
+      yardLamps = [];
+      if (b) {
+        for (let i = 0; i + 4 < b.masts.length; i += 5) {
+          const [x = 0, , z = 0, h = 20, flood = 0] = b.masts.slice(i, i + 5);
+          if (flood === 1 && x > b.near.x[0] && x < b.near.x[1] && z < b.near.z[0] && z > b.near.z[1]) yardLamps.push({ x, z, reach: h * 4.5, warm: 1 });
+        }
+        const mid = b.near.z[1] / 2; // nearest the park first: only so many lamps light the ground (lamps.ts)
+        yardLamps.sort((p, q) => Math.hypot(p.x, p.z - mid) - Math.hypot(q.x, q.z - mid));
+      }
+      lightLamps(reach);
       if (!scenery) scene.add(light.sky); // without scenery the sky is the park's own again
       placeFar();
     },
 
     draw(camera, params) {
       scale(params);
+      setNight(params.light.night, params.light.lampDark);
+      if (params.light.lampReach !== reach) lightLamps(params.light.lampReach);
       if (!scenery || staged) {
         renderer.render(scene, camera);
         return;

@@ -59,7 +59,7 @@
    },
    "lifts": {
     "name": "mielakka",
-    "checksum": "5e13bb41bd8282a0"
+    "checksum": "7dc3893d77fe859c"
    }
   }
  },
@@ -1461,13 +1461,15 @@
   "night": 1,
   "sunElevation": 1,
   "sunAzimuth": 1.9,
-  "sunIntensity": 3.4,
-  "fill": 0.9,
-  "exposure": 0.85,
+  "sunIntensity": 3.6,
+  "fill": 0.7,
+  "exposure": 0.9,
   "treeSnow": 0.7,
   "golden": 0,
   "sunny": 0,
-  "fogNear": 140,
-  "fogFar": 900
+  "hazeNear": 300,
+  "hazeFar": 7000,
+  "lampReach": 45,
+  "lampDark": 0.07
  }
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Params } from '../sim/params.ts';
 import type { Obstacles } from '../sim/obstacles.ts';
+import { glow, pooled } from './lamps.ts';
 import type { Light } from './light.ts';
 
 /**
@@ -19,11 +20,27 @@ export type SceneryFile = {
   name: string;
   source: string;
   backdrop: BackdropGrid[]; // coarse first, then finer ones over the middle of it
+  built?: Built;
+};
+
+/**
+ * What people built on the land round a park — a rail yard, a town (scripts/import-osm-backdrop.ts):
+ * drawn, never solid, the sim knows nothing of it. `near`: the ridden ground round the park (its
+ * `around` ground); what stands inside that is drawn in the park's own pass, on that ground, and
+ * the rest in the far pass.
+ */
+export type Built = {
+  near: { x: [number, number]; z: [number, number] };
+  tracks: number[][]; // each a railway track: x, y, z, x, y, z, … along it
+  boxes: number[]; // 8 a box — a building, a wagon: x, y (the ground under it), z, yaw, length, width, height, 0xRRGGBB
+  masts: number[]; // 5 a mast: x, y, z, height, 1 for a floodlight (0: a pole, a chimney)
 };
 
 export type Scenery = {
   /** What else stands out there (the lifts past the ridden ground): drawn in the far pass. */
   scene: THREE.Scene;
+  /** What was built on the ridden ground round the park (`Built.near`): for the park's own scene. */
+  near: THREE.Group;
   /** The far pass from `camera`; the caller then clears depth and draws the park. */
   drawFar(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, params: Params): void;
   dispose(): void;
@@ -285,7 +302,7 @@ export function createTrees(t: Obstacles, snow: number, tykkyShare: number): Tre
   for (const g of [...crownNear, ...crownFar]) snowGeometry(g, 1);
   const nears = [near, ...crownNear];
   const fars = [far, ...crownFar];
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const material = pooled(new THREE.MeshLambertMaterial({ vertexColors: true }));
   // Per tile, the trees of each kind: 0 spruce, 1.. a TYKKY shape. `tykkyShare` of them are
   // crown snow, picked by a fixed hash of each tree, so the same ones every load.
   const tiles = new Map<string, number[][]>();
@@ -369,6 +386,107 @@ export function createTrees(t: Obstacles, snow: number, tykkyShare: number): Tre
   return trees;
 }
 
+const TRACK = 0x47454a; // ballast and sleepers through the snow
+const TRACK_WIDTH = 2.2; // m
+const ROOF_SNOW = 0xf1f4f8;
+const MAST = 0x8b939d;
+// A rail yard's floodlights are sodium: orange, and they glow through any haze.
+const SODIUM = new THREE.MeshBasicMaterial({ color: 0xffb162, toneMapped: false, fog: false });
+
+/** `Built` as meshes: [what stands on the ridden ground, the rest]. A few instanced meshes each. */
+function builtGroups(b: Built): [THREE.Group, THREE.Group] {
+  const groups: [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
+  const isNear = (x: number, z: number): boolean => x > b.near.x[0] && x < b.near.x[1] && z < b.near.z[0] && z > b.near.z[1];
+  const which = (x: number, z: number): 0 | 1 => (isNear(x, z) ? 0 : 1);
+
+  // Tracks: a dark ribbon along each, a hand above the snow.
+  const ribbons: [number[], number[]] = [[], []];
+  for (const t of b.tracks) {
+    for (let i = 0; i + 5 < t.length; i += 3) {
+      const [ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0] = t.slice(i, i + 6);
+      const d = Math.hypot(bx - ax, bz - az) || 1;
+      const nx = (-(bz - az) / d) * (TRACK_WIDTH / 2);
+      const nz = ((bx - ax) / d) * (TRACK_WIDTH / 2);
+      const up = 0.12;
+      ribbons[which((ax + bx) / 2, (az + bz) / 2)].push(ax - nx, ay + up, az - nz, ax + nx, ay + up, az + nz, bx + nx, by + up, bz + nz, ax - nx, ay + up, az - nz, bx + nx, by + up, bz + nz, bx - nx, by + up, bz - nz);
+    }
+  }
+  const trackMaterial = pooled(new THREE.MeshLambertMaterial({ color: TRACK, side: THREE.DoubleSide }));
+  ribbons.forEach((list, k) => {
+    if (list.length === 0) return;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, trackMaterial);
+    mesh.frustumCulled = false;
+    groups[k]?.add(mesh);
+  });
+
+  // Boxes, and the snow on each one's top.
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const body = pooled(new THREE.MeshLambertMaterial());
+  const snow = pooled(new THREE.MeshLambertMaterial({ color: ROOF_SNOW }));
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const c = new THREE.Color();
+  const place = (count: number, material: THREE.Material, group: THREE.Group): THREE.InstancedMesh => {
+    const mesh = new THREE.InstancedMesh(unit, material, count);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  };
+  for (const k of [0, 1] as const) {
+    const mine: number[] = [];
+    for (let i = 0; i + 7 < b.boxes.length; i += 8) if (which(b.boxes[i] ?? 0, b.boxes[i + 2] ?? 0) === k) mine.push(i);
+    if (mine.length === 0) continue;
+    const walls = place(mine.length, body, groups[k]);
+    const caps = place(mine.length, snow, groups[k]);
+    mine.forEach((i, n) => {
+      const [x = 0, y = 0, z = 0, yaw = 0, length = 1, width = 1, height = 1, paint = 0] = b.boxes.slice(i, i + 8);
+      q.setFromAxisAngle(up, -yaw);
+      walls.setMatrixAt(n, m.compose(new THREE.Vector3(x, y + height / 2, z), q, new THREE.Vector3(width, height, length)));
+      walls.setColorAt(n, c.setHex(paint));
+      caps.setMatrixAt(n, m.compose(new THREE.Vector3(x, y + height + 0.12, z), q, new THREE.Vector3(width + 0.3, 0.25, length + 0.3)));
+    });
+    walls.instanceMatrix.needsUpdate = true;
+    caps.instanceMatrix.needsUpdate = true;
+    if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
+  }
+
+  // Masts: a thin lattice's worth of steel; a floodlight's has a head frame and its lamps.
+  const steel = pooled(new THREE.MeshLambertMaterial({ color: MAST }));
+  for (const k of [0, 1] as const) {
+    const mine: number[] = [];
+    for (let i = 0; i + 4 < b.masts.length; i += 5) if (which(b.masts[i] ?? 0, b.masts[i + 2] ?? 0) === k) mine.push(i);
+    const floods = mine.filter((i) => b.masts[i + 4] === 1);
+    if (mine.length === 0) continue;
+    const shafts = place(mine.length, steel, groups[k]);
+    mine.forEach((i, n) => {
+      const [x = 0, y = 0, z = 0, h = 20, flood = 0] = b.masts.slice(i, i + 5);
+      const across = flood ? 0.9 : 0.35;
+      shafts.setMatrixAt(n, m.compose(new THREE.Vector3(x, y + h / 2, z), q.identity(), new THREE.Vector3(across, h, across)));
+    });
+    shafts.instanceMatrix.needsUpdate = true;
+    if (floods.length === 0) continue;
+    const heads = place(floods.length, steel, groups[k]);
+    const lamps = place(floods.length, SODIUM, groups[k]);
+    floods.forEach((i, n) => {
+      const [x = 0, y = 0, z = 0, h = 20] = b.masts.slice(i, i + 5);
+      heads.setMatrixAt(n, m.compose(new THREE.Vector3(x, y + h, z), q.identity(), new THREE.Vector3(3.4, 0.5, 3.4)));
+      lamps.setMatrixAt(n, m.compose(new THREE.Vector3(x, y + h - 0.6, z), q.identity(), new THREE.Vector3(2.8, 0.7, 2.8)));
+    });
+    heads.instanceMatrix.needsUpdate = true;
+    lamps.instanceMatrix.needsUpdate = true;
+    // And each one's glow, seen from across the yard.
+    const stars = glow(floods.flatMap((i) => [b.masts[i] ?? 0, (b.masts[i + 1] ?? 0) + (b.masts[i + 3] ?? 20) - 0.6, b.masts[i + 2] ?? 0]), 0xffb162, 14);
+    stars.userData.glow = true;
+    groups[k].add(stars);
+  }
+  for (const g of groups) g.userData.dispose = [unit, body, snow, steel, trackMaterial];
+  return groups;
+}
+
 export function createScenery(file: SceneryFile, light: Light): Scenery {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 1, 20000);
@@ -381,7 +499,7 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
   scene.add(sun, sun.target, fill);
 
   const grids = file.backdrop.map(decode);
-  const ground = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const ground = pooled(new THREE.MeshLambertMaterial({ vertexColors: true }));
   grids.forEach((grid, i) => {
     const finer = grids[i + 1];
     const hole = finer ? finer.g.cols * 0.5 * finer.g.cell - grid.g.cell : 0;
@@ -390,8 +508,12 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
     scene.add(mesh);
   });
 
+  const [near, far] = file.built ? builtGroups(file.built) : [new THREE.Group(), new THREE.Group()];
+  scene.add(far);
+
   return {
     scene,
+    near,
     drawFar(renderer, from, params) {
       camera.position.copy(from.position);
       camera.quaternion.copy(from.quaternion);
@@ -403,12 +525,14 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
       fog.color.copy(light.fog.color);
       fog.near = params.light.hazeNear;
       fog.far = params.light.hazeFar;
+      // At night the slope's floodlights don't reach the land beyond: it keeps a tenth of them.
+      const dim = 1 - 0.9 * Math.min(1, Math.max(0, params.light.night));
       sun.color.copy(light.sun.color);
-      sun.intensity = light.sun.intensity;
+      sun.intensity = light.sun.intensity * dim;
       sun.position.copy(light.sun.position).sub(light.sun.target.position);
       fill.color.copy(light.fill.color);
       fill.groundColor.copy(light.fill.groundColor);
-      fill.intensity = light.fill.intensity;
+      fill.intensity = light.fill.intensity * dim;
       light.sky.position.copy(from.position);
       light.sky.scale.setScalar(camera.far * 0.95);
       renderer.render(scene, camera);
@@ -420,6 +544,19 @@ export function createScenery(file: SceneryFile, light: Light): Scenery {
           (o.material as THREE.Material).dispose();
         }
       });
+      near.removeFromParent();
+      for (const g of [near, far]) {
+        g.traverse((o) => {
+          if (o instanceof THREE.InstancedMesh) o.dispose();
+          else if (o instanceof THREE.Mesh) o.geometry.dispose();
+          else if (o instanceof THREE.Points) {
+            o.geometry.dispose();
+            (o.material as THREE.PointsMaterial).map?.dispose();
+            (o.material as THREE.Material).dispose();
+          }
+        });
+        for (const d of (g.userData.dispose as { dispose(): void }[] | undefined) ?? []) d.dispose();
+      }
     },
   };
 }
