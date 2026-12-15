@@ -499,8 +499,12 @@ pictures, are still to come from him. Nothing is built, and nothing below guesse
       south-west sides run out 60 m at 17°.
   - **What is ridden** (Kalle, 15 Dec 2026): "There's white flat rails down from bank to
     baseball field. Also between athletic field and baseball field there's some rails."
+    Then: "White rails have about 1m flat and then down", and, with a satellite picture of the
+    swimming hall and the urheilutalo: "between these 2 buildings there's a kinky rail."
   - *The white rails, on the city's newest aerial* (looked at 3 cm to the pixel): they are the
-    handrails of the two stair flights down the bank's far face, each one straight bar, white.
+    handrails of the two stair flights down the bank's far face, each one bar, white: by
+    Kalle's account **flat-down rails, about 1 m level at the top and then down the flight**
+    (the level metre does not show apart from the rest from above).
     - **South flight** (top E 478798, N 6753397, going down north): 17–18 treads over 7.1 m,
       1.7 m wide, a concrete landing at the top; the white rail down its **east** side, 8.1 m
       long in plan. No second rail shows on the west side.
@@ -511,12 +515,24 @@ pictures, are still to come from him. Nothing is built, and nothing below guesse
       board edges that sand along the bank's foot either side of each flight. The run-in is
       the level ground on the bank's top (75 m), 15–25 m of it between the stand and the
       flights, with a small kiosk and a row of flagpoles on it.
+  - *The kinky rail, between the swimming hall (Uimahallintie 8) and the urheilutalo
+    (Uimahallintie 10)*, 300 m north-west of the track, on the aerial and the survey:
+    - One flight of outdoor stairs from the car park's edge down into the lane between the
+      two buildings: top E 478706, N 6753652 at 74.2 m, bottom E 478700, N 6753642 at 70.8 m,
+      going down on bearing 210°. **12.1 m long in plan, 1.65 m wide, 3.4 m of drop**: 16°
+      end to end, so steeper than that on its flights, with level between them.
+    - A single handrail runs down it, toward the urheilutalo's side of the middle. From above
+      the steps seem to stop for 2–3 m about half-way, which would make it down-flat-down;
+      how many kinks it has and how long each part is cannot be read from the aerial.
+    - Run-in: the car park (level at 74.1–74.3 m), straight on to the stairs' head across a
+      kerb. Run-out: the paved lane between the walls, level at 70.7–70.9 m, about 10 m wide
+      and 40 m long before it opens south-west; planted banks either side of the stairs.
   - *The rails between the fields*: the open stand on the track's north-east straight is three
     or four rows of bench terraces about 110 m long with aisle steps through it, and the aerial
     shows a post-and-rail line along its front. Which rails Kalle means there is not settled.
-  - *Not known*: the rails' height over the steps and their section ("flat" may be a flat bar
-    or only a straight one), whether they end level at the top or bottom, and which of the
-    rails between the fields is ridden. No picture of any of it ridden was found.
+  - *Not known*: every rail's height over its steps and its section (round or square), the
+    kinky rail's kinks, and which of the rails between the fields is ridden. No picture of
+    any of it ridden was found.
   - The sheet is in `~/sites/camber-data/kuusankoski/src/` (retrieved 12/2026 from the mirror
     Mielakka's came from, `nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L44/L4444A.tif`),
     km tiles 478–479 × 6752–6753 cut from it with `scripts/nls-tiles.py` in `tiles/` beside
@@ -528,7 +544,7 @@ Kouvola map service (`kouvola.asiointi.fi/TeklaOGCWeb/WMS.ashx`, layers `Orto_ko
 `Ilmakuva 2018 Kouvola`, `Opaskartta`), looked at, not copied; © OpenStreetMap contributors,
 ODbL (ways 135511605 the ice hall, 147397082 the pool, 607893879 the skatepark; 343018304
 Kuusankoski's park, 162559205 the track, 162559363 the grandstand roof, 162559439 the
-pesäpallo field, 162559456 and 162559409 the steps); National Land Survey of Finland,
+pesäpallo field, 162559456 and 162559409 the steps, 162559219 the swimming hall, 162559162 the urheilutalo); National Land Survey of Finland,
 Elevation model 2 m, sheets L4443D and L4444A, CC BY 4.0.
 
 ### Others worth a look
