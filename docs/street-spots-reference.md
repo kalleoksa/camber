@@ -544,7 +544,9 @@ said of them guesses at a line.
     frame `KUUSANKOSKI_FRAME`: x metres east of E 478760, −z metres north of N 6753200). One
     park on the surveyed ground, softened 1 m, 280 × 560 m: the track, the bank, the pesäpallo
     field, the halls and their car park. Three starts, each on a winch:
-    - 0, the kinky rail: both handrails, dark tube, down-flat-down as 4.8 + 2.5 + 4.8 m,
+    - 0, the kinky rail: one handrail (Kalle: "There's only one in real life"; a second
+      was built first from my reading of the street-level picture and taken out), on the
+      urheilutalo's side as the aerial has it, dark tube, down-flat-down as 4.8 + 2.5 + 4.8 m,
       3.3 m of drop, the flights at 19°; towed at 23 km/h from 26 m back across the car park.
     - 1 and 2, the white rails: 1 m level and then 7.1 m (south, 24°) and 7.3 m (east, 26°)
       down; towed at 20 km/h from 18 m back.

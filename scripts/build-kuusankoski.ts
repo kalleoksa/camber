@@ -97,9 +97,10 @@ const SPOT = {
   flights: [
     {
       // From the car park's kerb down into the lane: 12.1 m in plan and 1.65 m wide on the
-      // aerial, 3.4 m of drop on the survey. Two handrails a stair's width apart (the user's
-      // street-level picture). From above the steps stop for 2–3 m about half-way: taken as
-      // down-flat-down, two equal flights of 12 steps (0.14 m risers, 0.40 m treads) — a guess.
+      // aerial, 3.4 m of drop on the survey. One kinked handrail (the user: "there's only one
+      // in real life"), on the urheilutalo's side: the aerial shows its line east of the stairs'
+      // middle. From above the steps stop for 2–3 m about half-way: taken as down-flat-down,
+      // two equal flights of 12 steps (0.14 m risers, 0.40 m treads) — a guess.
       name: 'Kinky rail',
       head: g(478706.5, 6753652.5),
       foot: g(478700.4, 6753642.0),
@@ -109,7 +110,7 @@ const SPOT = {
         { run: 2.5, fall: 0, steps: 0 },
         { run: 4.8, fall: 0.5, steps: 12 },
       ],
-      rails: [0.78, -0.78],
+      rails: [-0.78],
       ride: 0,
       height: 0.9,
       look: DARK,
