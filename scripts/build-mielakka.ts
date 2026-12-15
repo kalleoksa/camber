@@ -37,9 +37,10 @@ import type { RailConfig } from '../src/sim/rails.ts';
 import type { BlockConfig } from '../src/sim/walls.ts';
 import { tick } from '../src/sim/rider.ts';
 import { createRiderState } from '../src/sim/state.ts';
+import { addTrees } from '../src/sim/trees.ts';
 import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts';
 import { loadGround } from './load-ground.ts';
-import { plantTrees } from './osm-trees.ts';
+import { plantTrees, writeTrees } from './osm-trees.ts';
 
 /** A feature on a line: between path points `at` and `at + 1`, `from` m past `at`, facing along that piece. */
 type Spot = { at: number; from: number; size: Size; kind?: Parameters<typeof redesign>[0]['kind']; speed?: [number, number]; inputs?: Record<string, number>; look?: RailConfig['look'] };
@@ -125,12 +126,12 @@ const MIELAKKA = {
   // OpenStreetMap has the flight (way 1182526150, 9.8 m, from −90, −81 up to −81, −85) and the
   // kota (way 155135194, a 5 m hut at −73.5, −90.5), and the survey has the bank. As drawn the
   // kota stands square in the flight's line, 2 m to its north; in the photos it is to the right
-  // of the rail looking up, which is south. So the flight is set 5 m north of the drawn one,
+  // of the rail looking up, which is south. So the flight is set 6.4 m north of the drawn one,
   // along the bank, and the kota left where it is drawn: either is within how well a hand-traced
   // map places a hut.
   hankka: {
-    top: [-83.0, -89.6] as [number, number], // the drawn flight's head and foot, moved: they give the line
-    bottom: [-92.0, -85.6] as [number, number],
+    top: [-83.6, -90.9] as [number, number], // the drawn flight's head and foot, moved: they give the line
+    bottom: [-92.6, -86.9] as [number, number],
     width: 2.8, // m, the flight's: nearly two board lengths in the photos
     // 22 timber steps, counted in the night photo (20 treads show beside the rail in the others),
     // which at 0.15 m a riser is the survey's 3.3 m of bank. 0.38 m a tread: 8.4 m.
@@ -142,16 +143,17 @@ const MIELAKKA = {
     // A flight is one straight incline; the bank under it, as surveyed, is a curve — level, steep,
     // level — so steps and rail laid on it were neither straight nor parallel. The ground under
     // the flight is shaped to the flight: one grade from head to foot (a patch, as Laax's decks
-    // are), level across (a trail). `beside`: m of ground either side of the flight and its rail
-    // shaped with it; `ease`: m the shaping fades over.
+    // are), level across (a trail). `beside`: m of ground either side of the flight shaped
+    // with it; `ease`: m the shaping fades over.
     incline: { beside: 0.8, ease: 2, piece: 0.5 },
     // The rail, from the user's photos of it ridden: one straight bar the flight's own length,
-    // parallel to it on four legs of one height, a grey sheet an even band under it, at the
-    // steps' north ends. `height`: m over the steps, a handrail's.
-    rail: { height: 0.9, legs: 4, sheet: 0xb9bcbf, sheetDrop: 0.7, speed: [4, 7] as [number, number], ridden: 2.5 }, // `ridden`: m of it the check's rider must slide
+    // parallel to it on four legs of one height, a grey sheet an even band under it, down the
+    // middle of the steps (the user's word: steps show either side of it). `height`: m over the
+    // steps, a handrail's.
+    rail: { height: 0.9, legs: 4, sheet: 0xb9bcbf, sheetDrop: 0.7, speed: [3.5, 6] as [number, number], ridden: 2.5 }, // `ridden`: m of it the check's rider must slide
     // A snow kicker before the rail's head: low — the photos show hardly any — and a rider pops
-    // the rest of the way up. It ends `short` m before the first leg.
-    kicker: { height: 0.3, length: 3, width: 2.4, taper: 0.8, short: 0.6 },
+    // the rest of the way up. It ends `short` m before the first leg: the pop is let go on it.
+    kicker: { height: 0.3, length: 3, width: 2.4, taper: 0.8, short: 0.2 },
     dropIn: 36, // m back up the flight's own line the run starts: on the knoll above the kota, 9 m over the rail's head
     out: 14, // m the line runs on past the rail's foot: the restaurant's wall is 20 m past it
   },
@@ -256,7 +258,7 @@ const flight = H.run;
 const head = H.head;
 /** A point `t` m down the flight from its head, `side` m north of its middle. */
 const onFlight = (t: number, side: number): [number, number] => [H.top[0] + hu[0] * (head + t) + hn[0] * side, H.top[1] + hu[1] * (head + t) + hn[1] * side];
-const onRail = (t: number): [number, number] => onFlight(t, H.width / 2); // along the steps' north ends
+const onRail = (t: number): [number, number] => onFlight(t, 0); // down the middle of the steps
 const railEnds: [[number, number], [number, number]] = [onRail(0), onRail(flight)];
 const hankka: LineDef = {
   name: 'kodan hänkkä',
@@ -267,9 +269,9 @@ const hankka: LineDef = {
 };
 const defs: LineDef[] = [...MIELAKKA.lines, hankka];
 // The woods: OpenStreetMap's forest outlines planted (scripts/osm-trees.ts), off everything ridden
-// or standing. Written before the ground is loaded, which reads it back.
+// or standing. Kept in hand here, and written with the park at the end.
 const T = MIELAKKA.trees;
-const trees = plantTrees('mielakka', {
+const treeFile = plantTrees('mielakka', {
   ...T.planting,
   keepOff: [
     ...defs.map((l) => ({ points: l.points, by: T.line })),
@@ -280,6 +282,8 @@ const trees = plantTrees('mielakka', {
 });
 
 loadGround();
+addTrees(treeFile);
+const trees = { name: treeFile.name, checksum: treeFile.checksum };
 const contact = createContact();
 const field: FieldConfig = {
   pitch: 0, // set below
@@ -307,7 +311,7 @@ field.pitch = Math.atan(drop / (MIELAKKA.top[1] - MIELAKKA.northFoot));
 // nominal, plus the wanted, less what the ground has there (as scripts/build-laax.ts's decks).
 {
   const I = H.incline;
-  const mid = H.width / 4; // m north of the flight's middle: half-way between it and the rail
+  const mid = 0; // m north of the flight's middle the shaped ground is centred: the rail is down the middle
   const y = (t: number): number => plain.sample(...onFlight(t, mid), contact).height;
   const want = (y(0) - y(flight)) / flight;
   const segs: [number, number][] = [];
@@ -458,10 +462,21 @@ function ride(r: RunDef, rail?: { s: number; rise: number }): { ok: boolean; how
       while (j + 1 < pts.length && (s[j] ?? 0) < want) j++;
       const vh = speed > 0.5 ? Math.atan2(rider.velocity.x, -rider.velocity.z) : Math.PI - rider.heading;
       const aim = Math.atan2((pts[j]?.[0] ?? 0) - rider.position.x, -((pts[j]?.[1] ?? 0) - rider.position.z));
-      const err = Math.atan2(Math.sin(aim - vh), Math.cos(aim - vh));
+      let err = Math.atan2(Math.sin(aim - vh), Math.cos(aim - vh));
+      if (rail && speed > 1) {
+        // For a rail the line itself is held, not a point ahead on it: along the path's own
+        // direction, turned toward it by how far off it the rider is. A board lands on a rail
+        // only from square above it (`rail.lockModel`).
+        const a = pts[Math.min(ri, pts.length - 2)] ?? [0, 0];
+        const b = pts[Math.min(ri, pts.length - 2) + 1] ?? [0, 0];
+        const d = Math.hypot((b[0] ?? 0) - (a[0] ?? 0), (b[1] ?? 0) - (a[1] ?? 0)) || 1;
+        const tx = ((b[0] ?? 0) - (a[0] ?? 0)) / d;
+        const tz = ((b[1] ?? 0) - (a[1] ?? 0)) / d;
+        const right = (rider.position.x - (a[0] ?? 0)) * -tz + (rider.position.z - (a[1] ?? 0)) * tx; // m right of the line
+        const want = Math.atan2(tx, -tz) - Math.atan2(1.5 * right, Math.max(3, speed));
+        err = Math.atan2(Math.sin(want - vh), Math.cos(want - vh));
+      }
       inp.lx = Math.max(-1, Math.min(1, err * 2.5));
-      // Half a second from a rail's head: no more steering — squared up along it, as before any rail.
-      if (rail && speed > 1 && (rail.s - (s[ri] ?? 0)) / speed < 0.5 && (s[ri] ?? 0) < rail.s) inp.lx = 0;
       if (speed > r.cruise) {
         const scrub = Math.min(1, (speed - r.cruise) * 0.8);
         // Thrown side to side a few times a second: a skid held to one side turns the rider (ground.skidTurn).
@@ -479,6 +494,10 @@ function ride(r: RunDef, rail?: { s: number; rise: number }): { ok: boolean; how
       const time = (rail.s - (s[ri] ?? 0)) / speed;
       if (time < release + charge && time > release) inp.rt = 1;
     }
+    // In the air over it: the board turned across (a shifty held, two sticks), to come down in a
+    // boardslide — as the photos show this rail ridden, and the one way a board a metre up meets
+    // it: across, it covers the rail from tip to tip; along, a hand's width either side.
+    if (rail && rider.mode === 'airborne' && railed === 0) inp.rx = 1;
     if (rider.mode === 'railed') {
       // The thumb on a rail (scripts/kouvola-check.ts): lean against the fall, split onto the board by the slide angle.
       const u = 1.2 * rider.balance + 0.5 * rider.balanceVel;
@@ -549,5 +568,9 @@ console.log(`north side ${(field.pitch / RAD).toFixed(1)}° mean, ${drop.toFixed
 console.log(failures ? `${failures} failed` : 'all passed');
 if (failures) process.exitCode = 1;
 
-if (only) console.log('ONLY: the park is not written');
-else writeFileSync(new URL('../parks/mielakka.json', import.meta.url), JSON.stringify(layout, null, 1) + '\n');
+if (only) console.log('ONLY: nothing is written');
+else {
+  // The trees and the park that names them, together: a page loaded between the two would find one without the other.
+  writeTrees(treeFile);
+  writeFileSync(new URL('../parks/mielakka.json', import.meta.url), JSON.stringify(layout, null, 1) + '\n');
+}

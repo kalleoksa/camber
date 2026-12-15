@@ -202,22 +202,35 @@ down-flat-down (8), flat-up-flat (9).
 - **Where.** OpenStreetMap draws the steps (way 1182526150, 9.8 m) and the kota (way 155135194,
   a 5 m hut) on the bank behind the restaurant (way 155135092). As drawn the kota stands in the
   flight's own line; in the photos it is to the right of the rail looking up. So the flight is
-  set 5 m north of the drawn one, along the bank, and the kota left where it is drawn.
+  set 6.4 m north of the drawn one, along the bank, and the kota left where it is drawn.
 - **The flight.** 22 timber steps (counted in the night photo; 20 treads show beside the rail in
-  the others), 8.4 m long, on the survey's 3.3 m of bank: 0.38 m a tread, 0.15 m a riser. Dark
-  planks with snow between.
-- **The rail.** Straight, 9.9 m, a metre over the ground at both ends, 18°, dark red, a grey sheet
-  under it, on the flight's north side. The user asked for it longer, higher and steeper than
-  two earlier tries; this is all the bank has. Longer or steeper than this means more fall than
-  the survey's 3.3 m, which would have to be built on purpose (see §6).
-- **The way on.** Snow banked over the rail's first post, 1.1 m high over 7 m of the kota's
-  yard, as in every photo. A rider slides off its end onto the rail. The park's bot hops at
-  every rail and sails over one that dives from its start, so this rail has its own check
-  (in the build script): ridden on without a hop, it is on the rail for 7.6 m of the 9.9.
+  the others), 8.4 m long and 2.8 m wide, on the survey's 3.1 m of bank: 0.38 m a tread, 0.14 m a
+  riser, 20°. Dark planks with snow between. A flight is one straight incline and the bank as
+  surveyed is a curve, so the ground under the flight is shaped to one grade from head to foot
+  (a patch and a trail in the build script): the only ground on the hill that is not as surveyed,
+  beside the big jump's in-run.
+- **The rail**, from the user's photo of it ridden set beside the game's: one straight bar the
+  flight's own length, parallel to it, 0.9 m over the steps on four legs of one height, bright
+  red, with a grey sheet an even 0.7 m band under it, down the middle of the steps. (Their night
+  photo is of an earlier one, before the sheet.) Its length and steepness are the flight's:
+  8.4 m at 20°. The user remembers it longer and steeper; that would take more fall than the
+  survey's 3.1 m (see §6).
+- **The way on.** A snow kicker 0.3 m high before the rail's head — the photos show hardly any;
+  a first version banked 1.1 m of snow there and the user called it far too high. The rider
+  pops the rest. The rail dives from its first leg, so even the game's lightest pop carries a
+  metre over its top and comes down on its lower half. The check's rider (in the build script,
+  under the player's own rail model, `rail.lockModel` 1) turns the board across in the air and
+  lands a boardslide — as both photos of it ridden show — 4.7 m along, sliding the last 3.7 m.
+  Nudging the kicker (0.2–0.35 m) and the start (30–39 m back) it landed on the rail every time
+  but one, for 3.4–5.5 m. Board along the rail it missed more often than not: a rail's top is a
+  hand's width either side of a board pointing down it. The park's own bot is not used here.
 - **The run-in.** From the knoll above the kota, 36 m back up the rail's own line and 9 m above
-  it: 30 km/h at the rail. Where riders really start from is not known.
-- **The kota** is three stacked boxes, for want of a cone. The sheet under the rail is drawn
-  and stops nobody (a solid face there caught the bot as a wallride).
+  it, braked to 20 km/h before the kicker (30 at the rail). Where riders really start from is
+  not known.
+- **The kota**, from two pictures of it: six-sided, yellow logs to shoulder height, a cone of a
+  roof under snow with a smoke cap, a porch toward the stairs. Drawn as that, with a box inside
+  it for something solid. The sheet under the rail is drawn and stops nobody (a solid face
+  there caught the bot as a wallride).
 
 ### What stands on the hill
 
@@ -225,9 +238,12 @@ down-flat-down (8), flat-up-flat (9).
   OpenStreetMap has them (3 on the north one, 5 and 4 on the front pair), and the carpet's two
   ends. Solid. Sizes are typical for the kind, not measured: T-bar pylons 7 m, stations
   6 × 3 × 4 m. The carpet is two knee-high lines between two small boxes.
-- **Buildings**: the restaurant, the rental, the lift hut, a hut by the restaurant, the hut on
-  the summit (red in the aerial) and one on the front shelf. Each a plain box on OpenStreetMap's
-  outline, snow on its roof. Heights are OpenStreetMap's where it gives one, else 3.2 m a storey.
+- **Buildings**: the restaurant is red boarding under one long single-pitch roof, from the
+  user's picture of it (which end is the high one, and its heights, are by eye). The rental, the
+  lift hut and the hut on the summit (red in the aerial) are plain boxes on OpenStreetMap's
+  outlines, snow on their roofs. Two more outlines are drawn as kotas: one round on the map
+  beside the restaurant, and one on the front shelf, where the aerial shows a kota on the crest
+  — that these two are kotas is my reading.
 - **Trees** (`parks/trees/mielakka.json`, 9,546): §5.
 - **Light poles**: 20, in four rows. §5.
 - **Runs** (`runs`): Pohjoisrinne, Turistirinne, Kilparinne and Vauhtirinne as OpenStreetMap's
@@ -285,8 +301,8 @@ a row beside the front T-bars, five at the base. Their heads are lit by day too.
 
 ## 6. Open questions
 
-- **Kodan hänkkä's size.** The survey gives the bank 3.3 m. If the rail was longer and steeper
-  than 9.9 m at 18°, either the flight ran further down toward the restaurant's yard (another
+- **Kodan hänkkä's size.** The survey gives the bank 3.1 m under the flight. If the rail was
+  longer and steeper than 8.4 m at 20°, either the flight ran further down toward the restaurant's yard (another
   1.5 m of fall over 15 m), or the game should make it bigger than life on purpose, as
   Marushka's spines are. Which?
 - **Where its riders start from**, and which side they come onto it from.
@@ -303,9 +319,11 @@ Nothing here says how it rides. To try:
 - **The big jump** (`?start=1`): unbraked from the top the bot reaches the lip at 40 km/h and
   lands the roll clean. Whether it feels like the hill's big jump is the question; its lip is
   `BIG` in `scripts/build-mielakka.ts` (3 m at 30°), and the pop is `pop.*`.
-- **Kodan hänkkä** (`?start=3`): slide off the banked snow onto the rail, no hop. Whether a hand
-  finds that, and whether the lock holds on 18° (`rail.*`). The restaurant's wall is 20 m past
-  the rail's foot.
+- **Kodan hänkkä** (`?start=3`): a low kicker and a pop onto a rail that dives away at 20°.
+  Whether a hand can come down on its top half, where the bot cannot; whether a boardslide is
+  the natural way on, as it is for the bot; whether the lock holds (`rail.*`); and the speed —
+  the bot is braked to 20 km/h. Its kicker, height and legs are
+  `hankka` in `scripts/build-mielakka.ts`. The restaurant's wall is 20 m past the rail's foot.
 - **The rainbow** (z −592): the bot only just gets on. `arch` and `height` on its line in the
   build script.
 - **The backward kinky** (Street, z −466): up 1.3 m and off its high end into the air.

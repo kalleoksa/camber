@@ -1,8 +1,9 @@
 /**
  * Trees where there is no surface model to find them in (scripts/import-scenery.ts finds real
  * ones): `plantTrees` fills OpenStreetMap's forest outlines (parks/reference/<site>.json,
- * scripts/import-osm.ts) with trees and writes parks/trees/<site>.json. Called by the site's
- * build script, which knows what has to stay clear.
+ * scripts/import-osm.ts) with trees, and `writeTrees` writes them as parks/trees/<site>.json.
+ * Called by the site's build script, which knows what has to stay clear — and writes the trees
+ * only with the park that names them, so the two on disk are never out of step.
  *
  * The forest's edges are real, hand-traced from aerial photos; the trees in it are not. One
  * stands in each `spacing` m square, moved up to `jitter` m off its middle, `height` m tall, all
@@ -12,7 +13,6 @@
  * © OpenStreetMap contributors, ODbL.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import type { DemRef } from '../src/sim/dem.ts';
 import { createRng, next, nextSigned } from '../src/sim/rng.ts';
 import { treesChecksum, type TreeFile } from '../src/sim/trees.ts';
 
@@ -50,7 +50,7 @@ function off(p: [number, number][], x: number, z: number): number {
   return near;
 }
 
-export function plantTrees(site: string, P: Planting): DemRef {
+export function plantTrees(site: string, P: Planting): TreeFile {
   const ref = JSON.parse(readFileSync(new URL(`../parks/reference/${site}.json`, import.meta.url), 'utf8')) as { frame: string; features: Feature[] };
   const forests = ref.features.filter((f) => f.area === 'forest');
   const clearings = ref.features.filter((f) => f.area === 'clearing');
@@ -83,8 +83,10 @@ export function plantTrees(site: string, P: Planting): DemRef {
     th.writeUInt8(Math.round((hs[k] ?? 0) / 0.25), k);
   }
   const body = { count, xz: xz.toString('base64'), xzStep: 0.5, height: th.toString('base64'), heightStep: 0.25 };
-  const file: TreeFile = { name: site, source: `© OpenStreetMap contributors, ODbL: forest outlines (${forests.length} ways), planted by scripts/osm-trees.ts, seed ${P.seed} — the edges are the map's, the trees are not real ones; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: treesChecksum(body) };
+  return { name: site, source: `© OpenStreetMap contributors, ODbL: forest outlines (${forests.length} ways), planted by scripts/osm-trees.ts, seed ${P.seed} — the edges are the map's, the trees are not real ones; ${ref.frame.split('; ')[1] ?? ''}`, ...body, checksum: treesChecksum(body) };
+}
+
+export function writeTrees(file: TreeFile): void {
   mkdirSync(new URL('../parks/trees/', import.meta.url), { recursive: true });
-  writeFileSync(new URL(`../parks/trees/${site}.json`, import.meta.url), JSON.stringify(file) + '\n');
-  return { name: site, checksum: file.checksum };
+  writeFileSync(new URL(`../parks/trees/${file.name}.json`, import.meta.url), JSON.stringify(file) + '\n');
 }
