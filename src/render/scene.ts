@@ -694,12 +694,13 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     const paint = look?.color !== undefined ? new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.55, metalness: 0.3 }) : undefined;
     const coping = look?.coping === true;
     const across = box ? rail.width : size;
-    const thick = coping ? COPING : box ? RAIL.plate : size;
+    // A railing with a width is a flat bar that wide, in its own paint; park furniture with one is a box.
+    const thick = coping ? COPING : box && !look ? RAIL.plate : size;
     for (let i = 1; i < rail.count; i++) {
       a.set(rail.x[i - 1] ?? 0, (rail.y[i - 1] ?? 0) - thick / 2, rail.z[i - 1] ?? 0);
       b.set(rail.x[i] ?? 0, (rail.y[i] ?? 0) - thick / 2, rail.z[i] ?? 0);
       const len = a.distanceTo(b);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), coping ? (paint ?? top) : box ? top : (paint ?? steel));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), coping ? (paint ?? top) : box && !look ? top : (paint ?? steel));
       bar.position.copy(a).add(b).multiplyScalar(0.5);
       bar.lookAt(b);
       bar.castShadow = true;

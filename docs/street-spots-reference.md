@@ -573,7 +573,13 @@ said of them guesses at a line.
     - The ground under each flight is shaped to it — level at head and foot, one grade a
       flight — and the steps drawn on it; the halls, the grandstand and the pesäpallo stand
       were plain boxes on OpenStreetMap's outlines at first (the halls still are).
-    - *Guesses in it*: every rail 0.9 m over its steps and a 5 cm tube; the white rails' step counts (18, 19); a 0.35 m
+    - *The white rails are flat bars 10 cm across* (18 Dec 2026, Kalle: "White rails in
+      kuusankoski should be wider"; first a 5 cm tube). How wide is a guess — `WHITE_WIDE` in
+      `scripts/build-kuusankoski.ts`. A rail with a width is caught across it, and is steadier
+      by its width: `rail.boxWidth` (0.3 m) is where a top is as steady as a box
+      (`rail.boxStability`), so 10 cm takes a fifth off a tube's instability. Boxes and
+      copings, all 0.3 m or wider, ride as before.
+    - *Guesses in it*: every rail 0.9 m over its steps; the kinky rail a 4.5 cm tube; the white rails' step counts (18, 19); a 0.35 m
       snow kicker before each ridden rail; every building's height and colour.
     - *Left out*: the kiosk that stands today 3.5 m from the south flight's head, square in
       the rail's line (OpenStreetMap way 162559166) — with it no run-in reaches that rail, so

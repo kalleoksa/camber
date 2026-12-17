@@ -74,6 +74,7 @@ type Flight = {
   rails: number[];
   ride: number;
   height: number; // m the rail stands over the steps
+  wide?: number; // m across the rails' tops, when they are flat bars and not tubes
   look: NonNullable<RailConfig['look']>;
   // The run: `back` m before the rail's head the tow starts, the winch `past` m beyond its foot,
   // pulling to `speed` m/s. `ridden`: m of the rail the check's rider must slide.
@@ -84,8 +85,10 @@ type Flight = {
 };
 
 // The white rails: one bar, white, by the user's account about a metre level and then down.
-// Section and height are guesses: a 5 cm tube at a handrail's 0.9 m.
+// Height is a guess, a handrail's 0.9 m. First a 5 cm tube; the user: "White rails in kuusankoski
+// should be wider" — now a flat bar WHITE_WIDE m across and `size` thick. How wide is a guess.
 const WHITE = { size: 0.05, color: 0xf1f1ec, posts: 1.6 };
+const WHITE_WIDE = 0.1;
 // The kinky rail's, from the street-level picture: dark steel tube on thin posts, waist-high.
 const DARK = { size: 0.045, color: 0x34383d, posts: 1.6 };
 
@@ -151,6 +154,7 @@ const SPOT = {
       rails: [0.85],
       ride: 0,
       height: 0.9,
+      wide: WHITE_WIDE,
       look: WHITE,
       tow: { back: 16, past: 22, speed: 5.5, ridden: 5 }, // 16 m: the row of flagpoles stands 20 m back
     },
@@ -168,6 +172,7 @@ const SPOT = {
       rails: [0.95],
       ride: 0,
       height: 0.9,
+      wide: WHITE_WIDE,
       look: WHITE,
       tow: { back: 18, past: 22, speed: 5.5, ridden: 5 },
     },
@@ -432,7 +437,7 @@ SPOT.flights.forEach((f, fi) => {
       const [x, z] = F.at(t, side);
       points.push([x, f.height, z]);
     }
-    features.push({ kind: 'rail', cfg: { points, ground: true, look: f.look }, meta: { type: 'handrail', group } });
+    features.push({ kind: 'rail', cfg: { points, ground: true, look: f.look, ...(f.wide ? { width: f.wide } : {}) }, meta: { type: 'handrail', group } });
   }
   // The steps under the snow: one prop a flight.
   let t = 0;

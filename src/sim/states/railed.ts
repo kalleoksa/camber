@@ -64,7 +64,8 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
   }
 
   const rail = terrain.rails[state.railIndex];
-  const box = rail !== undefined && rail.width > 0 ? r.boxStability : 1;
+  // A wide top is steadier, by its width: a box (`boxWidth` across or more) all of `boxStability`.
+  const box = rail !== undefined && rail.width > 0 ? 1 - (1 - r.boxStability) * Math.min(1, rail.width / r.boxWidth) : 1;
   // Lock model (docs/rail-lock-plan.md): the board has a place and a speed across the rail's
   // top, and holds when it sits right. Its press is the trick model's, as the weight only.
   const lock = r.lockModel >= 0.5;

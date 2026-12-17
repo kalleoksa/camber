@@ -303,6 +303,7 @@ export const params = {
     stallPush: 1.0, // m/s off the side on a stall
     rideOn: 0.1, // m: from the snow you only catch a rail or box whose top is this close above you — taller takes a pop
     boxStability: 0.4, // instability multiplier on a box — a wide flat top is far easier to hold
+    boxWidth: 0.3, // m across a top at which it is that steady; a narrower one (a wide flat rail) is as much steadier than a tube as it is wide
     // Trick model (1; 0 is the old slide-angle-only model). The stick is a weight shift in
     // screen space, split onto the board: across it leans you over the edges (balance, + heel),
     // along it moves the contact point toward nose or tail — a press is a shift, not a spin.
