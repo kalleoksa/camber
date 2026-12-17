@@ -586,9 +586,18 @@ said of them guesses at a line.
     - *The white rails as built from them*: square tube 10 cm across (`WHITE_WIDE` in
       `scripts/build-kuusankoski.ts`; read off the pictures, not measured; first a 5 cm
       tube), a lower bar 32 cm under (`look.mid`, drawn only — a rider who misses the rail
-      passes through both bars), posts at the head, the kink, half-way and the foot, and 100
-      weeds of 0.25–0.85 m either side of both flights (brush: the lower drawn as dry grass,
-      the taller as small bare bushes; where each stands is not the pictures'). The rails stay
+      passes through both bars), posts at the head, the kink, half-way and the foot, and
+      weeds of 0.25–0.75 m either side of both flights (brush: under 0.6 m drawn as tufts of
+      dry grass, from there to 1 m as bare stalks with seed heads, from 1 m as bushes; where
+      each stands is not the pictures').
+    - *Weeds across the banks* (18 Dec 2026, Kalle: "We should have more bushes across the
+      field. At least close to white rails same bushes continue across the bank"): 1,862 in
+      all, within 110 m of either white rail's middle wherever the surveyed ground is steeper
+      than 1 in 5 — the bank that runs round the field and the slopes beside it — in patches
+      6 m across, thick to bare (`SPOT.trees.weeds` in `scripts/build-kuusankoski.ts`). That
+      weeds grow on all of those banks is a guess from the pictures of the two rails; the
+      flat fields have none. Brush is drawn in 50 m tiles. Kuusankoski's shrubs by the kinky
+      stairs are 1–1.5 m now (were 0.75–1.5), so that they stay bushes. The rails stay
       0.9 m over the steps: asked whether they should stand lower, as over the snow in the
       pictures, Kalle said "Leave at 0.9 m". A rail with a width is caught across it, and is steadier
       by its width: `rail.boxWidth` (0.3 m) is where a top is as steady as a box

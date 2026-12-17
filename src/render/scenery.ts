@@ -388,11 +388,15 @@ export function createTrees(t: Obstacles, snow: number, tykkyShare: number): Tre
 
 const TWIG = new THREE.Color(0.3, 0.17, 0.13); // bare stems in winter: the red-brown of dogwood and willow
 const STRAW = new THREE.Color(0.74, 0.66, 0.42); // last summer's grass
-// Brush (sim/obstacles.ts `Brush`): lower than `grassBelow` m it is a tuft of dry grass, taller a
-// leafless bush. It stands `sink` m into the snow. A board within `reach` ([m, m per m of its
+const STALK = new THREE.Color(0.5, 0.39, 0.25); // a dead weed's stem
+const SEED = new THREE.Color(0.27, 0.18, 0.12); // and its seed head
+// Brush (sim/obstacles.ts `Brush`): lower than `grassBelow` m it is a tuft of dry grass, from
+// `bushFrom` m a leafless bush, between them last summer's weeds — bare stalks with seed heads.
+// It is drawn in square tiles `tile` m a side, so the view skips those out of sight.
+// It stands `sink` m into the snow. A board within `reach` ([m, m per m of its
 // height]) of its foot lays it over by up to `lean` rad, the way the board goes and away from it;
 // it comes back on a spring (`stiff` 1/s², `damp` 1/s), a little loose so it shakes.
-const BRUSH = { grassBelow: 0.6, sink: 0.06, reach: [0.45, 0.35], lean: 1.2, stiff: 110, damp: 7, over: 0.2 };
+const BRUSH = { grassBelow: 0.6, bushFrom: 1, tile: 50, sink: 0.06, reach: [0.45, 0.35], lean: 1.2, stiff: 110, damp: 7, over: 0.2 };
 
 /**
  * Sweeps a tube along `path` ([x, y, z, radius] each) into the arrays, `from` at its foot shading
@@ -481,7 +485,7 @@ function grass(): THREE.BufferGeometry {
   const index: number[] = [];
   const foot = STRAW.clone().multiplyScalar(0.7);
   const tip = STRAW.clone().lerp(RIME, 0.25);
-  const BLADES = 26;
+  const BLADES = 18;
   for (let i = 0; i < BLADES; i++) {
     const f = frac(Math.sin((i + 1) * 12.9898) * 43758.5453);
     const g = i / (BLADES - 1);
@@ -490,6 +494,32 @@ function grass(): THREE.BufferGeometry {
     const top = 1 - 0.55 * g;
     const at = (u: number): number[] => [Math.cos(az) * out * u * u, top * u * (1 - 0.2 * g * u), Math.sin(az) * out * u * u, 0.04 * (1 - u) + 0.005];
     sweepStem(pos, col, index, [at(0), at(0.4), at(0.75), at(1)], 2, az + Math.PI / 2, foot, tip);
+  }
+  return brushGeometry(pos, col, index, []);
+}
+
+/** Dry weeds 1 m tall: a few bare stalks, near upright, a seed head on each and on a side shoot or two. */
+function weed(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const index: number[] = [];
+  const STALKS = 5;
+  for (let i = 0; i < STALKS; i++) {
+    const f = frac(Math.sin((i + 1) * 12.9898) * 43758.5453);
+    const g = i / (STALKS - 1);
+    const az = i * 2.39996 + f;
+    const out = 0.05 + 0.3 * g;
+    const top = 1 - 0.45 * g;
+    const at = (u: number, r: number): number[] => [Math.cos(az) * (0.04 * g + out * u * u), top * u, Math.sin(az) * (0.04 * g + out * u * u), r];
+    sweepStem(pos, col, index, [at(0, 0.016), at(0.45, 0.013), at(0.82, 0.01)], 3, f * 6, STALK, STALK);
+    sweepStem(pos, col, index, [at(0.82, 0.01), at(0.88, 0.032), at(0.95, 0.026), at(1, 0.004)], 3, f * 6, SEED, SEED);
+    if (i % 2 === 0) {
+      const [x = 0, y = 0, z = 0] = at(0.55, 0);
+      const a = az + 2 + f;
+      const shoot = (u: number, r: number): number[] => [x + Math.cos(a) * 0.14 * u, y + 0.2 * top * u, z + Math.sin(a) * 0.14 * u, r];
+      sweepStem(pos, col, index, [shoot(0, 0.01), shoot(0.7, 0.008)], 3, f * 4, STALK, STALK);
+      sweepStem(pos, col, index, [shoot(0.7, 0.008), shoot(0.82, 0.024), shoot(1, 0.004)], 3, f * 4, SEED, SEED);
+    }
   }
   return brushGeometry(pos, col, index, []);
 }
@@ -503,19 +533,29 @@ export type BrushMeshes = {
 
 /** The terrain's bushes and grass as drawn: where the terrain has them, giving way under the board. */
 export function createBrush(b: Brush): BrushMeshes {
-  const geos = [bush(), grass()];
+  const geos = [bush(), weed(), grass()];
   const material = pooled(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-  const lists: number[][] = [[], []];
-  for (let k = 0; k < b.count; k++) lists[(b.h[k] ?? 0) < BRUSH.grassBelow ? 1 : 0]?.push(k);
+  // Per tile and kind (0 bush, 1 weeds, 2 grass), the brush in it.
+  const lists = new Map<string, number[]>();
+  for (let k = 0; k < b.count; k++) {
+    const h = b.h[k] ?? 0;
+    const key = `${h >= BRUSH.bushFrom ? 0 : h >= BRUSH.grassBelow ? 1 : 2},${Math.floor((b.x[k] ?? 0) / BRUSH.tile)},${Math.floor((b.z[k] ?? 0) / BRUSH.tile)}`;
+    const list = lists.get(key) ?? [];
+    list.push(k);
+    lists.set(key, list);
+  }
   const group = new THREE.Group();
-  const meshes = lists.map((list, kind) => new THREE.InstancedMesh(geos[kind], material, list.length));
+  const meshes: THREE.InstancedMesh[] = [];
   const meshOf: THREE.InstancedMesh[] = [];
   const slot = new Int32Array(b.count);
-  lists.forEach((list, kind) => list.forEach((k, i) => {
-    const mesh = meshes[kind];
-    if (mesh) meshOf[k] = mesh;
-    slot[k] = i;
-  }));
+  for (const [key, list] of lists) {
+    const mesh = new THREE.InstancedMesh(geos[Number(key.split(',')[0])], material, list.length);
+    meshes.push(mesh);
+    list.forEach((k, i) => {
+      meshOf[k] = mesh;
+      slot[k] = i;
+    });
+  }
   // How far over each is (rad, as x and z of the way its top goes), and how fast that changes.
   const lean = new Float32Array(b.count * 2);
   const rate = new Float32Array(b.count * 2);
@@ -550,7 +590,7 @@ export function createBrush(b: Brush): BrushMeshes {
     mesh.computeBoundingSphere();
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    if (mesh.count > 0) group.add(mesh);
+    group.add(mesh);
   }
   return {
     group,

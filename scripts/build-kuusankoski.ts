@@ -43,7 +43,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { TICK_DT } from '../src/core/loop.ts';
 import { neutralInput } from '../src/input/snapshot.ts';
 import { toSlopeConfig, type FeatureSpec, type Layout, type Start } from '../src/park/layout.ts';
-import { buildField, type FieldConfig } from '../src/sim/heightfield.ts';
+import { demField } from '../src/sim/dem.ts';
+import { buildField, sampleField, type FieldConfig, type FieldSample } from '../src/sim/heightfield.ts';
 import { params } from '../src/sim/params.ts';
 import type { RailConfig } from '../src/sim/rails.ts';
 import { tick } from '../src/sim/rider.ts';
@@ -288,7 +289,7 @@ const SPOT = {
       seed: 1924,
       spacing: 1.4,
       jitter: 0.5,
-      height: [0.75, 1.5] as [number, number],
+      height: [1, 1.5] as [number, number], // from 1 m brush is drawn as a bush (render/scenery.ts BRUSH)
       bands: [
         { t: [-0.6, 5], side: [-26, -2.4] }, // the kerb, in front of the urheilutalo
         { t: [-0.6, 5], side: [2.4, 13] }, // and of the swimming hall
@@ -300,7 +301,12 @@ const SPOT = {
     // the lower ones drawn as dry grass. Either side of a flight with `weeds`, from `beside[0]`
     // to `beside[1]` m outside its stairs and rails, `along` m before its head to as far past
     // its foot; `share` of the grid's places have one. Where each stands is not the pictures'.
-    weeds: { seed: 1925, spacing: 1, jitter: 0.45, height: [0.25, 0.85] as [number, number], beside: [0.45, 3.6] as [number, number], along: 1.5, share: 0.55 },
+    // And on across the banks (the user: "We should have more bushes across the field. At least
+    // close to white rails same bushes continue across the bank"): within `reach` m of such a
+    // flight's middle, wherever the surveyed ground is steeper than `bank` (rise over run) — the
+    // banks round the fields, which nobody mows — in patches `patch` m across, each with from
+    // none to twice the usual share. That weeds grow on all of those banks is a guess.
+    weeds: { seed: 1925, spacing: 1.1, jitter: 0.5, height: [0.3, 0.87] as [number, number], beside: [0.45, 3.6] as [number, number], along: 1.5, share: 0.42, reach: 110, bank: 0.2, patch: 6 },
     // m everything is kept off a fence the map draws, a flight's line from its start to its
     // winch, and a building's walls.
     clear: { fence: 2, line: 6, building: 3 },
@@ -341,6 +347,13 @@ const keepOff: { points: [number, number][]; by: number }[] = [
   }),
 ];
 const planting = { x: T.x, z: T.z, clear: { run: T.clear.fence, lift: 0 }, keepOff };
+/** Inside a building, or within `margin` m of its walls. */
+const inBuilding = (x: number, z: number, margin: number): boolean =>
+  SPOT.buildings.some((b) => {
+    const [bx, bz] = [x - b.x, z - b.z];
+    const yaw = b.yaw * RAD;
+    return Math.abs(bx * Math.sin(yaw) - bz * Math.cos(yaw)) < b.length / 2 + margin && Math.abs(bx * Math.cos(yaw) + bz * Math.sin(yaw)) < b.width / 2 + margin;
+  });
 const shrubs: Tree[] = [];
 {
   const kinky = SPOT.flights[0];
@@ -354,11 +367,7 @@ const shrubs: Tree[] = [];
           const [x, z] = F.at(t + nextSigned(rng) * S.jitter, side + nextSigned(rng) * S.jitter);
           const h = S.height[0] + next(rng) * (S.height[1] - S.height[0]);
           // Off the buildings and the street furniture: the bands are already clear of the stairs and the run-in.
-          const walled = SPOT.buildings.some((b) => {
-            const [bx, bz] = [x - b.x, z - b.z];
-            const yaw = b.yaw * RAD;
-            return Math.abs(bx * Math.sin(yaw) - bz * Math.cos(yaw)) < b.length / 2 + 0.6 && Math.abs(bx * Math.cos(yaw) + bz * Math.sin(yaw)) < b.width / 2 + 0.6;
-          });
+          const walled = inBuilding(x, z, 0.6);
           const U = SPOT.street;
           const stood = [[U.bench.x, U.bench.z], [U.bin.x, U.bin.z], ...U.lamps].some(([fx = 0, fz = 0]) => Math.hypot(x - fx, z - fz) < U.clear);
           if (!walled && !stood) shrubs.push([x, z, h]);
@@ -368,21 +377,43 @@ const shrubs: Tree[] = [];
   }
 }
 const weeds: Tree[] = [];
+loadGround();
 {
   const W = T.weeds;
   const rng = createRng(W.seed);
-  for (const f of SPOT.flights) {
-    if (!f.weeds) continue;
+  const survey = demField(SPOT.ground);
+  const fs: FieldSample = { h: 0, dx: 0, dz: 0 };
+  const by = SPOT.flights.filter((f) => f.weeds).map((f) => {
     const F = frameOf(f);
-    const edge = Math.max(f.width / 2, ...f.rails.map((r) => Math.abs(r)));
-    for (const way of [-1, 1]) {
-      for (let t = -W.along + W.spacing / 2; t < F.length + W.along; t += W.spacing) {
-        for (let side = edge + W.beside[0]; side < edge + W.beside[1]; side += W.spacing) {
-          const [x, z] = F.at(t + nextSigned(rng) * W.jitter, way * (side + next(rng) * W.jitter));
-          const h = W.height[0] + next(rng) * (W.height[1] - W.height[0]);
-          if (next(rng) < W.share) weeds.push([x, z, h]);
-        }
+    return { f, F, edge: Math.max(f.width / 2, ...f.rails.map((r) => Math.abs(r))), mid: F.at(F.length / 2, 0) };
+  });
+  const xs = by.map((b) => b.mid[0]);
+  const zs = by.map((b) => b.mid[1]);
+  for (let gx = Math.min(...xs) - W.reach; by.length > 0 && gx < Math.max(...xs) + W.reach; gx += W.spacing) {
+    for (let gz = Math.min(...zs) - W.reach; gz < Math.max(...zs) + W.reach; gz += W.spacing) {
+      // Every place draws the same numbers whether or not it is kept, so a change of rule moves nothing else.
+      const x = gx + nextSigned(rng) * W.jitter;
+      const z = gz + nextSigned(rng) * W.jitter;
+      const h = W.height[0] + next(rng) * (W.height[1] - W.height[0]);
+      const roll = next(rng);
+      let stairs = false;
+      let beside = false;
+      let near = false;
+      for (const b of by) {
+        const [dx, dz] = [x - b.f.head[0], z - b.f.head[1]];
+        const t = dx * b.F.d[0] + dz * b.F.d[1];
+        const side = Math.abs(-dx * b.F.d[1] + dz * b.F.d[0]);
+        const along = t > -W.along && t < b.F.length + W.along;
+        if (along && side < b.edge + W.beside[0]) stairs = true;
+        else if (along && side < b.edge + W.beside[1]) beside = true;
+        if (Math.hypot(x - b.mid[0], z - b.mid[1]) < W.reach) near = true;
       }
+      if (stairs || !near) continue;
+      sampleField(survey, x, z, fs);
+      // A patch's own share: from none to twice the usual, the same for everything in it.
+      const u = Math.sin(Math.floor(x / W.patch) * 127.1 + Math.floor(z / W.patch) * 311.7) * 43758.5453;
+      const share = beside ? W.share : Math.hypot(fs.dx, fs.dz) >= W.bank ? W.share * 2 * (u - Math.floor(u)) : 0;
+      if (roll < share && !inBuilding(x, z, 0.6)) weeds.push([x, z, h]);
     }
   }
 }
@@ -401,7 +432,6 @@ const treesFile = treeFile(
 );
 console.log(`trees: ${grown.woods.length} in the woods, ${grown.scrub.length} in the scrub, ${grown.single.length} the map marks singly, ${grown.shrubs.length} shrubs, ${grown.weeds.length} weeds`);
 
-loadGround();
 addTrees(treesFile);
 const contact = createContact();
 const field: FieldConfig = {
@@ -637,12 +667,6 @@ SPOT.bleachers.at.forEach((b, bi) => {
 type MapRef = { features: { name: string; way: number; closed: boolean; points: [number, number][] }[]; masts?: [number, number][]; flagpoles?: [number, number][]; gates?: [number, number][] };
 const map = JSON.parse(readFileSync(new URL('../parks/reference/kuusankoski.json', import.meta.url), 'utf8')) as MapRef;
 const inZone = (x: number, z: number, margin: number): boolean => Math.abs(x) < SPOT.width / 2 - margin && z < -margin && z > -SPOT.length + margin;
-const inBuilding = (x: number, z: number, margin: number): boolean =>
-  SPOT.buildings.some((b) => {
-    const [bx, bz] = [x - b.x, z - b.z];
-    const yaw = b.yaw * RAD;
-    return Math.abs(bx * Math.sin(yaw) - bz * Math.cos(yaw)) < b.length / 2 + margin && Math.abs(bx * Math.cos(yaw) + bz * Math.sin(yaw)) < b.width / 2 + margin;
-  });
 {
   const X = SPOT.fence;
   // Each flight's line, from its start to its winch: a fence stops short of it.
