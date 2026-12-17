@@ -2720,111 +2720,355 @@
    }
   },
   {
+   "kind": "block",
+   "cfg": {
+    "x": -57.073007150448085,
+    "z": -432.0234282891114,
+    "yaw": 0.5235987755982988,
+    "length": 6.5,
+    "width": 2.9,
+    "height": 0.14943576310853146,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.99800715044808,
+    "z": -432.15333209967906,
+    "yaw": 0.5235987755982988,
+    "length": 6.199999999999999,
+    "width": 2.9,
+    "height": 0.28073170265093417,
+    "foot": 0.13134109868544996,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.923007150448086,
+    "z": -432.28323591024673,
+    "yaw": 0.5235987755982988,
+    "length": 5.9,
+    "width": 2.9,
+    "height": 0.4118717979418012,
+    "foot": 0.26261297462609434,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.84800715044808,
+    "z": -432.4131397208144,
+    "yaw": 0.5235987755982988,
+    "length": 5.6,
+    "width": 2.9,
+    "height": 0.5424716398599259,
+    "foot": 0.3935122060286691,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.77300715044808,
+    "z": -432.54304353138207,
+    "yaw": 0.5235987755982988,
+    "length": 5.300000000000001,
+    "width": 2.9,
+    "height": 0.6725469182841248,
+    "foot": 0.5238350633404796,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.698007150448085,
+    "z": -432.67294734194974,
+    "yaw": 0.5235987755982988,
+    "length": 5,
+    "width": 2.9,
+    "height": 0.802038060043925,
+    "foot": 0.6536540804253566,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.62300715044808,
+    "z": -432.8028511525174,
+    "yaw": 0.5235987755982988,
+    "length": 4.699999999999999,
+    "width": 2.9,
+    "height": 0.9309018499798238,
+    "foot": 0.7827702456210588,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.548007150448086,
+    "z": -432.9327549630851,
+    "yaw": 0.5235987755982988,
+    "length": 4.4,
+    "width": 2.9,
+    "height": 1.0596577292243357,
+    "foot": 0.9115822071649013,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.47300715044808,
+    "z": -433.06265877365274,
+    "yaw": 0.5235987755982988,
+    "length": 4.1,
+    "width": 2.9,
+    "height": 1.1882443919862187,
+    "foot": 1.0401928089980288,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.39800715044808,
+    "z": -433.1925625842204,
+    "yaw": 0.5235987755982988,
+    "length": 3.8000000000000007,
+    "width": 2.9,
+    "height": 1.3173097746108269,
+    "foot": 1.1689708525381004,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.323007150448085,
+    "z": -433.322466394788,
+    "yaw": 0.5235987755982988,
+    "length": 3.5,
+    "width": 2.9,
+    "height": 1.4467008229038862,
+    "foot": 1.298255324293775,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.24800715044808,
+    "z": -433.4523702053557,
+    "yaw": 0.5235987755982988,
+    "length": 3.1999999999999993,
+    "width": 2.9,
+    "height": 1.5761031646522197,
+    "foot": 1.4276531768080618,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.173007150448086,
+    "z": -433.58227401592336,
+    "yaw": 0.5235987755982988,
+    "length": 2.9000000000000004,
+    "width": 2.9,
+    "height": 1.7053682484410908,
+    "foot": 1.5570392479027033,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.09800715044808,
+    "z": -433.71217782649103,
+    "yaw": 0.5235987755982988,
+    "length": 2.5999999999999996,
+    "width": 2.9,
+    "height": 1.8341188181973127,
+    "foot": 1.686088485625068,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -56.02300715044808,
+    "z": -433.8420816370587,
+    "yaw": 0.5235987755982988,
+    "length": 2.3000000000000007,
+    "width": 2.9,
+    "height": 1.9630810005761958,
+    "foot": 1.8147180959968328,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door step",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -55.948007150448085,
+    "z": -433.97198544762637,
+    "yaw": 0.5235987755982988,
+    "length": 2,
+    "width": 2.9,
+    "height": 2,
+    "foot": 1.944321842106607,
+    "ground": true,
+    "retaining": true,
+    "color": 12170926,
+    "roof": 15856888
+   },
+   "meta": {
+    "type": "door landing",
+    "group": 27
+   }
+  },
+  {
    "kind": "rail",
    "cfg": {
     "points": [
      [
-      -56.8,
-      1,
-      -435.6
+      -56.65178246170845,
+      3,
+      -435.53301085141084
      ],
      [
-      -58.325,
-      1,
-      -432.725
+      -57.65178246170845,
+      3,
+      -433.80096004384194
      ],
      [
-      -59.85,
-      1,
-      -429.85
+      -59.90178246170845,
+      1.1674740208670793,
+      -429.90384572681194
      ]
     ],
     "ground": true,
     "look": {
      "size": 0.045,
      "color": 9409689,
-     "posts": 1.6,
-     "fence": true
+     "posts": 1.5,
+     "fence": true,
+     "sheetDrop": 0.9
     }
    },
    "meta": {
-    "type": "railing",
-    "group": 27
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -56.8,
-    "z": -435.6,
-    "yaw": -2.6538946999036455,
-    "length": 3.2544200712262095,
-    "height": 0.8,
-    "lean": 0,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true,
-    "side": 1
-   },
-   "meta": {
-    "type": "railing",
-    "group": 27
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -56.8,
-    "z": -435.6,
-    "yaw": -2.6538946999036455,
-    "length": 3.2544200712262095,
-    "height": 0.8,
-    "lean": 0,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true,
-    "side": -1
-   },
-   "meta": {
-    "type": "railing",
-    "group": 27
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -58.325,
-    "z": -432.725,
-    "yaw": -2.6538946999036455,
-    "length": 3.2544200712262095,
-    "height": 0.8,
-    "lean": 0,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true,
-    "side": 1
-   },
-   "meta": {
-    "type": "railing",
-    "group": 27
-   }
-  },
-  {
-   "kind": "panel",
-   "cfg": {
-    "x": -58.325,
-    "z": -432.725,
-    "yaw": -2.6538946999036455,
-    "length": 3.2544200712262095,
-    "height": 0.8,
-    "lean": 0,
-    "foot": 0,
-    "retaining": true,
-    "hidden": true,
-    "side": -1
-   },
-   "meta": {
-    "type": "railing",
+    "type": "door handrail",
     "group": 27
    }
   },
@@ -2833,64 +3077,726 @@
    "cfg": {
     "points": [
      [
-      -59.85,
-      1,
-      -429.85
+      -54.24423183918771,
+      3,
+      -434.14301085141085
      ],
      [
-      -57.9,
-      1,
-      -429
+      -56.65178246170845,
+      3,
+      -435.53301085141084
      ]
     ],
     "ground": true,
     "look": {
      "size": 0.045,
      "color": 9409689,
-     "posts": 1.6,
-     "fence": true
+     "posts": 1.5,
+     "fence": true,
+     "sheetDrop": 0.9
     }
    },
    "meta": {
-    "type": "railing",
+    "type": "door landing railing",
     "group": 27
    }
   },
   {
    "kind": "panel",
    "cfg": {
-    "x": -59.85,
-    "z": -429.85,
-    "yaw": 1.9818608741847703,
-    "length": 2.1272047386182766,
+    "x": -56.65178246170845,
+    "z": -435.53301085141084,
+    "yaw": 3.665191429188092,
+    "length": 2,
     "height": 0.8,
     "lean": 0,
-    "foot": 0,
+    "foot": 2,
+    "ground": true,
     "retaining": true,
     "hidden": true,
     "side": 1
    },
    "meta": {
-    "type": "railing",
+    "type": "door handrail",
     "group": 27
    }
   },
   {
    "kind": "panel",
    "cfg": {
-    "x": -59.85,
-    "z": -429.85,
-    "yaw": 1.9818608741847703,
-    "length": 2.1272047386182766,
+    "x": -56.65178246170845,
+    "z": -435.53301085141084,
+    "yaw": 3.665191429188092,
+    "length": 2,
     "height": 0.8,
     "lean": 0,
-    "foot": 0,
+    "foot": 2,
+    "ground": true,
     "retaining": true,
     "hidden": true,
     "side": -1
    },
    "meta": {
-    "type": "railing",
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.75178246170846,
+    "z": -430.1636533479473,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.14943576310853146,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.75178246170846,
+    "z": -430.1636533479473,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.14943576310853146,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.60178246170845,
+    "z": -430.4234609690826,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.28073170265093417,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.60178246170845,
+    "z": -430.4234609690826,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.28073170265093417,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.45178246170845,
+    "z": -430.68326859021795,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.4118717979418012,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.45178246170845,
+    "z": -430.68326859021795,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.4118717979418012,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.301782461708456,
+    "z": -430.9430762113533,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.5424716398599259,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.301782461708456,
+    "z": -430.9430762113533,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.5424716398599259,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.15178246170845,
+    "z": -431.2028838324886,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.6725469182841248,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.15178246170845,
+    "z": -431.2028838324886,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.6725469182841248,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.00178246170846,
+    "z": -431.46269145362396,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.802038060043925,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -59.00178246170846,
+    "z": -431.46269145362396,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.802038060043925,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.85178246170845,
+    "z": -431.7224990747593,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.9309018499798238,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.85178246170845,
+    "z": -431.7224990747593,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 0.9309018499798238,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.70178246170845,
+    "z": -431.98230669589464,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.0596577292243357,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.70178246170845,
+    "z": -431.98230669589464,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.0596577292243357,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.551782461708456,
+    "z": -432.24211431703,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.1882443919862187,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.551782461708456,
+    "z": -432.24211431703,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.1882443919862187,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.40178246170845,
+    "z": -432.50192193816525,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.3173097746108269,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.40178246170845,
+    "z": -432.50192193816525,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.3173097746108269,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.25178246170846,
+    "z": -432.7617295593006,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.4467008229038862,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.25178246170846,
+    "z": -432.7617295593006,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.4467008229038862,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.10178246170845,
+    "z": -433.0215371804359,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.5761031646522197,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -58.10178246170845,
+    "z": -433.0215371804359,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.5761031646522197,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -57.95178246170845,
+    "z": -433.28134480157127,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.7053682484410908,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -57.95178246170845,
+    "z": -433.28134480157127,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.7053682484410908,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -57.801782461708456,
+    "z": -433.5411524227066,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.8341188181973127,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -57.801782461708456,
+    "z": -433.5411524227066,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.8341188181973127,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -57.65178246170845,
+    "z": -433.80096004384194,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.9630810005761958,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -57.65178246170845,
+    "z": -433.80096004384194,
+    "yaw": 3.665191429188092,
+    "length": 0.3,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 1.9630810005761958,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -54.19227031496065,
+    "z": -434.1130108514109,
+    "yaw": -1.0471975511965979,
+    "length": 2.9,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 2,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": 1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "panel",
+   "cfg": {
+    "x": -54.19227031496065,
+    "z": -434.1130108514109,
+    "yaw": -1.0471975511965979,
+    "length": 2.9,
+    "height": 0.8,
+    "lean": 0,
+    "foot": 2,
+    "ground": true,
+    "retaining": true,
+    "hidden": true,
+    "side": -1
+   },
+   "meta": {
+    "type": "door handrail",
+    "group": 27
+   }
+  },
+  {
+   "kind": "block",
+   "cfg": {
+    "x": -54.72691133111202,
+    "z": -433.2669854476264,
+    "yaw": 0.5235987755982988,
+    "length": 1.8,
+    "width": 0.08,
+    "height": 4.1,
+    "foot": 2,
+    "ground": true,
+    "color": 9277324,
+    "roof": 9277324
+   },
+   "meta": {
+    "type": "door",
     "group": 27
    }
   },

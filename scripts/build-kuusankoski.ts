@@ -27,8 +27,8 @@
  *   itself, where it stands. Heights are guesses, and all are drawn as the game's one conifer —
  *   most of the single ones are broadleaved on the map.
  * - From the pictures: the shrubs along the car park's kerb and beside the kinky stairs, and
- *   by the kinky stairs a bench, a grit bin, three lamp posts and the railing by the
- *   urheilutalo's end wall, each where the city's aerial has it.
+ *   by the kinky stairs a bench, a grit bin and three lamp posts, each where the city's aerial
+ *   has it, and the stairs up to the door on the urheilutalo's end wall.
  * - Also the map's: the fences (a top rail over solid mesh, open at the gates it marks), the
  *   floodlight masts and the flagpoles (parks/lifts/kuusankoski.json, each a pole on its own), and the stands' outlines — bench rows
  *   on the bank between the fields and under the grandstand's roof, stepped rows for the two
@@ -226,13 +226,26 @@ const SPOT = {
     bin: { x: -58.7, z: -454.9, length: 1, width: 0.7, height: 0.8, color: 0x3f6e52 },
     lamps: [[-58.9, -456.2], [-57.05, -441.5], [-42.05, -445]] as [number, number][], // as scripts/import-osm-lifts.ts places them
   },
-  // By the urheilutalo's end wall, 9–15 m down the lane from its car-park corner: a railed edge.
-  // The city's aerial draws it as a line 3 m out from the wall, 6.5 m long, with a 2 m return
-  // toward the wall at its far end; the user's two street-level pictures show mesh railing over
-  // concrete there, beside the wall's door. Built as the railing alone, solid like a fence
-  // (`under`, `piece` as the fences'). What it stands round — steps down to a basement door,
-  // by the look of it — is not known and not built. `height` is a guess.
-  well: { points: [[-56.8, -435.6], [-59.85, -429.85], [-57.9, -429]] as [number, number][], height: 1, under: 0.2, piece: 3.3, look: { size: 0.045, color: 0x8f9499, posts: 1.6, fence: true } },
+  // The door stairs on the urheilutalo's end wall (the user: "there's a door on the wall and
+  // stairs to that door"). In the wall's own frame: `from`..`to` m down the lane from the
+  // building's car-park corner, `out` m from the wall — the outline the city's aerial draws,
+  // 6.5 m long and 3 m out. From the user's picture down the kinky stairs: a double door with
+  // its sill about 2 m over the lane (`rise`: read off the picture, good to a metre at best), a
+  // landing at it, one flight going down along the wall away from the car park, and a handrail
+  // with bars down the outer edge. The landing's length, the step count, the door's size, the
+  // rail's height and the railing across the landing's end are guesses.
+  doorStairs: {
+    building: 'urheilutalo',
+    from: 9,
+    to: 15.5,
+    out: 2.9,
+    landing: 2,
+    steps: 15,
+    rise: 2,
+    concrete: 0xb9b6ae,
+    door: { width: 1.8, height: 2.1, thick: 0.08, color: 0x8d8f8c },
+    rail: { height: 1, inset: 0.06, under: 0.2, look: { size: 0.045, color: 0x8f9499, posts: 1.5, fence: true, sheetDrop: 0.9 } },
+  },
   // What grows there. The edges and the single trees' places are the map's; heights are by eye
   // from the street-level picture (tall pines behind the halls) and nothing else.
   trees: {
@@ -511,21 +524,57 @@ SPOT.bleachers.at.forEach((b, bi) => {
   features.push({ kind: 'block', cfg: { x: U.bin.x, z: U.bin.z, yaw, length: U.bin.length, width: U.bin.width, height: U.bin.height, ground: true, color: U.bin.color, roof: SPOT.roof }, meta: { type: 'grit bin', group } });
 }
 
-// The railing by the urheilutalo's end wall: each straight a rail over two hidden faces.
+// The door stairs on the urheilutalo's end wall: rows of concrete stepping up from the lane to
+// the landing, as the bleachers' rows do (each a block from its front edge to the back, only
+// its riser a face); the handrail on the outer edge, solid under it; the door.
 {
-  const W = SPOT.well;
+  const D = SPOT.doorStairs;
   const group = 27;
-  for (let i = 0; i + 1 < W.points.length; i++) {
-    const [a, b] = [W.points[i] ?? [0, 0], W.points[i + 1] ?? [0, 0]];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = Math.max(1, Math.ceil(len / W.piece));
-    const at = (k: number): [number, number] => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
-    features.push({ kind: 'rail', cfg: { points: Array.from({ length: n + 1 }, (_, k): [number, number, number] => [at(k)[0], W.height, at(k)[1]]), ground: true, look: W.look }, meta: { type: 'railing', group } });
-    for (let k = 0; k < n; k++) {
-      const face = { x: at(k)[0], z: at(k)[1], yaw: Math.atan2(b[0] - a[0], -(b[1] - a[1])), length: len / n, height: W.height - W.under, lean: 0, foot: 0, retaining: true, hidden: true };
-      features.push({ kind: 'panel', cfg: { ...face, side: 1 }, meta: { type: 'railing', group } }, { kind: 'panel', cfg: { ...face, side: -1 }, meta: { type: 'railing', group } });
-    }
+  const b = SPOT.buildings.find((x) => x.name === D.building);
+  if (!b) throw new Error(`no building ${D.building}`);
+  const yaw = b.yaw * RAD;
+  const north: [number, number] = [Math.sin(yaw), -Math.cos(yaw)];
+  const east: [number, number] = [Math.cos(yaw), Math.sin(yaw)];
+  /** `a` m down the lane from the wall's car-park corner, `out` m from the wall. */
+  const at = (a: number, out: number): [number, number] => [b.x + north[0] * (b.length / 2 - a) - east[0] * (b.width / 2 + out), b.z + north[1] * (b.length / 2 - a) - east[1] * (b.width / 2 + out)];
+  const ground = (a: number): number => plain.sample(...at(a, D.out / 2), contact).height;
+  const tread = (D.to - D.from - D.landing) / D.steps;
+  const top = ground(D.from + D.landing / 2) + D.rise;
+  const riser = (top - ground(D.to)) / (D.steps + 1);
+  // Row k: its front edge k treads up from the foot; row `steps` is the landing. Its top is
+  // level at (k + 1) risers over the foot, so its height is that less the ground under its tread.
+  const front = (k: number): number => D.to - k * tread;
+  const level = (k: number): number => ground(D.to) + (k + 1) * riser;
+  const over = (k: number): number => level(k) - ground(k === D.steps ? D.from + D.landing / 2 : front(k) - tread / 2);
+  for (let k = 0; k <= D.steps; k++) {
+    const [x, z] = at((front(k) + D.from) / 2, D.out / 2);
+    features.push({
+      kind: 'block',
+      cfg: { x, z, yaw, length: front(k) - D.from, width: D.out, height: over(k), ...(k > 0 ? { foot: Math.max(0, level(k - 1) - ground(front(k))) } : {}), ground: true, retaining: true, color: D.concrete, roof: SPOT.roof },
+      meta: { type: k === D.steps ? 'door landing' : 'door step', group },
+    });
   }
+  // The handrail: level along the landing, then down the nosings to the foot; and the railing
+  // across the landing's far end. Heights are from the ground, so over each row's own.
+  const R = D.rail;
+  const edge = D.out - R.inset;
+  const high = over(D.steps) + R.height;
+  const p = (a: number, out: number, y: number): [number, number, number] => [at(a, out)[0], y, at(a, out)[1]];
+  features.push({ kind: 'rail', cfg: { points: [p(D.from, edge, high), p(front(D.steps), edge, high), p(D.to, edge, riser + R.height)], ground: true, look: R.look }, meta: { type: 'door handrail', group } });
+  features.push({ kind: 'rail', cfg: { points: [p(D.from, R.inset, high), p(D.from, edge, high)], ground: true, look: R.look }, meta: { type: 'door landing railing', group } });
+  // Solid under the rails: two hidden faces a piece, standing on the row they edge.
+  const faces = (a: number, out: number, toward: number, length: number, foot: number): void => {
+    const [x, z] = at(a, out);
+    const face = { x, z, yaw: toward, length, height: R.height - R.under, lean: 0, foot, ground: true, retaining: true, hidden: true };
+    features.push({ kind: 'panel', cfg: { ...face, side: 1 }, meta: { type: 'door handrail', group } }, { kind: 'panel', cfg: { ...face, side: -1 }, meta: { type: 'door handrail', group } });
+  };
+  faces(D.from, edge, yaw + Math.PI, D.landing, over(D.steps)); // down the lane, along the landing
+  for (let k = 0; k < D.steps; k++) faces(front(k) - tread, edge, yaw + Math.PI, tread, over(k));
+  faces(D.from, 0, yaw - Math.PI / 2, D.out, over(D.steps)); // across the landing's end, out from the wall
+  // The door: a slab on the wall over the landing.
+  const [dx, dz] = at(D.from + D.landing / 2, D.door.thick / 2);
+  features.push({ kind: 'block', cfg: { x: dx, z: dz, yaw, length: D.door.width, width: D.door.thick, height: over(D.steps) + D.door.height, foot: over(D.steps), ground: true, color: D.door.color, roof: D.door.color }, meta: { type: 'door', group } });
+  console.log(`door stairs: landing ${over(D.steps).toFixed(2)} m over the lane, ${D.steps + 1} risers of ${(riser * 100).toFixed(0)} cm, treads of ${(tread * 100).toFixed(0)} cm, ${(top - ground(D.to)).toFixed(2)} m in all`);
 }
 
 // What the map marks one by one, and its fences (parks/reference/kuusankoski.json).

@@ -607,16 +607,21 @@ said of them guesses at a line.
         by eye, and that was wrong), and in the bed before the urheilutalo (E 478717.95,
         N 6753645.0). Heights from the picture and a shadow's length: guesses.
       - A lamp's glow now fades with `light.night` (`src/render/lamps.ts`): none by day.
-      - **The railing by the urheilutalo's end wall** (Kalle: "Add the short handrail by the
-        urheilutalo too", after I described one from the 2019 picture). Worked out from where
-        that picture was taken — about 18 m north of the stairs' head — the handrail I had
-        described is the kinky stairs' own rails. What the two pictures do show by the end
-        wall is mesh railing over concrete beside the wall's door, and the aerial draws it: a
-        line 3 m out from the wall, 6.5 m long, 9–15 m down the lane from the building's
-        car-park corner (E 478703.2, N 6753635.6 to E 478700.15, N 6753629.85), with a 2 m
-        return toward the wall at its far end. Built as that railing alone, 1 m tall (a
-        guess), solid. What it stands round — steps to a basement door, by the look of it —
-        is not known and not built.
+      - **The door stairs on the urheilutalo's end wall** (Kalle: "Add the short handrail by
+        the urheilutalo too", then, with a closer crop of his picture down the kinky stairs:
+        "Yes there's a door on the wall and stairs to that door"). The handrail I had first
+        described from the 2019 picture was the kinky stairs' own rails — that picture was
+        taken about 18 m north of the stairs' head. What stands by the end wall, on the
+        aerial: an outline 3 m out from the wall and 6.5 m long, 9–15.5 m down the lane from
+        the building's car-park corner (E 478703.2, N 6753635.6 to E 478700.15,
+        N 6753629.85). Read off the picture: a double door with its sill about 2 m over the
+        lane (good to a metre at best), a landing at it, one flight down along the wall away
+        from the car park, a handrail with bars on the outer edge, concrete under it. Built
+        so: a 2 m landing, 16 risers of 17 cm on 30 cm treads (2.7 m in all), concrete rows
+        with solid sides, the handrail level along the landing and down the nosings, a
+        railing across the landing's end, the door as a slab on the wall. The landing's
+        length, step count, door size, rail height and the end railing are guesses. No start
+        is set at it.
       - *Still not used*: the bleachers under the pesäpallo stand's roof (that stand is still
         a box), the low plantings on the banks (tagged 0.3 m: under the snow), the pitches and
         the tennis courts.
