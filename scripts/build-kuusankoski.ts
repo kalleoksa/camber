@@ -78,6 +78,9 @@ type Flight = {
   // The run: `back` m before the rail's head the tow starts, the winch `past` m beyond its foot,
   // pulling to `speed` m/s. `ridden`: m of the rail the check's rider must slide.
   tow: { back: number; past: number; speed: number; ridden: number };
+  // Snow banked up to the head: `by` m over the surveyed ground there, the run-in rising to it
+  // over `over` m. Past the survey on purpose — it makes the flights steeper than the ground has them.
+  raise?: { by: number; over: number };
 };
 
 // The white rails: one bar, white, by the user's account about a metre level and then down.
@@ -128,6 +131,10 @@ const SPOT = {
       height: 0.9,
       look: DARK,
       tow: { back: 26, past: 22, speed: 6.5, ridden: 6 },
+      // The user, told the survey gives 21°: "Yes, steeper". The head stands on half a metre of
+      // banked snow, the car park's last 16 m rising to it: 3.8 m of drop, the flights at 24°.
+      // Not the survey's: it has the car park level at 74.2 m to the kerb.
+      raise: { by: 0.5, over: 16 },
     },
     {
       // The south flight, going down north: 7.1 m of treads 1.7 m wide under a concrete landing
@@ -378,9 +385,12 @@ for (const f of SPOT.flights) {
   const F = frameOf(f);
   const S = SPOT.shape;
   const y = (t: number): number => plain.sample(...F.at(t, 0), contact).height;
-  const drop = y(-S.level) - y(F.length + S.level);
-  /** The wanted fall per metre at `t`. */
+  const lift = f.raise?.by ?? 0;
+  const rise = f.raise?.over ?? 0;
+  const drop = y(-S.level) - y(F.length + S.level) + lift;
+  /** The wanted fall per metre at `t`: up the run-in to a raised head, level at it, then each part's. */
   const want = (t: number): number => {
+    if (t < -S.level) return (y(-S.level - rise) - y(-S.level) - lift) / rise;
     let from = 0;
     for (const p of f.parts) {
       if (t >= from && t < from + p.run) return (p.fall * drop) / p.run;
@@ -389,13 +399,13 @@ for (const f of SPOT.flights) {
     return 0;
   };
   const segs: [number, number][] = [];
-  for (let t = -S.level; t < F.length + S.level - 1e-6; t += S.piece) segs.push([S.piece, Math.atan(want(t + S.piece / 2) - (y(t) - y(t + S.piece)) / S.piece)]);
-  const [px, pz] = F.at(-S.level, 0);
+  for (let t = -S.level - rise; t < F.length + S.level - 1e-6; t += S.piece) segs.push([S.piece, Math.atan(want(t + S.piece / 2) - (y(t) - y(t + S.piece)) / S.piece)]);
+  const [px, pz] = F.at(-S.level - rise, 0);
   const half = Math.max(f.width / 2, ...f.rails.map((r) => Math.abs(r))) + S.beside;
   field.patches.push({ x: px, z: pz, yaw: F.yaw, halfWidth: half, edge: S.ease, blend: 1, segs });
   field.trails?.push({ points: [F.at(-S.level, 0), F.at(F.length / 2, 0), F.at(F.length + S.level, 0)], halfWidth: half, skirt: S.ease, smooth: 0.5 });
   const steep = Math.max(...f.parts.map((p) => (p.fall * drop) / p.run));
-  console.log(`${f.name}: ${drop.toFixed(2)} m of drop over ${F.length.toFixed(1)} m (survey: ${y(-S.level).toFixed(1)} to ${y(F.length + S.level).toFixed(1)} m), its flights at ${(Math.atan(steep) / RAD).toFixed(0)}°`);
+  console.log(`${f.name}: ${drop.toFixed(2)} m of drop over ${F.length.toFixed(1)} m (survey: ${y(-S.level).toFixed(1)} to ${y(F.length + S.level).toFixed(1)} m${lift ? `, the head raised ${lift} m over it` : ''}), its flights at ${(Math.atan(steep) / RAD).toFixed(0)}°`);
   if (process.env.PROFILE) console.log(`  the ground down its line, every metre from 6 m before: ${Array.from({ length: Math.round(F.length) + 13 }, (_, i) => y(i - 6).toFixed(1)).join(' ')}`);
 }
 const baked = buildField(field);

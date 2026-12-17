@@ -563,8 +563,11 @@ said of them guesses at a line.
     - 0, the kinky rail: both handrails, one on each edge of the stairs (Kalle, with a
       street-level picture from the head of the stairs: "I was actually wrong. There is 2
       rails"), dark tube, down-flat-down as 5.2 + 2.4 + 3.5 m from 1 m past the kerb, as the
-      aerial's treads have it (first 4.8 + 2.5 + 4.8 m from the kerb, at 19°),
-      3.3 m of drop, the flights at 21°; towed at 23 km/h from 26 m back across the car park.
+      aerial's treads have it (first 4.8 + 2.5 + 4.8 m from the kerb, at 19°). The survey's
+      3.3 m of drop puts the flights at 21°; told so, Kalle said "Yes, steeper", so the head
+      stands on half a metre of banked snow, the car park's last 16 m rising to it: **3.8 m of
+      drop and flights at 24° in the game, past the survey on purpose** (`raise` on the flight
+      in `scripts/build-kuusankoski.ts`). Towed at 23 km/h from 26 m back across the car park.
     - 1 and 2, the white rails: 1 m level and then 7.1 m (south, 24°) and 7.3 m (east, 26°)
       down; towed at 20 km/h from 18 m back.
     - The ground under each flight is shaped to it — level at head and foot, one grade a
@@ -636,7 +639,7 @@ said of them guesses at a line.
     - *The check* (the build's own, under the rail model the player rides): a bot towed down
       each rail's line pops, turns the board across and comes down on the rail in a
       boardslide, over ten places to let the pop go. The kinky rail is caught at all ten and
-      slid for 5.3–9 of its 11.1 m, 6 m or more at five of them (the bot leaves it at a kink
+      slid for 5.1–8.8 of its 11.1 m, 6 m or more at four of them (the bot leaves it at a kink
       and comes down past it);
       each white rail is caught at all ten and slid for 5 m or more at five of them, its
       whole length when the pop goes 3 m before the rail. The best run at each lands clean.
