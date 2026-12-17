@@ -16,10 +16,11 @@ export type RailConfig = {
    * `hidden`, as scripts/build-kouvola.ts does): a street
    * railing's square tube and colour, a post every `posts` m down to the ground, chain-link
    * fence under it — or, with `sheet`, a sheet of that colour in the fence's place (a handrail's
-   * infill), down to the snow or, with `sheetDrop`, an even band that many m deep under the rail. `coping`: drawn as the flat edge of what it tops (`width` across), no posts, no
+   * infill), down to the snow or, with `sheetDrop`, an even band that many m deep under the rail.
+   * `mid`: a second, thinner bar that many m under the rail, as a handrail of two bars has. `coping`: drawn as the flat edge of what it tops (`width` across), no posts, no
    * fence. Without it, park furniture as scene.ts draws it (RAIL): a bar on legs, a box on its body.
    */
-  look?: { size?: number; color?: number; posts?: number; fence?: boolean; sheet?: number; sheetDrop?: number; coping?: boolean };
+  look?: { size?: number; color?: number; posts?: number; fence?: boolean; sheet?: number; sheetDrop?: number; mid?: number; coping?: boolean };
   /**
    * Heights from the ground, not the snow: a coping on a roof's edge or a wall's top, whatever
    * snow is banked under it. (Roofs aren't snow, so a roof's edge can't be measured from it.)

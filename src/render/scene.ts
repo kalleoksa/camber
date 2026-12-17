@@ -705,6 +705,14 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       bar.lookAt(b);
       bar.castShadow = true;
       group.add(bar);
+      if (look?.mid) {
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(size * 0.8, size * 0.8, len), paint ?? steel);
+        lower.position.copy(bar.position);
+        lower.position.y -= look.mid;
+        lower.quaternion.copy(bar.quaternion);
+        lower.castShadow = true;
+        group.add(lower);
+      }
       if (look) continue;
       // Under it: a rail's legs, or a box's body, each piece standing on the snow below it.
       const n = Math.max(1, Math.ceil(len / (box ? 1 : RAIL.postEvery)));
@@ -730,7 +738,7 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       const n = Math.max(1, Math.round(rail.length / look.posts));
       for (let k = 0; k <= n; k++) at.push((rail.length * k) / n);
     } else for (let i = 0; i < rail.count; i++) at.push(rail.cum[i] ?? 0);
-    const post = look?.posts ? size * 0.8 : 0.06;
+    const post = look?.posts ? size * 0.8 : Math.max(0.06, size * 0.8);
     const fence: number[] = [];
     const uv: number[] = [];
     for (const s of at) {

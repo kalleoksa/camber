@@ -75,6 +75,7 @@ type Flight = {
   ride: number;
   height: number; // m the rail stands over the steps
   wide?: number; // m across the rails' tops, when they are flat bars and not tubes
+  weeds?: boolean; // dry weeds stand in the snow either side of it (SPOT.trees.weeds)
   look: NonNullable<RailConfig['look']>;
   // The run: `back` m before the rail's head the tow starts, the winch `past` m beyond its foot,
   // pulling to `speed` m/s. `ridden`: m of the rail the check's rider must slide.
@@ -84,11 +85,15 @@ type Flight = {
   raise?: { by: number; over: number };
 };
 
-// The white rails: one bar, white, by the user's account about a metre level and then down.
-// Height is a guess, a handrail's 0.9 m. First a 5 cm tube; the user: "White rails in kuusankoski
-// should be wider" — now a flat bar WHITE_WIDE m across and `size` thick. How wide is a guess.
-const WHITE = { size: 0.05, color: 0xf1f1ec, posts: 1.6 };
+// The white rails, by the user's account about a metre level and then down, and from the user's
+// own three pictures of them being ridden (18 Dec 2026; looked at, not kept): white square tube
+// about as wide as a glove (WHITE_WIDE, read off the pictures against a board and a glove — not
+// measured), a second, thinner bar a foot under it, square posts at the head, at the kink, about
+// half-way down and at the foot. First a 5 cm tube; the user: "White rails in kuusankoski should
+// be wider". Height is a guess, a handrail's 0.9 m: the pictures have it knee- to hip-high over
+// a winter's snow. No `posts`: a post at each of the rail's points, so the flight down is two parts.
 const WHITE_WIDE = 0.1;
+const WHITE = { size: WHITE_WIDE, color: 0xf1f1ec, mid: 0.32 };
 // The kinky rail's, from the street-level picture: dark steel tube on thin posts, waist-high.
 const DARK = { size: 0.045, color: 0x34383d, posts: 1.6 };
 
@@ -149,8 +154,10 @@ const SPOT = {
       width: 1.7,
       parts: [
         { run: 1, fall: 0, steps: 0 },
-        { run: 7.1, fall: 1, steps: 18 },
+        { run: 3.55, fall: 0.5, steps: 9 },
+        { run: 3.55, fall: 0.5, steps: 9 },
       ],
+      weeds: true,
       rails: [0.85],
       ride: 0,
       height: 0.9,
@@ -167,8 +174,10 @@ const SPOT = {
       width: 1.9,
       parts: [
         { run: 1, fall: 0, steps: 0 },
-        { run: 7.3, fall: 1, steps: 19 },
+        { run: (7.3 * 10) / 19, fall: 10 / 19, steps: 10 },
+        { run: (7.3 * 9) / 19, fall: 9 / 19, steps: 9 },
       ],
+      weeds: true,
       rails: [0.95],
       ride: 0,
       height: 0.9,
@@ -286,6 +295,12 @@ const SPOT = {
         { t: [5, 10.5], side: [-7, -2.4] }, // down the stairs' east side
       ] as { t: [number, number]; side: [number, number] }[],
     },
+    // Weeds, from the user's pictures of the white rails: last summer's stalks standing knee-
+    // to waist-high out of the snow on the banks either side, right up to the rail. Brush too,
+    // the lower ones drawn as dry grass. Either side of a flight with `weeds`, from `beside[0]`
+    // to `beside[1]` m outside its stairs and rails, `along` m before its head to as far past
+    // its foot; `share` of the grid's places have one. Where each stands is not the pictures'.
+    weeds: { seed: 1925, spacing: 1, jitter: 0.45, height: [0.25, 0.85] as [number, number], beside: [0.45, 3.6] as [number, number], along: 1.5, share: 0.55 },
     // m everything is kept off a fence the map draws, a flight's line from its start to its
     // winch, and a building's walls.
     clear: { fence: 2, line: 6, building: 3 },
@@ -352,19 +367,39 @@ const shrubs: Tree[] = [];
     }
   }
 }
+const weeds: Tree[] = [];
+{
+  const W = T.weeds;
+  const rng = createRng(W.seed);
+  for (const f of SPOT.flights) {
+    if (!f.weeds) continue;
+    const F = frameOf(f);
+    const edge = Math.max(f.width / 2, ...f.rails.map((r) => Math.abs(r)));
+    for (const way of [-1, 1]) {
+      for (let t = -W.along + W.spacing / 2; t < F.length + W.along; t += W.spacing) {
+        for (let side = edge + W.beside[0]; side < edge + W.beside[1]; side += W.spacing) {
+          const [x, z] = F.at(t + nextSigned(rng) * W.jitter, way * (side + next(rng) * W.jitter));
+          const h = W.height[0] + next(rng) * (W.height[1] - W.height[0]);
+          if (next(rng) < W.share) weeds.push([x, z, h]);
+        }
+      }
+    }
+  }
+}
 const grown = {
   woods: standTrees('kuusankoski', { ...planting, ...T.woods }),
   scrub: standTrees('kuusankoski', { ...planting, ...T.scrub, area: 'scrub' }),
   single: singleTrees('kuusankoski', { ...planting, ...T.single }),
   shrubs,
+  weeds,
 };
 const treesFile = treeFile(
   'kuusankoski',
-  [...grown.woods, ...grown.scrub, ...grown.single, ...grown.shrubs],
-  `wood and scrub outlines planted by scripts/osm-trees.ts (${grown.woods.length} and ${grown.scrub.length} trees: the edges are the map's, the trees are not real ones), ${grown.single.length} trees the map marks one by one, where it marks them, and ${grown.shrubs.length} bushes set by scripts/build-kuusankoski.ts from pictures, ridden through; heights are guesses`,
-  grown.shrubs.length,
+  [...grown.woods, ...grown.scrub, ...grown.single, ...grown.shrubs, ...grown.weeds],
+  `wood and scrub outlines planted by scripts/osm-trees.ts (${grown.woods.length} and ${grown.scrub.length} trees: the edges are the map's, the trees are not real ones), ${grown.single.length} trees the map marks one by one, where it marks them, and ${grown.shrubs.length} bushes and ${grown.weeds.length} weeds set by scripts/build-kuusankoski.ts from pictures, ridden through; heights are guesses`,
+  grown.shrubs.length + grown.weeds.length,
 );
-console.log(`trees: ${grown.woods.length} in the woods, ${grown.scrub.length} in the scrub, ${grown.single.length} the map marks singly, ${grown.shrubs.length} shrubs`);
+console.log(`trees: ${grown.woods.length} in the woods, ${grown.scrub.length} in the scrub, ${grown.single.length} the map marks singly, ${grown.shrubs.length} shrubs, ${grown.weeds.length} weeds`);
 
 loadGround();
 addTrees(treesFile);

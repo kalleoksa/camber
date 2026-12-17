@@ -573,9 +573,22 @@ said of them guesses at a line.
     - The ground under each flight is shaped to it — level at head and foot, one grade a
       flight — and the steps drawn on it; the halls, the grandstand and the pesäpallo stand
       were plain boxes on OpenStreetMap's outlines at first (the halls still are).
-    - *The white rails are flat bars 10 cm across* (18 Dec 2026, Kalle: "White rails in
-      kuusankoski should be wider"; first a 5 cm tube). How wide is a guess — `WHITE_WIDE` in
-      `scripts/build-kuusankoski.ts`. A rail with a width is caught across it, and is steadier
+    - *Kalle's own three pictures of the white rails being ridden* (18 Dec 2026, sent after
+      "White rails in kuusankoski should be wider"; night shots on film, two through a
+      fisheye; looked at, not kept). What they show: white **square tube**, about as wide as
+      a glove and a third of a board's width — 8 to 10 cm; a second, thinner bar about 30 cm
+      under it; square posts at the head, at the kink, about half-way down and at the foot; a
+      level piece of about a metre at the top, then straight down; the top bar knee- to
+      hip-high over the snow; a snow kicker shovelled at the head; the stairs buried; and
+      **dry weeds** standing out of the snow on the banks either side, right up to the rail.
+      One looks down from a rail's head over a snowed-in field under floodlights. Which
+      picture is which of the two rails I cannot tell.
+    - *The white rails as built from them*: square tube 10 cm across (`WHITE_WIDE` in
+      `scripts/build-kuusankoski.ts`; read off the pictures, not measured; first a 5 cm
+      tube), a lower bar 32 cm under (`look.mid`, drawn only — a rider who misses the rail
+      passes through both bars), posts at the head, the kink, half-way and the foot, and 100
+      weeds of 0.25–0.85 m either side of both flights (brush: the lower drawn as dry grass,
+      the taller as small bare bushes; where each stands is not the pictures'). A rail with a width is caught across it, and is steadier
       by its width: `rail.boxWidth` (0.3 m) is where a top is as steady as a box
       (`rail.boxStability`), so 10 cm takes a fifth off a tube's instability. Boxes and
       copings, all 0.3 m or wider, ride as before.
@@ -597,8 +610,8 @@ said of them guesses at a line.
         the last `brush` of a tree file (`sim/trees.ts`) are never solid and are drawn as
         leafless bushes with snow in their forks — or, lower than 0.6 m, as tufts of dry grass
         (`createBrush`, `render/scenery.ts`). One under the board lays over the way the board
-        goes and swings back. Drawn only: riding through takes no speed. No grass is planted
-        here — the pictures show none.
+        goes and swings back. Drawn only: riding through takes no speed. The weeds by the
+        white rails (below) are brush too.
       Every height is a guess. The trees are drawn as the game's one conifer, though 90 of the
       103 single trees are broadleaved on the map; the scrub is still small solid conifers.
     - *What stands there, from the map* (added the same day; `parks/reference/kuusankoski.json`,
