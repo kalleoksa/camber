@@ -538,6 +538,14 @@ said of them guesses at a line.
     - From above the steps seem to stop for 2–3 m about half-way, which would make the rails
       down-flat-down; how many kinks they have and how long each part is cannot be read from
       either picture.
+    - *The aerial at full zoom* (17 Dec 2026, after Kalle: "parking lot might be a bit higher
+      because kinky rail seems a bit too shallow"): the treads can be counted, 0.40 m each.
+      A level slab of 1 m at the kerb, then **13 treads (5.2 m), a landing of 2.4 m, 9 treads
+      (3.5 m)**; the rails start where the steps do, not at the kerb. The survey along the
+      stairs' line has the car park level at 74.1–74.2 m for 24 m back from the kerb and the
+      lane at 70.9 m 2 m past the foot: 3.3 m, which over 24 risers is 14 cm a riser — what
+      a stair with 40 cm treads would have. So the car park is not higher than built; the
+      flights are steeper than first built because they are shorter: **21°**, not 19°.
     - Run-in: the car park (level at 74.1–74.3 m), straight on to the stairs' head across a
       kerb. Run-out: the paved lane between the walls, level at 70.7–70.9 m, about 10 m wide
       and 40 m long before it opens south-west; planted banks either side of the stairs.
@@ -554,15 +562,15 @@ said of them guesses at a line.
     field, the halls and their car park. Three starts, each on a winch:
     - 0, the kinky rail: both handrails, one on each edge of the stairs (Kalle, with a
       street-level picture from the head of the stairs: "I was actually wrong. There is 2
-      rails"), dark tube, down-flat-down as 4.8 + 2.5 + 4.8 m,
-      3.3 m of drop, the flights at 19°; towed at 23 km/h from 26 m back across the car park.
+      rails"), dark tube, down-flat-down as 5.2 + 2.4 + 3.5 m from 1 m past the kerb, as the
+      aerial's treads have it (first 4.8 + 2.5 + 4.8 m from the kerb, at 19°),
+      3.3 m of drop, the flights at 21°; towed at 23 km/h from 26 m back across the car park.
     - 1 and 2, the white rails: 1 m level and then 7.1 m (south, 24°) and 7.3 m (east, 26°)
       down; towed at 20 km/h from 18 m back.
     - The ground under each flight is shaped to it — level at head and foot, one grade a
       flight — and the steps drawn on it; the halls, the grandstand and the pesäpallo stand
       were plain boxes on OpenStreetMap's outlines at first (the halls still are).
-    - *Guesses in it*: every rail 0.9 m over its steps and a 5 cm tube; the kinky rail's
-      split into two equal flights and a landing; step counts (12 + 12, 18, 19); a 0.35 m
+    - *Guesses in it*: every rail 0.9 m over its steps and a 5 cm tube; the white rails' step counts (18, 19); a 0.35 m
       snow kicker before each ridden rail; every building's height and colour.
     - *Left out*: the kiosk that stands today 3.5 m from the south flight's head, square in
       the rail's line (OpenStreetMap way 162559166) — with it no run-in reaches that rail, so
@@ -628,7 +636,8 @@ said of them guesses at a line.
     - *The check* (the build's own, under the rail model the player rides): a bot towed down
       each rail's line pops, turns the board across and comes down on the rail in a
       boardslide, over ten places to let the pop go. The kinky rail is caught at all ten and
-      slid for 6.5–10 of its 12.1 m (the bot leaves it at a kink and comes down past it);
+      slid for 5.3–9 of its 11.1 m, 6 m or more at five of them (the bot leaves it at a kink
+      and comes down past it);
       each white rail is caught at all ten and slid for 5 m or more at five of them, its
       whole length when the pop goes 3 m before the rail. The best run at each lands clean.
   - The sheet is in `~/sites/camber-data/kuusankoski/src/` (retrieved 12/2026 from the mirror

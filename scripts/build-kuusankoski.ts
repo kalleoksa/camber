@@ -106,18 +106,22 @@ const SPOT = {
   flights: [
     {
       // From the car park's kerb down into the lane: 12.1 m in plan and 1.65 m wide on the
-      // aerial, 3.4 m of drop on the survey. Two handrails, one on each edge of the stairs (the
-      // user's street-level pictures from the foot and from the head; "There is 2 rails").
-      // From above the steps stop for 2–3 m about half-way: taken as down-flat-down, two equal
-      // flights of 12 steps (0.14 m risers, 0.40 m treads) — a guess.
+      // aerial, 3.3 m of drop on the survey (the car park level at 74.1–74.2 m right up to the
+      // kerb, the lane 70.9 m). Two handrails, one on each edge of the stairs (the user's
+      // street-level pictures from the foot and from the head; "There is 2 rails").
+      // The aerial at full zoom, counting its treads (0.40 m each): a level slab of 1 m at the
+      // kerb, then 13 treads, a landing of 2.4 m, 9 treads. The rails start where the steps do,
+      // so `head` is 1 m down the line from the kerb (E 478706.5, N 6753652.5). The drop is
+      // shared by the treads: risers of 13–14 cm, the flights at 21°. (First built as two equal
+      // flights of 4.8 m from the kerb, at 19°; the user: "kinky rail seems a bit too shallow".)
       name: 'Kinky rail',
-      head: g(478706.5, 6753652.5),
+      head: g(478706.0, 6753651.635),
       foot: g(478700.4, 6753642.0),
       width: 1.65,
       parts: [
-        { run: 4.8, fall: 0.5, steps: 12 },
-        { run: 2.5, fall: 0, steps: 0 },
-        { run: 4.8, fall: 0.5, steps: 12 },
+        { run: 5.2, fall: 0.6, steps: 13 },
+        { run: 2.4, fall: 0, steps: 0 },
+        { run: 3.5, fall: 0.4, steps: 9 },
       ],
       rails: [0.78, -0.78],
       ride: 0,
@@ -264,9 +268,9 @@ const SPOT = {
       jitter: 0.5,
       height: [0.75, 1.5] as [number, number],
       bands: [
-        { t: [0.4, 6], side: [-26, -2.4] }, // the kerb, in front of the urheilutalo
-        { t: [0.4, 6], side: [2.4, 13] }, // and of the swimming hall
-        { t: [6, 11.5], side: [-7, -2.4] }, // down the stairs' east side
+        { t: [-0.6, 5], side: [-26, -2.4] }, // the kerb, in front of the urheilutalo
+        { t: [-0.6, 5], side: [2.4, 13] }, // and of the swimming hall
+        { t: [5, 10.5], side: [-7, -2.4] }, // down the stairs' east side
       ] as { t: [number, number]; side: [number, number] }[],
     },
     // m everything is kept off a fence the map draws, a flight's line from its start to its
