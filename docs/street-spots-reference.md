@@ -588,7 +588,9 @@ said of them guesses at a line.
       tube), a lower bar 32 cm under (`look.mid`, drawn only — a rider who misses the rail
       passes through both bars), posts at the head, the kink, half-way and the foot, and 100
       weeds of 0.25–0.85 m either side of both flights (brush: the lower drawn as dry grass,
-      the taller as small bare bushes; where each stands is not the pictures'). A rail with a width is caught across it, and is steadier
+      the taller as small bare bushes; where each stands is not the pictures'). The rails stay
+      0.9 m over the steps: asked whether they should stand lower, as over the snow in the
+      pictures, Kalle said "Leave at 0.9 m". A rail with a width is caught across it, and is steadier
       by its width: `rail.boxWidth` (0.3 m) is where a top is as steady as a box
       (`rail.boxStability`), so 10 cm takes a fifth off a tube's instability. Boxes and
       copings, all 0.3 m or wider, ride as before.
