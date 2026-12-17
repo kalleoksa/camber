@@ -411,7 +411,8 @@ function feel(before: RiderState, after: RiderState): void {
   if (h.on <= 0) return;
   // Wind-up gauge: a tick each time it passes a third.
   if (Math.floor(Math.abs(after.windUp) * 3 + 1e-6) > Math.floor(Math.abs(before.windUp) * 3 + 1e-6)) rumble(0, h.wind, h.ms * 0.6);
-  if (before.popLatch && !after.popLatch && after.mode === 'airborne') rumble(h.pop * 0.4, h.pop, h.ms);
+  // Off something: RT let go already in the air unlatches too, and is not a pop.
+  if (before.popLatch && !after.popLatch && after.mode === 'airborne' && before.mode !== 'airborne') rumble(h.pop * 0.4, h.pop, h.ms);
   // A rail: the moment it is caught — or, with the lock model, the moment the board locks.
   const onto = params.rail.lockModel >= 0.5 ? before.railLock <= 0 && after.railLock > 0 : before.mode !== 'railed' && after.mode === 'railed';
   if (onto) rumble(h.rail, h.rail * 0.6, h.ms);

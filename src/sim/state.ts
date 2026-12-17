@@ -107,7 +107,7 @@ export type RiderState = {
   grabId: number;
   /** Stick model 2: bumper and stick both held — the grab is on, not letting go. */
   grabHeld: boolean;
-  /** rad/s the board keeps turning on the snow after a landing — the spin carried into a skid. + raises heading. */
+  /** rad/s the board keeps turning on the snow after a landing — the spin carried into a skid. + raises heading. On a rail, the same: the spin it was landed on with, still turning the board (rail.spinCarry). */
   skid: number;
   /** Two sticks: rad the speed check's skid has swung the board off its line, eased toward the right stick. + raises heading. Applied to heading as it changes. */
   skidOffset: number;

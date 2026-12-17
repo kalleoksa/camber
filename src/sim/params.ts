@@ -84,6 +84,7 @@ export const params = {
     charged: 3.915, // m/s added at full charge
     stanceBias: 0.3, // ollie/nollie pop multiplier range
     trigger: 0.15, // RT above this counts as held; dropping below it releases
+    airRelease: 1, // 1: RT let go in the air (or down after a bail) ends the crouch — nothing pops at touchdown. 0: older rule, the release waited and popped off the landing
     compressResponse: 9.0, // 1/s, knees following RT in the air and unloading after a pop
   },
   air: {
@@ -309,6 +310,15 @@ export const params = {
     // along it moves the contact point toward nose or tail — a press is a shift, not a spin.
     trickModel: 1,
     offBalanceSpin: 0.6, // fraction of the wind-up lost popping off at full lean or full press — the spin out shrinks, it isn't blocked. 0: no effect
+    // Spinning on and off. A spin out is set like any takeoff: RT held and the left stick
+    // wound, then the stick sent — at a pop, or with RT still held at the rail's end.
+    endTakeoff: 1, // 1: riding off the end with RT held is the takeoff — wind-up and stick set the spin as at a pop, without the pop. 0: older rule, the end only lets go of a pre-rotation
+    popClear: 1, // 1: a pop isn't caught by a rail again while the board is still rising in its takeoff window. 0: older rule — a short pop at speed was re-caught a tick later and its spin lost
+    spinCarry: 0.5, // fraction of the yaw rate you land on a rail with that keeps turning the board on it. 0: the spin stops dead
+    spinDecel: 14.0, // rad/s² the rail takes out of that turn
+    turnCarry: 1.0, // fraction of the board's own turn on the rail (that carried spin, the right stick, the bumpers) it leaves with. 0: none
+    windLean: 0.2, // fraction of stick X that still leans you while RT is held on a rail — the rest winds the upper body (air.windSteer on snow). 1: all of it, the older rule
+    windScale: 1.0, // × the wind-up a rail lets go of, at a pop or its end — less to push against than an edge in snow. 1: as on snow
     boardHalf: 0.775, // m, centre to tip — contact ±1 is the rail at a tip
     pressMax: 0.6, // contact the stick asks for at full deflection along the board
     pressStiffness: 20.0, // 1/s², contact pulled toward the stick's ask
