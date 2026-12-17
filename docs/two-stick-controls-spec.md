@@ -180,6 +180,18 @@ open, tweaked method the slowest.
 - Spinning off: as on snow (§4). Off-balance or pressed reduces the spin the pop can send
   (`rail.offBalanceSpin`), which is real and matches Shredders, but as a scale, not a
   block: you get a smaller spin, not none.
+- The rail's end is a takeoff too (`rail.endTakeoff`): with R2 held as the rail runs out,
+  the wind-up and the stick set the spin exactly as at a pop, with no impulse — the low
+  spin out. Letting go of R2 before the end is the popped one. While R2 is held, stick X
+  winds the upper body and only `rail.windLean` of it still leans, so winding up on a
+  50-50 isn't a lean off the rail.
+- Rotation carries both ways (`rail.spinCarry`, `rail.turnCarry`): the yaw you land on a
+  rail with keeps turning the board until the rail takes it out (`rail.spinDecel`), and
+  whatever the board is turning at — that, or the right stick — leaves with it.
+- A pop is never caught by a rail again while still rising in its takeoff window
+  (`rail.popClear`): a tap mid-rail is a hop that comes back down on it.
+- Nothing knows what a 270 or a pretzel is. Same way or the other way round is only which
+  way the stick was wound; the landing is judged board against travel like any other.
 
 ## 8. Carving posture
 

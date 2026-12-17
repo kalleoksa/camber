@@ -1,12 +1,12 @@
 import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
-import { axisX, axisZ, setFromBasis } from '../quat.ts';
+import { axisX, axisZ, rotate, setFromBasis } from '../quat.ts';
 import { nearestOnRail, railAt } from '../rails.ts';
 import type { RiderState } from '../state.ts';
 import type { Terrain } from '../terrain.ts';
 import { cross, damp, dot, normalize, set, vec3, wrapAngle } from '../vec3.ts';
 import * as dm from '../dmath.ts';
-import { chargePop, popBias, popTakeoff, rideOff } from './grounded.ts';
+import { addSpin, chargePop, popBias, popTakeoff, rideOff } from './grounded.ts';
 
 const railPos = vec3();
 const tan = vec3();
@@ -15,6 +15,7 @@ const U = vec3(); // rail up: world up with the tangent taken out
 const S = vec3(); // T × U, the rail's side
 const F = vec3(); // board forward
 const heel = vec3();
+const spinWorld = vec3();
 
 /** Rail frame at arc length `s` for travel direction `dir`: fills railPos, T, U, S. */
 function frame(state: RiderState, terrain: Terrain, s: number, dir: number): boolean {
@@ -35,6 +36,12 @@ function frame(state: RiderState, terrain: Terrain, s: number, dir: number): boo
  * the rail and LB/RB turn it — 0 is a 50-50, ±π/2 a boardslide, a stance press on a 50-50
  * is a nose or tail slide. Balance is an unstable lean seeded by the entry and countered
  * with the left stick — winnable, never free.
+ *
+ * Rotation on and off is the rider's own (`rail.spinCarry`, `turnCarry`, `endTakeoff`): the
+ * spin you land with keeps turning the board on the rail until the steel takes it out, and
+ * whatever the board is still turning at leaves with it. A spin out is set like any takeoff —
+ * wind-up and stick, at a pop or, with RT held, at the rail's end — and judged at the landing
+ * like any air. Nothing here knows what a 270 is.
  */
 export function stepRailed(state: RiderState, input: InputSnapshot, params: Params, terrain: Terrain, dt: number): void {
   const r = params.rail;
@@ -54,7 +61,21 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
   // lower body turning the board under you, analog. Same way round as the air shifty the
   // same push gives, so a shifty onto the rail and the stick on it agree.
   const turn = (input.rb ? 1 : 0) - (input.lb ? 1 : 0) - (params.input.scheme > 0 ? input.rx : 0);
-  state.slide = wrapAngle(state.slide + Math.max(-1, Math.min(1, turn)) * r.slideRate * dt);
+  const turnIn = Math.max(-1, Math.min(1, turn));
+  state.slide = wrapAngle(state.slide + turnIn * r.slideRate * dt);
+  // The board's yaw rate about rail up, as a spin rate: the slide angle runs the other way
+  // round (slide + swings the nose to the toes, spin + to the heels).
+  let yaw = -turnIn * r.slideRate;
+  if (r.spinCarry > 0 && state.skid !== 0) {
+    // The spin the board landed with, still turning it — `skid`, as on snow — until the
+    // rail has taken it out.
+    state.slide = wrapAngle(state.slide - state.skid * dt);
+    yaw += state.skid;
+    const slow = r.spinDecel * dt;
+    state.skid = Math.abs(state.skid) <= slow ? 0 : state.skid - (state.skid > 0 ? slow : -slow);
+  }
+  // Leaving, the board keeps turning as it was.
+  const yawOut = yaw * r.turnCarry;
 
   const rail = terrain.rails[state.railIndex];
   const box = rail !== undefined && rail.width > 0 ? r.boxStability : 1;
@@ -64,7 +85,7 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
     // Balance: b'' = λ·b − c·b' + gain·lx. λ grows with a board across the rail and with a press.
     const lambda = r.instability * box * (1 + r.slideDrift * sinSlide + r.pressDrift * Math.abs(state.stance));
     const acc =
-      lambda * state.balance - 2 * r.balanceDamping * Math.sqrt(lambda) * state.balanceVel + r.correctionGain * input.lx;
+      lambda * state.balance - 2 * r.balanceDamping * Math.sqrt(lambda) * state.balanceVel + r.correctionGain * input.lx * windLean(input, params);
     state.balanceVel += acc * dt;
     state.balance += state.balanceVel * dt;
   }
@@ -98,7 +119,7 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
     const end = state.railContact > 0 ? 1 : -1;
     v.x -= F.x * end * r.fallSpeed;
     v.z -= F.z * end * r.fallSpeed;
-    leaveRail(state);
+    leaveRail(state, params);
     state.mode = 'bailed';
     state.landing = 'bail';
     state.bailTime = 0;
@@ -110,7 +131,7 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
     const side = state.balance > 0 ? 1 : -1;
     v.x += fall.x * side * r.fallSpeed;
     v.z += fall.z * side * r.fallSpeed;
-    leaveRail(state);
+    leaveRail(state, params);
     state.mode = 'bailed';
     state.landing = 'bail';
     state.bailTime = 0;
@@ -125,12 +146,10 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
     v.y += U.y * impulse;
     v.z += U.z * impulse;
     state.charge = 0;
-    // Off balance or out on a press you can't throw the upper body properly: the wind-up
-    // the pop can release is scaled down — a smaller spin out, not none.
-    const off = Math.min(1, Math.max(Math.abs(state.balance) / Math.max(r.balanceMax, 1e-3), trick ? Math.abs(state.railContact) : 0));
-    state.windUp *= 1 - r.offBalanceSpin * off;
-    leaveRail(state);
+    releaseWind(state, params, trick);
+    leaveRail(state, params);
     popTakeoff(state, input, params);
+    if (yawOut !== 0) addSpin(state, yawOut, params);
     return;
   }
 
@@ -141,9 +160,35 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
       v.x += fall.x * side * r.stallPush;
       v.z += fall.z * side * r.stallPush;
     }
-    leaveRail(state);
-    rideOff(state, input, params, 0);
+    if (offEnd && r.endTakeoff > 0 && state.popLatch) {
+      // Crouched (RT held) as the rail runs out: its end is the takeoff. The wind-up and the
+      // stick set the spin as at a pop — and for the same window after — but nothing pushed
+      // off, so there is no impulse and no ollie. The crouch is spent: letting RT go in the
+      // air is not a pop waiting for the landing.
+      state.popLatch = false;
+      state.charge = 0;
+      releaseWind(state, params, trick);
+      leaveRail(state, params);
+      popTakeoff(state, input, params);
+      state.popStance = 0;
+    } else {
+      leaveRail(state, params);
+      rideOff(state, input, params, 0);
+    }
+    if (yawOut !== 0) addSpin(state, yawOut, params);
   }
+}
+
+/**
+ * The wind-up a rail lets go of, at a pop or at its end. Off balance or out on a press you
+ * can't throw the upper body properly: it is scaled down — a smaller spin out, not none —
+ * and by `rail.windScale` for the rail itself, which gives less to push against than an edge.
+ */
+function releaseWind(state: RiderState, params: Params, trick: boolean): void {
+  const r = params.rail;
+  const off = Math.min(1, Math.max(Math.abs(state.balance) / Math.max(r.balanceMax, 1e-3), trick ? Math.abs(state.railContact) : 0));
+  state.windUp *= 1 - r.offBalanceSpin * off;
+  state.windUp *= r.windScale;
 }
 
 /**
@@ -167,7 +212,7 @@ function stepTrick(state: RiderState, input: InputSnapshot, params: Params, box:
   const two = params.input.scheme > 0;
   const dir = params.ground.switchEdges > 0 && state.switchRide ? -1 : 1;
   const wAlong = two ? input.ry * dir : input.lx * s + input.ly * c;
-  const wHeel = input.ly * s - input.lx * c;
+  const wHeel = input.ly * s - input.lx * c * windLean(input, params);
   const contact = state.railContact;
 
   const lambda = r.instability * box * (1 + r.slideDrift * Math.abs(s) + r.pressDrift * Math.abs(contact));
@@ -187,7 +232,18 @@ function stepTrick(state: RiderState, input: InputSnapshot, params: Params, box:
   state.railContact += state.railContactVel * dt;
 }
 
-function leaveRail(state: RiderState): void {
+/**
+ * Winding up (RT held, spin model 1) stick X is the upper body turning against the spin, so
+ * only `rail.windLean` of it still shifts your weight — as `air.windSteer` on snow. Without
+ * it, winding up on a 50-50 was a hard lean off the rail.
+ */
+function windLean(input: InputSnapshot, params: Params): number {
+  return params.air.spinModel > 0 && input.rt > params.pop.trigger ? params.rail.windLean : 1;
+}
+
+function leaveRail(state: RiderState, params: Params): void {
+  // What the board was still turning at has gone into the exit (yawOut), or into a fall.
+  if (params.rail.spinCarry > 0) state.skid = 0;
   state.railIndex = -1;
   state.balance = 0;
   state.balanceVel = 0;
@@ -223,7 +279,11 @@ export function tryCapture(state: RiderState, params: Params, terrain: Terrain, 
     const dir = along >= 0 ? 1 : -1;
     state.railIndex = i;
     frame(state, terrain, hit.s, dir);
-    if (dot(v, U) > speed * r.captureRise) {
+    const rise = dot(v, U);
+    // Still going up in the takeoff window is a pop leaving, however small: at speed a short
+    // pop is under captureRise, and was caught again a tick later with its spin thrown away.
+    const leaving = r.popClear > 0 && !fromSnow && state.popWindow > 0 && rise > 0;
+    if (rise > speed * r.captureRise || leaving) {
       state.railIndex = -1;
       continue; // climbing away — a pop off this rail, not a landing on it
     }
@@ -275,6 +335,15 @@ export function tryCapture(state: RiderState, params: Params, terrain: Terrain, 
     state.railSpeed = Math.abs(along);
     state.impact = Math.abs(dot(v, U));
     state.landing = 'none';
+    if (r.spinCarry > 0) {
+      // Spinning on: the rail doesn't stop the board dead. Part of the yaw it arrives with
+      // (about rail up) keeps turning it — from the air its spin, off the snow its skid.
+      if (fromSnow) state.skid *= r.spinCarry;
+      else {
+        rotate(spinWorld, state.spinFrame, state.spinAxis);
+        state.skid = r.spinCarry * state.spinRate * dot(spinWorld, U);
+      }
+    }
     state.spinRate = 0;
     state.airTime = 0;
     state.popWindow = 0;
