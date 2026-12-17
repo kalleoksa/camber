@@ -61,6 +61,8 @@ export type RiderState = {
   popEdge: number;
   /** rad/s the carve was turning the board (heading rate, + toward the heel) as it was popped off the snow; 0 off a rail, a wall or a pipe's lip. Feeds a thrown spin (`air.carveCarry`). Not hashed, as `popEdge`. */
   popYaw: number;
+  /** × the takeoff spin rate for this air, by what was left: `rail.spinScale` off a rail, else 1. Set as the air starts; the takeoff window reads it too. Not hashed — takes from before it keep their hashes. */
+  spinGain: number;
   /** s the stick has been held across a loaded wind-up on the snow — the board rolled onto the other edge, shoulders still wound (`air.windHold`). Not hashed: what it does is the wind-up, which is. */
   windCross: number;
   /** m up the board to the centre of mass a flip is turning about, as the body's shape put it last tick; 0 when not flipping. Not hashed: what it does is the position, which is. */
@@ -206,6 +208,7 @@ export function createRiderState(spawn: Spawn): RiderState {
     popStance: 0,
     popEdge: 0,
     popYaw: 0,
+    spinGain: 1,
     windCross: 0,
     com: 0,
     legDraw: 0,
@@ -306,6 +309,7 @@ export function resetRiderState(state: RiderState): void {
   state.popStance = 0;
   state.popEdge = 0;
   state.popYaw = 0;
+  state.spinGain = 1;
   state.windCross = 0;
   state.com = 0;
   state.legDraw = 0;
@@ -390,6 +394,7 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.popStance = src.popStance;
   dst.popEdge = src.popEdge;
   dst.popYaw = src.popYaw;
+  dst.spinGain = src.spinGain;
   dst.windCross = src.windCross;
   dst.com = src.com;
   dst.legDraw = src.legDraw;

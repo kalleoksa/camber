@@ -318,7 +318,7 @@ export const params = {
     spinDecel: 14.0, // rad/s² the rail takes out of that turn
     turnCarry: 1.0, // fraction of the board's own turn on the rail (that carried spin, the right stick, the bumpers) it leaves with. 0: none
     windLean: 0.2, // fraction of stick X that still leans you while RT is held on a rail — the rest winds the upper body (air.windSteer on snow). 1: all of it, the older rule
-    windScale: 1.0, // × the wind-up a rail lets go of, at a pop or its end — less to push against than an edge in snow. 1: as on snow
+    spinScale: 2.0, // × the takeoff spin rate off a rail — a pop, its end, a pre-rotation. Rail spins are quick and low; air.spinTakeoff is sized for a kicker's 2–3 s of air, and at that rate a rail's drop is over in a quarter turn. 1: as off snow
     boardHalf: 0.775, // m, centre to tip — contact ±1 is the rail at a tip
     pressMax: 0.6, // contact the stick asks for at full deflection along the board
     pressStiffness: 20.0, // 1/s², contact pulled toward the stick's ask

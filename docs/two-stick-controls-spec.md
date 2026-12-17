@@ -277,6 +277,9 @@ open, tweaked method the slowest.
   whatever the board is turning at — that, or the right stick — leaves with it.
 - A pop is never caught by a rail again while still rising in its takeoff window
   (`rail.popClear`): a tap mid-rail is a hop that comes back down on it.
+- A spin set off a rail is `rail.spinScale` times as quick as the same wind-up and stick off
+  snow (pop, end or pre-rotation): `air.spinTakeoff` is sized for a kicker's seconds of air,
+  and a rail's drop is a fraction of one. Flips and side flips are not scaled.
 - Nothing knows what a 270 or a pretzel is. Same way or the other way round is only which
   way the stick was wound; the landing is judged board against travel like any other.
 

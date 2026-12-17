@@ -482,6 +482,8 @@ function enterAir(state: RiderState, params: Params): void {
     multiply(state.spinFrame, state.spinFrame, edgeQ);
     normalizeQuat(state.spinFrame);
   }
+  // A rail spins you quicker than snow does (`rail.spinScale`); read off the mode being left.
+  state.spinGain = state.mode === 'railed' ? params.rail.spinScale : 1;
   state.mode = 'airborne';
   state.airTime = 0;
   state.popStance = 0;
@@ -565,7 +567,7 @@ export function takeoffSpinRate(state: RiderState, input: InputSnapshot, params:
     }
     amount = Math.min(1, amount);
     // Negative for the same reason as below: + about board up swings the nose to the heel.
-    const rate = -(way < 0 ? -1 : way > 0 ? 1 : 0) * amount * a.spinTakeoff;
+    const rate = -(way < 0 ? -1 : way > 0 ? 1 : 0) * amount * a.spinTakeoff * state.spinGain;
     return Math.min(a.spinMax, Math.max(-a.spinMax, rate));
   }
   const whip = input.lx - state.spinRef * params.air.spinCarveReject;
@@ -725,7 +727,7 @@ function preRotation(out: Vec3, state: RiderState, input: InputSnapshot, params:
   // an ollie tips a slow cork back, a nollie forward. A flat slow spin stays flat.
   const cork = corkStick1(input.ly, params) * dir;
   const pitch = cork !== 0 ? state.stance * params.pop.flipAssist : 0;
-  set(out, (cork + pitch) * a.flipRate * amount, -(w > 0 ? 1 : -1) * amount * a.spinTakeoff, 0);
+  set(out, (cork + pitch) * a.flipRate * amount, -(w > 0 ? 1 : -1) * amount * a.spinTakeoff * state.spinGain, 0);
   return true;
 }
 

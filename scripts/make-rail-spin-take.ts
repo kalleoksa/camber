@@ -33,6 +33,8 @@ let rails = 0; // rails caught so far
 let onRail = 0; // s on the current rail
 let sinceOff = 99; // s since leaving a rail
 let hopped = false;
+const OUT = -1; // stick X the second rail's spin is sent with: against the turn on
+let ended = false; // off rail 1's end
 
 for (let i = 0; i < 12 / TICK_DT; i++) {
   const frame = neutralInput();
@@ -41,22 +43,27 @@ for (let i = 0; i < 12 / TICK_DT; i++) {
   const toEnd = rail ? (rail.length - state.railS) / Math.max(state.railSpeed, 0.1) : 99;
 
   if (state.mode === 'grounded') {
-    // Rail 1: wound up and sent with the ollie — a spin on. Rail 2: a plain ollie.
-    if (rails === 0 && z < -7 && z > -12.5) {
+    // Rail 1: a short squeeze with the stick wound, sent with the ollie — a spin on. Short,
+    // because the wind-up is a carve too and the rail has to pass under the board: nothing
+    // reaches for it (rail.lockModel). Rail 2: a plain ollie.
+    if (rails === 0 && z < -11.6 && z > -12.6) {
       frame.rt = 1;
       frame.lx = 1;
     }
-    if (rails === 0 && z <= -12.5) frame.lx = -1;
+    if (rails === 0 && z <= -12.6) frame.lx = -1;
     // Rail 2: a short ollie, timed off the speed so it comes down on the rail's start.
     const lead = (z - -80) / Math.max(-state.velocity.z, 1);
     if (rails >= 1 && lead < 0.26 && lead > 0.16) frame.rt = 1;
     // The landing's skid leaves the line a little off the second rail's: steer back onto it.
     if (rails >= 1 && z < -42 && lead > 0.3) {
+      // By the line of travel, not the heading: the 180 out lands switch.
       const target = Math.atan2(0 - state.position.x, -10);
-      frame.lx = Math.max(-1, Math.min(1, -3 * Math.atan2(Math.sin(target - state.heading), Math.cos(target - state.heading))));
+      const off = target - Math.atan2(state.velocity.x, state.velocity.z);
+      frame.lx = Math.max(-1, Math.min(1, -2 * Math.atan2(Math.sin(off), Math.cos(off))));
     }
   } else if (state.mode === 'airborne' && sinceOff > 1) {
-    if (rails === 0) frame.lx = -1;
+    // (Not in the drop from the spawn: a stick held in a spinless air steers it, air.steerRate.)
+    if (rails === 0) frame.lx = z < -5 ? -1 : 0;
     else frame.rx = 1; // shifty onto rail 2: a boardslide
   } else if (rail) {
     onRail += TICK_DT;
@@ -65,9 +72,9 @@ for (let i = 0; i < 12 / TICK_DT; i++) {
     frame.lx = want * Math.cos(state.slide);
     frame.ly = -want * Math.sin(state.slide);
     if (rails === 1) {
-      // A tap and a flick mid-rail: a hop that comes back down on the rail.
+      // A tap mid-rail: a hop that comes back down on the rail. (No flick with it: with no
+      // wind-up, stick X at a pop is a side flip — air.sideFlips.)
       if (!hopped && onRail > 0.5 && onRail < 0.56) frame.rt = 1;
-      if (!hopped && onRail > 0.54) frame.lx = 1;
       // Then RT held through the end with the stick wound, sent just after it.
       if (hopped && toEnd < 0.55) {
         frame.rt = 1;
@@ -79,17 +86,20 @@ for (let i = 0; i < 12 / TICK_DT; i++) {
       if (onRail < 0.2) frame.rx = 0.9;
       if (toEnd < 0.19 && toEnd > 0.04) {
         frame.rt = 1;
-        frame.lx = -1;
+        frame.lx = -OUT;
       }
-      if (toEnd <= 0.04) frame.lx = 1;
+      if (toEnd <= 0.04) frame.lx = OUT;
     }
   }
   if (state.mode === 'airborne' && sinceOff < 0.25) {
-    if (rails === 1 && hopped) {
+    if (rails === 1 && ended) {
       frame.rt = sinceOff < 0.03 ? 1 : 0;
       frame.lx = sinceOff < 0.03 ? 1 : -1; // the send, a moment late
-    } else if (rails === 1) frame.lx = 1;
-    else frame.lx = 1;
+    } else if (rails === 2) frame.lx = OUT;
+  }
+  // Off rail 2 the stick stays toward the spin — tucked — until the board is nearly round.
+  if (state.mode === 'airborne' && rails === 2 && sinceOff >= 0.25 && sinceOff < 0.8) {
+    frame.lx = OUT;
   }
 
   const was = state.mode;
@@ -108,6 +118,7 @@ for (let i = 0; i < 12 / TICK_DT; i++) {
   if (was === 'railed' && state.mode === 'airborne') {
     sinceOff = 0;
     if (rails === 1 && !hopped && toEnd > 0.5) hopped = true;
+    else if (rails === 1) ended = true;
   } else sinceOff += TICK_DT;
 }
 

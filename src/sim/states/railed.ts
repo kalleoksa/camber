@@ -40,8 +40,8 @@ function frame(state: RiderState, terrain: Terrain, s: number, dir: number): boo
  * Rotation on and off is the rider's own (`rail.spinCarry`, `turnCarry`, `endTakeoff`): the
  * spin you land with keeps turning the board on the rail until the steel takes it out, and
  * whatever the board is still turning at leaves with it. A spin out is set like any takeoff —
- * wind-up and stick, at a pop or, with RT held, at the rail's end — and judged at the landing
- * like any air. Nothing here knows what a 270 is.
+ * wind-up and stick, at a pop or, with RT held, at the rail's end, `rail.spinScale` quicker
+ * than off snow — and judged at the landing like any air. Nothing here knows what a 270 is.
  */
 export function stepRailed(state: RiderState, input: InputSnapshot, params: Params, terrain: Terrain, dt: number): void {
   const r = params.rail;
@@ -221,14 +221,12 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
 
 /**
  * The wind-up a rail lets go of, at a pop or at its end. Off balance or out on a press you
- * can't throw the upper body properly: it is scaled down — a smaller spin out, not none —
- * and by `rail.windScale` for the rail itself, which gives less to push against than an edge.
+ * can't throw the upper body properly: it is scaled down — a smaller spin out, not none.
  */
 function releaseWind(state: RiderState, params: Params, trick: boolean): void {
   const r = params.rail;
   const off = Math.min(1, Math.max(Math.abs(state.balance) / Math.max(r.balanceMax, 1e-3), trick ? Math.abs(state.railContact) : 0));
   state.windUp *= 1 - r.offBalanceSpin * off;
-  state.windUp *= r.windScale;
 }
 
 /**
