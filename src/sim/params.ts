@@ -57,6 +57,7 @@ export const params = {
     charged: 3.915, // m/s added at full charge
     stanceBias: 0.3, // ollie/nollie pop multiplier range
     trigger: 0.15, // RT above this counts as held; dropping below it releases
+    airRelease: 1, // 1: RT let go in the air (or down after a bail) ends the crouch — nothing pops at touchdown. 0: older rule, the release waited and popped off the landing
     compressResponse: 9.0, // 1/s, knees following RT in the air and unloading after a pop
   },
   air: {

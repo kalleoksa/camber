@@ -348,7 +348,8 @@ function feel(before: RiderState, after: RiderState): void {
   if (h.on <= 0) return;
   // Wind-up gauge: a tick each time it passes a third.
   if (Math.floor(Math.abs(after.windUp) * 3 + 1e-6) > Math.floor(Math.abs(before.windUp) * 3 + 1e-6)) rumble(0, h.wind, h.ms * 0.6);
-  if (before.popLatch && !after.popLatch && after.mode === 'airborne') rumble(h.pop * 0.4, h.pop, h.ms);
+  // Off something: RT let go already in the air unlatches too, and is not a pop.
+  if (before.popLatch && !after.popLatch && after.mode === 'airborne' && before.mode !== 'airborne') rumble(h.pop * 0.4, h.pop, h.ms);
   if (before.mode !== 'railed' && after.mode === 'railed') rumble(h.rail, h.rail * 0.6, h.ms);
   if (before.mode !== 'bailed' && after.mode === 'bailed') rumble(h.bail, h.bail * 0.5, h.ms * 3);
   else if (before.mode === 'airborne' && (after.mode === 'grounded' || after.mode === 'walled')) {
