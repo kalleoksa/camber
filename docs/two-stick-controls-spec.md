@@ -274,9 +274,11 @@ open, tweaked method the slowest.
   50-50 isn't a lean off the rail.
 - Rotation carries both ways (`rail.spinCarry`, `rail.turnCarry`): the yaw you land on a
   rail with keeps turning the board until the rail takes it out (`rail.spinDecel`), and
-  whatever the board is turning at — that, or the right stick — leaves with it.
+  whatever the board is still turning at leaves with it. (The right stick's turn is the board
+  under the body, `rail.twistOut`: it leaves as a shifty, not as spin.)
 - A pop is never caught by a rail again while still rising in its takeoff window
-  (`rail.popClear`): a tap mid-rail is a hop that comes back down on it.
+  (`rail.popClear`, for `rail.lockModel` 0 — with the lock model a rising board never
+  touches): a tap mid-rail is a hop that comes back down on it.
 - A spin set off a rail is `rail.spinScale` times as quick as the same wind-up and stick off
   snow (pop, end or pre-rotation): `air.spinTakeoff` is sized for a kicker's seconds of air,
   and a rail's drop is a fraction of one. Flips and side flips are not scaled.

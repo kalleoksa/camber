@@ -313,10 +313,10 @@ export const params = {
     // Spinning on and off. A spin out is set like any takeoff: RT held and the left stick
     // wound, then the stick sent — at a pop, or with RT still held at the rail's end.
     endTakeoff: 1, // 1: riding off the end with RT held is the takeoff — wind-up and stick set the spin as at a pop, without the pop. 0: older rule, the end only lets go of a pre-rotation
-    popClear: 1, // 1: a pop isn't caught by a rail again while the board is still rising in its takeoff window. 0: older rule — a short pop at speed was re-caught a tick later and its spin lost
+    popClear: 1, // 1: a pop isn't caught by a rail again while the board is still rising in its takeoff window. 0: older rule — a short pop at speed was re-caught a tick later and its spin lost. Only without the lock model: there a rising board never touches
     spinCarry: 0.5, // fraction of the yaw rate you land on a rail with that keeps turning the board on it. 0: the spin stops dead
     spinDecel: 14.0, // rad/s² the rail takes out of that turn
-    turnCarry: 1.0, // fraction of the board's own turn on the rail (that carried spin, the right stick, the bumpers) it leaves with. 0: none
+    turnCarry: 1.0, // fraction of the board's own turn on the rail (that carried spin, the right stick, the bumpers) it leaves with. 0: none. With the lock model on two sticks the stick's turn is the board under the body and leaves as a shifty instead (rail.twistOut)
     windLean: 0.2, // fraction of stick X that still leans you while RT is held on a rail — the rest winds the upper body (air.windSteer on snow). 1: all of it, the older rule
     spinScale: 2.0, // × the takeoff spin rate off a rail — a pop, its end, a pre-rotation. Rail spins are quick and low; air.spinTakeoff is sized for a kicker's 2–3 s of air, and at that rate a rail's drop is over in a quarter turn. 1: as off snow
     boardHalf: 0.775, // m, centre to tip — contact ±1 is the rail at a tip
