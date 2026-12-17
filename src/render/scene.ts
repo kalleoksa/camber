@@ -14,7 +14,7 @@ import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { pooled, setLamps, setNight, type Lamp } from './lamps.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
-import { createScenery, createTrees, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
+import { createBrush, createScenery, createTrees, type BrushMeshes, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
@@ -1029,6 +1029,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
   let trees: Trees | undefined;
+  let brush: BrushMeshes | undefined; // bushes and grass: ridden through, they give way under the board
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
   let tykky = 0; // params.light.tykky as last drawn: a change rebuilds the trees
   let standing: Terrain | undefined;
@@ -1050,6 +1051,12 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   const setStanding = (t: Terrain): void => {
     standing = t;
     plantTrees(t);
+    if (brush) {
+      scene.remove(brush.group);
+      brush.dispose();
+    }
+    brush = t.brush ? createBrush(t.brush) : undefined;
+    if (brush) scene.add(brush.group);
     lifts?.dispose();
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
     poles = (t.lifts ?? []).filter((l) => l.kind.lamp).flatMap((l) => l.points.flatMap((p) => [p.x, p.z]));
@@ -1071,6 +1078,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   };
   const showStanding = (): void => {
     if (trees) trees.group.visible = !staged;
+    if (brush) brush.group.visible = !staged;
     if (lifts) lifts.near.visible = lifts.far.visible = !staged;
   };
   setStanding(terrain);
@@ -1534,6 +1542,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       const frameDt = Math.min(dt, MAX_FRAME_DT);
       // The suck-up draws the board up off the body's path (air.suckUp); the hips came down by as much.
       rig.root.position.set(view.position.x + secondary.drawX, view.position.y + secondary.drawY, view.position.z + secondary.drawZ);
+      brush?.update(view.position, view.course, frameDt);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
       // A crash that stops dead (a tree) still goes down: the tumble turns at least `fallRate`
       // until the rider is over by `fallAngle`, however slow the slide.

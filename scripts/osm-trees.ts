@@ -102,8 +102,8 @@ export function singleTrees(site: string, P: Pick<Planting, 'seed' | 'x' | 'z' |
   return out;
 }
 
-/** `trees` as a file, `what` saying where they are from. */
-export function treeFile(site: string, trees: Tree[], what: string): TreeFile {
+/** `trees` as a file, `what` saying where they are from. The last `brush` of them are bushes and grass, ridden through (sim/trees.ts). */
+export function treeFile(site: string, trees: Tree[], what: string, brush = 0): TreeFile {
   const xs = trees.map((t) => t[0]);
   const zs = trees.map((t) => t[1]);
   const hs = trees.map((t) => t[2]);
@@ -115,7 +115,7 @@ export function treeFile(site: string, trees: Tree[], what: string): TreeFile {
     xz.writeInt16LE(Math.round((zs[k] ?? 0) / 0.5), 4 * k + 2);
     th.writeUInt8(Math.round((hs[k] ?? 0) / 0.25), k);
   }
-  const body = { count, xz: xz.toString('base64'), xzStep: 0.5, height: th.toString('base64'), heightStep: 0.25 };
+  const body = { count, xz: xz.toString('base64'), xzStep: 0.5, height: th.toString('base64'), heightStep: 0.25, ...(brush > 0 ? { brush } : {}) };
   return { name: site, source: `© OpenStreetMap contributors, ODbL: ${what}; ${refOf(site).frame.split('; ')[1] ?? ''}`, ...body, checksum: treesChecksum(body) };
 }
 

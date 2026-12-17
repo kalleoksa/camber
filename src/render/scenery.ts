@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Params } from '../sim/params.ts';
-import type { Obstacles } from '../sim/obstacles.ts';
+import type { Brush, Obstacles } from '../sim/obstacles.ts';
 import { glow, pooled } from './lamps.ts';
 import type { Light } from './light.ts';
 
@@ -384,6 +384,218 @@ export function createTrees(t: Obstacles, snow: number, tykkyShare: number): Tre
   };
   trees.setSnow(snow);
   return trees;
+}
+
+const TWIG = new THREE.Color(0.3, 0.17, 0.13); // bare stems in winter: the red-brown of dogwood and willow
+const STRAW = new THREE.Color(0.74, 0.66, 0.42); // last summer's grass
+// Brush (sim/obstacles.ts `Brush`): lower than `grassBelow` m it is a tuft of dry grass, taller a
+// leafless bush. It stands `sink` m into the snow. A board within `reach` ([m, m per m of its
+// height]) of its foot lays it over by up to `lean` rad, the way the board goes and away from it;
+// it comes back on a spring (`stiff` 1/s², `damp` 1/s), a little loose so it shakes.
+const BRUSH = { grassBelow: 0.6, sink: 0.06, reach: [0.45, 0.35], lean: 1.2, stiff: 110, damp: 7, over: 0.2 };
+
+/**
+ * Sweeps a tube along `path` ([x, y, z, radius] each) into the arrays, `from` at its foot shading
+ * to `to` at its tip. Its rings lie flat: stems stand nearer upright than not. Two `sides` is a
+ * flat blade, one face, across `turn` (rad).
+ */
+function sweepStem(pos: number[], col: number[], index: number[], path: number[][], sides: number, turn: number, from: THREE.Color, to: THREE.Color): void {
+  const base = pos.length / 3;
+  const n = path.length;
+  for (let i = 0; i < n; i++) {
+    const [x = 0, y = 0, z = 0, r = 0] = path[i] ?? [];
+    shade.copy(from).lerp(to, i / (n - 1));
+    for (let s = 0; s < sides; s++) {
+      const th = turn + (s / sides) * Math.PI * 2;
+      pos.push(x + Math.cos(th) * r, y, z + Math.sin(th) * r);
+      col.push(shade.r, shade.g, shade.b);
+    }
+  }
+  for (let i = 0; i < n - 1; i++) {
+    for (let s = 0; s < (sides === 2 ? 1 : sides); s++) {
+      const a = base + i * sides + s;
+      const b = base + i * sides + ((s + 1) % sides);
+      index.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  }
+}
+
+/** A lump of snow at (x, y, z), `r` wide and `flat` of that high. `round` takes its normals ([vertex, x, y, z] each): a ball's own, so it shades round. */
+function snowLump(pos: number[], col: number[], index: number[], round: number[], x: number, y: number, z: number, r: number, flat: number, detail: number): void {
+  const ball = new THREE.IcosahedronGeometry(1, detail);
+  const p = ball.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const n = Math.hypot(p.getX(i), p.getY(i) / flat, p.getZ(i));
+    round.push(pos.length / 3, p.getX(i) / n, p.getY(i) / flat / n, p.getZ(i) / n);
+    index.push(pos.length / 3);
+    pos.push(x + p.getX(i) * r, y + p.getY(i) * r * flat, z + p.getZ(i) * r);
+    col.push(RIME.r, RIME.g, RIME.b);
+  }
+  ball.dispose();
+}
+
+function brushGeometry(pos: number[], col: number[], index: number[], round: number[]): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const normal = geo.getAttribute('normal');
+  for (let i = 0; i < round.length; i += 4) normal.setXYZ(round[i] ?? 0, round[i + 1] ?? 0, round[i + 2] ?? 0, round[i + 3] ?? 0);
+  return geo;
+}
+
+/** A leafless bush 1 m tall and about as wide: stems fanning up out of a snow hump, each forking, snow caught in the forks. */
+function bush(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const index: number[] = [];
+  const round: number[] = [];
+  const tip = TWIG.clone().lerp(RIME, 0.3);
+  const STEMS = 17;
+  for (let i = 0; i < STEMS; i++) {
+    const f = frac(Math.sin((i + 1) * 12.9898) * 43758.5453);
+    const g = i / (STEMS - 1); // 0 the middle stems, tall and upright; 1 the outer, short and leaning
+    const az = i * 2.39996 + f; // the golden angle: no two stems the same way
+    const out = 0.1 + 0.4 * g;
+    const top = 1 - 0.4 * g;
+    const at = (u: number): number[] => [Math.cos(az) * (0.03 + out * u ** 1.6), top * u, Math.sin(az) * (0.03 + out * u ** 1.6), 0.024 * (1 - 0.75 * u)];
+    sweepStem(pos, col, index, [at(0), at(0.33), at(0.66), at(1)], 3, f * 6, TWIG, tip);
+    for (const [u, sideways] of [[0.42 + 0.1 * f, 1.1], [0.68, -1.3]] as const) {
+      if (sideways < 0 && i % 3 === 0) continue;
+      const [x = 0, y = 0, z = 0, r = 0] = at(u);
+      const a = az + sideways;
+      const len = 0.2 * (1.2 - u);
+      sweepStem(pos, col, index, [[x, y, z, r * 0.7], [x + Math.cos(a) * len * 0.6, y + 0.14 * top, z + Math.sin(a) * len * 0.6, r * 0.5], [x + Math.cos(a) * len, y + 0.3 * top * (1.15 - u), z + Math.sin(a) * len, r * 0.25]], 3, f * 4, TWIG, tip);
+      if (sideways > 0 && i % 2 === 0) snowLump(pos, col, index, round, x, y + 0.015, z, 0.04 + 0.025 * f, 0.55, 0);
+    }
+  }
+  snowLump(pos, col, index, round, 0, 0.02, 0, 0.3, 0.3, 1);
+  return brushGeometry(pos, col, index, round);
+}
+
+/** A tuft of dry grass 1 m tall: blades fanning out of one foot, the outer ones bowed over. */
+function grass(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const index: number[] = [];
+  const foot = STRAW.clone().multiplyScalar(0.7);
+  const tip = STRAW.clone().lerp(RIME, 0.25);
+  const BLADES = 26;
+  for (let i = 0; i < BLADES; i++) {
+    const f = frac(Math.sin((i + 1) * 12.9898) * 43758.5453);
+    const g = i / (BLADES - 1);
+    const az = i * 2.39996 + f;
+    const out = 0.12 + 0.6 * g;
+    const top = 1 - 0.55 * g;
+    const at = (u: number): number[] => [Math.cos(az) * out * u * u, top * u * (1 - 0.2 * g * u), Math.sin(az) * out * u * u, 0.04 * (1 - u) + 0.005];
+    sweepStem(pos, col, index, [at(0), at(0.4), at(0.75), at(1)], 2, az + Math.PI / 2, foot, tip);
+  }
+  return brushGeometry(pos, col, index, []);
+}
+
+export type BrushMeshes = {
+  group: THREE.Group;
+  /** Lays over what the board is in, and lets the rest swing back. `course`: the way it goes (rad, π toward −Z). */
+  update(board: { x: number; y: number; z: number }, course: number, dt: number): void;
+  dispose(): void;
+};
+
+/** The terrain's bushes and grass as drawn: where the terrain has them, giving way under the board. */
+export function createBrush(b: Brush): BrushMeshes {
+  const geos = [bush(), grass()];
+  const material = pooled(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const lists: number[][] = [[], []];
+  for (let k = 0; k < b.count; k++) lists[(b.h[k] ?? 0) < BRUSH.grassBelow ? 1 : 0]?.push(k);
+  const group = new THREE.Group();
+  const meshes = lists.map((list, kind) => new THREE.InstancedMesh(geos[kind], material, list.length));
+  const meshOf: THREE.InstancedMesh[] = [];
+  const slot = new Int32Array(b.count);
+  lists.forEach((list, kind) => list.forEach((k, i) => {
+    const mesh = meshes[kind];
+    if (mesh) meshOf[k] = mesh;
+    slot[k] = i;
+  }));
+  // How far over each is (rad, as x and z of the way its top goes), and how fast that changes.
+  const lean = new Float32Array(b.count * 2);
+  const rate = new Float32Array(b.count * 2);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const over = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const axis = new THREE.Vector3();
+  const tint = new THREE.Color();
+  const up = new THREE.Vector3(0, 1, 0);
+  const place = (k: number): void => {
+    const h = b.h[k] ?? 0;
+    // A fixed turn and spread per bush (not random: the same every load).
+    const f = frac(Math.sin((k + 1) * 12.9898) * 43758.5453);
+    const lx = lean[2 * k] ?? 0;
+    const lz = lean[2 * k + 1] ?? 0;
+    const angle = Math.hypot(lx, lz);
+    q.setFromAxisAngle(up, f * Math.PI * 2);
+    if (angle > 1e-4) q.premultiply(over.setFromAxisAngle(axis.set(lz / angle, 0, -lx / angle), angle));
+    const bulk = 0.8 + 0.3 * f;
+    s.set(h * bulk, h, h * bulk);
+    p.set(b.x[k] ?? 0, (b.base[k] ?? 0) - BRUSH.sink, b.z[k] ?? 0);
+    meshOf[k]?.setMatrixAt(slot[k] ?? 0, m.compose(p, q, s));
+  };
+  for (let k = 0; k < b.count; k++) {
+    place(k);
+    const f = frac(Math.sin((k + 1) * 78.233) * 43758.5453);
+    meshOf[k]?.setColorAt(slot[k] ?? 0, tint.setRGB(0.85 + 0.3 * f, 0.85 + 0.3 * f, 0.85 + 0.3 * f));
+  }
+  for (const mesh of meshes) {
+    mesh.computeBoundingSphere();
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    if (mesh.count > 0) group.add(mesh);
+  }
+  return {
+    group,
+    update(board, course, dt) {
+      const step = Math.min(dt, 0.05);
+      const cx = Math.sin(course);
+      const cz = Math.cos(course);
+      for (let k = 0; k < b.count; k++) {
+        const h = b.h[k] ?? 0;
+        const dx = (b.x[k] ?? 0) - board.x;
+        const dz = (b.z[k] ?? 0) - board.z;
+        const reach = (BRUSH.reach[0] ?? 0) + (BRUSH.reach[1] ?? 0) * h;
+        const d = Math.hypot(dx, dz);
+        let tx = 0;
+        let tz = 0;
+        // Under the board: over the way the board goes, and aside from it.
+        if (d < reach && board.y - (b.base[k] ?? 0) < h + BRUSH.over) {
+          const wx = cx * reach + dx;
+          const wz = cz * reach + dz;
+          const w = Math.hypot(wx, wz) || 1;
+          const push = (1 - d / reach) * BRUSH.lean;
+          tx = (wx / w) * push;
+          tz = (wz / w) * push;
+        } else if ((lean[2 * k] ?? 0) === 0 && (lean[2 * k + 1] ?? 0) === 0) continue;
+        for (let c = 0; c < 2; c++) {
+          const i = 2 * k + c;
+          const v = (rate[i] ?? 0) + (BRUSH.stiff * ((c === 0 ? tx : tz) - (lean[i] ?? 0)) - BRUSH.damp * (rate[i] ?? 0)) * step;
+          rate[i] = v;
+          lean[i] = (lean[i] ?? 0) + v * step;
+        }
+        // At rest again: stop there, so it is skipped until the next board.
+        if (tx === 0 && tz === 0 && Math.hypot(lean[2 * k] ?? 0, lean[2 * k + 1] ?? 0) < 2e-3 && Math.hypot(rate[2 * k] ?? 0, rate[2 * k + 1] ?? 0) < 2e-2) {
+          lean[2 * k] = lean[2 * k + 1] = rate[2 * k] = rate[2 * k + 1] = 0;
+        }
+        place(k);
+        const mesh = meshOf[k];
+        if (mesh) mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+    dispose() {
+      for (const g of geos) g.dispose();
+      material.dispose();
+      for (const mesh of meshes) mesh.dispose();
+    },
+  };
 }
 
 const TRACK = 0x47454a; // ballast and sleepers through the snow

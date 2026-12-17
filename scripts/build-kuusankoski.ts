@@ -268,7 +268,8 @@ const SPOT = {
     // Shrubs, from the aerial and the street-level picture: leafless bushes waist- to
     // chest-high along the kerb between the car park and the halls and down both sides of the
     // kinky stairs. Bands in the kinky stairs' own frame: m down its line from the head, m
-    // right of its middle.
+    // right of its middle. Brush (sim/trees.ts): drawn as bare bushes and ridden through — they
+    // were small spruces, and solid, until the user asked for bushes "which can be ride through".
     shrubs: {
       seed: 1924,
       spacing: 1.4,
@@ -355,7 +356,8 @@ const grown = {
 const treesFile = treeFile(
   'kuusankoski',
   [...grown.woods, ...grown.scrub, ...grown.single, ...grown.shrubs],
-  `wood and scrub outlines planted by scripts/osm-trees.ts (${grown.woods.length} and ${grown.scrub.length} trees: the edges are the map's, the trees are not real ones), ${grown.single.length} trees the map marks one by one, where it marks them, and ${grown.shrubs.length} shrubs set by scripts/build-kuusankoski.ts from pictures; heights are guesses`,
+  `wood and scrub outlines planted by scripts/osm-trees.ts (${grown.woods.length} and ${grown.scrub.length} trees: the edges are the map's, the trees are not real ones), ${grown.single.length} trees the map marks one by one, where it marks them, and ${grown.shrubs.length} bushes set by scripts/build-kuusankoski.ts from pictures, ridden through; heights are guesses`,
+  grown.shrubs.length,
 );
 console.log(`trees: ${grown.woods.length} in the woods, ${grown.scrub.length} in the scrub, ${grown.single.length} the map marks singly, ${grown.shrubs.length} shrubs`);
 

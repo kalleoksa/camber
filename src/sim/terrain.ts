@@ -5,7 +5,7 @@ import { hipProfile, type HipShape } from './hip.ts';
 import { demField } from './dem.ts';
 import { cliffStep, cliffWeight } from './cliff.ts';
 import { buildField, sampleField, type Field, type FieldConfig, type FieldSample } from './heightfield.ts';
-import { placeObstacles, type Obstacles, type PlacedLift } from './obstacles.ts';
+import { placeObstacles, type Brush, type Obstacles, type PlacedLift } from './obstacles.ts';
 import { buildRail, type Rail, type RailConfig } from './rails.ts';
 import { blockFaces, blockRamp, buildPanel, panelRamp, type BlockConfig, type Panel, type PanelConfig } from './walls.ts';
 
@@ -64,6 +64,8 @@ export type Terrain = {
   obstacles?: Obstacles;
   /** The lifts the config names, for drawing (obstacles.ts). */
   lifts?: PlacedLift[];
+  /** Bushes and grass among the config's trees: drawn, ridden through (obstacles.ts). */
+  brush?: Brush;
 };
 
 export type SlopeConfig = {
@@ -365,6 +367,7 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
     ...(field ? { field } : {}),
     ...(standing?.obstacles ? { obstacles: standing.obstacles } : {}),
     ...(standing?.lifts.length ? { lifts: standing.lifts } : {}),
+    ...(standing?.brush ? { brush: standing.brush } : {}),
     sample(x, z, out) {
       const eps = 0.05;
       out.cliff = 0;

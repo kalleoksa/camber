@@ -579,15 +579,22 @@ said of them guesses at a line.
       the rail's line (OpenStreetMap way 162559166) — with it no run-in reaches that rail, so
       whether it was there when this was ridden is a question for Kalle; the bench stand
       along the track and the rails between the fields; night.
-    - *What grows there* (added the same day, on Kalle's "trees, bushes…"), all solid:
+    - *What grows there* (added the same day, on Kalle's "trees, bushes…"), solid but the shrubs:
       - the map's woods and scrub, planted inside their outlines (`scripts/osm-trees.ts`):
         1,443 trees of 14–24 m in eleven wood outlines, 754 of 1.5–4.5 m in four scrub ones.
         The edges are OpenStreetMap's; the trees in them are not real ones;
       - the 103 trees the map marks one by one in the zone, each where it is marked, 7–13 m;
-      - 110 shrubs of 0.75–1.5 m along the car park's kerb before the two halls and down the
+      - 108 shrubs of 0.75–1.5 m along the car park's kerb before the two halls and down the
         east side of the kinky stairs, set from the aerial and Kalle's street-level picture.
-      Every height is a guess. All are drawn as the game's one conifer, though 90 of the 103
-      single trees are broadleaved on the map and the shrubs are leafless bushes in the picture.
+        **Brush, ridden through** (17 Dec 2026, Kalle: "we need to create a grass/bushes which
+        can be ride through. Kuusankoski now has these mini trees which needs to be replaced"):
+        the last `brush` of a tree file (`sim/trees.ts`) are never solid and are drawn as
+        leafless bushes with snow in their forks — or, lower than 0.6 m, as tufts of dry grass
+        (`createBrush`, `render/scenery.ts`). One under the board lays over the way the board
+        goes and swings back. Drawn only: riding through takes no speed. No grass is planted
+        here — the pictures show none.
+      Every height is a guess. The trees are drawn as the game's one conifer, though 90 of the
+      103 single trees are broadleaved on the map; the scrub is still small solid conifers.
     - *What stands there, from the map* (added the same day; `parks/reference/kuusankoski.json`,
       `node scripts/import-osm.ts kuusankoski`), all solid but the grandstand's roof:
       - **Fences**: 1,170 m of the seven the map draws, a top rail over mesh, open at each of
