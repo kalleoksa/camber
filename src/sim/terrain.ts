@@ -452,6 +452,8 @@ const BUCKET_MIN = 8; // features before bucketing pays; fewer (the kit's test s
 const BUCKET_CELL = 16; // m
 const SCAN_STEP = 2; // m between samples when measuring a feature's extent
 const SCAN_MARGIN = 4; // m added round what the scan found
+const SCAN_FINE_STEP = 0.25; // m, the second look when the first found nothing
+const SCAN_FINE_REACH = 12; // m round the origin
 const SCAN_REACH = 160; // m searched round the feature's origin
 
 /**
@@ -483,6 +485,18 @@ function bucketProfiles(all: Profile[], cfg: SlopeConfig): { cellAt(x: number, z
         if (x > x1) x1 = x;
         if (z < z0) z0 = z;
         if (z > z1) z1 = z;
+      }
+    }
+    // A feature thinner than the step can sit between samples: look again, finely, round its origin.
+    if (!Number.isFinite(x0)) {
+      for (let x = ox - SCAN_FINE_REACH; x <= ox + SCAN_FINE_REACH; x += SCAN_FINE_STEP) {
+        for (let z = oz - SCAN_FINE_REACH; z <= oz + SCAN_FINE_REACH; z += SCAN_FINE_STEP) {
+          if (p(x, z) === 0) continue;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (z < z0) z0 = z;
+          if (z > z1) z1 = z;
+        }
       }
     }
     return [x0 - SCAN_MARGIN, x1 + SCAN_MARGIN, z0 - SCAN_MARGIN, z1 + SCAN_MARGIN] as const;
