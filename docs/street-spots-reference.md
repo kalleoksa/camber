@@ -314,7 +314,7 @@ candidate — heights not measured yet.
     stairs' crest by the tunnel deck, 24 m down along the crest to the street's level at
     Topinkuja's roundabout, ~4.5 m wide. On its car-park side a wall for its first 3 m, then a
     bank of shrubs falling 4 m to the car park, a flight up it from the car park by the deck
-    (15 steps) with a handrail on its deck side that meets the top one; the dark handrail along the bank's top from the deck's ledge corner, level with
+    (15 steps) with a handrail on its deck side turning down from the top one, the top rail open across the flight's head; the dark handrail along the bank's top from the deck's ledge corner, level with
     the plaza there, rising to 0.9 m over the walkway and on down to the roundabout; it can be
     ridden. On the other side a wall beside the stairs for 12 m, then a lawn. The tunnel deck: the
     plaza carried to the hall's corner, its front facing the car park with the tunnel's dark mouth

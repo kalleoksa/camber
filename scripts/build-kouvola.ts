@@ -562,24 +562,27 @@ function frontDoor(group: number): FeatureSpec[] {
   const mouth = wallFrom(cx - fx * half, cz - fz * half, cx + fx * half, cz + fz * half, r.mouth.height, r.mouth.height, cx + kx * 10, cz + kz * 10, SPOT.portal, 'tunnel', group);
   // The handrail (the user's photos; Street View): from the deck's ledge corner, level with the
   // plaza, up to 0.9 m over the walkway 4 m down, then along the bank's top 0.9 m over it to the
-  // roundabout.
-  const [px, pz] = along(0, 0.1);
-  const [qx, qz] = along(4, 0.1);
-  const [ex2, ez2] = along(L + 0.3, 0.1);
+  // roundabout. Open where the flight comes up: it is the way onto the walkway.
   const top4 = floorAt(4) + 0.9;
-  const rail: FeatureSpec = { kind: 'rail', cfg: { points: [[px, H + 0.05, pz], [qx, top4, qz], [ex2, 0.9, ez2]], ground: true, look: { size: 0.05, color: r.rail, posts: 2.5 } }, meta: { type: 'handrail', group } };
-  // The flight's handrail (Street View), on its side toward the deck: from the walkway's handrail
-  // down the bank, 0.9 m over the steps, to the car park.
-  const sd = st.at - st.width / 2 + 0.05;
-  const [sx0, sz0] = along(sd, 0.35);
+  const railY = (d: number): number => (d <= 4 ? H + 0.05 + ((top4 - H - 0.05) * d) / 4 : floorAt(d) + 0.9);
+  const railAt = (d: number, k: number): [number, number, number] => {
+    const [x, z] = along(d, k);
+    return [x, railY(d), z];
+  };
+  const look = { size: 0.05, color: r.rail, posts: 2.5 };
+  const sd = st.at - st.width / 2 + 0.05; // the flight's deck-side edge
+  const railTop: FeatureSpec = { kind: 'rail', cfg: { points: [railAt(0, 0.1), railAt(sd, 0.1)], ground: true, look }, meta: { type: 'handrail', group } };
+  const railOn: FeatureSpec = { kind: 'rail', cfg: { points: [railAt(st.at + st.width / 2, 0.1), railAt(L, 0.1), railAt(L + 0.3, 0.1)], ground: true, look }, meta: { type: 'handrail', group } };
+  // The flight's handrail (Street View), on its side toward the deck: turning down from the top
+  // one's end, 0.9 m over the steps, to the car park.
   const [sx1, sz1] = along(sd, r.bank + 0.3);
-  const stairRail: FeatureSpec = { kind: 'rail', cfg: { points: [[sx0, H + 0.05 + ((top4 - H - 0.05) * sd) / 4, sz0], [sx1, 0.9, sz1]], ground: true, look: { size: 0.05, color: r.rail, posts: 2.5 } }, meta: { type: 'handrail', group } };
+  const stairRail: FeatureSpec = { kind: 'rail', cfg: { points: [railAt(sd, 0.1), [sx1, 0.9, sz1]], ground: true, look }, meta: { type: 'handrail', group } };
   // Door A on the hall's corner past the deck, facing out of it, on the ground.
   const d = r.door;
   const [ex, ez] = [Math.SQRT1_2, -Math.SQRT1_2]; // along the corner
   const o = 0.06;
   const door = wallFrom(d.x - (ex * d.width) / 2 - Math.SQRT1_2 * o, d.z - (ez * d.width) / 2 - Math.SQRT1_2 * o, d.x + (ex * d.width) / 2 - Math.SQRT1_2 * o, d.z + (ez * d.width) / 2 - Math.SQRT1_2 * o, d.height, d.height, d.x - 5, d.z - 5, d.color, 'door', group);
-  return [floor, deckSide, stairSide, ...banks, flight, front, mouth, rail, stairRail, door];
+  return [floor, deckSide, stairSide, ...banks, flight, front, mouth, railTop, railOn, stairRail, door];
 }
 
 /**
