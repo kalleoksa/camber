@@ -309,17 +309,17 @@ candidate — heights not measured yet.
     boxes and chamfered corners, white, three raised bands along the roof and four guyed masts on
     the outer two (photos; their place along it a guess). Its entrance building on the south side
     (OSM, 4 m), dark. The white membrane in the 2018 aerial (x 62–100) was temporary: not built.
-  - The sunken ramp and the tunnel to the hall's front door (the user's account; the 2018 aerial,
-    Google's, Yle's photos): from the plaza's edge on the wide stairs' crest, by the hall's
-    south-west corner, 11 m down along the crest toward the car park, ~4.5 m wide, walled both
-    sides. On its deck side a ledge level with the plaza runs from the tunnel deck's corner, the
-    ramp sunk below it; the dark rail starts level with the plaza on it (the user), runs 6.5 m
-    along it, then turns square to it down a flight (16 steps, 1.4 m wide) into the car park as a
-    handrail, toward its cars, 0.9 m over the ground at its foot (the user's photos, marked); it
-    can be ridden. The tunnel deck: the plaza carried to the hall's
-    corner, its front facing the car park with the tunnel's dark mouth (to the front door). Door A
-    on the corner past it, at ground level. The wide stairs shortened to end at the ramp's head
-    (they really run on below it). Sizes: guesses.
+  - The walkway and the tunnel to the hall's front door (the user's account and photos; Google's
+    Street View, April 2025; the 2018 aerial, Yle's photos): from the plaza's edge on the wide
+    stairs' crest by the tunnel deck, 24 m down along the crest to the street's level at
+    Topinkuja's roundabout, ~4.5 m wide. On its car-park side a wall for its first 3 m, then a
+    bank of shrubs falling 4 m to the car park, a flight up it from the car park by the deck
+    (15 steps); the dark handrail along the bank's top from the deck's ledge corner, level with
+    the plaza there, rising to 0.9 m over the walkway and on down to the roundabout; it can be
+    ridden. On the other side a wall beside the stairs for 12 m, then a lawn. The tunnel deck: the
+    plaza carried to the hall's corner, its front facing the car park with the tunnel's dark mouth
+    (to the front door). Door A on the corner past it, at ground level. The wide stairs end at
+    the walkway's head (they really run on below it). Sizes: guesses.
   - The baseball field's stand (2018 aerial; photos: yellow seats, an orange railing on top),
     replacing the first build's school block, which stood where it is: two sections bending round
     the field (x 26–31 along z −135..−123, then x 3–25 along z −121..−101), 10.6 and 12 m deep,
