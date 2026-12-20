@@ -43,7 +43,14 @@ import { loadGround } from './load-ground.ts';
 import { plantTrees, writeTrees } from './osm-trees.ts';
 
 /** A feature on a line: between path points `at` and `at + 1`, `from` m past `at`, facing along that piece. */
-type Spot = { at: number; from: number; size: Size; kind?: Parameters<typeof redesign>[0]['kind']; speed?: [number, number]; inputs?: Record<string, number>; look?: RailConfig['look'] };
+// `table`: not the kit's — a table of these sizes laid on the ground as it is (`Table`).
+type Spot = { at: number; from: number; size: Size; kind?: Parameters<typeof redesign>[0]['kind']; speed?: [number, number]; inputs?: Record<string, number>; look?: RailConfig['look']; table?: Table };
+/**
+ * A table jump given by its sizes: a takeoff `lip` m high at `angle`°, `deck` m of level table at
+ * the lip's height, and a landing falling `landing`° steeper than the ground under it. `width`: m
+ * of takeoff; the table and landing are `wider` m more. `speed`: m/s at the lip it was tried at.
+ */
+type Table = { lip: number; angle: number; deck: number; landing: number; width: number; wider: number; knuckleRadius: number; runoutRadius: number; speed: [number, number] };
 // `join`: after its own, the line rides on over another line's features, from that line's `from`th.
 // `clear`: m the woods are kept off this line, when not the usual (`trees.line`): a way through them.
 type LineDef = { name: string; cruise?: number; brake?: boolean; enter?: number; points: [number, number][]; spots: Spot[]; join?: { line: string; from: number }; clear?: number };
@@ -95,6 +102,16 @@ const OLD = {
 };
 
 const BIG: Spot = { at: 0, from: 78, size: 'L', kind: 'booter', inputs: { height: 3, angle: 30, width: 8, top: 20 } };
+// The second jump (asked for by the user, 20 Dec 2026: "another jump after big air around 2nd
+// light post" — the west edge's second pole, at x −50, z −510). The ground there is a bench, 4–6°
+// from z −512 to −524, with a 9–14° roll below it. Out of the big jump's landing with no speed
+// check a rider is doing 15–16 m/s here, and the kit's kickers are not sized for that on ground
+// this flat: its M (9–13 m/s) is flown clean over, its L (12–15) sends a popped air 6 m up to
+// come down hard. So a table by hand: a low, flat takeoff whose lip stands beside the pole, a
+// table to the bench's edge, the landing down the top of the roll. Its sizes are mine, not from
+// any picture. Tried from 13.4 to 17.8 m/s at the lip, popped and not (`speed` is where every one
+// came down clean): unpopped 15–26 m past the lip, a full pop 25–38 m, onto the roll itself.
+const SECOND: Spot = { at: 1, from: 52, size: 'M', table: { lip: 2, angle: 25, deck: 12, landing: 12, width: 6, wider: 6, knuckleRadius: 10, runoutRadius: 20, speed: [13, 17] } };
 
 const MIELAKKA = {
   ground: { name: 'mielakka', checksum: '202bdbfe1c5b7847' }, // parks/ground/mielakka.json; the import prints the checksum
@@ -235,13 +252,12 @@ const MIELAKKA = {
       points: [
         [-30, -313],
         [-33, -446],
-        [-10, -486],
-        [-10, -615],
+        [-33, -615],
       ],
       spots: [
         BIG,
+        SECOND,
       ],
-      join: { line: 'snowpark, rails', from: 2 },
     },
     {
       // The Street, on the lift's side (x 14).
@@ -409,6 +425,15 @@ function build(l: LineDef): number[] {
     const ux = (q[0] - p[0]) / len;
     const uz = (q[1] - p[1]) / len;
     const place = { x: p[0] + ux * s.from, z: p[1] + uz * s.from, yaw: Math.atan2(ux, -uz) }; // yaw: off −Z toward +X
+    if (s.table) {
+      const T = s.table;
+      const a = T.angle * RAD;
+      const cfg = { ...place, width: T.width, lipHeight: T.lip, lipAngle: a, deckLength: T.deck, sideTaper: 1, deckWidth: T.width + T.wider, deckTaper: 4, landingAngle: T.landing * RAD, knuckleRadius: T.knuckleRadius, runoutRadius: T.runoutRadius };
+      out.push(features.length);
+      // `lip`: m of transition before the lip, as the kit's kicker has it.
+      features.push({ kind: 'kicker', cfg, meta: { type: 'table', speed: T.speed, lip: (T.lip / (1 - Math.cos(a))) * Math.sin(a) } });
+      continue;
+    }
     const speed = s.speed ?? GEN.kicker.sizes[s.size].speed;
     const parts = redesign({ kind: s.kind ?? 'kicker', place, size: s.size, speed: [speed[0] ?? 0, speed[1] ?? 99], inputs: { ...(s.inputs ?? {}) } }, bare, GEN, params);
     if (parts.length === 0) {
