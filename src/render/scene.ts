@@ -210,6 +210,8 @@ export type SceneView = {
   scene: THREE.Scene;
   /** The terrain mesh, chunked; `update` each frame sharpens it round the camera. */
   ground: TerrainMesh;
+  /** The low tier is on (params.quality.low). */
+  low: boolean;
   rider: THREE.Group;
   /** Drivers the rig is currently posed with. Pose mode writes here directly. */
   drivers: RigDrivers;
@@ -390,9 +392,11 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
         // Drift height in m at world xz: ridges stretched across a fixed wind, two sizes.
         // The rock photo at two scales, one turned, so its 2 m tile doesn't repeat across a face;
         // a little greyer than the photo's brown, toward granite.
-        vec4 rockAt(vec2 p) {
-          vec3 a = texture2D(rockMap, p / 4.0).rgb;
-          vec3 b = texture2D(rockMap, mat2(0.8, -0.6, 0.6, 0.8) * p / 11.0 + 0.37).rgb;
+        // dx, dy: p's screen derivatives, taken outside the branch that skips this on plain snow.
+        vec4 rockAt(vec2 p, vec2 dx, vec2 dy) {
+          mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+          vec3 a = textureGrad(rockMap, p / 4.0, dx / 4.0, dy / 4.0).rgb;
+          vec3 b = textureGrad(rockMap, turn * p / 11.0 + 0.37, turn * dx / 11.0, turn * dy / 11.0).rgb;
           vec3 c = mix(a, b, 0.4);
           return vec4(mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35), 1.0);
         }
@@ -410,9 +414,16 @@ function groundMaterial(anisotropy: number): THREE.MeshStandardMaterial {
         vec3 wn = normalize(vWorldN);
         vec3 bw = pow(abs(wn), vec3(4.0));
         bw /= bw.x + bw.y + bw.z;
-        vec4 rockColour = rockAt(vWorldP.zy) * bw.x + rockAt(vWorldP.xz) * bw.y + rockAt(vWorldP.xy) * bw.z;
-        float ledge = smoothstep(cliffSnowFrom, cliffSnowTo, wn.y + (vnoise(vWorldP.xz * 0.35) - 0.5) * 0.15);
-        diffuseColor *= mix(snowColour, rockColour, vGround.x * (1.0 - ledge));
+        // Most of the screen is snow: the six rock lookups only where there is rock.
+        vec3 pdx = dFdx(vWorldP);
+        vec3 pdy = dFdy(vWorldP);
+        vec4 ground = snowColour;
+        if (vGround.x > 0.002) {
+          vec4 rockColour = rockAt(vWorldP.zy, pdx.zy, pdy.zy) * bw.x + rockAt(vWorldP.xz, pdx.xz, pdy.xz) * bw.y + rockAt(vWorldP.xy, pdx.xy, pdy.xy) * bw.z;
+          float ledge = smoothstep(cliffSnowFrom, cliffSnowTo, wn.y + (vnoise(vWorldP.xz * 0.35) - 0.5) * 0.15);
+          ground = mix(snowColour, rockColour, vGround.x * (1.0 - ledge));
+        }
+        diffuseColor *= ground;
         vec2 worldXZ = vMapUv * 4.0; // uv is one tile per 4 m (terrainMesh.ts)
         float untracked = (1.0 - vGround.y) * (1.0 - vGround.x);`,
       )
@@ -1576,6 +1587,21 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let lastFrame = 0;
   let checked = performance.now() + 3000; // shaders compile and terrain builds in the first seconds: not judged
   let fastFor = 0;
+  // The low tier (params.quality.low): on its own the first time frames are slow, before any
+  // resolution goes — it costs the picture less. The shadow filter is compiled into every
+  // material, so the switch recompiles them: one hitch.
+  let low = false;
+  const setLow = (on: boolean): void => {
+    if (on === low) return;
+    low = on;
+    renderer.shadowMap.type = on ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    for (const s of [scene, scenery?.scene]) {
+      s?.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        for (const one of Array.isArray(m) ? m : m ? [m] : []) one.needsUpdate = true;
+      });
+    }
+  };
   const setRatio = (r: number): void => {
     ratio = r;
     renderer.setPixelRatio(r);
@@ -1594,6 +1620,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     sumMs = 0;
     frames = 0;
     const q = params.quality;
+    if (q.low !== 0) setLow(q.low > 0);
     const top = Math.min(devicePixelRatio, q.maxPixelRatio, ceiling);
     if (stepFrom > 0) {
       if (frameMs > stepMs * 0.93) {
@@ -1601,6 +1628,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         setRatio(stepFrom);
       }
       stepFrom = 0;
+    } else if (frameMs > 1000 / q.fps && q.low === 0 && !low) {
+      setLow(true);
     } else if (frameMs > 1000 / q.fps && ratio * 0.85 >= Math.max(q.minPixelRatio, floor)) {
       ceiling = ratio * 0.95;
       stepFrom = ratio;
@@ -1616,6 +1645,9 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   };
 
   return {
+    get low() {
+      return low;
+    },
     get ground() {
       return slope;
     },
@@ -1784,7 +1816,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     updateLight(camera, params) {
-      light.update(camera, params);
+      light.update(camera, params, low);
       treeSnow = params.light.treeSnow;
       if (tykky !== params.light.tykky) {
         tykky = params.light.tykky;
