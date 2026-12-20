@@ -736,6 +736,7 @@ export const params = {
     shadowSize: 160, // m, side of the square of ground the shadow map covers
     shadowAhead: 55, // m ahead of the camera the square is centred
     shadowMap: 2048, // px per side
+    riderShadowBlur: 0.03, // m, half the width of the soft edge of the rider's own shadow (render/riderShadow.ts)
     fogNear: 150, // m where the haze starts
     fogFar: 900, // m where it is total
     // With real mountains round the park (render/scenery.ts) the haze is the air's, not a wall:
@@ -748,6 +749,10 @@ export const params = {
     maxPixelRatio: 2, // × CSS pixels at best; capped at the screen's own
     minPixelRatio: 0.6, // × CSS pixels at worst
     fps: 50, // frames/s under which the resolution steps down
+    // The low tier, tried before any resolution goes: plainer shadows and fine ground only near the rider.
+    low: 0, // 0 when frames are slow, 1 always, -1 never
+    lowShadowMap: 1024, // px per side
+    lowFine: 35, // m from the camera the finest ground reaches (90 otherwise)
   },
   // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
   surface: {

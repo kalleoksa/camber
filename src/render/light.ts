@@ -34,7 +34,7 @@ export type Light = {
   sky: THREE.Mesh;
   fog: THREE.Fog;
   /** Sun, shadow square and sky follow `camera`; params read live. */
-  update(camera: THREE.PerspectiveCamera, params: Params): void;
+  update(camera: THREE.PerspectiveCamera, params: Params, low?: boolean): void;
 };
 
 export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Light {
@@ -108,7 +108,7 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
     fill,
     sky,
     fog,
-    update(camera, params) {
+    update(camera, params, low = false) {
       const p = params.light;
       if (p.golden !== tinted || p.sunny !== sunned) {
         tinted = p.golden;
@@ -129,7 +129,7 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
       toSun.set(Math.sin(p.sunAzimuth) * ce, Math.sin(p.sunElevation), -Math.cos(p.sunAzimuth) * ce);
 
       const size = Math.max(10, p.shadowSize);
-      const px = Math.max(256, Math.round(p.shadowMap));
+      const px = Math.max(256, Math.round(low ? Math.min(p.shadowMap, params.quality.lowShadowMap) : p.shadowMap));
       if (px !== mapSize) {
         mapSize = px;
         sun.shadow.mapSize.set(px, px);

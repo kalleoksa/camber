@@ -15,7 +15,8 @@ import { createContact, groomedAt, type SlopeConfig, type Terrain } from '../sim
 export type TerrainMesh = {
   group: THREE.Group;
   /** Choose each chunk's detail for a camera there, and spend up to `budget` ms building. */
-  update(camera: THREE.Vector3, budget: number): void;
+  /** `fine`: m from the camera the finest level reaches, where less than usual is wanted. */
+  update(camera: THREE.Vector3, budget: number, fine?: number): void;
   /** Triangles currently drawn — a diagnostic. */
   triangles(): number;
   /**
@@ -228,21 +229,21 @@ export function createTerrainMesh(cfg: SlopeConfig, initial: Terrain, material: 
     if (mesh) group.add(mesh);
     c.shown = mesh;
   };
-  const want = (c: Chunk): number => {
+  const want = (c: Chunk, fine: number): number => {
     const d = c.dist;
-    const l = d < (NEAR[0] ?? 90) ? 0 : d < (NEAR[1] ?? 220) ? 1 : d < (NEAR[2] ?? 500) ? 2 : last;
+    const l = d < fine ? 0 : d < (NEAR[1] ?? 220) ? 1 : d < (NEAR[2] ?? 500) ? 2 : last;
     return Math.min(l, c.coarse);
   };
 
   return {
     group,
-    update(camera, budget) {
+    update(camera, budget, reach = NEAR[0] ?? 90) {
       const until = performance.now() + budget;
       // Nearest first, so what's under the rider sharpens before the distance does.
       for (const c of chunks) c.dist = Math.hypot(c.cx - camera.x, c.cz - camera.z);
       chunks.sort((a, b) => a.dist - b.dist);
       for (const c of chunks) {
-        const level = want(c);
+        const level = want(c, reach);
         // Build what's wanted, in slices, within the budget.
         if (!c.levels[level] && performance.now() < until) {
           if (!c.building || c.building.level !== level) c.building = { level, rows: build(c, level) };
