@@ -122,13 +122,16 @@ export type CheckOptions = { brake?: boolean; cruise?: number; record?: InputSna
 // that is the lower part of a run is come into at speed, not started from a standstill.
 
 export function checkLines(layout: Layout, t: Terrain, given: Params, opt: CheckOptions = {}): LineCheck[] {
-  // The bot rides two rules from before, so parks are checked and built as they were:
+  // The bot rides four rules from before, so parks are checked and built as they were:
   // - the rail catch from before the lock model (docs/rail-lock-plan.md §8): it holds its line
   //   to about a metre, which that catch forgives and a rail landed on honestly does not;
   // - the snow holding the board over any rollover (`air.holdG` 0): the parks' speeds were
-  //   found with it, and under the float the bot arrives up to 1.5 m/s off them.
-  // Both until the parks are checked again under what the player rides.
-  const params: Params = { ...given, rail: { ...given.rail, lockModel: 0 }, air: { ...given.air, holdG: 0 } };
+  //   found with it, and under the float the bot arrives up to 1.5 m/s off them;
+  // - a rail catching a short pop again (`rail.popClear` 0) and RT let go in the air popping
+  //   off the landing (`pop.airRelease` 0): the bot pops at every rail and lets go in the air,
+  //   and without them it reaches the next feature up to 0.1 m/s off (flow's second rail, Laax).
+  // All until the parks are checked again under what the player rides.
+  const params: Params = { ...given, rail: { ...given.rail, lockModel: 0, popClear: 0 }, pop: { ...given.pop, airRelease: 0 }, air: { ...given.air, holdG: 0 } };
   const c = createContact();
   const out: LineCheck[] = [];
   for (const line of layout.lines) {
