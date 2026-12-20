@@ -40,6 +40,9 @@ export type Obstacles = {
   items: Int32Array;
 };
 
+/** Bushes and grass (trees.ts `brush`) on the ridden ground: where each stands, how tall. Drawn, never solid. */
+export type Brush = { count: number; x: Float64Array; z: Float64Array; h: Float64Array; base: Float64Array };
+
 /** A lift as drawn: each point on the ground under it, the ridden ground's where it is ridden. */
 export type PlacedLift = {
   name: string;
@@ -57,16 +60,32 @@ export function placeObstacles(
   cfg: FieldConfig,
   groundAt: (x: number, z: number) => number,
   ridden: (x: number, z: number) => boolean,
-): { obstacles: Obstacles | undefined; lifts: PlacedLift[] } {
+): { obstacles: Obstacles | undefined; lifts: PlacedLift[]; brush: Brush | undefined } {
   const items: { shape: number; x: number; z: number; h: number; a: number; b: number; ux: number; uz: number }[] = [];
+  const soft: [number, number, number][] = [];
   if (cfg.trees) {
     const t = treeData(cfg.trees);
-    for (let k = 0; k < t.count; k++) {
+    for (let k = 0; k < t.count - t.brush; k++) {
       const x = t.x[k] ?? 0;
       const z = t.z[k] ?? 0;
       if (ridden(x, z)) items.push({ shape: CONE, x, z, h: t.h[k] ?? 0, a: 0, b: 0, ux: 1, uz: 0 });
     }
+    for (let k = t.count - t.brush; k < t.count; k++) {
+      const x = t.x[k] ?? 0;
+      const z = t.z[k] ?? 0;
+      if (ridden(x, z)) soft.push([x, z, t.h[k] ?? 0]);
+    }
   }
+  const brush: Brush | undefined =
+    soft.length > 0
+      ? {
+          count: soft.length,
+          x: Float64Array.from(soft, (s) => s[0]),
+          z: Float64Array.from(soft, (s) => s[1]),
+          h: Float64Array.from(soft, (s) => s[2]),
+          base: Float64Array.from(soft, (s) => groundAt(s[0], s[1])),
+        }
+      : undefined;
   const trees = items.length;
   const lifts: PlacedLift[] = [];
   if (cfg.lifts) {
@@ -83,15 +102,16 @@ export function placeObstacles(
           items.push({ shape: POST, x: p.x, z: p.z, h: kind.pylonHeight, a: kind.pylonRadius, b: 0, ux: 1, uz: 0 });
           return;
         }
-        // A station lies along its line, toward the next point in.
+        // A station lies along its line, toward the next point in. One point alone (a mast, a
+        // flagpole: no line) lies along +X: a box needs an axis, and (0, 0) is none.
         const q = points[i === 0 ? 1 : i - 1] ?? p;
-        const len = Math.sqrt((q.x - p.x) ** 2 + (q.z - p.z) ** 2) || 1;
+        const len = Math.sqrt((q.x - p.x) ** 2 + (q.z - p.z) ** 2);
         const [sl, sw, sh] = kind.station;
-        items.push({ shape: BOX, x: p.x, z: p.z, h: sh, a: sl / 2, b: sw / 2, ux: (q.x - p.x) / len, uz: (q.z - p.z) / len });
+        items.push({ shape: BOX, x: p.x, z: p.z, h: sh, a: sl / 2, b: sw / 2, ux: len > 0 ? (q.x - p.x) / len : 1, uz: len > 0 ? (q.z - p.z) / len : 0 });
       });
     }
   }
-  if (items.length === 0) return { obstacles: undefined, lifts };
+  if (items.length === 0) return { obstacles: undefined, lifts, brush };
 
   const n = items.length;
   let x0 = Infinity;
@@ -149,6 +169,7 @@ export function placeObstacles(
       items: binned,
     },
     lifts,
+    brush,
   };
 }
 

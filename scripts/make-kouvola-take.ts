@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { TICK_DT } from '../src/core/loop.ts';
 import { buildTake } from '../src/input/recorder.ts';
 import { neutralInput, type InputSnapshot } from '../src/input/snapshot.ts';
-import { toSlopeConfig, type Layout } from '../src/park/layout.ts';
+import { toSlopeConfig, withStart, type Layout } from '../src/park/layout.ts';
 import { params } from '../src/sim/params.ts';
 import { tick } from '../src/sim/rider.ts';
 import { createRiderState, type Spawn } from '../src/sim/state.ts';
@@ -43,13 +43,13 @@ console.log(`wrote ${take.frames.length} ticks -> takes/kouvola.json, ended ${s.
 // to a stop, X held plants the winch there, skate away (A), X hooks on and the rope pulls back
 // to it and lets go by itself, B held makes that the start, Y puts you back there on the rope.
 {
-  const layout = JSON.parse(readFileSync(new URL('../parks/kouvola-winch.json', import.meta.url), 'utf8')) as Layout;
+  const layout = withStart(JSON.parse(readFileSync(new URL('../parks/kouvola.json', import.meta.url), 'utf8')) as Layout, 1); // the tow
   const terrain = toSlopeConfig(layout);
   const t = createSlope(terrain);
   const c = createContact();
   const { x, z, heading } = layout.spawn;
   const w = layout.winch;
-  if (!w) throw new Error('kouvola-winch has no winch');
+  if (!w) throw new Error('kouvola start 1 has no winch');
   const spawn: Spawn = { position: { x, y: t.sample(x, z, c).height + 1.5, z }, heading, winch: { x: w.x, y: t.sample(w.x, w.z, c).height + 1, z: w.z, speed: w.speed ?? 0 } };
   const s = createRiderState(spawn);
   const frames: InputSnapshot[] = [];

@@ -530,6 +530,33 @@ export function designRail(place: Place, d: Draw, cfg: GenConfig, ground?: Terra
     // Up rail (a cannon): climbs `rise` m off the ground and ends in the air.
     points = [at(0, h), at(len, h + (d.inputs.rise ?? 0))];
     type = 'upRail';
+  } else if (shape === 7) {
+    // S: turns `bend`° one way over its first half and back over its second, so it ends
+    // heading as it started, a little to that side.
+    const bend = (d.inputs.bend ?? 0) * RAD;
+    const half = steps / 2;
+    points = [at(0, h)];
+    let along = 0;
+    let side = 0;
+    for (let i = 1; i <= steps; i++) {
+      // Heading at the middle of piece i: up to `bend` at the S's middle, back to 0 at its end.
+      const a = (bend * (i <= half ? i - 0.5 : steps - i + 0.5)) / half;
+      along += (len / steps) * dm.cos(a);
+      side += (len / steps) * dm.sin(a);
+      points.push(at(along, h, side));
+    }
+    type = 'sRail';
+  } else if (shape === 8) {
+    // Down-flat-down: a quarter of it falling `kink` m against the ground, half of it climbing
+    // twice that (flatter than the hill), a quarter falling back to where it started.
+    const k = d.inputs.kink ?? r.kink;
+    points = [at(0, h), at(len * 0.25, h - k), at(len * 0.75, h + k), at(len, h)];
+    type = 'downFlatDown';  } else if (shape === 9) {
+    // Flat-up-flat: a kinked handrail ridden the wrong way — along its low end, up the kink
+    // `rise` m, along its high end and off that into the air.
+    const rise = d.inputs.rise ?? 0;
+    points = [at(0, h), at(len * 0.3, h), at(len * 0.7, h + rise), at(len, h + rise)];
+    type = 'flatUpFlat';
   }
   const rail: RailConfig = box ? { points, width: r.boxWidth } : { points };
   return { kind: 'rail', cfg: rail, meta: { type } };

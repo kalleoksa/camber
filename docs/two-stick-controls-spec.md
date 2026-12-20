@@ -267,6 +267,31 @@ open, tweaked method the slowest.
 - Spinning off: as on snow (§4). Off-balance or pressed reduces the spin the pop can send
   (`rail.offBalanceSpin`), which is real and matches Shredders, but as a scale, not a
   block: you get a smaller spin, not none.
+- Flicked out (`rail.flickOut`): off a rail's end the left stick thrown sideways turns the
+  board out that way, with no R2 and no pop — how most spins out of a rail are done. How far
+  it is thrown sets how fast (`rail.flickSpin` at a full throw): about a half turn in a
+  handrail's drop, a quarter for a small one. Only a throw counts, measured against the
+  lagging `spinRef`, so a thumb resting over there for balance asks nothing; it may come up
+  to ~0.3 s before the end (`rail.flickFull`) or `air.flickWindow` after it, where it has
+  less air left to turn in. With it, a pop off a rail with nothing wound takes stick X as a
+  small spin, not a side flip.
+- The rail's end is a takeoff too (`rail.endTakeoff`): with R2 held as the rail runs out,
+  the wind-up and the stick set the spin exactly as at a pop, with no impulse — the low
+  spin out. Letting go of R2 before the end is the popped one. While R2 is held, stick X
+  winds the upper body and only `rail.windLean` of it still leans, so winding up on a
+  50-50 isn't a lean off the rail.
+- Rotation carries both ways (`rail.spinCarry`, `rail.turnCarry`): the yaw you land on a
+  rail with keeps turning the board until the rail takes it out (`rail.spinDecel`), and
+  whatever the board is still turning at leaves with it. (The right stick's turn is the board
+  under the body, `rail.twistOut`: it leaves as a shifty, not as spin.)
+- A pop is never caught by a rail again while still rising in its takeoff window
+  (`rail.popClear`, for `rail.lockModel` 0 — with the lock model a rising board never
+  touches): a tap mid-rail is a hop that comes back down on it.
+- A spin set off a rail is `rail.spinScale` times as quick as the same wind-up and stick off
+  snow (pop, end or pre-rotation): `air.spinTakeoff` is sized for a kicker's seconds of air,
+  and a rail's drop is a fraction of one. Flips and side flips are not scaled.
+- Nothing knows what a 270 or a pretzel is. Same way or the other way round is only which
+  way the stick was wound; the landing is judged board against travel like any other.
 
 ## 8. Carving posture
 

@@ -771,6 +771,12 @@ export type Rig = {
    */
   shiftPivot: number;
   /**
+   * Which binding that is: +1 the nose-side one, −1 the tail-side one — the foot leading the
+   * travel, so riding switch a skid still swings the trailing end. Between the two the pivot
+   * is that far along the board, which is how it crosses over. Set before `apply`.
+   */
+  shiftFoot: number;
+  /**
    * rad the board is rolled about its own length under the body, + toe edge down: the edge
    * the feet have set, ahead of (or past) the body's lean. Set before `apply`.
    */
@@ -948,6 +954,7 @@ export function createRig(): Rig {
 
   const rig: Rig = {
     shiftPivot: 0,
+    shiftFoot: 1,
     edgeTip: 0,
     root,
     board,
@@ -1018,8 +1025,8 @@ export function createRig(): Rig {
       // spinFrame ∘ shifty ∘ pitch ∘ roll, the order the sim's landing test composes.
       if (d.shifty !== 0) {
         tmpQuat.setFromAxisAngle(yAxis, d.shifty);
-        // About the front binding when the tail is pushed round: hold that binding where it was.
-        if (rig.shiftPivot > 0) pivotAt.set(BOARD.bootSetback, ANKLE_HEIGHT, halfStance).applyQuaternion(board.quaternion).add(board.position);
+        // About the leading binding when the trailing end is pushed round: hold that binding where it was.
+        if (rig.shiftPivot > 0) pivotAt.set(BOARD.bootSetback, ANKLE_HEIGHT, halfStance * rig.shiftFoot).applyQuaternion(board.quaternion).add(board.position);
         board.quaternion.premultiply(tmpQuat);
         board.position.applyQuaternion(tmpQuat);
         if (rig.shiftPivot > 0) board.position.addScaledVector(pivotAt.sub(pivotMoved.copy(pivotAt).applyQuaternion(tmpQuat)), rig.shiftPivot);

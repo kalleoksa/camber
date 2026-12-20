@@ -945,7 +945,8 @@ export function createEditor(host: EditorHost): Editor {
   addEventListener('blur', () => held.clear());
 
   const local = localCopy(key);
-  if (local && local.base !== base) say('the shipped park changed since this local copy was made — "reset to the shipped park" takes the new one');
+  // Such a copy is not ridden or edited (main.ts): this is the shipped park. The next save here replaces it.
+  if (local && local.base !== base) say('the park has changed since this browser\'s copy of it was made: the copy is set aside, and this is the new park');
 
   return {
     camera: view.camera,

@@ -29,6 +29,7 @@ import { ANCHORS } from './poses.ts';
  * blunt (the board already over the rail). A touch too short to slide is a bonk. A rail
  * isn't named until the rider is back on snow, so the air off it names the spin out
  * ("270 out"), and catching another rail on the way makes a transfer ("… to 50-50").
+ * A spin out of 270 or more the other way round from the turn onto the rail is a pretzel.
  */
 /** |press| at the pop past which it is named an ollie or nollie. */
 const POP_NAMED = 0.3;
@@ -102,6 +103,8 @@ export function createTrickReader(): TrickReader {
   let railSwitch = false;
   const entryV = { x: 0, z: 0 }; // velocity on the last tick before the rail, for `crossing`
   let pendingRail = ''; // a rail trick ridden off into the air: named when the air ends
+  let airShifty = 0; // the shifty as last seen in the air: the rail zeroes it on the catch
+  let onTurn = 0; // rad the board turned in the air getting onto the rail (spin + shifty), signed as `spin`
   // Butter: rotation about up while on an end of the board, on the snow.
   let butterSpin = 0;
   let butterOff = 0;
@@ -171,8 +174,9 @@ export function createTrickReader(): TrickReader {
         grab = name;
       }
     }
-    // A mute shoved out all the way is a japan, its own name rather than "tweaked mute".
-    if (grab) parts.push(maxTweak > 0.6 ? (grab === 'mute' ? 'japan' : `tweaked ${grab}`) : grab);
+    // A mute shoved out all the way is a japan, its own name rather than "tweaked mute"; an
+    // indy shoved out is the nosebone.
+    if (grab) parts.push(maxTweak > 0.6 ? (grab === 'mute' ? 'japan' : grab === 'indy' ? 'indy nosebone' : `tweaked ${grab}`) : grab);
     // Off the leading end it's a nollie, named on everything; off the trailing end an ollie,
     // the default, named only when there's nothing else to call it.
     const pop = popLead > POP_NAMED ? 'nollie' : popLead < -POP_NAMED ? 'ollie' : '';
@@ -200,7 +204,11 @@ export function createTrickReader(): TrickReader {
   /** The air off a rail, as a spin out: nearest 90°, since a slide leaves the board across. */
   function spinOut(): string {
     const deg = (Math.abs(spin) * 180) / Math.PI;
-    return deg >= 60 ? `${Math.round(deg / 90) * 90} out` : '';
+    if (deg < 60) return '';
+    const out = Math.round(deg / 90) * 90;
+    // Turned onto the rail one way (a quarter turn or so, at least) and off it the other.
+    const pretzel = out >= 270 && Math.abs(onTurn) > 0.6 && onTurn * spin < 0;
+    return `${pretzel ? 'pretzel ' : ''}${out} out`;
   }
 
   return {
@@ -276,6 +284,7 @@ export function createTrickReader(): TrickReader {
         flip += 2 * sl * lx;
         roll += 2 * sl * lz;
         yaw += 2 * sl * ly;
+        airShifty = state.shifty;
         if (state.grip > 0.8) {
           // Stick model 2 names its grab outright; before it, the nearest pose to the hand.
           const name = state.grabId >= 0 ? (GRAB_LABELS[state.grabId] ?? '') : nearestGrab(state.grabEdge, state.grabT);
@@ -324,6 +333,7 @@ export function createTrickReader(): TrickReader {
           railTime = 0;
           railTally.clear();
           railSwitch = state.switchRide;
+          onTurn = prevMode === 'airborne' ? spin + airShifty : 0;
         }
         railTime += dt;
         const across = Math.abs(Math.sin(state.slide));

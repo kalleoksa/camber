@@ -26,6 +26,14 @@ const SUNNY_FILL = 0x9fb6f2;
 const SUNNY_BOUNCE = 0xeae6dc;
 const SUNNY_ZENITH = 0x3f78d4;
 const SUNNY_HORIZON = 0xf2ddb0;
+// A lit slope at night (`light.night` 1): the "sun" is the floodlights, white and a little cold;
+// the sky black, a shade warmer at the horizon where a town is. Where the floodlights fall is
+// render/lamps.ts: pools round each pole, dark between.
+const NIGHT_SUN = 0xf2f5ff;
+const NIGHT_FILL = 0x262b3c;
+const NIGHT_BOUNCE = 0x1f2028;
+const NIGHT_ZENITH = 0x020308;
+const NIGHT_HORIZON = 0x0f0c0d;
 const TONE_MAPS = [THREE.NoToneMapping, THREE.NeutralToneMapping, THREE.ACESFilmicToneMapping, THREE.AgXToneMapping] as const;
 
 export type Light = {
@@ -67,14 +75,15 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
   const c = new THREE.Color();
   const gold = new THREE.Color();
   const warm = new THREE.Color();
-  /** Every colour of the light, from day (0) to golden hour (`t` 1), then toward a sunny afternoon (`u` 1). */
-  const tint = (t: number, u: number): void => {
-    const mix = (out: THREE.Color, day: number, dusk: number, sunny: number): THREE.Color => out.set(day).lerp(gold.set(dusk), t).lerp(warm.set(sunny), u);
-    mix(sun.color, SUN, GOLD_SUN, SUNNY_SUN);
-    mix(fill.color, SKY_FILL, GOLD_FILL, SUNNY_FILL);
-    mix(fill.groundColor, SNOW_BOUNCE, GOLD_BOUNCE, SUNNY_BOUNCE);
-    mix(zenith, ZENITH, GOLD_ZENITH, SUNNY_ZENITH);
-    mix(horizon, HORIZON, GOLD_HORIZON, SUNNY_HORIZON);
+  const dark = new THREE.Color();
+  /** Every colour of the light, from day (0) to golden hour (`t` 1), then toward a sunny afternoon (`u` 1), then toward night (`n` 1). */
+  const tint = (t: number, u: number, n: number): void => {
+    const mix = (out: THREE.Color, day: number, dusk: number, sunny: number, night: number): THREE.Color => out.set(day).lerp(gold.set(dusk), t).lerp(warm.set(sunny), u).lerp(dark.set(night), n);
+    mix(sun.color, SUN, GOLD_SUN, SUNNY_SUN, NIGHT_SUN);
+    mix(fill.color, SKY_FILL, GOLD_FILL, SUNNY_FILL, NIGHT_FILL);
+    mix(fill.groundColor, SNOW_BOUNCE, GOLD_BOUNCE, SUNNY_BOUNCE, NIGHT_BOUNCE);
+    mix(zenith, ZENITH, GOLD_ZENITH, SUNNY_ZENITH, NIGHT_ZENITH);
+    mix(horizon, HORIZON, GOLD_HORIZON, SUNNY_HORIZON, NIGHT_HORIZON);
     fog.color.copy(horizon);
     (scene.background as THREE.Color).copy(horizon); // in place: the scene keeps this Color
     for (let i = 0; i < corners.count; i++) {
@@ -83,9 +92,10 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
     }
     colours.needsUpdate = true;
   };
-  tint(0, 0);
+  tint(0, 0, 0);
   let tinted = 0;
   let sunned = 0;
+  let nighted = 0;
   const sky = new THREE.Mesh(
     dome,
     new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }),
@@ -110,11 +120,12 @@ export function createLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
     fog,
     update(camera, params, low = false) {
       const p = params.light;
-      if (p.golden !== tinted || p.sunny !== sunned) {
+      if (p.golden !== tinted || p.sunny !== sunned || p.night !== nighted) {
         tinted = p.golden;
         sunned = p.sunny;
+        nighted = p.night;
         const clamp = (v: number): number => Math.min(1, Math.max(0, v));
-        tint(clamp(p.golden), clamp(p.sunny));
+        tint(clamp(p.golden), clamp(p.sunny), clamp(p.night));
       }
       sun.intensity = p.sunIntensity;
       fill.intensity = p.fill;

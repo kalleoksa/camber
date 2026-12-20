@@ -165,7 +165,7 @@ const f = field();
 const baked = buildField(f);
 const ground = { length: FLOW.length, width: FLOW.width, pitch: f.pitch, field: f };
 const spawn = { x: 0, z: FLOW.start, heading: Math.PI };
-const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'flow', ground, spawn, features, lines, links: [] });
+const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'flow', about: { title: 'Flow', line: 'A made-up hill of stepped decks in a valley: a wall lane, a transition lane and a jump lane', group: 'test' }, ground, spawn, features, lines, links: [] });
 const terrainOf = (features: FeatureSpec[]): Terrain => createSlope(toSlopeConfig(layoutOf(features, [])), baked);
 const bare = terrainOf([]);
 const contact = createContact();

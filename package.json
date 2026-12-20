@@ -25,6 +25,7 @@
     "kit-check": "node scripts/kit-check.ts",
     "line-check": "node scripts/line-check.ts",
     "slash": "node scripts/slash-probe.ts",
+    "skid-pivot": "node scripts/skid-pivot-probe.ts",
     "rail-lock": "node scripts/rail-lock-probe.ts",
     "rollover": "node scripts/rollover-probe.ts",
     "obstacle-check": "node scripts/obstacle-check.ts",
@@ -42,6 +43,8 @@
     "hochwang": "node scripts/build-hochwang.ts",
     "montana": "node scripts/build-montana.ts",
     "marushka": "node scripts/build-marushka.ts",
+    "mielakka": "node scripts/build-mielakka.ts",
+    "kuusankoski": "node scripts/build-kuusankoski.ts",
     "bot-take": "node scripts/bot-take.ts",
     "powder": "node scripts/powder-check.ts",
     "kouvola": "node scripts/build-kouvola.ts && node scripts/kouvola-check.ts"

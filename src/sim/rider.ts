@@ -143,6 +143,13 @@ export function tick(
     }
   }
 
+  // The crouch (RT) let go where there is nothing to pop off — in the air, or down after a
+  // bail — just ends. Left latched, the release waited for the snow and popped the rider
+  // straight back off the landing. Still held at touchdown it carries on as a crouch.
+  if (params.pop.airRelease > 0 && state.popLatch && (state.mode === 'airborne' || state.mode === 'bailed') && input.rt <= params.pop.trigger) {
+    state.popLatch = false;
+    state.charge = 0;
+  }
   // The street-spot setup: tow, plant, start, push. Before the step, so the snow step takes
   // what they add to the velocity onto the slope with everything else.
   stepWinch(state, input, params, dt);

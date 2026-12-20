@@ -8,8 +8,8 @@
  * (the same for every tile in the site's tiles; the catalogue is at data.geo.admin.ch/api/stac/v0.9,
  * and each tile's year differs — take the newest).
  *
- * A site off the Swiss grid (montana) takes tiles of the same shape made from its own survey:
- * scripts/hrdem-tiles.py.
+ * A site off the Swiss grid takes tiles of the same shape made from its own survey:
+ * scripts/hrdem-tiles.py (montana), scripts/arcticdem-tiles.py (marushka), scripts/nls-tiles.py (mielakka, kuusankoski).
  *
  * The ground is cut out as a rectangle down the fall line, turned so that line points −Z, softened
  * for snow, and stored relative to its top. A park's FieldConfig names it (`dem`), and the bake
@@ -17,7 +17,7 @@
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { demChecksum, type DemFile } from '../src/sim/dem.ts';
-import { eachPoint, frame, HOCHWANG_FRAME, LAAX_FRAME, MARUSHKA_FRAME, MONTANA_FRAME, tileFile, tileRange } from './swisstopo.ts';
+import { eachPoint, frame, HOCHWANG_FRAME, KUUSANKOSKI_FRAME, LAAX_FRAME, MARUSHKA_FRAME, MIELAKKA_FRAME, MONTANA_FRAME, tileFile, tileRange } from './swisstopo.ts';
 
 // Each ground a rectangle in the game's frame: x across, z down (z0 its top, z1 its bottom).
 type Ground = { name: string; x: [number, number]; z: [number, number]; cell: number; step: number };
@@ -130,6 +130,43 @@ const SITES: Record<string, Site> = {
       { name: 'marushka', x: [-910, 910], z: [60, -2160], cell: 2, step: 0.02 },
       // The valleys and the next ridges at 8 m.
       { name: 'marushka-around', x: [-1700, 1700], z: [900, -3000], cell: 8, step: 0.05 },
+    ],
+  },
+  mielakka: {
+    // Tiles from scripts/nls-tiles.py: the survey's own 2 m cells, nothing resampled.
+    source: 'National Land Survey of Finland, Elevation model 2 m (lidar, N2000), map sheet L4443D, retrieved 12/2026 from CSC\'s mirror (nic.funet.fi, dem2m/2008_latest), CC BY 4.0: Mielakka, Kouvola',
+    grid: 'ETRS-TM35FIN',
+    tiles: tileRange([484, 486], [6746, 6748]),
+    ...MIELAKKA_FRAME,
+    // As the other sites. The survey is of the bare, graded hill in summer; 3 m takes off its
+    // ditches and stones and keeps the runs' banks and rolls, which are 10 m and more across.
+    snow: 3,
+    // The bank behind the restaurant, which the stairs to the kota climb (kodan hänkkä): 3.3 m in
+    // 8 m as surveyed, 22°. Softened 3 m it is 16° over twice that, and a stair rail down it is a
+    // different thing. Inside this outline the softening is 0.8 m.
+    sharp: { snow: 0.8, fade: 5, outline: [[-100, -62], [-76, -62], [-76, -102], [-100, -102]] },
+    grounds: [
+      // The zone's 600 × 700 m plus 60 m round it: the car park and the base, the front side, the
+      // top, the north side and the flat at its foot. 70 m of relief.
+      { name: 'mielakka', x: [-360, 360], z: [60, -760], cell: 2, step: 0.01 },
+      // The woods, the streets and the rail yard round the hill at 4 m.
+      { name: 'mielakka-around', x: [-700, 700], z: [460, -1160], cell: 4, step: 0.02 },
+    ],
+  },
+  kuusankoski: {
+    source: 'National Land Survey of Finland, Elevation model 2 m (lidar, N2000), map sheet L4444A, retrieved 12/2026 from CSC\'s mirror (nic.funet.fi, dem2m/2008_latest), CC BY 4.0: Urheilupuisto, Kuusankoski (Kouvola)',
+    grid: 'ETRS-TM35FIN',
+    tiles: tileRange([478, 479], [6752, 6753]),
+    ...KUUSANKOSKI_FRAME,
+    // A street spot: graded fields, a car park, and banks 3–4 m high and 8 m across between
+    // them, which 3 m of softening would halve. 1 m takes off the survey's grain and no more.
+    snow: 1,
+    grounds: [
+      // The zone's 280 × 560 m plus 60 m round it: the athletics track, the bank and the
+      // pesäpallo field north of it, the halls and their car park. 30 m of relief.
+      { name: 'kuusankoski', x: [-200, 200], z: [60, -620], cell: 2, step: 0.01 },
+      // The woods and streets round the park at 4 m, as far as the two tiles cut reach north.
+      { name: 'kuusankoski-around', x: [-480, 480], z: [380, -780], cell: 4, step: 0.02 },
     ],
   },
 };

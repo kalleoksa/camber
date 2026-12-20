@@ -12,9 +12,10 @@ import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { createLampShadows, lampDirection, pooled, setLamps, setNight, type Lamp } from './lamps.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
 import { createRiderShadow, sharpShadowed, sharpShadowedUnder } from './riderShadow.ts';
-import { createScenery, createTrees, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
+import { createBrush, createScenery, createTrees, type BrushMeshes, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
 import { carveLoad, edgeTilt, type Secondary } from './secondary.ts';
@@ -56,7 +57,8 @@ export type RiderView = {
   scrub: number;
   brake: number;
   skidOffset: number; // rad the speed check has swung the board off its line (sim)
-  shiftPivot: number; // 0 an air shifty about the board's centre, 1 a speed check's tail pushed round the front binding
+  shiftPivot: number; // 0 an air shifty about the board's centre, 1 a speed check's trailing end pushed round the leading binding
+  shiftFoot: number; // which binding that is: +1 the nose-side one, −1 the tail-side one (riding switch)
   speed: number;
   mode: RiderMode;
   landing: LandingRead;
@@ -110,6 +112,7 @@ const view: RiderView = {
   brake: 0,
   skidOffset: 0,
   shiftPivot: 0,
+  shiftFoot: 1,
   speed: 0,
   mode: 'airborne',
   landing: 'none',
@@ -132,6 +135,14 @@ const view: RiderView = {
   railX: 0,
   push: 0,
 };
+
+// A free arm's Out (− outward, toward overhead) for a shoulder `high` up (+) or down (−):
+// up lifts by the full `lift`, down drops by half and stops at hanging (0) — past it the arm
+// would swing across the body. An authored pose already past hanging is left there.
+function tiltArm(out: number, high: number, lift: number): number {
+  if (high >= 0) return out - high * lift;
+  return Math.min(out - high * 0.5 * lift, Math.max(out, 0));
+}
 
 function lerpInto(out: Vec3, a: Vec3, b: Vec3, t: number): void {
   out.x = a.x + (b.x - a.x) * t;
@@ -164,6 +175,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.brake = cur.brake;
   view.skidOffset = prev.skidOffset + (cur.skidOffset - prev.skidOffset) * alpha;
   view.shiftPivot = 0;
+  view.shiftFoot = 1;
   view.speed = length(cur.velocity);
   view.time = (prev.tick + (cur.tick - prev.tick) * alpha) * TICK_DT;
   view.mode = cur.mode;
@@ -697,16 +709,25 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
     const paint = look?.color !== undefined ? new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.55, metalness: 0.3 }) : undefined;
     const coping = look?.coping === true;
     const across = box ? rail.width : size;
-    const thick = coping ? COPING : box ? RAIL.plate : size;
+    // A railing with a width is a flat bar that wide, in its own paint; park furniture with one is a box.
+    const thick = coping ? COPING : box && !look ? RAIL.plate : size;
     for (let i = 1; i < rail.count; i++) {
       a.set(rail.x[i - 1] ?? 0, (rail.y[i - 1] ?? 0) - thick / 2, rail.z[i - 1] ?? 0);
       b.set(rail.x[i] ?? 0, (rail.y[i] ?? 0) - thick / 2, rail.z[i] ?? 0);
       const len = a.distanceTo(b);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), coping ? (paint ?? top) : box ? top : (paint ?? steel));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(across, thick, len), coping ? (paint ?? top) : box && !look ? top : (paint ?? steel));
       bar.position.copy(a).add(b).multiplyScalar(0.5);
       bar.lookAt(b);
       bar.castShadow = true;
       group.add(bar);
+      if (look?.mid) {
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(size * 0.8, size * 0.8, len), paint ?? steel);
+        lower.position.copy(bar.position);
+        lower.position.y -= look.mid;
+        lower.quaternion.copy(bar.quaternion);
+        lower.castShadow = true;
+        group.add(lower);
+      }
       if (look) continue;
       // Under it: a rail's legs, or a box's body, each piece standing on the snow below it.
       const n = Math.max(1, Math.ceil(len / (box ? 1 : RAIL.postEvery)));
@@ -732,7 +753,7 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       const n = Math.max(1, Math.round(rail.length / look.posts));
       for (let k = 0; k <= n; k++) at.push((rail.length * k) / n);
     } else for (let i = 0; i < rail.count; i++) at.push(rail.cum[i] ?? 0);
-    const post = look?.posts ? size * 0.8 : 0.06;
+    const post = look?.posts ? size * 0.8 : Math.max(0.06, size * 0.8);
     const fence: number[] = [];
     const uv: number[] = [];
     for (const s of at) {
@@ -743,10 +764,12 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       mesh.position.set(railPos.x, ground + h / 2, railPos.z);
       mesh.castShadow = true;
       group.add(mesh);
-      fence.push(railPos.x, railPos.y - thick, railPos.z, railPos.x, ground + 0.05, railPos.z);
-      uv.push(s / FENCE_MESH / 4, (railPos.y - thick) / FENCE_MESH / 4, s / FENCE_MESH / 4, (ground + 0.05) / FENCE_MESH / 4);
+      // The infill's foot: on the snow, or an even way under the rail (a handrail's sheet).
+      const foot = look?.sheetDrop !== undefined ? railPos.y - thick - look.sheetDrop : ground + 0.05;
+      fence.push(railPos.x, railPos.y - thick, railPos.z, railPos.x, foot, railPos.z);
+      uv.push(s / FENCE_MESH / 4, (railPos.y - thick) / FENCE_MESH / 4, s / FENCE_MESH / 4, foot / FENCE_MESH / 4);
     }
-    if (look?.fence && at.length > 1) {
+    if ((look?.fence || look?.sheet !== undefined) && at.length > 1) {
       const index: number[] = [];
       for (let k = 1; k < at.length; k++) {
         const t0 = 2 * (k - 1);
@@ -757,7 +780,9 @@ function railMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geometry.setIndex(index);
       geometry.computeVertexNormals();
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: chainLink('#7f9a86'), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6 }));
+      const infill = look.sheet !== undefined ? new THREE.MeshStandardMaterial({ color: look.sheet, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.2 }) : new THREE.MeshStandardMaterial({ map: chainLink('#7f9a86'), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6 });
+      const mesh = new THREE.Mesh(geometry, infill);
+      mesh.castShadow = look.sheet !== undefined;
       group.add(mesh);
     }
   });
@@ -785,22 +810,144 @@ function prism(length: number, bottom: [number, number], top: [number, number], 
   return geometry;
 }
 
-/** Stairs buried in snow (features.ts PropConfig): each nosing a concrete edge a few cm proud of the snow. */
+/** A thin round bar from `a` to `b`. */
+function bar(a: THREE.Vector3, b: THREE.Vector3, radius: number, material: THREE.Material): THREE.Mesh {
+  const length = a.distanceTo(b);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 5, 1), material);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return mesh;
+}
+
+/**
+ * Render-only dressing (features.ts PropConfig): stairs buried in snow, each nosing a concrete
+ * edge a few cm proud of the snow, or each tread a timber plank; a lattice floodlight tower; a
+ * guyed mast; a spruce; a kota; a shed roof.
+ */
 function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
   const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.95 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xa9aeb2, roughness: 0.7 });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, emissive: 0x403e36, roughness: 0.4 });
+  const needles = new THREE.MeshStandardMaterial({ color: 0x34573a, roughness: 0.95, flatShading: true });
+  const bark = new THREE.MeshStandardMaterial({ color: 0x4a3828, roughness: 1 });
+  const rust = new THREE.MeshStandardMaterial({ color: 0x6e3b2a, roughness: 0.8 });
+  const PLANK = 0.7; // of a tread's depth a timber step's plank covers
+  const PLANK_THICK = 0.07; // m
+  let timber: THREE.MeshStandardMaterial | undefined;
+  const roofSnow = new THREE.MeshStandardMaterial({ color: 0xf1f4f8, roughness: 0.95 });
   const contact = createContact();
+  const ground = (x: number, z: number): number => terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height;
   for (const prop of cfg.props ?? []) {
     const ax = Math.sin(prop.yaw);
     const az = -Math.cos(prop.yaw);
-    for (let k = 0; k < prop.steps; k++) {
-      const s = ((k + 0.5) * prop.run) / prop.steps;
-      const x = prop.x + ax * s;
-      const z = prop.z + az * s;
-      const nosing = new THREE.Mesh(new THREE.BoxGeometry(prop.width, 0.06, 0.08), concrete);
-      nosing.position.set(x, terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height, z);
-      nosing.rotation.y = -prop.yaw;
-      group.add(nosing);
+    if (prop.kind === 'stairs') {
+      for (let k = 0; k < prop.steps; k++) {
+        const s = ((k + 0.5) * prop.run) / prop.steps;
+        const x = prop.x + ax * s;
+        const z = prop.z + az * s;
+        const plank = prop.wood !== undefined;
+        const deep = (PLANK * prop.run) / prop.steps;
+        const nosing = new THREE.Mesh(plank ? new THREE.BoxGeometry(prop.width, PLANK_THICK, deep) : new THREE.BoxGeometry(prop.width, 0.06, 0.08), plank ? (timber ??= new THREE.MeshStandardMaterial({ color: prop.wood, roughness: 0.9 })) : concrete);
+        const snowAt = (d: number): number => terrain.snow?.(x + ax * d, z + az * d, contact).height ?? terrain.sample(x + ax * d, z + az * d, contact).height;
+        // A plank is a step: level, its top flush with the snow at its uphill edge, so its nose stands proud of the fall.
+        nosing.position.set(x, plank ? Math.max(snowAt(-deep / 2), snowAt(deep / 2)) + 0.02 - PLANK_THICK / 2 : snowAt(0), z);
+        nosing.castShadow = plank;
+        nosing.rotation.y = -prop.yaw;
+        group.add(nosing);
+      }
+    } else if (prop.kind === 'tower') {
+      // Four legs leaning in to 0.5 m square at the top, braced in an X on every face each `bay` m.
+      const y0 = ground(prop.x, prop.z) - 0.3;
+      const h = prop.height;
+      const leg = (k: number, t: number): THREE.Vector3 => {
+        const half = (prop.base + (0.5 - prop.base) * t) / 2;
+        const sx = k === 0 || k === 3 ? -half : half;
+        const sz = k < 2 ? -half : half;
+        return new THREE.Vector3(prop.x + sx, y0 + h * t, prop.z + sz);
+      };
+      for (let k = 0; k < 4; k++) group.add(bar(leg(k, 0), leg(k, 1), 0.06, steel));
+      const bays = Math.round(h / 2.5);
+      for (let i = 0; i < bays; i++) {
+        const [t0, t1] = [i / bays, (i + 1) / bays];
+        for (let k = 0; k < 4; k++) {
+          const n = (k + 1) % 4;
+          group.add(bar(leg(k, t0), leg(n, t1), 0.025, steel), bar(leg(n, t0), leg(k, t1), 0.025, steel), bar(leg(k, t1), leg(n, t1), 0.025, steel));
+        }
+      }
+      // The lamp head: a frame across the axis, its lamps facing along it.
+      const head = new THREE.Group();
+      head.position.set(prop.x, y0 + h + 1, prop.z);
+      head.rotation.y = -prop.yaw;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 0.15), steel);
+      head.add(frame);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 4; c++) {
+          const l = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.25), lamp);
+          l.position.set(-1.2 + c * 0.8, -0.5 + r * 1.0, -0.15);
+          head.add(l);
+        }
+      }
+      group.add(head);
+    } else if (prop.kind === 'mast') {
+      // A pole and four stays down to what it stands on, diagonally out from it.
+      const y0 = prop.on ?? ground(prop.x, prop.z);
+      const top = new THREE.Vector3(prop.x, y0 + prop.height, prop.z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, prop.height, 10), rust);
+      pole.position.set(prop.x, y0 + prop.height / 2, prop.z);
+      group.add(pole);
+      for (let k = 0; k < 4; k++) {
+        const a = prop.yaw + Math.PI / 4 + (k * Math.PI) / 2;
+        const x = prop.x + Math.sin(a) * prop.stay;
+        const z = prop.z - Math.cos(a) * prop.stay;
+        group.add(bar(top, new THREE.Vector3(x, prop.on ?? ground(x, z), z), 0.03, rust));
+      }
+    } else if (prop.kind === 'kota') {
+      const y = terrain.sample(prop.x, prop.z, contact).height - 0.1;
+      const logs = new THREE.MeshStandardMaterial({ color: prop.color, roughness: 0.85 });
+      const part = (geometry: THREE.BufferGeometry, material: THREE.Material, up: number, out = 0): void => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(prop.x + ax * out, y + up, prop.z + az * out);
+        mesh.rotation.y = -prop.yaw;
+        mesh.castShadow = true;
+        group.add(mesh);
+      };
+      // The walls a metre into the ground as well: on a slope the downhill side would hang.
+      part(new THREE.CylinderGeometry(prop.radius, prop.radius, prop.wall + 1, 6), logs, (prop.wall - 1) / 2);
+      // The roof past the walls, as eaves; its cap where the smoke leaves; the porch at the door.
+      part(new THREE.ConeGeometry(prop.radius * 1.28, prop.roof, 6), roofSnow, prop.wall - 0.1 + prop.roof / 2);
+      part(new THREE.CylinderGeometry(prop.radius * 0.16, prop.radius * 0.2, 0.45, 6), logs, prop.wall + prop.roof * 0.86);
+      part(new THREE.ConeGeometry(prop.radius * 0.3, 0.4, 6), roofSnow, prop.wall + prop.roof * 0.86 + 0.42);
+      part(new THREE.BoxGeometry(1.5, prop.wall * 0.95, 1.1), logs, (prop.wall * 0.95) / 2, prop.radius * 0.9);
+      part(new THREE.BoxGeometry(1.9, 0.2, 1.5), roofSnow, prop.wall * 0.95 + 0.1, prop.radius * 0.9);
+    } else if (prop.kind === 'shedRoof') {
+      const y = terrain.sample(prop.x, prop.z, contact).height;
+      const long = prop.length + 2 * prop.overhang;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(prop.width + 2 * prop.overhang, 0.35, Math.hypot(long, prop.rise)), roofSnow);
+      // Turned to its axis, then tipped about the line across it: low at the axis's far end.
+      slab.rotation.order = 'YXZ';
+      slab.rotation.y = -prop.yaw;
+      slab.rotation.x = -Math.atan2(prop.rise, long);
+      slab.position.set(prop.x, y + prop.base + prop.rise / 2 + 0.17, prop.z);
+      slab.castShadow = true;
+      group.add(slab);
+    } else {
+      // A spruce: a trunk and tiers of cones, each narrower, the lowest a third of the way up.
+      const y0 = ground(prop.x, prop.z);
+      const h = prop.height;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.3, h * 0.4, 6), bark);
+      trunk.position.set(prop.x, y0 + h * 0.2, prop.z);
+      group.add(trunk);
+      const tiers = 6;
+      for (let i = 0; i < tiers; i++) {
+        const t = i / tiers;
+        const r = h * 0.2 * (1 - t * 0.85);
+        const ch = h * 0.32;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, ch, 9), needles);
+        cone.position.set(prop.x, y0 + h * 0.08 + t * (h - ch) * 0.98 + ch / 2, prop.z);
+        cone.rotation.y = prop.yaw + i;
+        group.add(cone);
+      }
     }
   }
   return group;
@@ -964,7 +1111,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
   // texture smears to flat white a few metres out and the ground stops showing speed.
-  const snow = sharpShadowed(groundMaterial(renderer.capabilities.getMaxAnisotropy()));
+  const snow = sharpShadowed(pooled(groundMaterial(renderer.capabilities.getMaxAnisotropy())));
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
   let rails = railMeshes(cfg, terrain);
@@ -989,26 +1136,60 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   // What stands on the terrain (sim/obstacles.ts): trees and lifts, rebuilt with it. The lifts'
   // far part goes in the scenery's far pass when there is one.
   let trees: Trees | undefined;
+  let brush: BrushMeshes | undefined; // bushes and grass: ridden through, they give way under the board
   let treeSnow = 0; // params.light.treeSnow as last drawn, for trees rebuilt between frames
+  let tykky = 0; // params.light.tykky as last drawn: a change rebuilds the trees
+  let standing: Terrain | undefined;
   let lifts: LiftMeshes | undefined;
   const placeFar = (): void => {
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
+  // Night's lamps (render/lamps.ts): the park's own light poles, then a rail yard's floodlights
+  // on the ground round it, nearest first. `poles`: x, z and the lit head's y of each of the park's.
+  let poles: number[] = [];
+  const lampShadows = createLampShadows();
+  const riderAt = new THREE.Vector3();
+  const riderLight = new THREE.Vector3();
+  let yardLamps: Lamp[] = [];
+  let reach = -1;
+  const lightLamps = (r: number): void => {
+    reach = r;
+    const own: Lamp[] = [];
+    for (let i = 0; i + 2 < poles.length; i += 3) own.push({ x: poles[i] ?? 0, z: poles[i + 1] ?? 0, y: poles[i + 2], reach: r, warm: 0 });
+    setLamps([...own, ...yardLamps]);
+  };
   const setStanding = (t: Terrain): void => {
-    if (trees) {
-      scene.remove(trees.group);
-      trees.dispose();
+    standing = t;
+    plantTrees(t);
+    if (brush) {
+      scene.remove(brush.group);
+      brush.dispose();
     }
+    brush = t.brush ? createBrush(t.brush) : undefined;
+    if (brush) scene.add(brush.group);
     lifts?.dispose();
-    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow) : undefined;
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
-    if (trees) scene.add(trees.group);
+    poles = (t.lifts ?? []).filter((l) => l.kind.lamp).flatMap((l) => l.points.flatMap((p) => [p.x, p.z, p.y + l.kind.pylonHeight - 0.3]));
+    lampShadows.reset();
+    lightLamps(reach);
     if (lifts) scene.add(lifts.near);
     placeFar();
     showStanding();
   };
+  const plantTrees = (t: Terrain): void => {
+    if (trees) {
+      scene.remove(trees.group);
+      trees.dispose();
+    }
+    trees = t.obstacles && t.obstacles.trees > 0 ? createTrees(t.obstacles, treeSnow, tykky) : undefined;
+    if (trees) {
+      trees.group.visible = !staged;
+      scene.add(trees.group);
+    }
+  };
   const showStanding = (): void => {
     if (trees) trees.group.visible = !staged;
+    if (brush) brush.group.visible = !staged;
     if (lifts) lifts.near.visible = lifts.far.visible = !staged;
   };
   setStanding(terrain);
@@ -1326,6 +1507,21 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     drivers.backShoulderSwing += (secondary.armYaw - secondary.armX) * bg;
     drivers.frontShoulderOut -= (secondary.armOpen + secondary.armZ) * fg;
     drivers.backShoulderOut += (secondary.armZ - secondary.armOpen) * bg;
+    // Shoulder tilt (secondary.ts: leanX/Z, the side that is up). The chest leans toward the
+    // low side and the arm on the high side lifts, the other drops. Which arm is high turns
+    // with the chest's yaw off the board: square, a heel-side tilt lifts neither; opened up for
+    // a backside the front shoulder points heel, so a toe-edge wind-up lifts the front arm.
+    const tiltX = secondary.leanX;
+    const tiltZ = secondary.leanZ;
+    if ((tiltX !== 0 || tiltZ !== 0) && (r.shoulderTilt !== 0 || r.leadArm !== 0)) {
+      drivers.spineBend += tiltX * r.shoulderTilt;
+      drivers.spineSide -= tiltZ * r.shoulderTilt;
+      // Front shoulder at the chest's +Z, yawed about board up: (sin, ·, cos) in (heel, ·, nose).
+      const chestYaw = drivers.hipYaw + drivers.spineTwist;
+      const high = Math.sin(chestYaw) * tiltX + Math.cos(chestYaw) * tiltZ;
+      drivers.frontShoulderOut = tiltArm(drivers.frontShoulderOut, high * fg, r.leadArm);
+      drivers.backShoulderOut = tiltArm(drivers.backShoulderOut, -high * bg, r.leadArm);
+    }
     // Tucked (two sticks), the arms come in: forward and bent, close to the knees.
     const tucked = Math.max(0, view.posture);
     drivers.frontShoulderSwing += tucked * r.tuckArmSwing * fg;
@@ -1478,6 +1674,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       const frameDt = Math.min(dt, MAX_FRAME_DT);
       // The suck-up draws the board up off the body's path (air.suckUp); the hips came down by as much.
       rig.root.position.set(view.position.x + secondary.drawX, view.position.y + secondary.drawY, view.position.z + secondary.drawZ);
+      brush?.update(view.position, view.course, frameDt);
       // Tumble winds down with the slide rather than spinning at a fixed rate forever.
       // A crash that stops dead (a tree) still goes down: the tumble turns at least `fallRate`
       // until the rider is over by `fallAngle`, however slow the slide.
@@ -1527,7 +1724,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
         rig.root.quaternion.multiply(roll);
         rig.root.position.addScaledVector(edgeUp, Math.sin(Math.abs(tilt.board)) * BOARD_WAIST_HALF * r.edgeLift);
         rig.edgeTip = edgeRel;
-      } else if (view.mode === 'airborne' && (leanRoll !== 0 || edgeRel !== 0) && view.airTime < params.rig.takeoffLean) {
+      } else if (view.mode === 'airborne' && params.air.edgeTakeoffRoll === 0 && (leanRoll !== 0 || edgeRel !== 0) && view.airTime < params.rig.takeoffLean) {
+        // With air.edgeTakeoffRoll the sim board already leaves banked; drawing this too doubles it.
         const t = view.airTime / params.rig.takeoffLean;
         const left = 1 - t * t * (3 - 2 * t);
         roll.setFromAxisAngle(zAxis, leanRoll * left);
@@ -1600,6 +1798,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       }
 
       rig.shiftPivot = view.shiftPivot;
+      rig.shiftFoot = view.shiftFoot;
       rig.apply(drivers, params);
 
       // Cloth (9c): springs from Secondary, flutter from sim time and speed. Still in pose
@@ -1627,6 +1826,10 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     updateLight(camera, params) {
       light.update(camera, params, low);
       treeSnow = params.light.treeSnow;
+      if (tykky !== params.light.tykky) {
+        tykky = params.light.tykky;
+        if (standing) plantTrees(standing);
+      }
       if (trees && trees.snow !== treeSnow) trees.setSnow(treeSnow);
       trees?.update(camera.position);
       SURFACE.drift.value = params.surface.drift;
@@ -1639,14 +1842,36 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     setScenery(file) {
       scenery?.dispose();
       scenery = file ? createScenery(file, light) : undefined;
+      if (scenery) scene.add(scenery.near); // what was built on the ridden ground round the park
+      // Its floodlights on that ground light it at night: each over four and a half times its height, in sodium.
+      const b = file?.built;
+      yardLamps = [];
+      if (b) {
+        for (let i = 0; i + 4 < b.masts.length; i += 5) {
+          const [x = 0, , z = 0, h = 20, flood = 0] = b.masts.slice(i, i + 5);
+          if (flood === 1 && x > b.near.x[0] && x < b.near.x[1] && z < b.near.z[0] && z > b.near.z[1]) yardLamps.push({ x, z, reach: h * 4.5, warm: 1 });
+        }
+        const mid = b.near.z[1] / 2; // nearest the park first: only so many lamps light the ground (lamps.ts)
+        yardLamps.sort((p, q) => Math.hypot(p.x, p.z - mid) - Math.hypot(q.x, q.z - mid));
+      }
+      lightLamps(reach);
       if (!scenery) scene.add(light.sky); // without scenery the sky is the park's own again
       placeFar();
     },
 
     draw(camera, params) {
       scale(params);
+      setNight(params.light.night, params.light.lampDark);
+      if (params.light.lampReach !== reach) lightLamps(params.light.lampReach);
       sharpShadowedUnder(rig.root, true);
-      riderShadow.update(renderer, scene, rig.root, toSun.subVectors(light.sun.position, light.sun.target.position).normalize(), 1, params.light.riderShadowBlur);
+      // At night the lamps are the light: the rider's shadow falls away from the ones that reach
+      // them, and (off the low tier) the nearest lamps cast everything else's in the sun's place.
+      const lampsCast = params.light.night >= 0.5 && !low;
+      if (light.sun.castShadow === lampsCast) light.sun.castShadow = !lampsCast;
+      rig.root.getWorldPosition(riderAt);
+      toSun.subVectors(light.sun.position, light.sun.target.position).normalize();
+      riderShadow.update(renderer, scene, rig.root, lampDirection(riderLight, riderAt, toSun), 1 - Math.min(1, Math.max(0, params.light.night)), params.light.riderShadowBlur);
+      lampShadows.update(renderer, scene, riderAt, lampsCast, low ? params.quality.lowLamps : 80);
       if (!scenery || staged) {
         renderer.render(scene, camera);
         return;
@@ -1672,6 +1897,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
+      lampShadows.reset();
       setStanding(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);

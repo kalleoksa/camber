@@ -28,8 +28,8 @@ export function stepPanel(state: RiderState, input: InputSnapshot, params: Param
   const w = params.panel;
   const pnl = terrain.panels[state.panelIndex];
   if (!pnl) {
-    leave(state);
     rideOff(state, input, params, 0);
+    leave(state);
     return;
   }
   normalOf(pnl);
@@ -82,8 +82,8 @@ export function stepPanel(state: RiderState, input: InputSnapshot, params: Param
     v.y += dy * impulse;
     v.z += dz * impulse;
     state.charge = 0;
-    leave(state);
     popTakeoff(state, input, params);
+    leave(state);
     p.x += v.x * dt;
     p.y += v.y * dt;
     p.z += v.z * dt;
@@ -134,11 +134,11 @@ export function stepPanel(state: RiderState, input: InputSnapshot, params: Param
     v.x += N.x * away;
     v.y += N.y * away;
     v.z += N.z * away;
-    leave(state);
     // Not popped: the rider rolls off the face onto the snow — the board comes back level, nose
     // still along the travel. Over the top it's an air off the face and keeps its attitude.
     if (!overTop) level(state);
     rideOff(state, input, params, 0);
+    leave(state);
   }
 }
 
@@ -152,6 +152,11 @@ function level(state: RiderState): void {
   setFromBasis(state.spinFrame, heel, N, F);
 }
 
+/**
+ * Off the face. After the takeoff, not before it: leaving the snow tips the board onto its edge
+ * (`air.edgeTakeoffRoll`, grounded.ts), and the takeoff tells a built face from a snow wall by
+ * this index. On a face `edge` is the stick steering the run, not an edge the board is on.
+ */
 function leave(state: RiderState): void {
   state.panelIndex = -1;
 }

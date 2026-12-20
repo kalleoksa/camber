@@ -335,6 +335,61 @@ export function pollConfirm(): boolean {
   return edge;
 }
 
+const nav = { x: 0, y: 0 };
+let navDir = 0; // 0 none, 1 up, 2 down, 3 left, 4 right
+let navNext = 0;
+let navWait = false; // a push held from before the list came up: not a move until it is let go
+const NAV_PUSH = 0.5; // of the stick's throw: past this it is a move
+const NAV_FIRST_MS = 350; // held, before it starts repeating
+const NAV_REPEAT_MS = 120;
+
+/**
+ * Moves in a list (render/parkList.ts) this frame: the left stick or the D-pad, one step per
+ * push and repeating while held. x: −1 left, +1 right; y: −1 up the list, +1 down. Not input —
+ * read apart from `pollGamepad`, so it never reaches a take. The result is module scratch.
+ */
+export function pollNav(): { x: number; y: number } {
+  nav.x = 0;
+  nav.y = 0;
+  const pad = findPad();
+  if (!pad) {
+    navDir = 0;
+    return nav;
+  }
+  const layout = layoutFor(pad);
+  const sx = pad.axes[layout.lx] ?? 0;
+  const sy = pad.axes[layout.ly] ?? 0;
+  const standard = pad.mapping === 'standard';
+  let dir = 0;
+  if (standard && pressed(pad, 12)) dir = 1;
+  else if (standard && pressed(pad, 13)) dir = 2;
+  else if (standard && pressed(pad, 14)) dir = 3;
+  else if (standard && pressed(pad, 15)) dir = 4;
+  else if (Math.abs(sy) >= Math.abs(sx) && Math.abs(sy) > NAV_PUSH) dir = sy < 0 ? 1 : 2;
+  else if (Math.abs(sx) > NAV_PUSH) dir = sx < 0 ? 3 : 4;
+  const now = performance.now();
+  const fresh = dir !== navDir;
+  navDir = dir;
+  if (dir === 0) navWait = false;
+  if (dir === 0 || navWait || (!fresh && now < navNext)) return nav;
+  navNext = now + (fresh ? NAV_FIRST_MS : NAV_REPEAT_MS);
+  if (dir === 1) nav.y = -1;
+  else if (dir === 2) nav.y = 1;
+  else if (dir === 3) nav.x = -1;
+  else nav.x = 1;
+  return nav;
+}
+
+/** The list has just come up: a stick already held over (a carve, say) moves nothing until it is centred. */
+export function holdNav(): void {
+  navWait = true;
+}
+
+/** A pad is connected and visible to the page (browsers show one only after a button press). */
+export function padConnected(): boolean {
+  return findPad() !== null;
+}
+
 /** Chrome's dual-rumble actuator; absent on Safari and Firefox, where rumble is skipped. */
 type Rumble = { playEffect(type: 'dual-rumble', p: { duration: number; strongMagnitude: number; weakMagnitude: number }): Promise<unknown> };
 

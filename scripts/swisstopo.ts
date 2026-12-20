@@ -39,6 +39,28 @@ export const MONTANA_FRAME = { top: [424152, 5644395] as [number, number], beari
  */
 export const MARUSHKA_FRAME = { top: [556080, 6855450] as [number, number], bearing: 60 };
 
+/**
+ * Mielakka, Kouvola's ski hill, on ETRS-TM35FIN (EPSG:3067): one wooded top with two faces — the
+ * front side falling south-west to the base, and the north side (Pohjoisrinne, the Street, the
+ * Snowpark) falling due north toward the rail yard (docs/mielakka-reference.md). The bearing is
+ * the north side's fall line (its three runs bear 0–2° on OpenStreetMap), since that is where the
+ * park is built. The origin is 300 m due south of the top (OpenStreetMap's, E 485797 N 6747641),
+ * at the car park's latitude, so one zone holds both faces: the front side climbs from z −60 to
+ * the top at z −300, and the north side falls from there to its foot at z −625. With the top's
+ * easting kept, a game x is metres east of the top.
+ */
+export const MIELAKKA_FRAME = { top: [485797, 6747341] as [number, number], bearing: 0 };
+
+/**
+ * Kuusankoski's Urheilupuisto (the sports park, 9 km north-west of Mielakka), on ETRS-TM35FIN: a
+ * street spot on its real ground (docs/street-spots-reference.md, "Kuusankoski — urheilukenttä").
+ * North is −Z, so a game x is metres east of E 478760 and a game z is metres south of N 6753200,
+ * less: z −200 is N 6753400. The origin is south of the athletics track; the zone runs north over
+ * the track, the bank between the fields and the pesäpallo field to the swimming hall, the
+ * urheilutalo and their car park.
+ */
+export const KUUSANKOSKI_FRAME = { top: [478760, 6753200] as [number, number], bearing: 0 };
+
 /** Every km tile from `e[0]`–`e[1]` × `n[0]`–`n[1]`, named like '2735-1188'. */
 export function tileRange(e: [number, number], n: [number, number]): string[] {
   const out: string[] = [];
@@ -90,4 +112,28 @@ export function frame(f: { top: [number, number]; bearing: number }) {
       return [dn * de - dx * nn, -(dx * de + dn * nn)];
     },
   };
+}
+
+/**
+ * WGS84 → ETRS-TM35FIN (EPSG:3067): transverse Mercator on GRS80, central meridian 27° E, scale
+ * 0.9996, false easting 500 km (Krüger's series to n³: millimetres at this width).
+ */
+export function tm35fin(lat: number, lon: number): [number, number] {
+  const f = 1 / 298.257222101;
+  const n = f / (2 - f);
+  const A = (6378137 / (1 + n)) * (1 + (n * n) / 4 + n ** 4 / 64);
+  const alpha = [n / 2 - (2 * n * n) / 3 + (5 * n ** 3) / 16, (13 * n * n) / 48 - (3 * n ** 3) / 5, (61 * n ** 3) / 240];
+  const phi = (lat * Math.PI) / 180;
+  const dl = ((lon - 27) * Math.PI) / 180;
+  const c = (2 * Math.sqrt(n)) / (1 + n);
+  const t = Math.sinh(Math.atanh(Math.sin(phi)) - c * Math.atanh(c * Math.sin(phi)));
+  const xi = Math.atan2(t, Math.cos(dl));
+  const eta = Math.atanh(Math.sin(dl) / Math.sqrt(1 + t * t));
+  let e = eta;
+  let nn = xi;
+  alpha.forEach((a, j) => {
+    e += a * Math.cos(2 * (j + 1) * xi) * Math.sinh(2 * (j + 1) * eta);
+    nn += a * Math.sin(2 * (j + 1) * xi) * Math.cosh(2 * (j + 1) * eta);
+  });
+  return [500000 + 0.9996 * A * e, 0.9996 * A * nn];
 }

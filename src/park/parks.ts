@@ -10,13 +10,22 @@ import { SOCHI } from './sochi.ts';
 const DOWN = Math.PI; // nose down the fall line (-Z)
 
 /** The old home park, the fallback: starts lined up in the jump line, straight at the first kicker. */
-export const HOME: Layout = layoutFromSlope('home', PARK, { x: PARK.kickers?.[0]?.x ?? 0, z: 0, heading: DOWN });
+export const HOME: Layout = {
+  ...layoutFromSlope('home', PARK, { x: PARK.kickers?.[0]?.x ?? 0, z: 0, heading: DOWN }),
+  about: { title: 'Home', line: 'The old home park: gap jumps three lanes wide, a short halfpipe and a rail lane', group: 'test' },
+};
 
 /** The hand-built parks as layouts, by the name ?park= takes. */
 export const PARKS: Record<string, Layout> = {
   home: HOME,
-  slopestyle: layoutFromSlope('slopestyle', SLOPESTYLE, { x: 0, z: 0, heading: DOWN }),
-  sochi: layoutFromSlope('sochi', SOCHI, { x: 0, z: 0, heading: DOWN }),
+  slopestyle: {
+    ...layoutFromSlope('slopestyle', SLOPESTYLE, { x: 0, z: 0, heading: DOWN }),
+    about: { title: 'Slopestyle', line: 'The first park: one small slopestyle line, hand placed', group: 'test' },
+  },
+  sochi: {
+    ...layoutFromSlope('sochi', SOCHI, { x: 0, z: 0, heading: DOWN }),
+    about: { title: 'Sochi 2014', line: 'The Olympic slopestyle course from the FIS plans: three jib sections, three twin kickers', group: 'park' },
+  },
 };
 
 // Real ground (parks/ground/, scripts/import-dem.ts) its trees (parks/trees/) and lifts (parks/lifts/) first: a layout or a take on it bakes from these.

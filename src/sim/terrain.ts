@@ -5,7 +5,7 @@ import { hipProfile, type HipShape } from './hip.ts';
 import { demField } from './dem.ts';
 import { cliffStep, cliffWeight } from './cliff.ts';
 import { buildField, sampleField, type Field, type FieldConfig, type FieldSample } from './heightfield.ts';
-import { placeObstacles, type Obstacles, type PlacedLift } from './obstacles.ts';
+import { placeObstacles, type Brush, type Obstacles, type PlacedLift } from './obstacles.ts';
 import { buildRail, type Rail, type RailConfig } from './rails.ts';
 import { blockFaces, blockRamp, buildPanel, panelRamp, type BlockConfig, type Panel, type PanelConfig } from './walls.ts';
 
@@ -64,6 +64,8 @@ export type Terrain = {
   obstacles?: Obstacles;
   /** The lifts the config names, for drawing (obstacles.ts). */
   lifts?: PlacedLift[];
+  /** Bushes and grass among the config's trees: drawn, ridden through (obstacles.ts). */
+  brush?: Brush;
 };
 
 export type SlopeConfig = {
@@ -365,6 +367,7 @@ export function createSlope(cfg: SlopeConfig, baked?: Field): Terrain {
     ...(field ? { field } : {}),
     ...(standing?.obstacles ? { obstacles: standing.obstacles } : {}),
     ...(standing?.lifts.length ? { lifts: standing.lifts } : {}),
+    ...(standing?.brush ? { brush: standing.brush } : {}),
     sample(x, z, out) {
       const eps = 0.05;
       out.cliff = 0;
@@ -452,6 +455,8 @@ const BUCKET_MIN = 8; // features before bucketing pays; fewer (the kit's test s
 const BUCKET_CELL = 16; // m
 const SCAN_STEP = 2; // m between samples when measuring a feature's extent
 const SCAN_MARGIN = 4; // m added round what the scan found
+const SCAN_FINE_STEP = 0.25; // m, the second look when the first found nothing
+const SCAN_FINE_REACH = 12; // m round the origin
 const SCAN_REACH = 160; // m searched round the feature's origin
 
 /**
@@ -483,6 +488,18 @@ function bucketProfiles(all: Profile[], cfg: SlopeConfig): { cellAt(x: number, z
         if (x > x1) x1 = x;
         if (z < z0) z0 = z;
         if (z > z1) z1 = z;
+      }
+    }
+    // A feature thinner than the step can sit between samples: look again, finely, round its origin.
+    if (!Number.isFinite(x0)) {
+      for (let x = ox - SCAN_FINE_REACH; x <= ox + SCAN_FINE_REACH; x += SCAN_FINE_STEP) {
+        for (let z = oz - SCAN_FINE_REACH; z <= oz + SCAN_FINE_REACH; z += SCAN_FINE_STEP) {
+          if (p(x, z) === 0) continue;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (z < z0) z0 = z;
+          if (z > z1) z1 = z;
+        }
       }
     }
     return [x0 - SCAN_MARGIN, x1 + SCAN_MARGIN, z0 - SCAN_MARGIN, z1 + SCAN_MARGIN] as const;

@@ -182,10 +182,12 @@ candidate — heights not measured yet.
 (1 m/s) you drop off the side you lean to. On this spot a 50-50 tops out at ~7 m/s from a
 12.5 m/s tow, so it only comes up when the tow is let go early.
 
-#### Built (`parks/kouvola.json`, `parks/kouvola-winch.json`)
+#### Built (`parks/kouvola.json`)
 
-`node scripts/build-kouvola.ts` writes both from the numbers in its `SPOT` block;
-`npm run kouvola` rebuilds and rides them (`scripts/kouvola-check.ts`).
+`node scripts/build-kouvola.ts` writes it from the numbers in its `SPOT` block;
+`npm run kouvola` rebuilds and rides it (`scripts/kouvola-check.ts`). One park, two starts
+(`Layout.starts`): `top` (start 0) and `tow` (start 1, `?park=kouvola&start=1`). Until
+2026-12-13 they were two parks, `kouvola` and `kouvola-winch`, with different features (below).
 
 - **Ground:** flat (pitch 0), 200 × 200 m. Path centre line at z −70; +X north, −Z west.
 - **Embankment:** a new `embankment` shape (`src/sim/features.ts`). Path 4 m wide at 3.2 m, faces
@@ -207,14 +209,22 @@ candidate — heights not measured yet.
   stair nosings, and a railing itself has no sides.
 - **Stairs:** a render-only prop, 19 nosings poking out of the snow on the south face. The snow
   surface is what's ridden.
-- **`kouvola` (drop-in):**
-  - A snow pile (`shelf`, 2 m above the path, 34° face) at the top of each west railing, with a
-    kiosk block behind it.
-  - The start is on the north pile with a 1 m/s hop (new `spawn.speed`). Riding straight down,
-    you catch the rail from the snow at ~4 m/s and come off the bottom at ~7.7 m/s.
-  - The east mouth's railings are left out here: the kiosks stand where they top out.
-- **`kouvola-winch` (tow):**
-  - No piles. The winch is 40 m west on the baseball field and the rope runs through the tunnel.
+- **Start 0, `top`** (was `drop-in`):
+  - **No piles (2026-12-20, Kalle: "Remove these snowpiles").** Each west railing had a snow
+    pile at its top to drop in from (2 m above the path, 34° face), and start 0 stood on the
+    north one. On the path each was a fin half a metre wide with 75° sides that stopped a rider
+    dead, because a shape is measured from the ground and the 3.2 m embankment buried the gentle
+    part of its back and sides. Heaped out into banks for a day, then taken out altogether.
+  - The start is on the path 1 m north of the north west railing's head, facing west, rolling
+    at 2 m/s (`SPOT.top`): hands off, that takes you over the crest and down the bank beside the
+    railing. Speed for the rails is the winch's: plant it, or take the tow.
+  - **One park (2026-12-13):** the drop-in park had a kiosk behind each pile and no east
+    railing; the tow park had the east railing and no piles or kiosks, because the south kiosk
+    stood where the east railing tops out. Folded into one, the kiosks are gone (the doc's spot
+    has one groundskeeper's kiosk; two were a guess), and the piles and the east railing both
+    stayed (the piles until 2026-12-20, above).
+- **Start 1, `tow`:**
+  - The winch is 40 m west on the baseball field and the rope runs through the tunnel.
     The start is 60 m east on the athletics field, on the line of the south railing, the east
     mouth's only metal one (photos): the south wall, its railing, the stairs beside it and their
     wooden handrail angle 12° out, toward the south stand, going down, the cut widening (2008
@@ -238,7 +248,7 @@ candidate — heights not measured yet.
     - Spine transfer on the bank south of the south stand (x −35; both stands fill the bank
       beside the mouth): let go ~10 m before the foot and leave the crest at ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
 - **The field's buildings and stands (2026-12-11):** north and south of the east mouth, the
-  athletics field's office and storage building (24 × 6 m, 5.5 m) on the ground, its back wall
+  athletics field's office and storage building (19.9 × 5.6 m, 6 m) on the ground, its back wall
   on the footpath's edge; the bank stays beside it and is buried inside it. Blocks gained
   `ground`: a building's walls stand on the ground, not on the snow just outside them, which
   beside a bank is the bank's face. In front of each, the field's stand: concrete rows with a
@@ -253,18 +263,83 @@ candidate — heights not measured yet.
   keeps its own slope, taken against the roof.
   - Photos (2026-12-11): the north building's south-west corner is on the path at the east
     mouth's north wall; the stand runs north along the track's
-    straight from there. The real stand goes on north past the building in a second
-    section with an aisle between; not built.
+    straight from there. Stands B and C carry on north of it (below).
   - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
     against the path's east edge, from ~4 to ~25 m north of the tunnel's centre line, with
     ~8 terrace rows (~7.2 m) in front facing the track; south of the mouth (2004 and 2008, gone
     by 2018), a white-roofed building ~21 × 8–9 m following the track's curve, ~2–23 m south of
     the centre line and ~10–32 m east of the path.
-  - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
-    (from x 3.3, the wing wall's back, to 27.3). The south one copies it, its north end ~2 m
-    past the foot of the east mouth's stairs and their wooden handrail (x −32.7 to −8.7; photos), rather than following the white-roofed
-    building's curve.
-- **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
+  - Measured, OpenStreetMap and the 2018 city aerial (2026-12-13): OSM has the north building
+    (`building=service`, `building:levels=2`, no height), 19.9 × 5.6 m, x 3.0–22.9 and its back
+    wall 0.6 m into the path in this frame (within OSM's accuracy; built on the path's edge).
+    The frame: the OSM footpath and tunnel turned ~5° (the path's line, the tunnel's 4.8°, the
+    building's 5.0°), its origin where their centre lines cross. OSM came through Overture Maps'
+    buildings and transportation themes (release 2026-11-18.0, S3), Overpass not answering from
+    here. The aerial, resampled into this frame: the stand's rows from the office's front to
+    z ≈ −55.3 (7.3 m), on past the office's north end to x ≈ 27.3, in front of an aisle down
+    from the path; beyond, a second section (x ≈ 27–52) whose rows climb the bank from the
+    track to the path, a block with stairs (x ≈ 52–59) and a third section north of it (built
+    since: below). Overture's Microsoft-ML outline of the stand is wrong (over
+    the track). Nothing south of the mouth in OSM or the 2018 aerial: the stairs, grass and the
+    track's curve.
+  - Not measured: every height. The building's 6 m is a guess for 2 storeys, its back half
+    buried by the bank (2.8 m over the path); the rows' riser and the front wall too. No Street
+    View: its imagery needs a Maps Platform API key. South of the mouth only the stairs and their
+    wooden handrail are left (photos, 2026-12-13): no south stand.
+- **North along the path (2026-12-13):** OpenStreetMap's barriers, buildings and footways
+  through Overture Maps (base theme `infrastructure`, release 2026-11-18.0), the 2018 aerial,
+  two photos from the south bank.
+  - Stand B (x 27.6–50.75) and C (x 57.7–99): rows from the field's edge (B z −55.2, C −57.6)
+    back to OSM's walls along the path (`barrier=wall`: B z −70, C −70.7 in two runs with a gap),
+    the back row level with the path, a 1 m wall over it with a coping. Seats on each row: B in
+    dark, white, red (aerial) and yellow (photo; where, unknown), C grey. C's north end: OSM's
+    retaining wall at x ~100. A wooden booth on B's top (photo; place a guess).
+  - The second tunnel (OSM's tunnel footway; the user, 2026-12-13): from the field between B and
+    C west under the stands' top, south under the plaza, out at the notch facing the baseball
+    field. East mouth: OSM's retaining walls, a 6.4 m cut at x 54.2 from the portal (z −70.4) 12 m
+    out to the field. West portal: the notch's north end, x 38.5, z −72..−79. Railings on its
+    walls: guesses, as the first tunnel's (no handrails in OSM).
+  - The plaza (photos; OSM's walls and footways): west of the stands, from the notch north to
+    the ice hall's south and east sides, level with the path and the stands' tops; north of x 38 the path is the tunnel
+    under it, not on top. A new terrain shape, `plateau`: a polygon, each edge a face or sheer.
+    Its edge: the tunnel's portal and OSM's retaining wall along the notch (sheer, a wall 0.5 m out
+    to hide the snow mesh's teeth, carrying on down beside the face), then a 6.8 m bank down to the
+    baseball field along OSM's footway on its crest, on to the hall's south-west corner; along
+    the hall's east side to stand C (a guess). The hall's west and north sides at the car park's
+    level, the field's (Yle photo, 2019). The baseball field below it, at the field's level too.
+    Bank 2 stops at stand C's north end (x 102).
+    A plateau face falls outward only: where two edges meet in a notch, neither fills it.
+  - The notch: OSM's retaining wall on the path's west edge, x 24.4–38.5, the bank cut back to it,
+    level ground in front; the big spruce in it, another on the plaza by the stairs (aerial;
+    heights guesses). Stairs (OSM `highway=steps`): down the bank south of the notch, from the
+    plaza down to the baseball field by the spruces, and a wide flight by the hall's corner
+    (photos; its place a guess). The floodlight tower, OSM `tower:type=lighting` at (19.6, −75.1):
+    lattice, 30 m (a guess).
+  - The ice hall (OSM "Kouvolan jäähalli", 11 m): its rounded rectangle as crossed
+    boxes and chamfered corners, white, three raised bands along the roof and four guyed masts on
+    the outer two (photos; their place along it a guess). Its entrance building on the south side
+    (OSM, 4 m), dark. The white membrane in the 2018 aerial (x 62–100) was temporary: not built.
+  - The walkway and the tunnel to the hall's front door (the user's account and photos; Google's
+    Street View, April 2025; the 2018 aerial, Yle's photos): from the plaza's edge on the wide
+    stairs' crest by the tunnel deck, 24 m down along the crest to the street's level at
+    Topinkuja's roundabout, ~4.5 m wide. On its car-park side a wall for its first 3 m, then a
+    bank of shrubs falling 4 m to the car park, a flight up it from the car park by the deck
+    (15 steps) with a handrail on its deck side turning down from the top one, the top rail open across the flight's head; the dark handrail along the bank's top from the deck's ledge corner, level with
+    the plaza there, rising to 0.9 m over the walkway and on down to the roundabout; it can be
+    ridden. On the other side a wall beside the stairs for 12 m, then a lawn. The tunnel deck: the
+    plaza carried to the hall's corner, its front facing the car park with the tunnel's dark mouth
+    (to the front door). Door A on the corner past it, at ground level. The wide stairs end at
+    the walkway's head (they really run on below it). Sizes: guesses.
+  - The baseball field's stand (2018 aerial; photos: yellow seats, an orange railing on top),
+    replacing the first build's school block, which stood where it is: two sections bending round
+    the field (x 26–31 along z −135..−123, then x 3–25 along z −121..−101), 10.6 and 12 m deep,
+    rows up to ~4 m (guesses), a 1 m back wall with an orange coping, the yard behind at the
+    field's level. The school's wallride bank moved to the stand's back wall. Ridden straight on
+    off the first tunnel's north rail, the line meets the stand's end ~20 m past the landing.
+  - The generated ground widened to 760 m so the ice hall stands on the flat, short of the
+    generated side banks.
+- **Context:** the old baseball stand and the school (since replaced by the baseball field's
+  stand, 2026-12-13), solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
   - Copings: a box rail 0.3 m across on every roof's edge (offices, school, baseball stand,
@@ -337,6 +412,341 @@ snowboard movie"; snowboarding banned with fines since 2021 per petitioners
 - **Build:** a park on a hillside with several short stair sets and handrails — a spot with
   options rather than one rail. Layout and sizes need reference footage.
 - **Why:** the one spot that already sits on a slope, so it could chain without drop-ins.
+
+### 7. Pohjola-talo — Kouvola (a roof-deck garage, a raised walkway, stair sets) · *researched, not built*
+
+Kalle (15 Dec 2026): "It has massive parking slot and also multiple street rails" — and, shown
+the aerial, that the parking he means is the multi-storey garage south-west of the tower. No
+picture or account of the rails yet; nothing about riding here was found online. Everything
+below is from maps, the elevation survey and one aerial, so it says where things are and how big
+in plan — not how tall a rail is or which ones are ridden.
+
+**What it is.** A 12-storey office tower on a two-storey podium with a raised walkway round it,
+by the architects Castrén–Jauhiainen–Nuuttila, finished in 1977; Kauppamiehenkatu 4, the town's
+landmark from the train ([Visit Kouvola](https://www.visitkouvola.fi/en/service/pohjolatalo/)).
+The tower's middle is at 60.86747 N, 26.69693 E = ETRS-TM35FIN E 483537, N 6748054. The whole
+block is turned about 40° off north.
+
+**A plan to mark:** `docs/reference/pohjolatalo/plan.html`
+(`http://127.0.0.1:5183/docs/reference/pohjolatalo/plan.html` with the dev server up) — the
+city's 2018 aerial, loaded from its map server and not kept in the repository, with the letters
+used below on it.
+
+**Its parts** (OpenStreetMap, © OpenStreetMap contributors, ODbL; x east and n north of the
+tower's middle, m):
+
+| | What | Where | Size, from the map | Seen on the aerial |
+|---|---|---|---|---|
+| **G** | **P-Pohjolatalo, the garage — the parking Kalle means** | x −89..−3, n −71..14 | 86 × 85 m, 3 levels, 8 m tall, 300 cars, the city's | An open roof deck in three long bays about 17 m wide, dark lines between them (walls, kerbs or half-level steps: not readable from above), marked parking, hardly a car |
+| R1, R2 | Its two car ramps, down and up | through the deck's middle | 49 m and 56 m long, 3 m wide, covered below | A ramp well in the deck's south half: lanes side by side going down, walls between |
+| B3 | A footbridge from the garage's roof to the podium | x −20..−9, n −19..−8 | 16 m, concrete | |
+| T | The tower | 0, 0 | 50 m tall; a slab about 55 × 22 m (the map draws 20 × 20) | |
+| | The podium and its raised walkway | x −43..57, n −41..56 | 100 × 97 m, 7 m tall; a walkway 2 m wide and 300 m round at first-floor level | Courtyards between four blocks, footbridges crossing in a + |
+| B1, B2 | Footbridges on that walkway | north-east of the tower | 27 m and 23 m | |
+| S1 | Stairs | (23, 14) → (14, 5) | 13.1 m: the longest | In the tower's shadow |
+| S2 | Stairs | (48, −22) → (54, −15) | 9.3 m | At the podium's south-east corner |
+| S3 | Stairs | (39, 40) → (33, 46) | 8.2 m | Between the walkway and the court |
+| S4, S5 | Stairs | (67, 77), (59, 41) | 4.8 m, 4.5 m | By the court's east side |
+| S6 | Stairs | (64, −135) | 4.7 m, 5 steps | By the flats to the south |
+| P | A parking court north-east of the tower | x −19..62, n 46..123 | 75 × 85 m, paved in a grid, parking under it too | Empty and open, light poles, trees down two sides |
+| W | A retaining wall along the court | (62, 77) → (10, 126) | 72 m, 2 m tall | |
+
+No stair on the map says how many steps it has (but S6) or whether it has a handrail.
+
+**Levels** (National Land Survey 2 m model; bare ground, so roofs are not in it): the streets
+round the block are 73–74 m above sea level on the south and east and climb to 78–79 m on the
+north-west, 5 m in 250 m. The garage's lowest floor is at 72.2 m, a metre or two under the
+street beside it. The court P is at 74.5 m with the street above it at 78.5 m on its north-west
+side: it is sunk 4 m into the slope there. Nothing here is a hill: every line needs a winch or
+a built drop-in.
+
+**How to build it in camber** — a street spot like the tunnel stairs (spot 0), bigger:
+
+1. **Ground.** Its own site in `scripts/import-dem.ts` on the tiles already cut for Mielakka
+   (the same map sheet), the frame turned 40° so every wall is square to an axis, and kept as
+   surveyed (`sharp`): the 4 m and 2 m level changes are the spot. Or flat ground and every
+   level built, as the tunnel stairs are; that loses the real street levels.
+2. **The garage** as a block 86 × 85 × 8 m whose roof is ridden (`BlockConfig`), its three bays
+   and whatever divides them on top, the ramp well as ramps down between walls (panels). The
+   roof is the run-up: 85 m of flat for a winch.
+3. **The podium, tower and walkway** as blocks; the footbridges as decks with air under them
+   (the kit's nests are drawn that way) or as plain blocks.
+4. **Each stair set** as the hänkkä is at Mielakka: an incline, steps drawn on it
+   (`PropConfig` stairs), a rail with its own look (`RailConfig.look`), the snow at its head.
+   Double sets and kinks are rails of more points.
+5. **Starts**: a winch start for each rail and one on the roof deck (`Layout.starts`, as the
+   tunnel stairs' tow), since the winch is movable.
+6. **The town round it**: `scripts/import-osm-backdrop.ts` already draws these very buildings
+   behind Mielakka; it would take this spot as a second site. Night and light poles as there.
+7. **A check** that rides each rail (`scripts/kouvola-check.ts` is the model).
+
+**Missing from the kit:** a roof with levels in it (a block's roof is one flat), a car ramp cut
+down through a roof, and parapets as rails along a roof's edge are all new arrangements of
+blocks, panels and rails, not new kinds of thing. A hard surface that punishes a fall more than
+snow does is still undecided (see "What camber needs").
+
+**Needed from Kalle before any of the rails are built:** which stairs and edges are ridden (by
+letter, or marked on the plan), a picture of each — the hänkkä took four tries from one night
+photo and went right with one picture of it ridden — and whether the garage's roof was ridden
+bay to bay, down the ramps, or off its edges. Street-level photos would also settle the bays'
+dividers and every height.
+
+### To add, from Kalle's own list (15 Dec 2026)
+
+Local spots to build at some point. Each is found on the map; what is ridden at each, and
+pictures, come from him. Kuusankoski is built (below); the other two are not, and nothing
+said of them guesses at a line.
+
+- **Kouvola — Pohjola-talo.** Researched: spot 7 above. Not built.
+
+- **Kouvola — Kenkäkukkula.** "Kenkäkukkula is actually other side of ice hockey arena in
+  Kouvola" (Kalle). It is the grass mound in Urheilupuisto straight north of the ice hall
+  (Kouvolan jäähalli, Topinkuja 1), between the round pool and the skatepark, 230 m north of
+  the tunnel stairs (spot 0). The city's page on the park calls it a popular sledding hill and
+  says the park's idea is a hill shaped like a leg kicking a ball; landscape architect Jussi
+  Jännes drew the hill and the round pool.
+  - *Surveyed* (NLS 2 m model, sheet L4443D, the one Mielakka is cut from): a level crest at
+    73.8–73.9 m on ground at 69.1–69.3 m, so **4.7 m high**. The crest is an L, 8–16 m wide:
+    one arm 40 m long running east from E 484316, N 6748716 to a knee at E 484356, the other
+    50 m north-east from there to E 484392, N 6748760. The pool (40 m across, centre E 484293,
+    N 6748750) is the ball, just off the west end.
+  - Its sides fall the 4.7 m in 16–24 m: 17–19° on most faces, **up to 26°** on the south and
+    south-west ones, on a 2 m grid that rounds a bank off. The ground inside the bend, north
+    of the crest, is level grass at 69.2 m: the faces into it are the sledding slopes, 16 m
+    long.
+  - *From the city's newest aerial*: a paved path runs up the west arm's crest to a paved
+    terrace on the knee (about 25 × 25 m); tennis courts and the skatepark (the map dates it
+    18.7.2018) stand at the foot of the south side.
+  - *Not known*: what was ridden and from where (a drop-in off the terrace, a kicker built on a
+    face, rails brought in), and whether anything on it — a handrail, a wall, a bench — is part
+    of it. No picture of it ridden was found.
+  - It needs no new survey: a ground can be cut from the tiles already in
+    `~/sites/camber-data/mielakka/tiles/`, in the same file as the tunnel stairs if wanted.
+
+- **Kuusankoski — urheilukenttä** (the athletic field). In Kuusankoski's Urheilupuisto, 9.2 km
+  north-west of Mielakka's top; the city's guide map prints "Urheilukenttä" on the oval. Centre
+  of the track ETRS-TM35FIN E 478780, N 6753322 (about 60.915° N, 26.609° E).
+  - *From OpenStreetMap and the city's aerial*: a 400 m running track round a grass pitch, long
+    axis on bearing 117°; a **covered grandstand** along the whole south-west straight (roof
+    about 90 m long, tagged 8 m high) with forest behind it; what looks like **open terracing**
+    along the north-east straight, between the track and the pesäpallo field; that field
+    (sand, 209 × 125 m) with its own roofed stand and what look like curved terraces; two flights of
+    steps the map draws (9 m each, at E 478798, N 6753400 and E 478834, N 6753463) and two
+    short retaining walls by the pesäpallo stand. North of the fields: the ice hall
+    (Uimahallintie 12), the swimming hall, a tennis hall.
+  - *Surveyed* (NLS 2 m model, sheet L4444A, on a 2 m grid that rounds edges off):
+    - The track is level at **72.0 m**; the pesäpallo field at 71.6 m.
+    - **The bank between the two fields**: a crest at 75.1–75.5 m along the whole north-east
+      straight, 160 m of it, so **3.0–3.7 m over the track**, its face 30–37° (terracing reads
+      as a slope at this grid). Its far face drops 3.5–3.9 m to the pesäpallo field at 31–36°
+      along the north-west half; further south-east the crest widens into level ground.
+    - **Both drawn flights of steps go down that far face**: the one at E 478798, N 6753400
+      from 75.0 to 71.6 m, the one at E 478834, N 6753463 from 75.1 to 71.5 m — **3.4–3.6 m in
+      9.1 m of plan, about 21°**, some twenty steps each. Whether they have handrails is not
+      on the map.
+    - The two retaining walls stand where the same bank drops 3 m beside the pesäpallo
+      field's roofed stand.
+    - **The grandstand side**: the ground climbs from the track's 72.0 m to 76.8–76.9 m in
+      12–16 m, 24° at its steepest, and is level behind. Under a roof the model is filled in
+      from the ground round it, so this is the stand's footing, not its seating.
+    - **A wooded knob at the grandstand's west end**: top 89.8 m at E 478698, N 6753228,
+      **17.8 m over the track**. Its north face falls 13 m in 24 m of plan; its west and
+      south-west sides run out 60 m at 17°.
+  - **What is ridden** (Kalle, 15 Dec 2026): "There's white flat rails down from bank to
+    baseball field. Also between athletic field and baseball field there's some rails."
+    Then: "White rails have about 1m flat and then down", and, with a satellite picture of the
+    swimming hall and the urheilutalo: "between these 2 buildings there's a kinky rail."
+  - *The white rails, on the city's newest aerial* (looked at 3 cm to the pixel): they are the
+    handrails of the two stair flights down the bank's far face, each one bar, white: by
+    Kalle's account **flat-down rails, about 1 m level at the top and then down the flight**
+    (the level metre does not show apart from the rest from above).
+    - **South flight** (top E 478798, N 6753397, going down north): 17–18 treads over 7.1 m,
+      1.7 m wide, a concrete landing at the top; the white rail down its **east** side, 8.1 m
+      long in plan. No second rail shows on the west side.
+    - **East flight** (top E 478837, N 6753465, going down west-south-west): 8.3 m long,
+      about 2 m wide; the white rail down its **north** side, 8.3 m long in plan.
+    - Each drops the bank's 3.4–3.6 m, so the rails stand at **23–26°**. Both run out onto
+      the curved sand apron at the pesäpallo field's south-east end, level at 71.6 m; a low dark kerb or
+      board edges that sand along the bank's foot either side of each flight. The run-in is
+      the level ground on the bank's top (75 m), 15–25 m of it between the stand and the
+      flights, with a small kiosk and a row of flagpoles on it.
+  - *The kinky rail, between the swimming hall (Uimahallintie 8) and the urheilutalo
+    (Uimahallintie 10)*, 300 m north-west of the track, on the aerial and the survey:
+    - One flight of outdoor stairs from the car park's edge down into the lane between the
+      two buildings: top E 478706, N 6753652 at 74.2 m, bottom E 478700, N 6753642 at 70.8 m,
+      going down on bearing 210°. **12.1 m long in plan, 1.65 m wide, 3.4 m of drop**: 16°
+      end to end, so steeper than that on its flights, with level between them.
+    - Kalle's street-level picture from the car park (Google Street View, May 2025; looked
+      at, not kept in the repository) shows the stairs' head at the pavement's edge beside
+      the swimming hall's brick entrance annex, with **two handrails** going down from it, a
+      stair's width apart: dark steel tube, about waist-high on thin posts, each starting
+      right at the top step. The flights below the head are hidden by the drop.
+    - Two more of Kalle's street-level pictures the same day (looked at, not kept), after
+      "Remove other kinky. There's only one in real life" and then "I was actually wrong.
+      There is 2 rails": one from the street straight down the stairs, with a rail on each
+      edge of the flight, a lamp post beside the head on the urheilutalo's side and shrubs
+      either side of it; one from the car park (2019) with both halls' fronts — the
+      urheilutalo red-brown brick under a grey band with a glass front to the car park, the
+      swimming hall dark glass under a grey band — and a shrub bed along the pavement between
+      them, a bench and a grit bin before the swimming hall.
+    - From above the steps seem to stop for 2–3 m about half-way, which would make the rails
+      down-flat-down; how many kinks they have and how long each part is cannot be read from
+      either picture.
+    - *The aerial at full zoom* (17 Dec 2026, after Kalle: "parking lot might be a bit higher
+      because kinky rail seems a bit too shallow"): the treads can be counted, 0.40 m each.
+      A level slab of 1 m at the kerb, then **13 treads (5.2 m), a landing of 2.4 m, 9 treads
+      (3.5 m)**; the rails start where the steps do, not at the kerb. The survey along the
+      stairs' line has the car park level at 74.1–74.2 m for 24 m back from the kerb and the
+      lane at 70.9 m 2 m past the foot: 3.3 m, which over 24 risers is 14 cm a riser — what
+      a stair with 40 cm treads would have. So the car park is not higher than built; the
+      flights are steeper than first built because they are shorter: **21°**, not 19°.
+    - Run-in: the car park (level at 74.1–74.3 m), straight on to the stairs' head across a
+      kerb. Run-out: the paved lane between the walls, level at 70.7–70.9 m, about 10 m wide
+      and 40 m long before it opens south-west; planted banks either side of the stairs.
+  - *The rails between the fields*: the open stand on the track's north-east straight is three
+    or four rows of bench terraces about 110 m long with aisle steps through it, and the aerial
+    shows a post-and-rail line along its front. Which rails Kalle means there is not settled.
+  - *Not known*: every rail's height over its steps and its section (round or square), the
+    kinky rail's kinks, and which of the rails between the fields is ridden. No picture of
+    any of it ridden was found.
+  - **Built, 15 Dec 2026: `?park=kuusankoski`** (`npm run kuusankoski`,
+    `scripts/build-kuusankoski.ts`; the ground `scripts/import-dem.ts <tiles> kuusankoski`,
+    frame `KUUSANKOSKI_FRAME`: x metres east of E 478760, −z metres north of N 6753200). One
+    park on the surveyed ground, softened 1 m, 280 × 560 m: the track, the bank, the pesäpallo
+    field, the halls and their car park. Three starts, each on a winch:
+    - 0, the kinky rail: both handrails, one on each edge of the stairs (Kalle, with a
+      street-level picture from the head of the stairs: "I was actually wrong. There is 2
+      rails"), dark tube, down-flat-down as 5.2 + 2.4 + 3.5 m from 1 m past the kerb, as the
+      aerial's treads have it (first 4.8 + 2.5 + 4.8 m from the kerb, at 19°). The survey's
+      3.3 m of drop puts the flights at 21°; told so, Kalle said "Yes, steeper", so the head
+      stands on half a metre of banked snow, the car park's last 16 m rising to it: **3.8 m of
+      drop and flights at 24° in the game, past the survey on purpose** (`raise` on the flight
+      in `scripts/build-kuusankoski.ts`). Towed at 23 km/h from 26 m back across the car park.
+    - 1 and 2, the white rails: 1 m level and then 7.1 m (south, 24°) and 7.3 m (east, 26°)
+      down; towed at 20 km/h from 18 m back.
+    - The ground under each flight is shaped to it — level at head and foot, one grade a
+      flight — and the steps drawn on it; the halls, the grandstand and the pesäpallo stand
+      were plain boxes on OpenStreetMap's outlines at first (the halls still are).
+    - *Kalle's own three pictures of the white rails being ridden* (18 Dec 2026, sent after
+      "White rails in kuusankoski should be wider"; night shots on film, two through a
+      fisheye; looked at, not kept). What they show: white **square tube**, about as wide as
+      a glove and a third of a board's width — 8 to 10 cm; a second, thinner bar about 30 cm
+      under it; square posts at the head, at the kink, about half-way down and at the foot; a
+      level piece of about a metre at the top, then straight down; the top bar knee- to
+      hip-high over the snow; a snow kicker shovelled at the head; the stairs buried; and
+      **dry weeds** standing out of the snow on the banks either side, right up to the rail.
+      One looks down from a rail's head over a snowed-in field under floodlights. Which
+      picture is which of the two rails I cannot tell.
+    - *The white rails as built from them*: square tube 10 cm across (`WHITE_WIDE` in
+      `scripts/build-kuusankoski.ts`; read off the pictures, not measured; first a 5 cm
+      tube), a lower bar 32 cm under (`look.mid`, drawn only — a rider who misses the rail
+      passes through both bars), posts at the head, the kink, half-way and the foot, and
+      weeds of 0.25–0.75 m either side of both flights (brush: under 0.6 m drawn as tufts of
+      dry grass, from there to 1 m as bare stalks with seed heads, from 1 m as bushes; where
+      each stands is not the pictures').
+    - *Weeds across the banks* (18 Dec 2026, Kalle: "We should have more bushes across the
+      field. At least close to white rails same bushes continue across the bank"): 1,862 in
+      all, within 110 m of either white rail's middle wherever the surveyed ground is steeper
+      than 1 in 5 — the bank that runs round the field and the slopes beside it — in patches
+      6 m across, thick to bare (`SPOT.trees.weeds` in `scripts/build-kuusankoski.ts`). That
+      weeds grow on all of those banks is a guess from the pictures of the two rails; the
+      flat fields have none. Brush is drawn in 50 m tiles. Kuusankoski's shrubs by the kinky
+      stairs are 1–1.5 m now (were 0.75–1.5), so that they stay bushes. The rails stay
+      0.9 m over the steps: asked whether they should stand lower, as over the snow in the
+      pictures, Kalle said "Leave at 0.9 m". A rail with a width is caught across it, and is steadier
+      by its width: `rail.boxWidth` (0.3 m) is where a top is as steady as a box
+      (`rail.boxStability`), so 10 cm takes a fifth off a tube's instability. Boxes and
+      copings, all 0.3 m or wider, ride as before.
+    - *Guesses in it*: every rail 0.9 m over its steps; the kinky rail a 4.5 cm tube; the white rails' step counts (18, 19); a 0.35 m
+      snow kicker before each ridden rail; every building's height and colour.
+    - *Left out*: the kiosk that stands today 3.5 m from the south flight's head, square in
+      the rail's line (OpenStreetMap way 162559166) — with it no run-in reaches that rail, so
+      whether it was there when this was ridden is a question for Kalle; the bench stand
+      along the track and the rails between the fields; night.
+    - *What grows there* (added the same day, on Kalle's "trees, bushes…"), solid but the shrubs:
+      - the map's woods and scrub, planted inside their outlines (`scripts/osm-trees.ts`):
+        1,443 trees of 14–24 m in eleven wood outlines, 754 of 1.5–4.5 m in four scrub ones.
+        The edges are OpenStreetMap's; the trees in them are not real ones;
+      - the 103 trees the map marks one by one in the zone, each where it is marked, 7–13 m;
+      - 108 shrubs of 0.75–1.5 m along the car park's kerb before the two halls and down the
+        east side of the kinky stairs, set from the aerial and Kalle's street-level picture.
+        **Brush, ridden through** (17 Dec 2026, Kalle: "we need to create a grass/bushes which
+        can be ride through. Kuusankoski now has these mini trees which needs to be replaced"):
+        the last `brush` of a tree file (`sim/trees.ts`) are never solid and are drawn as
+        leafless bushes with snow in their forks — or, lower than 0.6 m, as tufts of dry grass
+        (`createBrush`, `render/scenery.ts`). One under the board lays over the way the board
+        goes and swings back. Drawn only: riding through takes no speed. The weeds by the
+        white rails (below) are brush too.
+      Every height is a guess. The trees are drawn as the game's one conifer, though 90 of the
+      103 single trees are broadleaved on the map; the scrub is still small solid conifers.
+    - *What stands there, from the map* (added the same day; `parks/reference/kuusankoski.json`,
+      `node scripts/import-osm.ts kuusankoski`), all solid but the grandstand's roof:
+      - **Fences**: 1,170 m of the seven the map draws, a top rail over mesh, open at each of
+        the gates the map marks — one of them is where the east stairs' run-in crosses the
+        fence, 8 m before the rail — and where a flight's line passes. 1.5 m tall: a guess.
+      - **Floodlight masts** (8) and **flagpoles** (7, the row behind the stand between the
+        fields), where the map marks them (`parks/lifts/kuusankoski.json`,
+        `node scripts/import-osm-lifts.ts kuusankoski`). 26 m and 9 m: guesses.
+      - **The stand between the fields** (way 784811515): bench rows on the bank's track
+        side, two west of the aisle and four east of it over 84 m, and the post-and-rail line
+        the aerial shows along its front. Row spacing and the railing's 1 m are guesses.
+      - **Two bleachers** on the pesäpallo field's apron (ways 784811517, 784811518): six and
+        eight stepped rows, a bench on each. Tread and riser are guesses.
+      - **The grandstand** (way 162559363): a back wall, a roof over it and nine bench rows on
+        the slope under it, in place of the box it was first. Its roof is drawn, not solid,
+        and it has no end walls.
+    - *By the kinky stairs' head* (added the same day on Kalle's "Yes, add them", from his
+      pictures and the city's aerial), all solid:
+      - a **bench** with a back, 1.9 m long, on the pavement 10 m west of the head with its
+        back to the shrubs (aerial: E 478696.8, N 6753658.6), and a green **grit bin** 5 m
+        west of the head (E 478701.3, N 6753654.9). Seat, back and bin heights are guesses;
+      - three **lamp posts** (`parks/lifts/kuusankoski.json`, `PLACED` in
+        `scripts/import-osm-lifts.ts`), each where the aerial has it: an older one beside the
+        bin (its shadow's foot at E 478701.1, N 6753656.25; the 2019 picture shows it), 3.8 m,
+        and two of a newer kind with a flat disc head, 7 m — at the stairs' foot on the
+        urheilutalo's side, 2.4 m east of the stairs' middle (E 478702.95, N 6753641.5: the
+        lamp the picture down the stairs shows beside the rail; I first put it at the head,
+        by eye, and that was wrong), and in the bed before the urheilutalo (E 478717.95,
+        N 6753645.0). Heights from the picture and a shadow's length: guesses.
+      - A lamp's glow now fades with `light.night` (`src/render/lamps.ts`): none by day.
+      - **The door stairs on the urheilutalo's end wall** (Kalle: "Add the short handrail by
+        the urheilutalo too", then, with a closer crop of his picture down the kinky stairs:
+        "Yes there's a door on the wall and stairs to that door"). The handrail I had first
+        described from the 2019 picture was the kinky stairs' own rails — that picture was
+        taken about 18 m north of the stairs' head. What stands by the end wall, on the
+        aerial: an outline 3 m out from the wall and 6.5 m long, 9–15.5 m down the lane from
+        the building's car-park corner (E 478703.2, N 6753635.6 to E 478700.15,
+        N 6753629.85). Read off the picture: a double door with its sill about 2 m over the
+        lane (good to a metre at best), a landing at it, one flight down along the wall away
+        from the car park, a handrail with bars on the outer edge, concrete under it. Built
+        so: a 2 m landing, 16 risers of 17 cm on 30 cm treads (2.7 m in all), concrete rows
+        with solid sides, the handrail level along the landing and down the nosings, a
+        railing across the landing's end, the door as a slab on the wall. The landing's
+        length, step count, door size, rail height and the end railing are guesses. No start
+        is set at it.
+      - *Still not used*: the bleachers under the pesäpallo stand's roof (that stand is still
+        a box), the low plantings on the banks (tagged 0.3 m: under the snow), the pitches and
+        the tennis courts.
+    - *The check* (the build's own, under the rail model the player rides): a bot towed down
+      each rail's line pops, turns the board across and comes down on the rail in a
+      boardslide, over ten places to let the pop go. The kinky rail is caught at all ten and
+      slid for 5.1–8.8 of its 11.1 m, 6 m or more at four of them (the bot leaves it at a kink
+      and comes down past it);
+      each white rail is caught at all ten and slid for 5 m or more at five of them, its
+      whole length when the pop goes 3 m before the rail. The best run at each lands clean.
+  - The sheet is in `~/sites/camber-data/kuusankoski/src/` (retrieved 12/2026 from the mirror
+    Mielakka's came from, `nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L44/L4444A.tif`),
+    km tiles 478–479 × 6752–6753 cut from it with `scripts/nls-tiles.py` in `tiles/` beside
+    it, and the map extract in `osm/field.json`.
+
+Sources for the two: City of Kouvola, Urheilupuisto page
+(kouvola.fi/asuminen-ja-ymparisto/puistot-ja-viheralueet/puistot/urheilupuisto/); City of
+Kouvola map service (`kouvola.asiointi.fi/TeklaOGCWeb/WMS.ashx`, layers `Orto_kokoelma`,
+`Ilmakuva 2018 Kouvola`, `Opaskartta`), looked at, not copied; © OpenStreetMap contributors,
+ODbL (ways 135511605 the ice hall, 147397082 the pool, 607893879 the skatepark; 343018304
+Kuusankoski's park, 162559205 the track, 162559363 the grandstand roof, 162559439 the
+pesäpallo field, 162559456 and 162559409 the steps, 162559219 the swimming hall, 162559162 the urheilutalo); National Land Survey of Finland,
+Elevation model 2 m, sheets L4443D and L4444A, CC BY 4.0.
 
 ### Others worth a look
 - **Minnesota State Capitol, St. Paul** — Heavy Metal's home: rails, stairs and ledges on the

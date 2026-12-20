@@ -14,15 +14,18 @@ export type TreeFile = {
   xzStep: number;
   height: string; // base64, Uint8 per tree, in heightStep m
   heightStep: number;
+  // The last `brush` of them are bushes and grass: they stand where the file has them and are
+  // ridden through — drawn (render/scenery.ts), never solid.
+  brush?: number;
   checksum: string;
 };
 
-export type TreeData = { count: number; x: Float64Array; z: Float64Array; h: Float64Array };
+export type TreeData = { count: number; brush: number; x: Float64Array; z: Float64Array; h: Float64Array };
 const loaded = new Map<string, TreeData>();
 const key = (r: DemRef): string => `${r.name}:${r.checksum}`;
 
 export function treesChecksum(f: Omit<TreeFile, 'checksum' | 'name' | 'source'>): string {
-  return fnv64(`${f.count},${f.xzStep},${f.heightStep},${f.xz},${f.height}`);
+  return fnv64(`${f.count},${f.xzStep},${f.heightStep},${f.xz},${f.height}${f.brush ? `,brush ${f.brush}` : ''}`);
 }
 
 /** Decodes a tree file and keeps it for `placeTrees`. Throws if it doesn't match its checksum. */
@@ -41,7 +44,9 @@ export function addTrees(file: TreeFile): void {
     z[k] = i16(4 * k + 2) * file.xzStep;
     h[k] = hb.charCodeAt(k) * file.heightStep;
   }
-  loaded.set(key(file), { count: file.count, x, z, h });
+  const brush = file.brush ?? 0;
+  if (brush < 0 || brush > file.count) throw new Error(`trees ${file.name}: ${brush} brush of ${file.count}`);
+  loaded.set(key(file), { count: file.count, brush, x, z, h });
 }
 
 /** The named trees' positions and heights. Throws if they aren't loaded. */

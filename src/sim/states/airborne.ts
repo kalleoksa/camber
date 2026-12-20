@@ -3,7 +3,7 @@ import type { Params } from '../params.ts';
 import { boardAttitude, GRABS, grabAttitude, nearestSpotFront, pickGrab, stickT } from '../grabs.ts';
 import { axisX, axisY, axisZ, multiply, normalizeQuat, quat, rotate, setFromAxisAngle, type Quat } from '../quat.ts';
 import type { RiderState } from '../state.ts';
-import { tryCapture } from './railed.ts';
+import { flickOut, tryCapture } from './railed.ts';
 import { tryPanel } from './walled.ts';
 import { corkStick, setRotation, setTakeoffSpin, sideFlipsOn, stickRotation, takeoffAsk, takeoffSpinRate } from './grounded.ts';
 import { createContact, type Terrain } from '../terrain.ts';
@@ -73,6 +73,8 @@ export function stepAirborne(
   // above applies unchanged.
   if (!state.spinArmed && Math.abs(input.lx) < params.air.spinArmBand) state.spinArmed = true;
   const flips = params.air.flipRate > 0;
+  // Ridden off a rail's end: a flick a moment late still turns the board out (`rail.flickOut`).
+  if (state.railExit === 2 && state.airTime < params.air.flickWindow) flickOut(state, input, params);
   if (state.popWindow > 0) {
     // Only a stronger stick counts: a late wind-up is forgiven, a flick already released
     // is not taken back. Read as a whip, same as the pop itself.
@@ -542,8 +544,12 @@ function updateGrab(state: RiderState, input: InputSnapshot, params: Params, dt:
   }
 
   // Recovery is its own rate and does not wait for the hand: letting go always starts
-  // pulling the board back, which is the wager in §6.
-  const rate = tweakTarget > state.tweak ? g.tweakRate : g.tweakRecover;
+  // pulling the board back, which is the wager in §6. Still holding, easing the stick in
+  // brings the board back under at `untweakRate` — slower than the release, so an un-tweak
+  // reads as a move of its own and doesn't change how forgiving a late release is.
+  const holding = g.stickModel >= 2 ? state.grabHeld : m > g.commit;
+  const back = holding && g.untweakRate > 0 ? g.untweakRate : g.tweakRecover;
+  const rate = tweakTarget > state.tweak ? g.tweakRate : back;
   state.tweak = dampScalar(state.tweak, tweakTarget, rate, dt);
 }
 

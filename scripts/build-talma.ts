@@ -452,7 +452,7 @@ const lowerIdx = features.slice(lowerStart, -1).map((_, i) => lowerStart + i);
 features.push({ kind: 'block', cfg: { ...LOWER.hut, yaw: 0 }, meta: { type: 'hut' } });
 const lowerLine: LineSpec = { name: 'wall and bank line', features: lowerIdx, speed: lowerIdx.map(() => 0) };
 
-const layout: Layout = { version: 1, name: 'talma', ground, spawn, features, lines: [jumpLine, ...railLines, lowerLine], links: [] };
+const layout: Layout = { version: 1, name: 'talma', about: { title: 'Talma', line: 'A Talma-style reference park: a jump line, two rail lines, a wall and bank line', group: 'park' }, ground, spawn, features, lines: [jumpLine, ...railLines, lowerLine], links: [] };
 
 writeFileSync(new URL('../parks/talma-reference.json', import.meta.url), JSON.stringify(layout, null, 1) + '\n');
 

@@ -6,7 +6,7 @@ import * as dm from './dmath.ts';
  * axis from (x, z) — the axis points down the fall line at yaw 0 and turns toward +X as yaw
  * grows — and `w` metres across it.
  */
-export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig | EmbankmentConfig | DriftConfig;
+export type ShapeConfig = RollerConfig | SpineConfig | SideHitConfig | KnollConfig | ShelfConfig | TableConfig | WedgeConfig | BermConfig | RidgeHipConfig | EmbankmentConfig | DriftConfig | PlateauConfig;
 
 /** A smooth bump across the run: pump it for speed or pop a small air off it. */
 export type RollerConfig = { kind: 'roller'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number };
@@ -139,11 +139,39 @@ export type EmbankmentConfig = {
 export type DriftConfig = { kind: 'drift'; x: number; z: number; yaw: number; height: number; length: number; width: number; taper: number; form: 'bank' | 'ramp' };
 
 /**
- * Render-only dressing, never ridden: the sim ignores it (it isn't terrain). Stairs: the step
- * nosings of a flight buried in snow, `steps` of them over `run` m from (x, z) down the axis,
- * `width` m across, each a few cm proud of the snow — the snow is the ridden surface.
+ * Raised ground: flat at `height` m inside the polygon `points` (m from x, z, turned by yaw), its
+ * edges either faces falling `runs[k]` m out (edge k runs from point k to the next) or, with 0,
+ * sheer — a retaining wall, which the layout stands as a panel. A plaza a street's level above a
+ * field beside it.
  */
-export type PropConfig = { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number };
+export type PlateauConfig = { kind: 'plateau'; x: number; z: number; yaw: number; height: number; points: [number, number][]; runs: number[] };
+
+/**
+ * Render-only dressing, never ridden: the sim ignores it (it isn't terrain); what of it is solid
+ * is a hidden panel or a block beside it in the layout. Stairs: the step nosings of a flight
+ * buried in snow, `steps` of them over `run` m from (x, z) down the axis, `width` m across, each a
+ * few cm proud of the snow — the snow is the ridden surface. `wood`: a timber flight, each step a
+ * plank of that colour most of a tread deep, snow in the gaps between. Tower: a lattice floodlight
+ * mast `height` m tall, `base` m square at the foot, its lamps facing along the yaw's axis. Mast:
+ * a pole `height` m tall held by four stays out `stay` m, standing `on` m up (a roof) when given,
+ * else on the snow. Tree: a spruce `height` m tall.
+ */
+export type PropConfig =
+  | { kind: 'stairs'; x: number; z: number; yaw: number; width: number; run: number; steps: number; wood?: number }
+  | { kind: 'tower'; x: number; z: number; yaw: number; height: number; base: number }
+  | { kind: 'mast'; x: number; z: number; yaw: number; height: number; stay: number; on?: number }
+  | { kind: 'tree'; x: number; z: number; yaw: number; height: number }
+  /**
+   * A kota: a six-sided log hut under a cone of a roof with snow on it and a smoke cap at its top,
+   * its porch toward `yaw`. `radius` m to its corners, `wall` and `roof` m tall, `color` its logs.
+   */
+  | { kind: 'kota'; x: number; z: number; yaw: number; radius: number; wall: number; roof: number; color: number }
+  /**
+   * A single-pitch roof over a building's box (a block), snow on it: `length` m along `yaw` and
+   * `width` across, both past the walls by `overhang`; `base` m over the ground at its low end,
+   * the far end of its axis, and `rise` m higher at the near end.
+   */
+  | { kind: 'shedRoof'; x: number; z: number; yaw: number; length: number; width: number; overhang: number; base: number; rise: number };
 
 type Profile = (x: number, z: number) => number;
 
@@ -168,6 +196,51 @@ export function turned(cx: number, cz: number, yaw: number | undefined, p: Profi
 }
 
 export function shapeProfile(cfg: ShapeConfig): Profile {
+  if (cfg.kind === 'plateau') {
+    const p = cfg;
+    const n = p.points.length;
+    const px = new Float64Array(n);
+    const pz = new Float64Array(n);
+    const run = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      px[i] = p.x + (p.points[i]?.[0] ?? 0);
+      pz[i] = p.z + (p.points[i]?.[1] ?? 0);
+      run[i] = p.runs[i] ?? 0;
+    }
+    // Which side of an edge is out: twice the signed area, positive with the inside on the left.
+    let area = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) area += (px[j] ?? 0) * (pz[i] ?? 0) - (px[i] ?? 0) * (pz[j] ?? 0);
+    const out = area > 0 ? -1 : 1;
+    return turned(p.x, p.z, p.yaw, (x, z) => {
+      let inside = false;
+      let best = 0;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        // Edge j → i, falling run[j] m out.
+        const ax = px[j] ?? 0;
+        const az = pz[j] ?? 0;
+        const bx = px[i] ?? 0;
+        const bz = pz[i] ?? 0;
+        if (az > z !== bz > z && x < ax + ((z - az) * (bx - ax)) / (bz - az)) inside = !inside;
+        const r = run[j] ?? 0;
+        if (r <= 0) continue;
+        const ex = bx - ax;
+        const ez = bz - az;
+        // A face falls outward only: inside a notch the edge beside it doesn't fill it.
+        if ((ex * (z - az) - ez * (x - ax)) * out < 0) continue;
+        let t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
+        if (t < 0 || t > 1) {
+          // Round a corner only between two faces: past a face's end at a sheer edge, nothing.
+          if (!((t < 0 ? run[(j - 1 + n) % n] : run[i]) ?? 0)) continue;
+          t = t < 0 ? 0 : 1;
+        }
+        const dx = x - (ax + t * ex);
+        const dz = z - (az + t * ez);
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < r) best = Math.max(best, 1 - d / r);
+      }
+      return inside ? p.height : p.height * best;
+    });
+  }
   if (cfg.kind === 'roller') {
     const r = cfg;
     return inFrame(r.x, r.z, r.yaw, (s, w) => {

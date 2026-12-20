@@ -141,6 +141,25 @@ not real life and are not repeated here.
 - **The check rider** rides four lines top to bottom braked to 12–14 m/s: two down the fan's troughs, one down the
   north-west side, and one down a fin's crest for its whole 490 m.
 
+### Mielakka, Kouvola, Finland — the home hill (`?park=mielakka`)
+
+- **Ground:** National Land Survey of Finland, Elevation model 2 m, sheet L4443D (CC BY 4.0): the whole hill, both
+  faces, in one zone of 600 × 700 m (`mielakka`, 2 m) with 1400 × 1620 m round it (`mielakka-around`, 4 m).
+- **Frame:** origin ETRS-TM35FIN E 485797, N 6747341 — 300 m due south of the top — with −Z due north, the north
+  side's fall line (`MIELAKKA_FRAME`, `scripts/swisstopo.ts`). A game x is metres east of the top.
+- **Measured:** 67.4 m from the highest ground (125.3 m) to the lowest lift foot; the front side 62 m at up to 22°,
+  the north side 50 m at 8–9° (`scripts/mielakka-survey.ts`).
+- **Lifts and runs:** OpenStreetMap's (© OpenStreetMap contributors, ODbL): three T-bars with their pylons, the
+  carpet, four runs as lines. Lift sizes are typical for the kind.
+- **The park itself:** the north side follows the user's own photos, clips and words: one big jump at the west
+  edge, then blood-orange rails; and kodan hänkkä, the stair rail behind the restaurant. Where a picture shows
+  nothing it is a guess, and says so.
+- **Trees, lights, night:** trees are planted inside OpenStreetMap's forest outlines, not surveyed; the park is
+  set at night (`light.night`), lit in pools round light poles placed by eye.
+- **Backdrop:** Kouvola's rail yard and the town, drawn only (`parks/scenery/mielakka.json`): tracks, buildings
+  and floodlight masts from OpenStreetMap; the trains are made up. All of it, with every number's source:
+  `docs/mielakka-reference.md`.
+
 ### Sochi 2014 Olympic slopestyle (`src/park/sochi.ts`)
 
 - **Source:** the FIS plans of Aug 2013. The course is 635 m long with a 151 m drop: three jib sections, then three
@@ -176,6 +195,25 @@ year, so take the newest.
 - **Snow softening:** a 3 m Gaussian (`snow: 3`). Snow cover and grooming fill everything smaller than that, so the
   stored ground is an approximation of the snow surface, not summer rock.
 - **Trees under 3 m** (`treeMin`) count as buried in snow and are left out.
+
+### Finland (National Land Survey, 2 m elevation model)
+
+Mielakka comes from the National Land Survey of Finland's Elevation model 2 m: bare ground from airborne lidar,
+heights in N2000, as 6 × 6 km GeoTIFF map sheets on ETRS-TM35FIN (EPSG:3067). Open data, CC BY 4.0; fetched from
+CSC's mirror (`nic.funet.fi/index/geodata/mml/dem2m/2008_latest/`). **Contains data from the National Land Survey
+of Finland Elevation model 2 m, 12/2026.**
+
+- `scripts/nls-tiles.py` cuts a sheet into tiles shaped like swisstopo's. Nothing is resampled: the sheet's cells
+  are the importer's own. It needs Python with rasterio; nothing in the game does.
+- The zone's tiles: `python3 scripts/nls-tiles.py L4443D.tif <dir> 484 486 6746 6748`, then
+  `node scripts/import-dem.ts <dir> mielakka`, `npm run mielakka`.
+- Kuusankoski's sports park (`?park=kuusankoski`, a street spot: `docs/street-spots-reference.md`) is cut the
+  same way from the sheet to the north-west: `python3 scripts/nls-tiles.py L4444A.tif <dir> 478 479 6752 6753`,
+  then `node scripts/import-dem.ts <dir> kuusankoski`, `npm run kuusankoski`. Softened 1 m, not 3: its banks are
+  3–4 m high and 8 m across.
+- There is no surface model beside it, so no surveyed trees: `scripts/osm-trees.ts` plants OpenStreetMap's forest
+  outlines instead. The lifts, the runs and the buildings are OpenStreetMap's too (`scripts/import-osm.ts mielakka`,
+  `scripts/import-osm-lifts.ts mielakka`). All of it: `docs/mielakka-reference.md`.
 
 ### Canada (NRCan HRDEM)
 
@@ -219,7 +257,8 @@ Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685.**
 | Powder friction | ×2.5 → μ 0.15 | the base ploughs instead of gliding; a glide angle of ~8.5° | `params.powder.friction` |
 | Air drag | 0.00098 /m | **departs:** below a real rider's, scaled ÷1.63 with the parks; raising it back is open | `params.ground.drag`, `docs/plan.md` §1 |
 | Panel friction | 1.5 m/s² | plywood under a waxed base | `params.panel.friction` |
-| Wallride gravity | 0.35 × | **departs:** real riders carry a wallride on momentum | `params.wall.gravityScale` |
+| Wallride gravity, snow wall | 0.35 × | **departs:** real riders carry a wallride on momentum | `params.wall.gravityScale` |
+| Wallride gravity, built face | 1.0 × | real: up about 4 m and back down in under 2 s on a concrete wall (reference clip, 2026-12-14) | `params.panel.gravityScale` |
 | Airtime | 2.3–3 s | real-scale kickers; spin rates are sized for this | `params.air.spinTakeoff` |
 
 ### Takeoff speeds against real (`docs/plan.md` §1)

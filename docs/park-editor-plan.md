@@ -144,7 +144,9 @@ A 2D canvas docked at the bottom, a side section along the selected feature's ax
   name. "Reset to default" drops the local copy.
 - **Publish:** export the JSON, commit it to `parks/<name>.json`, deploy. `parks.ts` loads repo
   parks as the defaults; a local copy overrides until reset. If the repo version changed since
-  the copy was made, show a notice in edit mode.
+  the copy was made, the copy is set aside — neither ridden nor edited — and edit mode says so
+  (changed 15 Dec 2026: it used to override and only show a notice, which hid every rebuild of
+  a park from a browser that had once edited it).
 - **Out of scope for v1:** freeform terrain sculpting (patch editing is in, above), raw block
   editing, multi-user editing, server saving.
 
@@ -180,7 +182,9 @@ shared ride bot. (`meta.group` is done.)
   Tab back to riding restarts from the last start; Enter rides from the selected feature
   (`Spawn.speed`, absent = 0, so old takes are unchanged).
 - **Local copy:** localStorage (`camber-edit:<park>`), not IndexedDB. It overrides the park for
-  riding too, until "reset to the shipped park".
+  riding too, until "reset to the shipped park" — while the shipped park is the one it was made
+  from (`base`, a hash of it). A copy from an older version stays in the browser, unused, until
+  the next save in the editor replaces it or the reset drops it (`src/main.ts`).
 - **Publish:** every `parks/*.json` loads as `?park=<its name>` (Vite glob in `parks.ts`).
 - **Hand features:** their config's top-level numbers (angles in degrees); a rail's points
   move only with the gizmo.

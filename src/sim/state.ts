@@ -61,6 +61,8 @@ export type RiderState = {
   popEdge: number;
   /** rad/s the carve was turning the board (heading rate, + toward the heel) as it was popped off the snow; 0 off a rail, a wall or a pipe's lip. Feeds a thrown spin (`air.carveCarry`). Not hashed, as `popEdge`. */
   popYaw: number;
+  /** How this air left a rail: 0 it didn't, 1 popped off it (or sent off its end crouched), 2 ridden off it — the flick out's window (`rail.flickOut`). Set as the air starts. Not hashed — takes from before it keep their hashes. */
+  railExit: number;
   /** s the stick has been held across a loaded wind-up on the snow — the board rolled onto the other edge, shoulders still wound (`air.windHold`). Not hashed: what it does is the wind-up, which is. */
   windCross: number;
   /** m up the board to the centre of mass a flip is turning about, as the body's shape put it last tick; 0 when not flipping. Not hashed: what it does is the position, which is. */
@@ -107,7 +109,7 @@ export type RiderState = {
   grabId: number;
   /** Stick model 2: bumper and stick both held — the grab is on, not letting go. */
   grabHeld: boolean;
-  /** rad/s the board keeps turning on the snow after a landing — the spin carried into a skid. + raises heading. */
+  /** rad/s the board keeps turning on the snow after a landing — the spin carried into a skid. + raises heading. On a rail, the same: the spin it was landed on with, still turning the board (rail.spinCarry). */
   skid: number;
   /** Two sticks: rad the speed check's skid has swung the board off its line, eased toward the right stick. + raises heading. Applied to heading as it changes. */
   skidOffset: number;
@@ -206,6 +208,7 @@ export function createRiderState(spawn: Spawn): RiderState {
     popStance: 0,
     popEdge: 0,
     popYaw: 0,
+    railExit: 0,
     windCross: 0,
     com: 0,
     legDraw: 0,
@@ -306,6 +309,7 @@ export function resetRiderState(state: RiderState): void {
   state.popStance = 0;
   state.popEdge = 0;
   state.popYaw = 0;
+  state.railExit = 0;
   state.windCross = 0;
   state.com = 0;
   state.legDraw = 0;
@@ -390,6 +394,7 @@ export function copyRiderState(dst: RiderState, src: RiderState): void {
   dst.popStance = src.popStance;
   dst.popEdge = src.popEdge;
   dst.popYaw = src.popYaw;
+  dst.railExit = src.railExit;
   dst.windCross = src.windCross;
   dst.com = src.com;
   dst.legDraw = src.legDraw;

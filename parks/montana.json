@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "montana",
+ "about": {
+  "title": "Montana Bowl",
+  "line": "The freeride contest face on Mount Mackenzie, beside Revelstoke, on real lidar ground",
+  "group": "mountain"
+ },
  "ground": {
   "length": 560,
   "width": 1400,

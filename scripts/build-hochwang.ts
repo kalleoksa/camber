@@ -167,7 +167,7 @@ const lines: LineSpec[] = HOCHWANG.lines.map((l) => ({ name: l.name, features: [
 // north-west face in shade.)
 const SUN_BEARING = 275; // °
 const light = { golden: 1, sunElevation: 0.2, sunAzimuth: ((SUN_BEARING - 325) * Math.PI) / 180, exposure: 0.7, treeSnow: 0.9 };
-const layout: Layout = { version: 1, name: 'hochwang', ground, spawn, features: [], lines, links: [], light };
+const layout: Layout = { version: 1, name: 'hochwang', about: { title: 'Hochwang', line: "Backcountry on real ground in Switzerland: the Hochwang's north-west couloir, a bowl, glades", group: 'mountain' }, ground, spawn, features: [], lines, links: [], light };
 const terrain: Terrain = createSlope(toSlopeConfig(layout), baked);
 
 /**
