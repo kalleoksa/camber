@@ -12,8 +12,9 @@ import { ANCHORS, BODY_KEYS, grabBody, namedGrabBody } from './poses.ts';
 import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts';
 import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { pooled, setLamps, setNight, type Lamp } from './lamps.ts';
+import { createLampShadows, lampDirection, pooled, setLamps, setNight, type Lamp } from './lamps.ts';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
+import { createRiderShadow, sharpShadowed, sharpShadowedUnder } from './riderShadow.ts';
 import { createBrush, createScenery, createTrees, type BrushMeshes, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
@@ -1110,7 +1111,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
   // texture smears to flat white a few metres out and the ground stops showing speed.
-  const snow = pooled(groundMaterial(renderer.capabilities.getMaxAnisotropy()));
+  const snow = sharpShadowed(pooled(groundMaterial(renderer.capabilities.getMaxAnisotropy())));
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
   let rails = railMeshes(cfg, terrain);
@@ -1118,6 +1119,9 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let props = propMeshes(cfg, terrain);
   let edges = edgeLines(cfg, terrain);
   scene.add(slope.group, markers, rails, edges, panels, props);
+  for (const g of [rails, panels, props]) sharpShadowedUnder(g);
+  const riderShadow = createRiderShadow();
+  const toSun = new THREE.Vector3();
   let size = { width: cfg.width, length: cfg.length };
   // Pose mode: an arrow under the rider along the direction of travel, down the hill, to set
   // a grab's turn against.
@@ -1141,14 +1145,17 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     if (lifts) (scenery ? scenery.scene : scene).add(lifts.far);
   };
   // Night's lamps (render/lamps.ts): the park's own light poles, then a rail yard's floodlights
-  // on the ground round it, nearest first. `poles`: x, z of each of the park's.
+  // on the ground round it, nearest first. `poles`: x, z and the lit head's y of each of the park's.
   let poles: number[] = [];
+  const lampShadows = createLampShadows();
+  const riderAt = new THREE.Vector3();
+  const riderLight = new THREE.Vector3();
   let yardLamps: Lamp[] = [];
   let reach = -1;
   const lightLamps = (r: number): void => {
     reach = r;
     const own: Lamp[] = [];
-    for (let i = 0; i + 1 < poles.length; i += 2) own.push({ x: poles[i] ?? 0, z: poles[i + 1] ?? 0, reach: r, warm: 0 });
+    for (let i = 0; i + 2 < poles.length; i += 3) own.push({ x: poles[i] ?? 0, z: poles[i + 1] ?? 0, y: poles[i + 2], reach: r, warm: 0 });
     setLamps([...own, ...yardLamps]);
   };
   const setStanding = (t: Terrain): void => {
@@ -1162,7 +1169,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     if (brush) scene.add(brush.group);
     lifts?.dispose();
     lifts = t.lifts ? createLiftMeshes(t.lifts) : undefined;
-    poles = (t.lifts ?? []).filter((l) => l.kind.lamp).flatMap((l) => l.points.flatMap((p) => [p.x, p.z]));
+    poles = (t.lifts ?? []).filter((l) => l.kind.lamp).flatMap((l) => l.points.flatMap((p) => [p.x, p.z, p.y + l.kind.pylonHeight - 0.3]));
+    lampShadows.reset();
     lightLamps(reach);
     if (lifts) scene.add(lifts.near);
     placeFar();
@@ -1855,6 +1863,15 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       scale(params);
       setNight(params.light.night, params.light.lampDark);
       if (params.light.lampReach !== reach) lightLamps(params.light.lampReach);
+      sharpShadowedUnder(rig.root, true);
+      // At night the lamps are the light: the rider's shadow falls away from the ones that reach
+      // them, and (off the low tier) the nearest lamps cast everything else's in the sun's place.
+      const lampsCast = params.light.night >= 0.5 && !low;
+      if (light.sun.castShadow === lampsCast) light.sun.castShadow = !lampsCast;
+      rig.root.getWorldPosition(riderAt);
+      toSun.subVectors(light.sun.position, light.sun.target.position).normalize();
+      riderShadow.update(renderer, scene, rig.root, lampDirection(riderLight, riderAt, toSun), 1 - Math.min(1, Math.max(0, params.light.night)), params.light.riderShadowBlur);
+      lampShadows.update(renderer, scene, riderAt, lampsCast, low ? params.quality.lowLamps : 80);
       if (!scenery || staged) {
         renderer.render(scene, camera);
         return;
@@ -1880,6 +1897,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
     },
 
     setPark(next, nextTerrain, changed) {
+      lampShadows.reset();
       setStanding(nextTerrain);
       if (next.width === size.width && next.length === size.length) {
         slope.invalidate(nextTerrain, changed);
@@ -1902,6 +1920,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       props = propMeshes(next, nextTerrain);
       edges = edgeLines(next, nextTerrain);
       scene.add(markers, rails, edges, panels, props);
+      for (const g of [rails, panels, props]) sharpShadowedUnder(g);
     },
 
     resize() {
