@@ -13,6 +13,7 @@ import { createTerrainMesh, type Rect, type TerrainMesh } from './terrainMesh.ts
 import { createLight, type Light } from './light.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createLiftMeshes, type LiftMeshes } from './lifts.ts';
+import { createRiderShadow, sharpShadowed, sharpShadowedUnder } from './riderShadow.ts';
 import { createScenery, createTrees, type Scenery, type SceneryFile, type Trees } from './scenery.ts';
 import { butterAmount } from '../sim/states/grounded.ts';
 import { ANKLE_HEIGHT, BOARD_HALF, copyDrivers, createRig, edgePoint, gripWeight, LEG_KEYS, mirrorDrivers, neutralDrivers, smoothstep, type RigDrivers, type RigJoints } from './rig.ts';
@@ -963,7 +964,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
   // The camera looks along the snow at a grazing angle; without anisotropic filtering the
   // texture smears to flat white a few metres out and the ground stops showing speed.
-  const snow = groundMaterial(renderer.capabilities.getMaxAnisotropy());
+  const snow = sharpShadowed(groundMaterial(renderer.capabilities.getMaxAnisotropy()));
   let slope = createTerrainMesh(cfg, terrain, snow);
   let markers = slopeMarkers(cfg, terrain);
   let rails = railMeshes(cfg, terrain);
@@ -971,6 +972,9 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
   let props = propMeshes(cfg, terrain);
   let edges = edgeLines(cfg, terrain);
   scene.add(slope.group, markers, rails, edges, panels, props);
+  for (const g of [rails, panels, props]) sharpShadowedUnder(g);
+  const riderShadow = createRiderShadow();
+  const toSun = new THREE.Vector3();
   let size = { width: cfg.width, length: cfg.length };
   // Pose mode: an arrow under the rider along the direction of travel, down the hill, to set
   // a grab's turn against.
@@ -1641,6 +1645,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     draw(camera, params) {
       scale(params);
+      sharpShadowedUnder(rig.root);
+      riderShadow.update(renderer, scene, rig.root, toSun.subVectors(light.sun.position, light.sun.target.position).normalize());
       if (!scenery || staged) {
         renderer.render(scene, camera);
         return;
@@ -1688,6 +1694,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       props = propMeshes(next, nextTerrain);
       edges = edgeLines(next, nextTerrain);
       scene.add(markers, rails, edges, panels, props);
+      for (const g of [rails, panels, props]) sharpShadowedUnder(g);
     },
 
     resize() {
