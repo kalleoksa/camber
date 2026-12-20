@@ -543,7 +543,7 @@ export const params = {
     skidRate: 8, // 1/s it swings round and back
     skidEdge: 0.5, // edge it shows at full skid, of full
     skidSpray: 0.6, // spray, as m/s² of scrub per m/s of speed at full skid
-    slashSettle: 8, // 1/s a slash, landed, goes from the air shifty's shape (board about its centre, hips round with it) to the skid's (tail round the front binding, body down the line). 0: at once
+    slashSettle: 8, // 1/s a slash, landed, goes from the air shifty's shape (board about its centre, hips round with it) to the skid's (tail round the front binding, body down the line) — and a skid's pivot crosses to the other binding when the rider comes round to the other stance with it still drawn. 0: at once
     thigh: 0.44, // m
     // The arm kept off the legs (rig.ts clearLegs): dressed radii, and how much of the overlap is pushed out.
     armClear: 1, // 0..1 of an arm–leg overlap pushed out, elbow fully, the hand by what it isn't yet gripping. 0: off

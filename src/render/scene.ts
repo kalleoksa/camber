@@ -56,7 +56,8 @@ export type RiderView = {
   scrub: number;
   brake: number;
   skidOffset: number; // rad the speed check has swung the board off its line (sim)
-  shiftPivot: number; // 0 an air shifty about the board's centre, 1 a speed check's tail pushed round the front binding
+  shiftPivot: number; // 0 an air shifty about the board's centre, 1 a speed check's trailing end pushed round the leading binding
+  shiftFoot: number; // which binding that is: +1 the nose-side one, −1 the tail-side one (riding switch)
   speed: number;
   mode: RiderMode;
   landing: LandingRead;
@@ -110,6 +111,7 @@ const view: RiderView = {
   brake: 0,
   skidOffset: 0,
   shiftPivot: 0,
+  shiftFoot: 1,
   speed: 0,
   mode: 'airborne',
   landing: 'none',
@@ -172,6 +174,7 @@ export function interpolateRider(prev: RiderState, cur: RiderState, alpha: numbe
   view.brake = cur.brake;
   view.skidOffset = prev.skidOffset + (cur.skidOffset - prev.skidOffset) * alpha;
   view.shiftPivot = 0;
+  view.shiftFoot = 1;
   view.speed = length(cur.velocity);
   view.time = (prev.tick + (cur.tick - prev.tick) * alpha) * TICK_DT;
   view.mode = cur.mode;
@@ -1755,6 +1758,7 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
       }
 
       rig.shiftPivot = view.shiftPivot;
+      rig.shiftFoot = view.shiftFoot;
       rig.apply(drivers, params);
 
       // Cloth (9c): springs from Secondary, flutter from sim time and speed. Still in pose
