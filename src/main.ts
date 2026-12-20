@@ -833,7 +833,7 @@ function render(alpha: number): void {
     lastLanding = state.landing;
   }
   // Terrain detail round the camera: all of it on the first frame, then a few ms a frame.
-  view.ground.update(chase.camera.position, terrainSharp ? 3 : 2000);
+  view.ground.update(chase.camera.position, terrainSharp ? 3 : 2000, view.low ? params.quality.lowFine : undefined);
   terrainSharp = true;
   view.updateLight(chase.camera, params);
   view.draw(chase.camera, params);
