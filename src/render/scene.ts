@@ -1645,8 +1645,8 @@ export function createScene(cfg: SlopeConfig, terrain: Terrain, camera: THREE.Pe
 
     draw(camera, params) {
       scale(params);
-      sharpShadowedUnder(rig.root);
-      riderShadow.update(renderer, scene, rig.root, toSun.subVectors(light.sun.position, light.sun.target.position).normalize());
+      sharpShadowedUnder(rig.root, true);
+      riderShadow.update(renderer, scene, rig.root, toSun.subVectors(light.sun.position, light.sun.target.position).normalize(), 1, params.light.riderShadowBlur);
       if (!scenery || staged) {
         renderer.render(scene, camera);
         return;

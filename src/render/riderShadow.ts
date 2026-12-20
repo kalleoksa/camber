@@ -4,7 +4,9 @@ import * as THREE from 'three';
  * The rider's own shadow. The sun's shadow map covers 160 m of hill at ~8 cm a texel: an arm is
  * a texel wide there, and its shadow swims as the rider crosses the grid. So the rider is left
  * out of that map and drawn into a small one that follows them, under a centimetre a texel, which
- * the materials patched with `sharpShadowed` read after their own lighting.
+ * the materials patched with `sharpShadowed` read after their own lighting, with a soft edge.
+ * The rider reads it too (`self`), as far as the light it is drawn from is the one that lights
+ * them: not at night, when it follows the lamps and would black out the side the camera sees.
  */
 const SIZE = 4.5; // m, side of the square round the rider, across the light
 const PX = 512;
@@ -15,12 +17,14 @@ const UNIFORMS = {
   rsMap: { value: null as THREE.Texture | null },
   rsMatrix: { value: new THREE.Matrix4() },
   rsOn: { value: 0 },
+  rsBlur: { value: 0.03 / SIZE }, // the soft edge's half width, in the map's uv
+  rsSelf: { value: 1 }, // how much of it the rider takes on themself
 };
 
 const patched = new WeakSet<THREE.Material>();
 
 /** `material` takes the rider's shadow. Keeps whatever the material already does to its shader. */
-export function sharpShadowed<T extends THREE.Material>(material: T): T {
+export function sharpShadowed<T extends THREE.Material>(material: T, self = false): T {
   const lit = material as unknown as { isMeshStandardMaterial?: boolean; isMeshLambertMaterial?: boolean; isMeshPhongMaterial?: boolean };
   if (patched.has(material) || !(lit.isMeshStandardMaterial || lit.isMeshLambertMaterial || lit.isMeshPhongMaterial)) return material;
   patched.add(material);
@@ -41,7 +45,7 @@ export function sharpShadowed<T extends THREE.Material>(material: T): T {
         vRsP = (modelMatrix * rsW).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRsP;\nuniform sampler2D rsMap;\nuniform mat4 rsMatrix;\nuniform float rsOn;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRsP;\nuniform sampler2D rsMap;\nuniform mat4 rsMatrix;\nuniform float rsOn;\nuniform float rsBlur;\nuniform float rsSelf;')
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
@@ -49,35 +53,35 @@ export function sharpShadowed<T extends THREE.Material>(material: T): T {
           vec3 rs = (rsMatrix * vec4(vRsP, 1.0)).xyz * 0.5 + 0.5;
           if (rs.x > 0.0 && rs.x < 1.0 && rs.y > 0.0 && rs.y < 1.0) {
             float rsLit = 0.0;
-            for (int i = -1; i <= 1; i++) {
-              for (int j = -1; j <= 1; j++) {
-                float d = unpackRGBAToDepth(texture2D(rsMap, rs.xy + vec2(float(i), float(j)) * ${(1 / PX).toFixed(6)}));
+            for (int i = -2; i <= 2; i++) {
+              for (int j = -2; j <= 2; j++) {
+                float d = unpackRGBAToDepth(texture2D(rsMap, rs.xy + vec2(float(i), float(j)) * 0.5 * rsBlur));
                 rsLit += step(rs.z - ${(0.03 / DEPTH).toFixed(6)}, d);
               }
             }
-            rsLit /= 9.0;
+            rsLit /= 25.0;${self ? '\n            rsLit = mix(1.0, rsLit, rsSelf);' : ''}
             reflectedLight.directDiffuse *= rsLit;
             reflectedLight.directSpecular *= rsLit;
           }
         }`,
       );
   };
-  material.customProgramCacheKey = () => `${key.call(material)}|rs`;
+  material.customProgramCacheKey = () => `${key.call(material)}|rs${self ? 'self' : ''}`;
   material.needsUpdate = true;
   return material;
 }
 
 /** Every lit material under `root` takes the rider's shadow. */
-export function sharpShadowedUnder(root: THREE.Object3D): void {
+export function sharpShadowedUnder(root: THREE.Object3D, self = false): void {
   root.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    for (const one of Array.isArray(m) ? m : m ? [m] : []) sharpShadowed(one);
+    for (const one of Array.isArray(m) ? m : m ? [m] : []) sharpShadowed(one, self);
   });
 }
 
 export type RiderShadow = {
-  /** Draw `rider` into its map, seen from `toSun`. Call before the frame is drawn. */
-  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, rider: THREE.Object3D, toSun: THREE.Vector3): void;
+  /** Draw `rider` into its map, seen from `toSun`. `self` 0..1: how much of it falls on the rider; `blur` m. Call before the frame is drawn. */
+  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, rider: THREE.Object3D, toSun: THREE.Vector3, self: number, blur: number): void;
 };
 
 export function createRiderShadow(): RiderShadow {
@@ -90,9 +94,11 @@ export function createRiderShadow(): RiderShadow {
   UNIFORMS.rsMap.value = target.texture;
 
   return {
-    update(renderer, scene, rider, toSun) {
+    update(renderer, scene, rider, toSun, self, blur) {
       const shown = rider.visible;
       UNIFORMS.rsOn.value = shown ? 1 : 0;
+      UNIFORMS.rsSelf.value = self;
+      UNIFORMS.rsBlur.value = Math.max(blur, SIZE / PX / 2) / SIZE;
       if (!shown) return;
       rider.traverse((o) => {
         if (!o.castShadow) return;

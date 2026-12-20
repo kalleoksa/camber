@@ -736,6 +736,7 @@ export const params = {
     shadowSize: 160, // m, side of the square of ground the shadow map covers
     shadowAhead: 55, // m ahead of the camera the square is centred
     shadowMap: 2048, // px per side
+    riderShadowBlur: 0.03, // m, half the width of the soft edge of the rider's own shadow (render/riderShadow.ts)
     fogNear: 150, // m where the haze starts
     fogFar: 900, // m where it is total
     // With real mountains round the park (render/scenery.ts) the haze is the air's, not a wall:
