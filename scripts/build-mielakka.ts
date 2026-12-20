@@ -103,15 +103,16 @@ const OLD = {
 
 const BIG: Spot = { at: 0, from: 78, size: 'L', kind: 'booter', inputs: { height: 3, angle: 30, width: 8, top: 20 } };
 // The second jump (asked for by the user, 20 Dec 2026: "another jump after big air around 2nd
-// light post" — the west edge's second pole, at x −50, z −510). The ground there is a bench, 4–6°
-// from z −512 to −524, with a 9–14° roll below it. Out of the big jump's landing with no speed
-// check a rider is doing 15–16 m/s here, and the kit's kickers are not sized for that on ground
-// this flat: its M (9–13 m/s) is flown clean over, its L (12–15) sends a popped air 6 m up to
-// come down hard. So a table by hand: a low, flat takeoff whose lip stands beside the pole, a
-// table to the bench's edge, the landing down the top of the roll. Its sizes are mine, not from
-// any picture. Tried from 13.4 to 17.8 m/s at the lip, popped and not (`speed` is where every one
-// came down clean): unpopped 15–26 m past the lip, a full pop 25–38 m, onto the roll itself.
-const SECOND: Spot = { at: 1, from: 52, size: 'M', table: { lip: 2, angle: 25, deck: 12, landing: 12, width: 6, wider: 6, knuckleRadius: 10, runoutRadius: 20, speed: [13, 17] } };
+// light post", then "on the other side so between forest and lamp"): in the strip between the
+// west edge's light poles (x −47 to −50) and the woods (x −72 to −78), beside the second pole
+// (−50, −510). The ground there is a level shelf from z −434 to −506 — it climbs a hand's height
+// over its last 15 m — and then rolls away at 8–11°. A rider crosses to it from the big jump's
+// landing between the first pole and the second; the check's rider reached the lip at 35, 39
+// and 46 km/h on three straight crossings tried (this one is the 39). So a table by hand,
+// smaller than the kit's M: its lip at the shelf's edge, a short table, the landing down the
+// roll. Its sizes are mine, not from any picture. Tried from 8.5 to 13.1 m/s at the lip, popped
+// and not, and every one came down clean: unpopped 6–19 m past the lip, a full pop 11–25 m.
+const SECOND: Spot = { at: 2, from: 0, size: 'M', table: { lip: 1.8, angle: 25, deck: 6.5, landing: 14, width: 6, wider: 6, knuckleRadius: 10, runoutRadius: 20, speed: [9, 13] } };
 
 const MIELAKKA = {
   ground: { name: 'mielakka', checksum: '202bdbfe1c5b7847' }, // parks/ground/mielakka.json; the import prints the checksum
@@ -251,8 +252,9 @@ const MIELAKKA = {
       brake: false,
       points: [
         [-30, -313],
-        [-33, -446],
-        [-33, -615],
+        [-33, -450], // out of the landing, then across to the west strip: 9 m below the first pole there (−47, −455)
+        [-62, -499],
+        [-62, -615],
       ],
       spots: [
         BIG,

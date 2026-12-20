@@ -172,8 +172,9 @@ Read from the aerial and the clips against the ground (§3):
 |---|---|---|---|---|
 | **Snowpark, big jump** (x −32) | −311 to −394 | In-run, groomed 12 m wide off the highest ground | Aerial: a built ramp down the top's shoulder, which as surveyed falls away west at 20–25° | |
 | | −402 | Takeoff 3 m high at 30° on the bench, nothing built after it: the roll is the landing | Aerial, the user's "one big jump". Height by eye | 40 km/h, clean |
-| | −507 | The second jump: a table beside the west edge's second light pole. Takeoff 2 m at 25°, 12 m of table to the bench's edge, the landing down the top of the roll | The user, 20 Dec 2026: "another jump after big air around 2nd light post". Its sizes are mine: sized to the 55 km/h the big jump's landing gives, which none of the kit's kickers suits on ground this flat (9–14°) | 55 km/h, clean |
-| | then | Straight down the west side to the foot (before 20 Dec 2026: left across the slope to the tube and the rainbow) | | |
+| | then | Across to the west strip, between the first and second light poles of the west edge | | |
+| | −507 (x −62) | The second jump: a table between the woods and the west edge's light poles, beside the second pole. Takeoff 1.8 m at 25° at the edge of a level shelf, 6.5 m of table, the landing down the roll below | The user, 20 Dec 2026: "another jump after big air around 2nd light post", "on the other side so between forest and lamp". Its sizes are mine, to the 35–46 km/h a rider has left there | 39 km/h, clean |
+| | then | Straight down the strip to the foot (before 20 Dec 2026: left across the slope to the tube and the rainbow) | | |
 | **Snowpark, rails** (x −10) | −370 | Long down-flat-down, 16 m | Clip, the user's list. Place within 20 m | 25 km/h |
 | | −404 | Flat-down, 16 m, off the bench's edge | Clip shows two rails here; their kind is a guess | 36 km/h |
 | | −500 | Flat-down tube, 10 m | Clip, the user's list. Place within 30 m | 41 km/h |
@@ -274,7 +275,7 @@ A gap jump that stood at the foot of the front side, beside the T-bars' base. St
   outlines, snow on their roofs. Two more outlines are drawn as kotas: one round on the map
   beside the restaurant, and one on the front shelf, where the aerial shows a kota on the crest
   — that these two are kotas is my reading.
-- **Trees** (`parks/trees/mielakka.json`, 9,556): §5.
+- **Trees** (`parks/trees/mielakka.json`, 9,550): §5.
 - **Light poles**: 20, in four rows. §5.
 - **Runs** (`runs`): Pohjoisrinne, Turistirinne, Kilparinne and Vauhtirinne as OpenStreetMap's
   ways, nothing built on them. The bot rides each from top to end at 50 km/h, among the trees.
@@ -350,10 +351,12 @@ Nothing here says how it rides. To try:
 - **The big jump** (`?start=1`): unbraked from the top the bot reaches the lip at 40 km/h and
   lands the roll clean. Whether it feels like the hill's big jump is the question; its lip is
   `BIG` in `scripts/build-mielakka.ts` (3 m at 30°), and the pop is `pop.*`.
-- **The second jump** (`?start=1`, straight on from the big jump's landing): tried by script at
-  13.4–17.8 m/s at the lip — unpopped it carries 15–26 m, a full pop 25–38 m, all clean up to
-  17 m/s. Whether it is the right size after the big one, and whether the table is where the
-  hill had it, is for the pad; its sizes are `SECOND` in `scripts/build-mielakka.ts`.
+- **The second jump** (`?start=1`: land the big jump, then right, between the first two light
+  poles of the west edge, onto the strip by the woods): tried by script at 8.5–13.1 m/s at the
+  lip — unpopped it carries 6–19 m, a full pop 11–25 m, all clean. The shelf before it is level,
+  so the speed is whatever the crossing leaves: the check's rider had 35–46 km/h. Whether that
+  is enough of a jump after the big one, and whether it stands where the hill had it, is for the
+  pad; its sizes are `SECOND` in `scripts/build-mielakka.ts`.
 - **Kodan hänkkä** (`?start=3`): a low kicker and a pop onto a rail that dives away at 20°.
   Whether a hand can come down on its top half, where the bot cannot; whether a boardslide is
   the natural way on, as it is for the bot; whether the lock holds (`rail.*`); and the speed —
