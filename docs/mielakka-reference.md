@@ -263,6 +263,38 @@ A gap jump that stood at the foot of the front side, beside the T-bars' base. St
   mound is short and the base beyond it is level.
 - **Not built**: the door, the container, the wooden pole and the handrail by the takeoff.
 
+### The cliff
+
+A rock wall on the hill's west flank, over the level floor of a pit. Nothing is built: the ground
+is the survey's. What was done is the woods taken off it and a lane cut to it.
+
+- **From the user** (20 Dec 2026): a summer aerial of it — a strip of bare grey rock in the woods
+  north-west of Kilparinne, a sandy floor west of it — a map pin on it at 60.863508, 26.734953
+  (x −194, z −272 in the game), and their words: "there should be open cliff here (front side).
+  It should be possible to get to the cliff through the forest". Neither picture is in the
+  repository.
+- **In the survey**: under the pin, a face steeper than 40° from z −222 to −318, along x −177 at
+  its south end to x −207 at its north. It is 8 m high at the south end, 23 m at its middle
+  (z −264 to −276) and 12 m at the north end, and 67° at the steepest — which is as steep as a
+  2 m survey shows a wall. Above it the ground is nearly level for 30 m (x −150 to −185, 20–22 m
+  up); below it the pit's floor is level at −4 to −8 m.
+- **Rock**: by the game's own rule for real ground (`rock`, snow gives way to rock from 50° to
+  60°), 455 m² of the face in plan is rock, a band 8 m wide from z −244 to −300 — the stretch the
+  aerial shows bare. Rock is not ridden: a board on it is a crash. I have not seen it drawn: by
+  night the place is unlit and the editor shows it black.
+- **Open**: no tree within 10 m of the face's middle line, which is the face and a few metres of
+  its rim. 65 planted trees went, the lane's included.
+- **The way** (`to the cliff`): from the front side's start straight west, where Kilparinne turns
+  away south-west — down the shoulder, through the woods in a lane 10 m wide between trunks, and
+  out onto the level ground above the wall, ending 12 m short of the rim. Where riders really
+  went to it is not known; this is the straight line from the nearest run. The check's rider,
+  braked to 30 km/h, rides it to its end. South of the lane the wall's low south end
+  (z −222 to −240) was already in the open from Kilparinne.
+- **Off it** (by script, from the lane's end, no steering): rolled off at 3–6 m/s the rider falls
+  12–15 m and comes down clean at the wall's foot; at 10 m/s it falls 18 m and that is a crash,
+  or a sketchy landing with RT held. Past the foot the floor is 35 m across to the next trees
+  (x −238), which the script's rider then hit.
+
 ### What stands on the hill
 
 - **Lifts** (`parks/lifts/mielakka.json`): each T-bar's two stations and its pylons where
@@ -275,7 +307,7 @@ A gap jump that stood at the foot of the front side, beside the T-bars' base. St
   outlines, snow on their roofs. Two more outlines are drawn as kotas: one round on the map
   beside the restaurant, and one on the front shelf, where the aerial shows a kota on the crest
   — that these two are kotas is my reading.
-- **Trees** (`parks/trees/mielakka.json`, 9,550): §5.
+- **Trees** (`parks/trees/mielakka.json`, 9,485): §5.
 - **Light poles**: 20, in four rows. §5.
 - **Runs** (`runs`): Pohjoisrinne, Turistirinne, Kilparinne and Vauhtirinne as OpenStreetMap's
   ways, nothing built on them. The bot rides each from top to end at 50 km/h, among the trees.

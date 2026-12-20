@@ -164,6 +164,27 @@ const MIELAKKA = {
   // shoulder to the bench. The shoulder falls away west at 20–25° as surveyed; the aerial shows a
   // built snow ramp down it. Level across, the lumps averaged out along it.
   inRun: { points: [[-30, -311], [-31, -350], [-32, -394]] as [number, number][], halfWidth: 6, skirt: 8, smooth: 12 },
+  // The cliff (asked for by the user, 20 Dec 2026, with an aerial and a map pin at 60.863508,
+  // 26.734953: "there should be open cliff here (front side). It should be possible to get to the
+  // cliff through the forest"). The pin is x −194, z −272 here, and the survey has the face under
+  // it: a rock wall facing west over the level floor of a pit, steeper than 40° from z −222 to
+  // −318, 23 m high and 67° at its middle (z −264 to −276) — as steep as a 2 m survey shows a
+  // wall. Nothing is built: the ground is the survey's, and rock shows on it by the game's own
+  // rule (`rock`). What it needed was the woods off it, and a way to it.
+  // `face`: the wall's middle, south to north; the woods are kept `open` m off that line, which
+  // is the wall and a few metres of its rim.
+  // `way`: from the front side's start straight west where Kilparinne turns away south-west —
+  // down the shoulder, through the woods and out onto the level ground above the wall, ending 12 m
+  // short of its rim (x −189 there). A lane `clear` m either side is kept free of trees. Where
+  // the hill's own riders went to it is not known: this is the straight line from the nearest run.
+  // `cruise`: m/s the check's rider is braked to down it.
+  cliff: {
+    face: [[-177, -220], [-178, -234], [-184, -240], [-186, -252], [-189, -264], [-194, -276], [-199, -288], [-201, -300], [-203, -312], [-207, -320]] as [number, number][],
+    open: 10,
+    way: [[-58, -279], [-110, -279], [-177, -279]] as [number, number][],
+    clear: 5,
+    cruise: 8,
+  },
   // Kodan hänkkä, "the kota's handrail": the stair rail behind the main restaurant, a local spot
   // (the user's night photo, and two of it ridden in 2005–06). A straight flight of wooden steps
   // down the 3.5 m bank behind the restaurant, the kota at its head, and one red handrail
@@ -354,6 +375,8 @@ const treeFile = plantTrees('mielakka', {
   keepOff: [
     ...defs.map((l) => ({ points: l.points, by: l.clear ?? T.line })),
     { points: MIELAKKA.inRun.points, by: T.line + MIELAKKA.inRun.halfWidth },
+    { points: MIELAKKA.cliff.face, by: MIELAKKA.cliff.open },
+    { points: MIELAKKA.cliff.way, by: MIELAKKA.cliff.clear },
     ...MIELAKKA.buildings.map((b) => ({ points: [[b.x, b.z], [b.x, b.z]] as [number, number][], by: Math.hypot(b.length, b.width) / 2 + T.building })),
     ...MIELAKKA.kotas.map((k) => ({ points: [[k.x, k.z], [k.x, k.z]] as [number, number][], by: T.building + k.across / 2 })),
   ],
@@ -489,7 +512,10 @@ function buildHankka(): number[] {
   features.push({ kind: 'shape', cfg: { kind: 'drift', x: kx, z: kz, yaw: Math.atan2(-hu[0], hu[1]), ...kicker, form: 'ramp' }, meta: { type: 'snow kicker', group: at } });
   return [at];
 }
-const lines: LineSpec[] = [...defs.map((l) => ({ name: l.name, features: l === hankka ? buildHankka() : build(l), speed: [] as number[], path: path(l.points) })), ...MIELAKKA.runs.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
+// The way to the cliff, as a run is: a path with nothing on it.
+const cliffWay: RunDef = { name: 'to the cliff', way: 0, cruise: MIELAKKA.cliff.cruise, enter: SKATE, points: MIELAKKA.cliff.way };
+const plainRuns: RunDef[] = [...MIELAKKA.runs, cliffWay];
+const lines: LineSpec[] = [...defs.map((l) => ({ name: l.name, features: l === hankka ? buildHankka() : build(l), speed: [] as number[], path: path(l.points) })), ...plainRuns.map((r) => ({ name: r.name, features: [], speed: [], path: path(r.points) }))];
 defs.forEach((l, li) => {
   const other = l.join ? lines[defs.findIndex((o) => o.name === l.join?.line)] : undefined;
   if (l.join && other) lines[li]?.features.push(...other.features.slice(l.join.from));
@@ -655,7 +681,7 @@ defs.forEach((def, li) => {
     console.log(`  stopped after ${got.features.length} of ${line.features.length}`);
   }
 });
-for (const r of MIELAKKA.runs) {
+for (const r of plainRuns) {
   if (only && !only.includes(r.name)) continue;
   const got = ride(r);
   if (!got.ok) failures++;

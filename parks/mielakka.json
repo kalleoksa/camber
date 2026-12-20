@@ -153,7 +153,7 @@
    },
    "trees": {
     "name": "mielakka",
-    "checksum": "6a13b5535ac213ce"
+    "checksum": "d2850cd674c9f283"
    },
    "lifts": {
     "name": "mielakka",
@@ -1746,6 +1746,28 @@
     [
      -114,
      -154,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "to the cliff",
+   "features": [],
+   "speed": [],
+   "path": [
+    [
+     -58,
+     -279,
+     0
+    ],
+    [
+     -110,
+     -279,
+     0
+    ],
+    [
+     -177,
+     -279,
      0
     ]
    ]
