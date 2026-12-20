@@ -795,19 +795,99 @@ function prism(length: number, bottom: [number, number], top: [number, number], 
   return geometry;
 }
 
-/** Stairs buried in snow (features.ts PropConfig): each nosing a concrete edge a few cm proud of the snow, or each tread a timber plank. */
+/** A thin round bar from `a` to `b`. */
+function bar(a: THREE.Vector3, b: THREE.Vector3, radius: number, material: THREE.Material): THREE.Mesh {
+  const length = a.distanceTo(b);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 5, 1), material);
+  mesh.position.copy(a).add(b).multiplyScalar(0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return mesh;
+}
+
+/**
+ * Render-only dressing (features.ts PropConfig): stairs buried in snow, each nosing a concrete
+ * edge a few cm proud of the snow, or each tread a timber plank; a lattice floodlight tower; a
+ * guyed mast; a spruce; a kota; a shed roof.
+ */
 function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
   const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.95 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xa9aeb2, roughness: 0.7 });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, emissive: 0x403e36, roughness: 0.4 });
+  const needles = new THREE.MeshStandardMaterial({ color: 0x34573a, roughness: 0.95, flatShading: true });
+  const bark = new THREE.MeshStandardMaterial({ color: 0x4a3828, roughness: 1 });
+  const rust = new THREE.MeshStandardMaterial({ color: 0x6e3b2a, roughness: 0.8 });
   const PLANK = 0.7; // of a tread's depth a timber step's plank covers
   const PLANK_THICK = 0.07; // m
   let timber: THREE.MeshStandardMaterial | undefined;
-  const contact = createContact();
   const roofSnow = new THREE.MeshStandardMaterial({ color: 0xf1f4f8, roughness: 0.95 });
+  const contact = createContact();
+  const ground = (x: number, z: number): number => terrain.snow?.(x, z, contact).height ?? terrain.sample(x, z, contact).height;
   for (const prop of cfg.props ?? []) {
     const ax = Math.sin(prop.yaw);
     const az = -Math.cos(prop.yaw);
-    if (prop.kind === 'kota') {
+    if (prop.kind === 'stairs') {
+      for (let k = 0; k < prop.steps; k++) {
+        const s = ((k + 0.5) * prop.run) / prop.steps;
+        const x = prop.x + ax * s;
+        const z = prop.z + az * s;
+        const plank = prop.wood !== undefined;
+        const deep = (PLANK * prop.run) / prop.steps;
+        const nosing = new THREE.Mesh(plank ? new THREE.BoxGeometry(prop.width, PLANK_THICK, deep) : new THREE.BoxGeometry(prop.width, 0.06, 0.08), plank ? (timber ??= new THREE.MeshStandardMaterial({ color: prop.wood, roughness: 0.9 })) : concrete);
+        const snowAt = (d: number): number => terrain.snow?.(x + ax * d, z + az * d, contact).height ?? terrain.sample(x + ax * d, z + az * d, contact).height;
+        // A plank is a step: level, its top flush with the snow at its uphill edge, so its nose stands proud of the fall.
+        nosing.position.set(x, plank ? Math.max(snowAt(-deep / 2), snowAt(deep / 2)) + 0.02 - PLANK_THICK / 2 : snowAt(0), z);
+        nosing.castShadow = plank;
+        nosing.rotation.y = -prop.yaw;
+        group.add(nosing);
+      }
+    } else if (prop.kind === 'tower') {
+      // Four legs leaning in to 0.5 m square at the top, braced in an X on every face each `bay` m.
+      const y0 = ground(prop.x, prop.z) - 0.3;
+      const h = prop.height;
+      const leg = (k: number, t: number): THREE.Vector3 => {
+        const half = (prop.base + (0.5 - prop.base) * t) / 2;
+        const sx = k === 0 || k === 3 ? -half : half;
+        const sz = k < 2 ? -half : half;
+        return new THREE.Vector3(prop.x + sx, y0 + h * t, prop.z + sz);
+      };
+      for (let k = 0; k < 4; k++) group.add(bar(leg(k, 0), leg(k, 1), 0.06, steel));
+      const bays = Math.round(h / 2.5);
+      for (let i = 0; i < bays; i++) {
+        const [t0, t1] = [i / bays, (i + 1) / bays];
+        for (let k = 0; k < 4; k++) {
+          const n = (k + 1) % 4;
+          group.add(bar(leg(k, t0), leg(n, t1), 0.025, steel), bar(leg(n, t0), leg(k, t1), 0.025, steel), bar(leg(k, t1), leg(n, t1), 0.025, steel));
+        }
+      }
+      // The lamp head: a frame across the axis, its lamps facing along it.
+      const head = new THREE.Group();
+      head.position.set(prop.x, y0 + h + 1, prop.z);
+      head.rotation.y = -prop.yaw;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 0.15), steel);
+      head.add(frame);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 4; c++) {
+          const l = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.25), lamp);
+          l.position.set(-1.2 + c * 0.8, -0.5 + r * 1.0, -0.15);
+          head.add(l);
+        }
+      }
+      group.add(head);
+    } else if (prop.kind === 'mast') {
+      // A pole and four stays down to what it stands on, diagonally out from it.
+      const y0 = prop.on ?? ground(prop.x, prop.z);
+      const top = new THREE.Vector3(prop.x, y0 + prop.height, prop.z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, prop.height, 10), rust);
+      pole.position.set(prop.x, y0 + prop.height / 2, prop.z);
+      group.add(pole);
+      for (let k = 0; k < 4; k++) {
+        const a = prop.yaw + Math.PI / 4 + (k * Math.PI) / 2;
+        const x = prop.x + Math.sin(a) * prop.stay;
+        const z = prop.z - Math.cos(a) * prop.stay;
+        group.add(bar(top, new THREE.Vector3(x, prop.on ?? ground(x, z), z), 0.03, rust));
+      }
+    } else if (prop.kind === 'kota') {
       const y = terrain.sample(prop.x, prop.z, contact).height - 0.1;
       const logs = new THREE.MeshStandardMaterial({ color: prop.color, roughness: 0.85 });
       const part = (geometry: THREE.BufferGeometry, material: THREE.Material, up: number, out = 0): void => {
@@ -825,9 +905,7 @@ function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       part(new THREE.ConeGeometry(prop.radius * 0.3, 0.4, 6), roofSnow, prop.wall + prop.roof * 0.86 + 0.42);
       part(new THREE.BoxGeometry(1.5, prop.wall * 0.95, 1.1), logs, (prop.wall * 0.95) / 2, prop.radius * 0.9);
       part(new THREE.BoxGeometry(1.9, 0.2, 1.5), roofSnow, prop.wall * 0.95 + 0.1, prop.radius * 0.9);
-      continue;
-    }
-    if (prop.kind === 'shedRoof') {
+    } else if (prop.kind === 'shedRoof') {
       const y = terrain.sample(prop.x, prop.z, contact).height;
       const long = prop.length + 2 * prop.overhang;
       const slab = new THREE.Mesh(new THREE.BoxGeometry(prop.width + 2 * prop.overhang, 0.35, Math.hypot(long, prop.rise)), roofSnow);
@@ -838,21 +916,23 @@ function propMeshes(cfg: SlopeConfig, terrain: Terrain): THREE.Group {
       slab.position.set(prop.x, y + prop.base + prop.rise / 2 + 0.17, prop.z);
       slab.castShadow = true;
       group.add(slab);
-      continue;
-    }
-    for (let k = 0; k < prop.steps; k++) {
-      const s = ((k + 0.5) * prop.run) / prop.steps;
-      const x = prop.x + ax * s;
-      const z = prop.z + az * s;
-      const plank = prop.wood !== undefined;
-      const deep = (PLANK * prop.run) / prop.steps;
-      const nosing = new THREE.Mesh(plank ? new THREE.BoxGeometry(prop.width, PLANK_THICK, deep) : new THREE.BoxGeometry(prop.width, 0.06, 0.08), plank ? (timber ??= new THREE.MeshStandardMaterial({ color: prop.wood, roughness: 0.9 })) : concrete);
-      const snowAt = (d: number): number => terrain.snow?.(x + ax * d, z + az * d, contact).height ?? terrain.sample(x + ax * d, z + az * d, contact).height;
-      // A plank is a step: level, its top flush with the snow at its uphill edge, so its nose stands proud of the fall.
-      nosing.position.set(x, plank ? Math.max(snowAt(-deep / 2), snowAt(deep / 2)) + 0.02 - PLANK_THICK / 2 : snowAt(0), z);
-      nosing.castShadow = plank;
-      nosing.rotation.y = -prop.yaw;
-      group.add(nosing);
+    } else {
+      // A spruce: a trunk and tiers of cones, each narrower, the lowest a third of the way up.
+      const y0 = ground(prop.x, prop.z);
+      const h = prop.height;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.3, h * 0.4, 6), bark);
+      trunk.position.set(prop.x, y0 + h * 0.2, prop.z);
+      group.add(trunk);
+      const tiers = 6;
+      for (let i = 0; i < tiers; i++) {
+        const t = i / tiers;
+        const r = h * 0.2 * (1 - t * 0.85);
+        const ch = h * 0.32;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, ch, 9), needles);
+        cone.position.set(prop.x, y0 + h * 0.08 + t * (h - ch) * 0.98 + ch / 2, prop.z);
+        cone.rotation.y = prop.yaw + i;
+        group.add(cone);
+      }
     }
   }
   return group;
