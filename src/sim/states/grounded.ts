@@ -482,8 +482,9 @@ function enterAir(state: RiderState, params: Params): void {
     multiply(state.spinFrame, state.spinFrame, edgeQ);
     normalizeQuat(state.spinFrame);
   }
-  // A rail spins you quicker than snow does (`rail.spinScale`); read off the mode being left.
-  state.spinGain = state.mode === 'railed' ? params.rail.spinScale : 1;
+  // Off a rail: its spins are quicker than snow's (`rail.spinScale`) and a bare flick is a
+  // spin, not a side flip (`rail.flickOut`). Read off the mode being left.
+  state.railExit = state.mode === 'railed' ? 1 : 0;
   state.mode = 'airborne';
   state.airTime = 0;
   state.popStance = 0;
@@ -567,7 +568,7 @@ export function takeoffSpinRate(state: RiderState, input: InputSnapshot, params:
     }
     amount = Math.min(1, amount);
     // Negative for the same reason as below: + about board up swings the nose to the heel.
-    const rate = -(way < 0 ? -1 : way > 0 ? 1 : 0) * amount * a.spinTakeoff * state.spinGain;
+    const rate = -(way < 0 ? -1 : way > 0 ? 1 : 0) * amount * a.spinTakeoff * (state.railExit > 0 ? params.rail.spinScale : 1);
     return Math.min(a.spinMax, Math.max(-a.spinMax, rate));
   }
   const whip = input.lx - state.spinRef * params.air.spinCarveReject;
@@ -637,6 +638,8 @@ function popSideStick(state: RiderState, input: InputSnapshot): number {
 
 /** No wind-up past `air.flickMin`: stick X at the pop is a side flip, not a spin. */
 function sideFlipPop(state: RiderState, params: Params): boolean {
+  // Not off a rail: there a bare flick turns the board out (`rail.flickOut`).
+  if (state.railExit > 0 && params.rail.flickOut > 0) return false;
   return sideFlipsOn(params) && Math.abs(state.windUp) <= params.air.flickMin;
 }
 
@@ -727,7 +730,7 @@ function preRotation(out: Vec3, state: RiderState, input: InputSnapshot, params:
   // an ollie tips a slow cork back, a nollie forward. A flat slow spin stays flat.
   const cork = corkStick1(input.ly, params) * dir;
   const pitch = cork !== 0 ? state.stance * params.pop.flipAssist : 0;
-  set(out, (cork + pitch) * a.flipRate * amount, -(w > 0 ? 1 : -1) * amount * a.spinTakeoff * state.spinGain, 0);
+  set(out, (cork + pitch) * a.flipRate * amount, -(w > 0 ? 1 : -1) * amount * a.spinTakeoff * (state.railExit > 0 ? params.rail.spinScale : 1), 0);
   return true;
 }
 
@@ -781,6 +784,7 @@ export function setTakeoffSpin(state: RiderState, input: InputSnapshot, params: 
  */
 export function rideOff(state: RiderState, input: InputSnapshot, params: Params, headingRate: number): void {
   enterAir(state, params);
+  if (state.railExit > 0) state.railExit = 2;
   state.popWindow = 0;
   state.spinArmed = Math.abs(input.lx) < params.air.spinArmBand;
   state.spinAxis.x = 0;

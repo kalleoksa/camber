@@ -267,6 +267,14 @@ open, tweaked method the slowest.
 - Spinning off: as on snow (§4). Off-balance or pressed reduces the spin the pop can send
   (`rail.offBalanceSpin`), which is real and matches Shredders, but as a scale, not a
   block: you get a smaller spin, not none.
+- Flicked out (`rail.flickOut`): off a rail's end the left stick thrown sideways turns the
+  board out that way, with no R2 and no pop — how most spins out of a rail are done. How far
+  it is thrown sets how fast (`rail.flickSpin` at a full throw): about a half turn in a
+  handrail's drop, a quarter for a small one. Only a throw counts, measured against the
+  lagging `spinRef`, so a thumb resting over there for balance asks nothing; it may come up
+  to ~0.3 s before the end (`rail.flickFull`) or `air.flickWindow` after it, where it has
+  less air left to turn in. With it, a pop off a rail with nothing wound takes stick X as a
+  small spin, not a side flip.
 - The rail's end is a takeoff too (`rail.endTakeoff`): with R2 held as the rail runs out,
   the wind-up and the stick set the spin exactly as at a pop, with no impulse — the low
   spin out. Letting go of R2 before the end is the popped one. While R2 is held, stick X

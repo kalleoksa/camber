@@ -6,7 +6,7 @@ import type { RiderState } from '../state.ts';
 import type { Terrain } from '../terrain.ts';
 import { cross, damp, dot, normalize, set, vec3, wrapAngle } from '../vec3.ts';
 import * as dm from '../dmath.ts';
-import { addSpin, chargePop, popBias, popTakeoff, rideOff } from './grounded.ts';
+import { addSpin, chargePop, popBias, popTakeoff, rideOff, setRotation } from './grounded.ts';
 
 const railPos = vec3();
 const tan = vec3();
@@ -200,7 +200,9 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
       v.z += fall.z * side * r.stallPush;
     }
     untwist(state, params);
-    if (offEnd && r.endTakeoff > 0 && state.popLatch) {
+    // Crouched with nothing wound is no takeoff: the flick out reads the stick (`rail.flickOut`).
+    const wound = r.flickOut <= 0 || Math.abs(state.windUp) > params.air.flickMin;
+    if (offEnd && r.endTakeoff > 0 && state.popLatch && wound) {
       // Crouched (RT held) as the rail runs out: its end is the takeoff. The wind-up and the
       // stick set the spin as at a pop — and for the same window after — but nothing pushed
       // off, so there is no impulse and no ollie. The crouch is spent: letting RT go in the
@@ -212,11 +214,41 @@ export function stepRailed(state: RiderState, input: InputSnapshot, params: Para
       popTakeoff(state, input, params);
       state.popStance = 0;
     } else {
+      if (offEnd && r.endTakeoff > 0 && r.flickOut > 0 && state.popLatch) {
+        state.popLatch = false;
+        state.charge = 0;
+      }
       leaveRail(state, params);
       rideOff(state, input, params, 0);
     }
     if (yawOut !== 0) addSpin(state, yawOut, params);
+    if (offEnd) flickOut(state, input, params);
   }
+}
+
+/**
+ * The flick out (`rail.flickOut`): off a rail's end the left stick thrown sideways turns the
+ * board out the way it is thrown — shoulders and hips, no crouch and no pop. How far the
+ * stick is thrown sets how fast (`air.fullStick` of it is `rail.flickSpin`), so half a throw
+ * is about a quarter turn in a handrail's drop and a whole one a half. Only a throw counts:
+ * it is measured against `spinRef`, which follows the stick, so a thumb already resting over
+ * there for balance asks nothing — and `rail.flickFull` of that travel left is still a whole
+ * flick, which is what lets it come a moment before the end. Read as the board leaves and,
+ * from the air, for `air.flickWindow` after; only a stronger ask replaces the yaw it has.
+ */
+export function flickOut(state: RiderState, input: InputSnapshot, params: Params): void {
+  const r = params.rail;
+  const lx = input.lx;
+  const travel = lx - state.spinRef;
+  if (r.flickOut <= 0 || travel * lx <= 0 || Math.abs(lx) < params.air.releaseBand) return;
+  const thrown = Math.min(1, Math.abs(lx) / Math.max(params.air.fullStick, 1e-3));
+  const fresh = Math.min(1, Math.abs(travel) / Math.max(r.flickFull, 1e-3));
+  const rate = thrown * fresh * r.flickSpin;
+  const spin = state.spinRate;
+  if (rate <= Math.abs(state.spinAxis.y * spin)) return;
+  // − about board up turns the nose the stick's way, as in takeoffSpinRate.
+  set(spinWorld, state.spinAxis.x * spin, lx > 0 ? -rate : rate, state.spinAxis.z * spin);
+  setRotation(state, spinWorld, params);
 }
 
 /**

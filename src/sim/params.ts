@@ -318,6 +318,9 @@ export const params = {
     spinDecel: 14.0, // rad/s² the rail takes out of that turn
     turnCarry: 1.0, // fraction of the board's own turn on the rail (that carried spin, the right stick, the bumpers) it leaves with. 0: none. With the lock model on two sticks the stick's turn is the board under the body and leaves as a shifty instead (rail.twistOut)
     windLean: 0.2, // fraction of stick X that still leans you while RT is held on a rail — the rest winds the upper body (air.windSteer on snow). 1: all of it, the older rule
+    flickOut: 1, // 1: off a rail's end the left stick thrown sideways turns the board out that way, with no crouch and no pop; and a pop off a rail with nothing wound takes stick X as a small spin, not a side flip. 0: older rule — the end only spun with RT held and a wind-up
+    flickSpin: 8.5, // rad/s a whole flick out turns the board at (a full throw, fresh). Sized on a handrail's drop, ~0.3 s of air: a whole flick comes round a half turn whether the stick is then held (tucked, ~200°) or let go (~160°). air.spinMax still caps it
+    flickFull: 0.25, // stick travel (against the lagging spinRef) still left that counts as a whole flick: at air.spinRefRate 5 a throw up to ~0.28 s before the end is whole, and it fades after. 1: only a throw on the very tick
     spinScale: 2.0, // × the takeoff spin rate off a rail — a pop, its end, a pre-rotation. Rail spins are quick and low; air.spinTakeoff is sized for a kicker's 2–3 s of air, and at that rate a rail's drop is over in a quarter turn. 1: as off snow
     boardHalf: 0.775, // m, centre to tip — contact ±1 is the rail at a tip
     pressMax: 0.6, // contact the stick asks for at full deflection along the board

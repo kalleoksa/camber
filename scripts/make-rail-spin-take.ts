@@ -125,3 +125,47 @@ for (let i = 0; i < 12 / TICK_DT; i++) {
 const take = buildTake({ seed: 3, dt: TICK_DT, spawn, terrain: config, params: two, frames });
 writeFileSync(new URL('../takes/rail-spin.json', import.meta.url), JSON.stringify(take));
 console.log(`wrote ${take.frames.length} ticks -> takes/rail-spin.json (${rails} rails; ${tricks.join(' · ')})`);
+
+// takes/rail-flick.json — the flick out (rail.flickOut): a 50-50 with no crouch, the left stick
+// thrown as the rail runs out and let go a moment into the air.
+{
+  const config: SlopeConfig = {
+    length: 400,
+    width: 120,
+    pitch: 0.28,
+    rails: [{ points: [[0, 0.6, -14], [0, 0.6, -26]] }],
+  };
+  const terrain = createSlope(config);
+  const spawn = { position: { x: 0, y: terrain.sample(0, 0, createContact()).height + 0.2, z: 0 }, heading: Math.PI };
+  const state = createRiderState(spawn);
+  const reader = createTrickReader();
+  const frames: InputSnapshot[] = [];
+  const tricks: string[] = [];
+  let left = -1; // s since the rail was left
+  for (let i = 0; i < 8 / TICK_DT; i++) {
+    const frame = neutralInput();
+    const z = state.position.z;
+    const rail = state.mode === 'railed' ? terrain.rails[state.railIndex] : undefined;
+    if (state.mode === 'grounded' && left < 0 && z < -11.8 && z > -12.6) frame.rt = 1; // a short ollie on
+    if (rail) {
+      const want = Math.max(-1, Math.min(1, 1.2 * state.balance + 0.5 * state.balanceVel));
+      frame.lx = want * Math.cos(state.slide);
+      frame.ly = -want * Math.sin(state.slide);
+      if ((rail.length - state.railS) / Math.max(state.railSpeed, 0.1) < 0.08) {
+        frame.lx = 1;
+        frame.ly = 0;
+      }
+    } else if (left >= 0 && left < 0.1 && state.mode === 'airborne') frame.lx = 1;
+    const was = state.mode;
+    const q = quantizeInput(frame);
+    tick(state, q, two, terrain, TICK_DT);
+    frames.push(q);
+    const e = reader.step(state, TICK_DT, two);
+    if (e) tricks.push(describe(e));
+    if (was === 'railed' && state.mode !== 'railed') left = 0;
+    else if (left >= 0) left += TICK_DT;
+  }
+  const take = buildTake({ seed: 3, dt: TICK_DT, spawn, terrain: config, params: two, frames });
+  writeFileSync(new URL('../takes/rail-flick.json', import.meta.url), JSON.stringify(take));
+  console.log(`wrote ${take.frames.length} ticks -> takes/rail-flick.json (${tricks.join(' · ')})`);
+}
