@@ -796,6 +796,10 @@ export const params = {
     maxPixelRatio: 2, // × CSS pixels at best; capped at the screen's own
     minPixelRatio: 0.6, // × CSS pixels at worst
     fps: 50, // frames/s under which the resolution steps down
+    // The low tier, tried before any resolution goes: plainer shadows and fine ground only near the rider.
+    low: 0, // 0 when frames are slow, 1 always, -1 never
+    lowShadowMap: 1024, // px per side
+    lowFine: 35, // m from the camera the finest ground reaches (90 otherwise)
   },
   // Untracked snow off the piste, drawn: what grooming flattens out. Render only.
   surface: {
