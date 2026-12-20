@@ -1,7 +1,7 @@
 /**
  * The Kouvola tunnel stairs (docs/street-spots-reference.md, spot 0), built as layouts:
- * `node scripts/build-kouvola.ts` writes parks/kouvola.json with two starts: drop in off the snow
- * pile at the top of a west rail (start 0), or towed from the athletics field through the tunnel
+ * `node scripts/build-kouvola.ts` writes parks/kouvola.json with two starts: on the path at the top
+ * of the north west rail (start 0), or towed from the athletics field through the tunnel
  * at the east rail (start 1, `?start=1`). Every number is in SPOT below; the script only places.
  *
  * Frame: flat ground, +X north, −Z west (heading π faces west). A footpath runs north–south on an
@@ -36,14 +36,12 @@ const SPOT = {
   // short of the rail's — a board that close under the rail is on the rail, not in the fence.
   fence: { under: 0.2 },
   stairs: { width: 2, steps: 19, wood: 0x8a6a48 }, // south of the south wall; `wood`: the east one's far handrail
-  // m above the path, flat top, rad face; centred `offset` out from the rail. `back`: m its back
-  // slopes down to the path over, toward the path's east edge, where the east railing tops out.
-  pile: { above: 2.0, top: 0.6, face: 0.6, width: 0.5, taper: 0.25, offset: 0.35, back: 1.4 },
   // The tow: the winch out west on the baseball field, the rope through the tunnel; the start on
   // the athletics field east, on the line of the south railing (the east mouth's only one). m/s
   // it tows to, m from the path.
   winch: { dz: -40, speed: 12.5 },
   start: { dz: 60 },
+  top: { out: 1, speed: 2 }, // start 0: m north of the north west railing's line, m/s it rolls at
   // The athletics field's office and storage building either side of the east mouth, on the
   // ground with the bank against it, its back wall on the footpath's edge; in front of each, the
   // field's stand, concrete rows facing east over the field, a wooden bench on each. The north
@@ -274,25 +272,6 @@ function fieldStand(x: number, group: number, away: 1 | -1): FeatureSpec[] {
   return out;
 }
 
-/**
- * The snow pile at the top of a west railing: ride down it straight onto the rail. Shovelled up on
- * the path, its back slopes down toward the path's east edge, so a rider topping out from the east
- * railing meets a bank, not a wall.
- */
-function dropIn(x: number, group: number): FeatureSpec[] {
-  const p = SPOT.pile;
-  const top = SPOT.z + 0.4; // where its flat top starts, on the path's east half
-  const out = Math.sign(x) * (railX + p.offset);
-  return [
-    {
-      kind: 'shape',
-      // Heights merge by max from the ground, so the pile is measured from there: the path plus its own.
-      cfg: { kind: 'shelf', x: out, z: top + p.back, yaw: 0, height: b.height + p.above, rise: p.back, top: p.top, face: p.face, width: p.width, taper: p.taper },
-      meta: { type: 'snow pile', group },
-    },
-  ];
-}
-
 function spot(): Layout {
   const features: FeatureSpec[] = [];
   features.push({
@@ -304,7 +283,6 @@ function spot(): Layout {
   // The east mouth: the same, its railing ridden up from the field on a tow.
   // One railing, the south, angled out; the stairs' wooden handrail on their far side.
   features.push(...mouth(-1, 1, [-1], [SPOT.splay, 0], true, SPOT.cut * Math.tan(SPOT.skew)));
-  features.push(...dropIn(railX, 2), ...dropIn(-railX, 3));
   // The north stand's south end on the north wing wall's back.
   const north = half + SPOT.wall.thickness + SPOT.field.building.width / 2;
   // The south stand's north end `gap` m past the stairs' far side where they end on the field,
@@ -326,10 +304,11 @@ function spot(): Layout {
       { kind: 'shape', cfg: { kind: 'drift', x: stand.x, z: SPOT.z + stand.dz + stand.length / 2, yaw: Math.PI, height: bk.height, length: bk.length, width: stand.width - 8, taper: bk.taper, form: 'bank' }, meta: { type: 'wall drift', group: 10 } },
     );
   }
-  // Drop-in: on the north pile's flat top, facing west down it. Tow: out on the field, on the east
+  // Top: on the path by the head of the north west railing, facing west, rolling toward the bank
+  // beside it (there is no pile to drop in from: plant the winch for speed). Tow: out on the field, on the east
   // railing's line, heading up it toward the tunnel.
   const out = SPOT.start.dz - b.top / 2;
-  const drop: Start = { name: 'drop-in', spawn: { x: railX + SPOT.pile.offset - 0.1, z: SPOT.z + 0.1, heading: Math.PI, speed: 1 } };
+  const drop: Start = { name: 'top', spawn: { x: railX + SPOT.top.out, z: SPOT.z + 0.1, heading: Math.PI, speed: SPOT.top.speed } };
   const tow: Start = {
     name: 'tow',
     spawn: { x: -railX - out * Math.tan(SPOT.splay), z: SPOT.z + SPOT.start.dz, heading: Math.PI - SPOT.splay },

@@ -186,7 +186,7 @@ candidate — heights not measured yet.
 
 `node scripts/build-kouvola.ts` writes it from the numbers in its `SPOT` block;
 `npm run kouvola` rebuilds and rides it (`scripts/kouvola-check.ts`). One park, two starts
-(`Layout.starts`): `drop-in` (start 0) and `tow` (start 1, `?park=kouvola&start=1`). Until
+(`Layout.starts`): `top` (start 0) and `tow` (start 1, `?park=kouvola&start=1`). Until
 2026-12-13 they were two parks, `kouvola` and `kouvola-winch`, with different features (below).
 
 - **Ground:** flat (pitch 0), 200 × 200 m. Path centre line at z −70; +X north, −Z west.
@@ -209,17 +209,20 @@ candidate — heights not measured yet.
   stair nosings, and a railing itself has no sides.
 - **Stairs:** a render-only prop, 19 nosings poking out of the snow on the south face. The snow
   surface is what's ridden.
-- **Start 0, `drop-in`:**
-  - A snow pile (`shelf`, 2 m above the path, 34° face) at the top of each west railing. Its
-    back slopes down to the path over 1.4 m (`SPOT.pile.back`), as a shovelled pile does.
-  - The start is on the north pile with a 1 m/s hop (new `spawn.speed`). Riding straight down,
-    you catch the rail from the snow at ~4 m/s and come off the bottom at ~7.7 m/s.
+- **Start 0, `top`** (was `drop-in`):
+  - **No piles (2026-12-20, Kalle: "Remove these snowpiles").** Each west railing had a snow
+    pile at its top to drop in from (2 m above the path, 34° face), and start 0 stood on the
+    north one. On the path each was a fin half a metre wide with 75° sides that stopped a rider
+    dead, because a shape is measured from the ground and the 3.2 m embankment buried the gentle
+    part of its back and sides. Heaped out into banks for a day, then taken out altogether.
+  - The start is on the path 1 m north of the north west railing's head, facing west, rolling
+    at 2 m/s (`SPOT.top`): hands off, that takes you over the crest and down the bank beside the
+    railing. Speed for the rails is the winch's: plant it, or take the tow.
   - **One park (2026-12-13):** the drop-in park had a kiosk behind each pile and no east
     railing; the tow park had the east railing and no piles or kiosks, because the south kiosk
     stood where the east railing tops out. Folded into one, the kiosks are gone (the doc's spot
-    has one groundskeeper's kiosk; two were a guess), the piles and the east railing both stay,
-    and the piles' backs slope so a rider topping out from the east railing meets a bank, not a
-    2 m wall. All checks ride the same as before.
+    has one groundskeeper's kiosk; two were a guess), and the piles and the east railing both
+    stayed (the piles until 2026-12-20, above).
 - **Start 1, `tow`:**
   - The winch is 40 m west on the baseball field and the rope runs through the tunnel.
     The start is 60 m east on the athletics field, on the line of the south railing, the east

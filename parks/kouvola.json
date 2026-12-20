@@ -12,10 +12,10 @@
   "pitch": 0
  },
  "spawn": {
-  "x": 3.4,
+  "x": 4.15,
   "z": -69.9,
   "heading": 3.141592653589793,
-  "speed": 1
+  "speed": 2
  },
  "features": [
   {
@@ -659,44 +659,6 @@
    "meta": {
     "type": "fence",
     "group": 1
-   }
-  },
-  {
-   "kind": "shape",
-   "cfg": {
-    "kind": "shelf",
-    "x": 3.5,
-    "z": -68.19999999999999,
-    "yaw": 0,
-    "height": 5.2,
-    "rise": 1.4,
-    "top": 0.6,
-    "face": 0.6,
-    "width": 0.5,
-    "taper": 0.25
-   },
-   "meta": {
-    "type": "snow pile",
-    "group": 2
-   }
-  },
-  {
-   "kind": "shape",
-   "cfg": {
-    "kind": "shelf",
-    "x": -3.5,
-    "z": -68.19999999999999,
-    "yaw": 0,
-    "height": 5.2,
-    "rise": 1.4,
-    "top": 0.6,
-    "face": 0.6,
-    "width": 0.5,
-    "taper": 0.25
-   },
-   "meta": {
-    "type": "snow pile",
-    "group": 3
    }
   },
   {
@@ -1990,12 +1952,12 @@
  "links": [],
  "starts": [
   {
-   "name": "drop-in",
+   "name": "top",
    "spawn": {
-    "x": 3.4,
+    "x": 4.15,
     "z": -69.9,
     "heading": 3.141592653589793,
-    "speed": 1
+    "speed": 2
    }
   },
   {

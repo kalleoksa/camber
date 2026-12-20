@@ -37,12 +37,6 @@ export function balance(s: RiderState, inp: InputSnapshot): void {
   inp.ly = Math.max(-1, Math.min(1, -Math.sin(s.slide) * u));
 }
 
-/** Steer along x = `line` heading west (−Z): the toe edge (+) turns the nose toward +X. */
-export function holdLine(s: RiderState, inp: InputSnapshot, line: number): void {
-  const err = Math.atan2(Math.sin(Math.PI - s.heading), Math.cos(Math.PI - s.heading));
-  inp.lx = Math.max(-1, Math.min(1, 1.5 * (line - s.position.x) * 0.5 - 2 * err));
-}
-
 type Log = { modes: string[]; railMetres: number; offSpeed: number; landing: string; maxY: number; bail: boolean; end: RiderState };
 
 function ride(t: Terrain, s: RiderState, seconds: number, drive: (s: RiderState, inp: InputSnapshot) => void, watch?: (s: RiderState) => void): Log {
@@ -73,16 +67,15 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
   return s;
 }
 
-// 1. The drop-in: off each pile's top, straight down it onto the railing, off the bottom end.
+// 1. The top (start 0): from the path by the head of the north west railing, a rider who does
+// nothing rolls over the crest and down the bank beside the railing, out onto the flat.
 {
   const { layout, terrain } = load('kouvola');
-  for (const side of [1, -1]) {
-    const x = side * (layout.spawn.x - 0.05);
-    const log = ride(terrain, grounded(terrain, x, layout.spawn.z, Math.PI, layout.spawn.speed ?? 1), 10, (s, inp) => holdLine(s, inp, x));
-    const name = side > 0 ? 'north' : 'south';
-    console.log(`  ${name} drop-in: ${log.modes.join('>')}, ${log.railMetres.toFixed(1)} m on the rail, off at ${log.offSpeed.toFixed(1)} m/s, landed ${log.landing}`);
-    expect(log.railMetres > 6.5 && log.landing === 'clean' && !log.bail, `${name} railing from the pile: whole rail, clean off the end`);
-  }
+  const sp = layout.spawn;
+  const log = ride(terrain, grounded(terrain, sp.x, sp.z, sp.heading, sp.speed ?? 0), 6, () => {});
+  const end = log.end.position;
+  console.log(`  top: ended at (${end.x.toFixed(1)}, ${end.z.toFixed(1)}) y ${end.y.toFixed(2)}, ${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'}`);
+  expect(end.z < -80 && end.y < 0.1 && !log.bail, 'from the top start: over the crest, down the bank, out on the flat');
 }
 
 // 2. The cut: riding into a wing wall from the approach never lifts you onto the bank (the
