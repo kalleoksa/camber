@@ -103,16 +103,20 @@ const OLD = {
 
 const BIG: Spot = { at: 0, from: 78, size: 'L', kind: 'booter', inputs: { height: 3, angle: 30, width: 8, top: 20 } };
 // The second jump (asked for by the user, 20 Dec 2026: "another jump after big air around 2nd
-// light post", then "on the other side so between forest and lamp"): in the strip between the
-// west edge's light poles (x −47 to −50) and the woods (x −72 to −78), beside the second pole
-// (−50, −510). The ground there is a level shelf from z −434 to −506 — it climbs a hand's height
-// over its last 15 m — and then rolls away at 8–11°. A rider crosses to it from the big jump's
-// landing between the first pole and the second; the check's rider reached the lip at 35, 39
-// and 46 km/h on three straight crossings tried (this one is the 39). So a table by hand,
-// smaller than the kit's M: its lip at the shelf's edge, a short table, the landing down the
-// roll. Its sizes are mine, not from any picture. Tried from 8.5 to 13.1 m/s at the lip, popped
-// and not, and every one came down clean: unpopped 6–19 m past the lip, a full pop 11–25 m.
-const SECOND: Spot = { at: 2, from: 0, size: 'M', table: { lip: 1.8, angle: 25, deck: 6.5, landing: 14, width: 6, wider: 6, knuckleRadius: 10, runoutRadius: 20, speed: [9, 13] } };
+// light post", then "on the other side so between forest and lamp", then "Lower jump can be
+// bigger. Same size as upper"): in the strip between the west edge's light poles (x −47 to −50)
+// and the woods (x −72 to −78), beside the second pole (−50, −510). The ground there is a level
+// shelf from z −434 to −506 — it climbs a hand's height over its last 15 m — and then rolls away
+// at 8–11°. Its takeoff is the big jump's: 3 m at 30°, 8 m wide, the lip at the shelf's edge.
+// What follows is not: the big jump lands on a 25° roll, and this roll is too flat to land a
+// jump of that size on, so it is a table with a built landing. The table's length and the
+// landing's grade are mine, not from any picture. A rider crosses to it from the big jump's
+// landing between the first pole and the second, and the speed left at the lip goes by where
+// the crossing starts: the check's rider had 33, 38, 41 and 45 km/h starting it at z −450, −442,
+// −436 and −430. The line is the 41, the big jump's own speed. Tried from 9.1 to 13.4 m/s at the
+// lip, popped and not (`speed` is where every one came down clean, a full pop faster than that
+// came down hard): unpopped 8–19 m past the lip, a full pop 11–22 m.
+const SECOND: Spot = { at: 2, from: 0, size: 'L', table: { lip: 3, angle: 30, deck: 9, landing: 15, width: 8, wider: 6, knuckleRadius: 10, runoutRadius: 20, speed: [9.5, 12.5] } };
 
 const MIELAKKA = {
   ground: { name: 'mielakka', checksum: '202bdbfe1c5b7847' }, // parks/ground/mielakka.json; the import prints the checksum
@@ -252,8 +256,8 @@ const MIELAKKA = {
       brake: false,
       points: [
         [-30, -313],
-        [-33, -450], // out of the landing, then across to the west strip: 9 m below the first pole there (−47, −455)
-        [-62, -499],
+        [-33, -436], // out of the landing, then across to the west strip: as drawn 4 m from the first pole there (−47, −455); the check's rider went by 7 m from it
+        [-62, -496],
         [-62, -615],
       ],
       spots: [

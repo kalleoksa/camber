@@ -173,7 +173,7 @@ Read from the aerial and the clips against the ground (§3):
 | **Snowpark, big jump** (x −32) | −311 to −394 | In-run, groomed 12 m wide off the highest ground | Aerial: a built ramp down the top's shoulder, which as surveyed falls away west at 20–25° | |
 | | −402 | Takeoff 3 m high at 30° on the bench, nothing built after it: the roll is the landing | Aerial, the user's "one big jump". Height by eye | 40 km/h, clean |
 | | then | Across to the west strip, between the first and second light poles of the west edge | | |
-| | −507 (x −62) | The second jump: a table between the woods and the west edge's light poles, beside the second pole. Takeoff 1.8 m at 25° at the edge of a level shelf, 6.5 m of table, the landing down the roll below | The user, 20 Dec 2026: "another jump after big air around 2nd light post", "on the other side so between forest and lamp". Its sizes are mine, to the 35–46 km/h a rider has left there | 39 km/h, clean |
+| | −507 (x −62) | The second jump: between the woods and the west edge's light poles, beside the second pole. The big jump's takeoff — 3 m at 30°, 8 m wide — at the edge of a level shelf, then 9 m of table and a built landing down the roll below, which at 8–11° is too flat to land on as it is | The user, 20 Dec 2026: "another jump after big air around 2nd light post", "on the other side so between forest and lamp", "Lower jump can be bigger. Same size as upper". The table's length and the landing's grade are mine | 41 km/h, clean |
 | | then | Straight down the strip to the foot (before 20 Dec 2026: left across the slope to the tube and the rainbow) | | |
 | **Snowpark, rails** (x −10) | −370 | Long down-flat-down, 16 m | Clip, the user's list. Place within 20 m | 25 km/h |
 | | −404 | Flat-down, 16 m, off the bench's edge | Clip shows two rails here; their kind is a guess | 36 km/h |
@@ -351,12 +351,14 @@ Nothing here says how it rides. To try:
 - **The big jump** (`?start=1`): unbraked from the top the bot reaches the lip at 40 km/h and
   lands the roll clean. Whether it feels like the hill's big jump is the question; its lip is
   `BIG` in `scripts/build-mielakka.ts` (3 m at 30°), and the pop is `pop.*`.
-- **The second jump** (`?start=1`: land the big jump, then right, between the first two light
-  poles of the west edge, onto the strip by the woods): tried by script at 8.5–13.1 m/s at the
-  lip — unpopped it carries 6–19 m, a full pop 11–25 m, all clean. The shelf before it is level,
-  so the speed is whatever the crossing leaves: the check's rider had 35–46 km/h. Whether that
-  is enough of a jump after the big one, and whether it stands where the hill had it, is for the
-  pad; its sizes are `SECOND` in `scripts/build-mielakka.ts`.
+- **The second jump** (`?start=1`: land the big jump, then right at once, between the first two
+  light poles of the west edge, onto the strip by the woods): the big jump's takeoff again, with
+  a table and a built landing. Tried by script at 9.1–13.4 m/s at the lip — unpopped it carries
+  8–19 m, a full pop 11–22 m, all clean up to 12.3 m/s; a full pop faster than that came down
+  hard (sketchy). The shelf before it is level, so the speed is whatever the crossing leaves:
+  the check's rider had 33–45 km/h, more the earlier it turned out of the big jump's landing,
+  and 41 on the line drawn. Whether it rides as the big one's equal, and whether it stands where
+  the hill had it, is for the pad; its sizes are `SECOND` in `scripts/build-mielakka.ts`.
 - **Kodan hänkkä** (`?start=3`): a low kicker and a pop onto a rail that dives away at 20°.
   Whether a hand can come down on its top half, where the bot cannot; whether a boardslide is
   the natural way on, as it is for the bot; whether the lock holds (`rail.*`); and the speed —
