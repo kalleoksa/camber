@@ -219,7 +219,8 @@ Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685.**
 | Powder friction | ×2.5 → μ 0.15 | the base ploughs instead of gliding; a glide angle of ~8.5° | `params.powder.friction` |
 | Air drag | 0.00098 /m | **departs:** below a real rider's, scaled ÷1.63 with the parks; raising it back is open | `params.ground.drag`, `docs/plan.md` §1 |
 | Panel friction | 1.5 m/s² | plywood under a waxed base | `params.panel.friction` |
-| Wallride gravity | 0.35 × | **departs:** real riders carry a wallride on momentum | `params.wall.gravityScale` |
+| Wallride gravity, snow wall | 0.35 × | **departs:** real riders carry a wallride on momentum | `params.wall.gravityScale` |
+| Wallride gravity, built face | 1.0 × | real: up about 4 m and back down in under 2 s on a concrete wall (reference clip, 2026-12-14) | `params.panel.gravityScale` |
 | Airtime | 2.3–3 s | real-scale kickers; spin rates are sized for this | `params.air.spinTakeoff` |
 
 ### Takeoff speeds against real (`docs/plan.md` §1)

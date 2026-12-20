@@ -249,7 +249,7 @@ const light = { golden: 0, sunny: 1, sunElevation: 0.3, sunAzimuth: ((SUN_BEARIN
 type Site<C = ShelfConfig> = { cfg: C; ax: number; az: number; edge: number };
 const P = MONTANA.pillows;
 const DEG = Math.PI / 180;
-const base: Layout = { version: 1, name: 'montana', ground, spawn, features: [], lines, links: [], light };
+const base: Layout = { version: 1, name: 'montana', about: { title: 'Montana Bowl', line: 'The freeride contest face on Mount Mackenzie, beside Revelstoke, on real lidar ground', group: 'mountain' }, ground, spawn, features: [], lines, links: [], light };
 const bare: Terrain = createSlope(toSlopeConfig(base), baked);
 const trees = treeData(MONTANA.trees);
 

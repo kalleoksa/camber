@@ -1,6 +1,6 @@
 import type { InputSnapshot } from '../../input/snapshot.ts';
 import type { Params } from '../params.ts';
-import { axisY, setFromBasis } from '../quat.ts';
+import { axisY, multiply, normalizeQuat, quat, setFromAxisAngle, setFromBasis } from '../quat.ts';
 import { dropGrab, type RiderState } from '../state.ts';
 import { rockUnder } from '../rock.ts';
 import { tryCapture } from './railed.ts';
@@ -32,6 +32,8 @@ const rotation = vec3();
 const wallUp = vec3(); // up the face, in the contact plane
 const skidTurn = vec3(); // n × v, the way a skid turns the travel
 const faceNormal = vec3(); // the surface under the board at the start of the tick
+const LONG = vec3(0, 0, 1); // the board's length, local
+const edgeQ = quat();
 
 /**
  * ln 5, so `speedFactor` reaches 0.8 exactly at `ground.speedFactorKnee` — that is what
@@ -469,7 +471,17 @@ export function popBias(stance: number, params: Params): number {
   return stance < 0 ? 1 - stance * (pop.ollieGain - 1) : 1 + stance * (pop.nollieGain - 1);
 }
 
-function enterAir(state: RiderState): void {
+function enterAir(state: RiderState, params: Params): void {
+  // On snow the board is tipped on its edge (drawn by `rig.edgeRoll`); it leaves at that
+  // angle rather than flat. Before `airUp` is taken, so levelling rights it in flight. Local
+  // +X is the heel side, so a toe edge (+) tips −X down — the same rotation the rig draws.
+  const onSnow = state.mode === 'grounded' || (state.mode === 'walled' && state.panelIndex < 0);
+  const roll = onSnow ? state.edge * params.air.edgeTakeoffRoll : 0;
+  if (roll !== 0) {
+    setFromAxisAngle(edgeQ, LONG, roll);
+    multiply(state.spinFrame, state.spinFrame, edgeQ);
+    normalizeQuat(state.spinFrame);
+  }
   state.mode = 'airborne';
   state.airTime = 0;
   state.popStance = 0;
@@ -487,7 +499,7 @@ function enterAir(state: RiderState): void {
  * cork, rodeo and misty all fall out of one number instead of being special-cased.
  */
 export function popTakeoff(state: RiderState, input: InputSnapshot, params: Params, carveTurn = 0): void {
-  enterAir(state);
+  enterAir(state, params);
   state.popYaw = carveTurn;
   // Read by render (the ollie's nose-up, the nollie's tail-up) and the trick names. Not a
   // sim input: nothing in the sim reads it back.
@@ -766,7 +778,7 @@ export function setTakeoffSpin(state: RiderState, input: InputSnapshot, params: 
  * carve had. `spinRate` and heading rate share a sign: both positive toward the heel.
  */
 export function rideOff(state: RiderState, input: InputSnapshot, params: Params, headingRate: number): void {
-  enterAir(state);
+  enterAir(state, params);
   state.popWindow = 0;
   state.spinArmed = Math.abs(input.lx) < params.air.spinArmBand;
   state.spinAxis.x = 0;

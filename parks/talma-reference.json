@@ -1,6 +1,11 @@
 {
  "version": 1,
  "name": "talma",
+ "about": {
+  "title": "Talma",
+  "line": "A Talma-style reference park: a jump line, two rail lines, a wall and bank line",
+  "group": "park"
+ },
  "ground": {
   "length": 400,
   "width": 110,

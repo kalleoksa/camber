@@ -1,5 +1,5 @@
 import { createLoop, TICK_DT } from './core/loop.ts';
-import { padRawSummary, padSummary, pollConfirm, pollFly, pollGamepad, pollHelp, pollMark, pollPause, pollReplay, rumble } from './input/gamepad.ts';
+import { holdNav, padConnected, padRawSummary, padSummary, pollConfirm, pollFly, pollGamepad, pollHelp, pollMark, pollNav, pollPause, pollReplay, rumble } from './input/gamepad.ts';
 import { mergeKeyboard } from './input/keyboard.ts';
 import {
   buildTake,
@@ -32,6 +32,7 @@ import {
 import { createScene, interpolateRider } from './render/scene.ts';
 import { createTrickReader, describe } from './render/tricks.ts';
 import { createControlsHelp } from './render/controlsHelp.ts';
+import { createParkList } from './render/parkList.ts';
 import { createTrickText } from './render/trickText.ts';
 import { createInputOverlay } from './render/inputOverlay.ts';
 import {
@@ -62,7 +63,7 @@ import { GEN } from './gen/config.ts';
 import { loadGenerated } from './gen/load.ts';
 import { computeSpeedMap, type SpeedMap } from './gen/speedmap.ts';
 import type { Rect } from './render/terrainMesh.ts';
-import { toSlopeConfig, type Layout } from './park/layout.ts';
+import { toSlopeConfig, withStart, type Layout } from './park/layout.ts';
 import { localCopy, parkKey } from './editor/store.ts';
 import type { Editor } from './editor/editor.ts';
 import { HOME, PARKS, sceneryFor } from './park/parks.ts';
@@ -80,15 +81,16 @@ const SEED = 1;
 // (src/park/park.ts), ?park=sochi for Sochi 2014, ?park=slopestyle for the first park,
 // ?park=file for a layout loaded from a JSON file (park folder). All full size under real
 // gravity. A take stores its terrain and params, so takes from before (16 m/s², 0.61-scale
-// parks) replay as they were.
+// parks) replay as they were. &start=n picks a park's named start (Layout.starts), 0 when absent.
 const query = new URLSearchParams(location.search);
 const parkName = query.get('park') ?? (query.has('seed') ? 'gen' : 'ridge');
+const startIndex = Math.max(0, Math.round(Number(query.get('start') ?? 0)) || 0);
 const seed = Math.max(1, Math.round(Number(query.get('seed') ?? 1)) || 1);
 // The park as shipped, and what is ridden: the park editor's local copy of it when this browser
 // has one (src/editor/store.ts), until "reset to the shipped park" drops it.
 const shipped: Layout = parkName === 'gen' ? await generating(seed) : parkName === 'file' ? (loadedLayout() ?? HOME) : (PARKS[parkName] ?? HOME);
 const edited = localCopy(parkKey(shipped));
-let layout: Layout = edited ? edited.layout : structuredClone(shipped);
+let layout: Layout = withStart(edited ? edited.layout : structuredClone(shipped), startIndex);
 let slopeConfig: SlopeConfig = toSlopeConfig(layout);
 // ?spin=0 starts on the older spin model (air.spinModel in the panel switches live).
 if (query.get('spin') === '0') params.air.spinModel = 0;
@@ -414,8 +416,8 @@ function feel(before: RiderState, after: RiderState): void {
   }
 }
 
-// Pause: P or the pad's Options/Start. The sim and the take stop; the frozen frame keeps
-// drawing, for a screenshot. `.` steps one tick while paused.
+// Pause: P. The sim and the take stop; the frozen frame keeps drawing, for a screenshot. `.`
+// steps one tick while paused. The pad's Options/Start holds the game too, under the park list.
 let paused = false;
 let stepOnce = false;
 let sessionBeforePause = '';
@@ -423,7 +425,7 @@ function togglePause(): void {
   paused = !paused;
   if (paused) {
     sessionBeforePause = readout.session;
-    readout.session = 'paused — P or Options to resume, . steps a tick';
+    readout.session = 'paused — P resumes, . steps a tick';
   } else readout.session = sessionBeforePause;
 }
 // The controls sheet pauses while it's open, and resumes on close only if it was what paused.
@@ -437,10 +439,29 @@ const help = createControlsHelp((open) => {
     pausedByHelp = false;
   }
 }, () => void edit());
-/** Pause pressed: with the sheet up it closes the sheet (and resumes), else it toggles. */
+// The park list (render/parkList.ts) holds the game the same way. Made here, before the key
+// listeners below: its own is in the capture phase and must hear a key before they do.
+let pausedByParks = false;
+const parkList = createParkList(PARKS, parkName, startIndex, (open) => {
+  if (open) holdNav();
+  if (open && !paused) {
+    togglePause();
+    pausedByParks = true;
+  } else if (!open) {
+    if (pausedByParks && paused) togglePause();
+    pausedByParks = false;
+  }
+});
+/** P: with the sheet up it closes the sheet (and resumes), else it holds the frame, nothing over it. */
 function pausePressed(): void {
   if (help.isOpen()) help.toggle();
   else if (!flying) togglePause(); // fly mode holds the game itself, until it is left
+}
+/** Options / Start or Esc: the park list, over the held game. Not over the sheet, fly mode or the editor. */
+function menuPressed(): void {
+  if (parkList.isOpen()) parkList.toggle();
+  else if (help.isOpen()) help.toggle();
+  else if (!flying && !poseMode && !editing) parkList.toggle();
 }
 addEventListener('keydown', (ev) => {
   const t = ev.target as HTMLElement | null;
@@ -515,6 +536,7 @@ addEventListener(
       if (flying) leaveFly(false);
       else enterFly();
     } else if (flying && ev.key === 'Escape') leaveFly(false);
+    else if (ev.key === 'Escape') menuPressed();
     else if (flying && ev.key === 'Enter') {
       ev.preventDefault(); // not a click on whichever panel button has focus
       leaveFly(true);
@@ -764,17 +786,25 @@ addEventListener('keydown', (ev) => {
 });
 
 let lastLanding: RiderState['landing'] = 'none';
+let padBefore = false;
 let lastRender = performance.now();
 let refreshCounter = 0;
 
 function render(alpha: number): void {
-  if (pollPause() && !poseMode) pausePressed();
-  if (pollHelp() && !poseMode) help.toggle();
+  if (pollPause()) menuPressed();
+  if (pollHelp() && !poseMode && !parkList.isOpen()) help.toggle();
   // Every one read every frame, whoever takes the press: each keeps its own edge.
   const circle = pollReplay();
   const stickClick = pollFly();
   const cross = pollConfirm();
-  if (flying) {
+  const move = pollNav();
+  // A pad shows itself to the page on its first press: that press is not a pick.
+  const pad = padConnected();
+  const woke = pad && !padBefore;
+  padBefore = pad;
+  if (parkList.isOpen()) {
+    if (!woke) parkList.input(move.x, move.y, cross, circle);
+  } else if (flying) {
     // Under the controls sheet nothing of fly mode takes a press.
     const free = !help.isOpen();
     if (free && cross) leaveFly(true);
@@ -1188,6 +1218,8 @@ function restart(): void {
 
 startRun(false);
 chase.snap(interpolateRider(previous, state, 1), params);
+// No park in the address: the park list is up first, over the default park. Going back rides that.
+if (!query.has('park') && !query.has('seed') && !query.has('edit') && !query.has('at')) parkList.toggle();
 // Where a frame's time goes, for a slow machine: the sim's ticks and the drawing's JavaScript,
 // against the frame interval. Time the two don't account for is the GPU (or the browser).
 const cost = { sim: 0, draw: 0, frames: 0, since: performance.now() };

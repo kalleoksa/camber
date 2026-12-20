@@ -649,7 +649,7 @@ const baked = buildField(field);
 const ground = { length: LAAX.length, width: LAAX.width, pitch: field.pitch, field };
 const first = LAAX.lines[0]?.points[0] ?? [0, 0];
 const spawn = { x: first[0], z: first[1], heading: Math.PI };
-const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'laax', ground, spawn, features, lines, links: [] });
+const layoutOf = (features: FeatureSpec[], lines: LineSpec[]): Layout => ({ version: 1, name: 'laax', about: { title: 'Laax', line: 'The snowpark under Crap Sogn Gion, on its real ground: pro kicker line, pipes, hips, P60', group: 'park' }, ground, spawn, features, lines, links: [] });
 const terrainOf = (features: FeatureSpec[]): Terrain => createSlope(toSlopeConfig(layoutOf(features, [])), baked);
 const bare = terrainOf([]);
 

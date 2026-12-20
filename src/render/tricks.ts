@@ -171,8 +171,9 @@ export function createTrickReader(): TrickReader {
         grab = name;
       }
     }
-    // A mute shoved out all the way is a japan, its own name rather than "tweaked mute".
-    if (grab) parts.push(maxTweak > 0.6 ? (grab === 'mute' ? 'japan' : `tweaked ${grab}`) : grab);
+    // A mute shoved out all the way is a japan, its own name rather than "tweaked mute"; an
+    // indy shoved out is the nosebone.
+    if (grab) parts.push(maxTweak > 0.6 ? (grab === 'mute' ? 'japan' : grab === 'indy' ? 'indy nosebone' : `tweaked ${grab}`) : grab);
     // Off the leading end it's a nollie, named on everything; off the trailing end an ollie,
     // the default, named only when there's nothing else to call it.
     const pop = popLead > POP_NAMED ? 'nollie' : popLead < -POP_NAMED ? 'ollie' : '';

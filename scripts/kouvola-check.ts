@@ -1,12 +1,12 @@
 /**
- * The Kouvola tunnel stairs ridden (parks/kouvola*.json, scripts/build-kouvola.ts):
+ * The Kouvola tunnel stairs ridden (parks/kouvola.json, scripts/build-kouvola.ts):
  * `npm run kouvola`. A bot with a thumb for the balance rides each line; prints what happened
  * and exits non-zero when one doesn't do what the spot is for.
  */
 import { readFileSync } from 'node:fs';
 import { TICK_DT } from '../src/core/loop.ts';
 import { neutralInput, type InputSnapshot } from '../src/input/snapshot.ts';
-import { toSlopeConfig, type Layout } from '../src/park/layout.ts';
+import { toSlopeConfig, withStart, type Layout } from '../src/park/layout.ts';
 import { params } from '../src/sim/params.ts';
 import { tick } from '../src/sim/rider.ts';
 import { createRiderState, type RiderState } from '../src/sim/state.ts';
@@ -19,8 +19,8 @@ import { createContact, createSlope, type Terrain } from '../src/sim/terrain.ts'
 params.rail.lockModel = 0;
 params.air.holdG = 0;
 
-const load = (name: string): { layout: Layout; terrain: Terrain } => {
-  const layout = JSON.parse(readFileSync(new URL(`../parks/${name}.json`, import.meta.url), 'utf8')) as Layout;
+const load = (name: string, start = 0): { layout: Layout; terrain: Terrain } => {
+  const layout = withStart(JSON.parse(readFileSync(new URL(`../parks/${name}.json`, import.meta.url), 'utf8')) as Layout, start);
   return { layout, terrain: createSlope(toSlopeConfig(layout)) };
 };
 const c = createContact();
@@ -117,12 +117,12 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     });
     expect(past === 0, `into the north handrail's fence at ${speed} m/s, ${((angle * 180) / Math.PI).toFixed(0)}° off square: stays on the bank (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
-  // The north field office and its stand (x 3.3–27.3, dz 2–15.2): solid from every side a winch
+  // The north field office and its stand (x 3.3–27.6, dz 1.6–14.8): solid from every side a winch
   // can pull you at them. Heading 0 faces +Z (east), π/2 +X (north), 3π/2 −X.
   const solid: [string, number, number, number, number, (x: number, z: number, y: number) => boolean][] = [
-    ["the stand's front, from the field", 7, -40, Math.PI, 9, (x, z) => z < -55.1],
-    ["the stand's north end, from the field", 33, -58, Math.PI * 1.5, 7, (x, z) => x < 27.1 && z > -62 && z < -54.8],
-    ["the stand's south end, from the east mouth", -1.5, -58, Math.PI / 2, 6, (x, z) => x > 3.5 && z > -62 && z < -54.8],
+    ["the stand's front, from the field", 7, -40, Math.PI, 9, (x, z) => z < -55.5],
+    ["the stand's north end, from the field", 33, -58, Math.PI * 1.5, 7, (x, z) => x < 27.4 && z > -62 && z < -55.2],
+    ["the stand's south end, from the east mouth", -1.5, -58, Math.PI / 2, 6, (x, z) => x > 3.5 && z > -62 && z < -55.2],
     ["the office's back wall, from the path", 15, -70, 0, 5, (x, z) => z > -67.8],
   ];
   for (const [what, x, z, heading, speed, inside] of solid) {
@@ -134,9 +134,9 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
     expect(past === 0, `into ${what} at ${speed} m/s: stopped (${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
   // The stand's ends are open: along a row, off its end, down to the field.
-  for (const [row, z] of [[4, -58.1], [7, -60.7]] as const) {
+  for (const [row, z] of [[4, -58.5], [7, -61.1]] as const) {
     const log = ride(terrain, grounded(terrain, 22, z, Math.PI / 2, 6), 3, () => {});
-    expect(log.end.position.x > 27.5 && !log.bail, `along the ${row}th row off the stand's north end at 6 m/s: out on the field (${log.end.position.x.toFixed(1)}, ${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
+    expect(log.end.position.x > 27.8 && !log.bail, `along the ${row}th row off the stand's north end at 6 m/s: out on the field (${log.end.position.x.toFixed(1)}, ${log.bail ? 'bailed' : log.modes.join('>') || 'grounded'})`);
   }
   // The bank against the school's south wall (x 18) is a way into a wallride: in at 10 m/s,
   // ~46° off along the wall.
@@ -152,9 +152,9 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
   // ledge (0.5 m); a bench on the fourth row (1.7 m); the office's
   // roof edge over the path (5.5 m).
   for (const [what, x, y, z] of [
-    ["the stand's front ledge", 3.9, 1.1, -54.95],
-    ["the fourth row's bench", 3.9, 2.3, -57.65],
-    ["the office's roof edge", 4, 6.1, -67.925],
+    ["the stand's front ledge", 3.9, 1.1, -55.35],
+    ["the fourth row's bench", 3.9, 2.3, -58.05],
+    ["the office's roof edge", 4, 6.6, -67.925],
   ] as const) {
     const s = createRiderState({ position: { x, y, z }, heading: Math.PI / 2 });
     s.velocity.x = 6;
@@ -163,7 +163,7 @@ function grounded(t: Terrain, x: number, z: number, heading: number, speed: numb
   }
 }
 
-// 3. The tow (parks/kouvola-winch.json): from the start on the athletics field, the rope pulls
+// 3. The tow (parks/kouvola.json, start 1): from the start on the athletics field, the rope pulls
 // up to the spot's speed; let go (X, or a pop) and hit a line. Each line is swept over a few
 // timings — the bot isn't a rider — and passes when one of them is clean.
 // `line`: x at the start; `slant`: rad the line turns toward +X going west (up the east railing's; −: toward −X).
@@ -214,7 +214,7 @@ function tow(t: Terrain, layout: Layout, plan: Tow): TowLog {
 }
 const SPOT_Z = -70;
 {
-  const { layout, terrain } = load('kouvola-winch');
+  const { layout, terrain } = load('kouvola', 1);
   const target = layout.winch?.speed ?? params.winch.speed;
   const plain = tow(terrain, layout, { line: 0, letGo: SPOT_Z + 15, pop: 0 });
   expect(Math.abs(plain.speedAtLetGo - target) < 0.3, `tow: ${plain.speedAtLetGo.toFixed(1)} m/s after ${plain.distance.toFixed(0)} m, the spot's ${target} m/s; X lets go`);

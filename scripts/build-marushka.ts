@@ -145,7 +145,7 @@ const lines: LineSpec[] = MARUSHKA.lines.map((l) => ({ name: l.name, features: [
 // the lit one then; in the evening the fan is all shade and its ribs don't read.)
 const SUN_BEARING = 120; // °
 const light = { golden: 0, sunny: 1, sunElevation: 0.3, sunAzimuth: ((SUN_BEARING - 60) * Math.PI) / 180, exposure: 0.75 };
-const layout: Layout = { version: 1, name: 'marushka', ground, spawn, features: [], lines, links: [], light };
+const layout: Layout = { version: 1, name: 'marushka', about: { title: 'Marushka', line: "Big mountain on real ground: spines off a 1,355 m top in Alaska's Tordrillo Mountains", group: 'mountain' }, ground, spawn, features: [], lines, links: [], light };
 const terrain: Terrain = createSlope(toSlopeConfig(layout), baked);
 
 /**
