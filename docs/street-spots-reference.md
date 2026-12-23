@@ -238,7 +238,7 @@ candidate — heights not measured yet.
     - Spine transfer on the bank south of the south stand (x −35; both stands fill the bank
       beside the mouth): let go ~10 m before the foot and leave the crest at ~9 m/s. At a 12 m/s tow it comes up just short onto the path.
 - **The field's buildings and stands (2026-12-11):** north and south of the east mouth, the
-  athletics field's office and storage building (24 × 6 m, 5.5 m) on the ground, its back wall
+  athletics field's office and storage building (19.9 × 5.6 m, 6 m) on the ground, its back wall
   on the footpath's edge; the bank stays beside it and is buried inside it. Blocks gained
   `ground`: a building's walls stand on the ground, not on the snow just outside them, which
   beside a bank is the bank's face. In front of each, the field's stand: concrete rows with a
@@ -253,18 +253,83 @@ candidate — heights not measured yet.
   keeps its own slope, taken against the roof.
   - Photos (2026-12-11): the north building's south-west corner is on the path at the east
     mouth's north wall; the stand runs north along the track's
-    straight from there. The real stand goes on north past the building in a second
-    section with an aisle between; not built.
+    straight from there. Stands B and C carry on north of it (below).
   - Measured, 2008 aerial (±0.5–1 m): north of the mouth, a flat-roofed building ~5 × 20.5 m
     against the path's east edge, from ~4 to ~25 m north of the tunnel's centre line, with
     ~8 terrace rows (~7.2 m) in front facing the track; south of the mouth (2004 and 2008, gone
     by 2018), a white-roofed building ~21 × 8–9 m following the track's curve, ~2–23 m south of
     the centre line and ~10–32 m east of the path.
-  - Not measured: every height (building, rows, front wall); the building's 24 × 6 m footprint
-    (from x 3.3, the wing wall's back, to 27.3). The south one copies it, its north end ~2 m
-    past the foot of the east mouth's stairs and their wooden handrail (x −32.7 to −8.7; photos), rather than following the white-roofed
-    building's curve.
-- **Context:** the old baseball stand and the school, solid blocks whose walls can be wallridden.
+  - Measured, OpenStreetMap and the 2018 city aerial (2026-12-13): OSM has the north building
+    (`building=service`, `building:levels=2`, no height), 19.9 × 5.6 m, x 3.0–22.9 and its back
+    wall 0.6 m into the path in this frame (within OSM's accuracy; built on the path's edge).
+    The frame: the OSM footpath and tunnel turned ~5° (the path's line, the tunnel's 4.8°, the
+    building's 5.0°), its origin where their centre lines cross. OSM came through Overture Maps'
+    buildings and transportation themes (release 2026-11-18.0, S3), Overpass not answering from
+    here. The aerial, resampled into this frame: the stand's rows from the office's front to
+    z ≈ −55.3 (7.3 m), on past the office's north end to x ≈ 27.3, in front of an aisle down
+    from the path; beyond, a second section (x ≈ 27–52) whose rows climb the bank from the
+    track to the path, a block with stairs (x ≈ 52–59) and a third section north of it (built
+    since: below). Overture's Microsoft-ML outline of the stand is wrong (over
+    the track). Nothing south of the mouth in OSM or the 2018 aerial: the stairs, grass and the
+    track's curve.
+  - Not measured: every height. The building's 6 m is a guess for 2 storeys, its back half
+    buried by the bank (2.8 m over the path); the rows' riser and the front wall too. No Street
+    View: its imagery needs a Maps Platform API key. South of the mouth only the stairs and their
+    wooden handrail are left (photos, 2026-12-13): no south stand.
+- **North along the path (2026-12-13):** OpenStreetMap's barriers, buildings and footways
+  through Overture Maps (base theme `infrastructure`, release 2026-11-18.0), the 2018 aerial,
+  two photos from the south bank.
+  - Stand B (x 27.6–50.75) and C (x 57.7–99): rows from the field's edge (B z −55.2, C −57.6)
+    back to OSM's walls along the path (`barrier=wall`: B z −70, C −70.7 in two runs with a gap),
+    the back row level with the path, a 1 m wall over it with a coping. Seats on each row: B in
+    dark, white, red (aerial) and yellow (photo; where, unknown), C grey. C's north end: OSM's
+    retaining wall at x ~100. A wooden booth on B's top (photo; place a guess).
+  - The second tunnel (OSM's tunnel footway; the user, 2026-12-13): from the field between B and
+    C west under the stands' top, south under the plaza, out at the notch facing the baseball
+    field. East mouth: OSM's retaining walls, a 6.4 m cut at x 54.2 from the portal (z −70.4) 12 m
+    out to the field. West portal: the notch's north end, x 38.5, z −72..−79. Railings on its
+    walls: guesses, as the first tunnel's (no handrails in OSM).
+  - The plaza (photos; OSM's walls and footways): west of the stands, from the notch north to
+    the ice hall's south and east sides, level with the path and the stands' tops; north of x 38 the path is the tunnel
+    under it, not on top. A new terrain shape, `plateau`: a polygon, each edge a face or sheer.
+    Its edge: the tunnel's portal and OSM's retaining wall along the notch (sheer, a wall 0.5 m out
+    to hide the snow mesh's teeth, carrying on down beside the face), then a 6.8 m bank down to the
+    baseball field along OSM's footway on its crest, on to the hall's south-west corner; along
+    the hall's east side to stand C (a guess). The hall's west and north sides at the car park's
+    level, the field's (Yle photo, 2019). The baseball field below it, at the field's level too.
+    Bank 2 stops at stand C's north end (x 102).
+    A plateau face falls outward only: where two edges meet in a notch, neither fills it.
+  - The notch: OSM's retaining wall on the path's west edge, x 24.4–38.5, the bank cut back to it,
+    level ground in front; the big spruce in it, another on the plaza by the stairs (aerial;
+    heights guesses). Stairs (OSM `highway=steps`): down the bank south of the notch, from the
+    plaza down to the baseball field by the spruces, and a wide flight by the hall's corner
+    (photos; its place a guess). The floodlight tower, OSM `tower:type=lighting` at (19.6, −75.1):
+    lattice, 30 m (a guess).
+  - The ice hall (OSM "Kouvolan jäähalli", 11 m): its rounded rectangle as crossed
+    boxes and chamfered corners, white, three raised bands along the roof and four guyed masts on
+    the outer two (photos; their place along it a guess). Its entrance building on the south side
+    (OSM, 4 m), dark. The white membrane in the 2018 aerial (x 62–100) was temporary: not built.
+  - The walkway and the tunnel to the hall's front door (the user's account and photos; Google's
+    Street View, April 2025; the 2018 aerial, Yle's photos): from the plaza's edge on the wide
+    stairs' crest by the tunnel deck, 24 m down along the crest to the street's level at
+    Topinkuja's roundabout, ~4.5 m wide. On its car-park side a wall for its first 3 m, then a
+    bank of shrubs falling 4 m to the car park, a flight up it from the car park by the deck
+    (15 steps) with a handrail on its deck side turning down from the top one, the top rail open across the flight's head; the dark handrail along the bank's top from the deck's ledge corner, level with
+    the plaza there, rising to 0.9 m over the walkway and on down to the roundabout; it can be
+    ridden. On the other side a wall beside the stairs for 12 m, then a lawn. The tunnel deck: the
+    plaza carried to the hall's corner, its front facing the car park with the tunnel's dark mouth
+    (to the front door). Door A on the corner past it, at ground level. The wide stairs end at
+    the walkway's head (they really run on below it). Sizes: guesses.
+  - The baseball field's stand (2018 aerial; photos: yellow seats, an orange railing on top),
+    replacing the first build's school block, which stood where it is: two sections bending round
+    the field (x 26–31 along z −135..−123, then x 3–25 along z −121..−101), 10.6 and 12 m deep,
+    rows up to ~4 m (guesses), a 1 m back wall with an orange coping, the yard behind at the
+    field's level. The school's wallride bank moved to the stand's back wall. Ridden straight on
+    off the first tunnel's north rail, the line meets the stand's end ~20 m past the landing.
+  - The generated ground widened to 760 m so the ice hall stands on the flat, short of the
+    generated side banks.
+- **Context:** the old baseball stand and the school (since replaced by the baseball field's
+  stand, 2026-12-13), solid blocks whose walls can be wallridden.
 - **Roof edges, ledges, drifts (2026-12-11):** the first of the building kit — every edge a
   rider can reach is ridden.
   - Copings: a box rail 0.3 m across on every roof's edge (offices, school, baseball stand,
